@@ -725,6 +725,7 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 .panel-in{border-radius:calc(var(--r-lg) - 8px)}
 .show{border-radius:var(--r-md)}
 .product .box{border-radius:var(--r-md);overflow:hidden}
+.sold-tag{position:absolute;left:10px;top:10px;background:var(--ink);color:var(--paper,#f3eee6);font:700 9px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;padding:6px 9px;border-radius:99px}
 #contact .contacts,.contacts{border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
 #consent{border-radius:calc(var(--r-sm)*.4)}
 
@@ -995,6 +996,17 @@ function paint(el, img, t){
     document.getElementById(id)?.remove();
     document.querySelectorAll(`.sn-links a[href="#${id}"]`).forEach(a => a.remove());
     if (key === "videos") document.querySelectorAll('.sn-links a[href="#song-1"]').forEach(a => a.remove());
+  });
+})();
+
+// Section order from the dashboard (SITE.order). Bio is always first (Joshua's rule); the menu follows the same order.
+(() => {
+  const o = SITE.order, m = document.querySelector("main"), nav = document.querySelector(".sn-links");
+  if (!Array.isArray(o) || !m) return;
+  const ids = { bio:"bio", release:"release", videos:"music", listen:"discography", mailingList:"join", tour:"shows", booking:"contact", store:"store", support:"support" };
+  ["bio", ...o.filter(k => k !== "bio")].forEach(k => {
+    const sec = document.getElementById(ids[k]); if (sec) m.appendChild(sec);
+    const a = nav?.querySelector(`a[href="#${ids[k]}"]`); if (a){ nav.appendChild(a); if (k === "videos"){ const v = nav.querySelector('a[href="#song-1"]'); if (v) nav.appendChild(v); } }
   });
 })();
 
@@ -1295,7 +1307,9 @@ const ICONS = {
   tee:'<svg viewBox="0 0 100 100"><path d="M36 16 20 23 10 40l13 6 5-8v48h44V38l5 8 13-6-10-17-16-7c-2 6-7 9-14 9s-12-3-14-9Z" fill="#e6dccd" stroke="#1e1814" stroke-width=".9"/><text x="50" y="56" text-anchor="middle" font-family="Cormorant Garamond,serif" font-style="italic" font-size="9" fill="#1e1814"></text></svg>',
   poster:'<svg viewBox="0 0 100 100"><rect x="25" y="10" width="50" height="76" fill="#2a211b"/><circle cx="50" cy="40" r="14" fill="#c98b4f" opacity=".85"/><path d="M33 74c5-3 10-3 17 0" stroke="#e6dccd" stroke-width="1" fill="none"/><path d="M60 72c2 3 6 3 8 0" stroke="#e6dccd" stroke-width="1" fill="none"/></svg>',
 };
-$('#merch').innerHTML = SITE.merch.map(p => `<a class="product" href="${esc(p.href)}"${out(p.href)}><div class="box">${ICONS[p.icon] || ICONS.tee}</div><div><span class="item-t" style="font-size:20px">${esc(p.name)}</span><span class="small">${esc(p.price)}</span></div></a>`).join("");
+// each product can have a photo (p.photo) and be marked sold out (p.soldOut), set in the dashboard
+$('#merch').innerHTML = SITE.merch.map((p, i) => { const x = { ...(SITE.merchFull?.[i] || {}), ...p };
+  return `<a class="product" href="${esc(x.href)}"${out(x.href)}><div class="box"${x.photo ? ' style="position:relative;overflow:hidden"' : ""}>${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : ICONS[x.icon] || ICONS.tee}${x.soldOut ? '<span class="sold-tag">Sold out</span>' : ""}</div><div><span class="item-t" style="font-size:20px">${esc(x.name)}</span><span class="small">${esc(x.price)}</span></div></a>`; }).join("");
 
 
 const SOC = {
@@ -1602,7 +1616,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   box.innerHTML = `<span class="small">Or get updates on</span><div>${items.map(([u, n, i]) => `<a href="${esc(u)}"${out(u)}>${i}${n}</a>`).join("")}</div>${J.sample ? sampleTag(true) : ""}`;
 })();
 
-// Bookings form: sends through Netlify Forms when live; otherwise opens an email ready to send
+// Bookings form: sends to the live system (or Netlify Forms) when live; otherwise opens an email ready to send
 (() => {
   const f = document.getElementById("contactForm"), C = SITE.contact || {}; if (!f) return;
   const ev = $('#cfEvent'), msg = $('#cfMsg');
@@ -1619,7 +1633,10 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     msg.textContent = "Sending…";
     try {
       if (!/^https?:$/.test(location.protocol) || /claude|anthropic/.test(location.hostname)) throw 0;
-      const r = await fetch("/", { method:"POST", headers:{ "Content-Type":"application/x-www-form-urlencoded" }, body: new URLSearchParams(d).toString() });
+      // live system: SITE.contact.endpoint saves the request and emails the artist; otherwise Netlify Forms
+      const r = C.endpoint
+        ? await fetch(C.endpoint, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(Object.fromEntries(d)) })
+        : await fetch("/", { method:"POST", headers:{ "Content-Type":"application/x-www-form-urlencoded" }, body: new URLSearchParams(d).toString() });
       if (!r.ok) throw 0;
       f.reset(); sync(); msg.textContent = "Thank you. Your message has been sent and you will hear back soon.";
     } catch(_) {

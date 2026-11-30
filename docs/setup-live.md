@@ -54,7 +54,9 @@ Then in **Paystack → Settings → API Keys & Webhooks**, put your `SITE_URL` f
 1. Open your `SITE_URL`, tap **Get started**. Pick **I'm in Nigeria**, Monthly. You'll see **₦7,000 + ₦209 Paystack fee**.
 2. Use the email you signed up to Resend with. On Paystack's test page pick the pretend card marked **Success**. No real money moves.
 3. Set your password from the email, then paste a Spotify link (try Hannah's: `https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf`).
-4. Tell Claude it worked, or send a screenshot of what you saw.
+4. You land in your dashboard. Change the bio, add your bank under **Donations** (the real name on the account appears), and tap **Publish**.
+5. Open your page (the address is on the dashboard's Home). Try a donation with Paystack's pretend card.
+6. Tell Claude it worked, or send a screenshot of what you saw.
 
 Your page will be at `SITE_URL/p/your-name` until the domain is bought. After that, Claude switches it to `your-name.yourdomain.com` with one setting (`ROOT_DOMAIN`), and every page moves over by itself.
 

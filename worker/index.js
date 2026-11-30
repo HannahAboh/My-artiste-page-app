@@ -19,6 +19,9 @@
 //   DELETE /api/photos?key=       remove a photo
 //   POST /api/fans/join?slug=     a fan joins an artist's mailing list (from the artist's page)
 //   GET  /api/fans                the signed-in artist's mailing list (?format=csv for a spreadsheet)
+//   POST /api/booking?slug=       a booking request from an artist's page (saved, and emailed to the artist)
+//   GET  /api/bookings            the artist's booking requests;  POST /api/bookings/status marks one replied
+//   GET  /api/page/template       the shared page design, for the dashboard's live preview
 //   GET  /api/payout/banks        Nigerian banks, for the Donations screen
 //   POST /api/payout/check        the name on a bank account, before saving it
 //   GET|POST /api/payout          the artist's payout bank and Daily/Weekly choice (a Paystack subaccount)
@@ -165,6 +168,11 @@ export async function handle(request, env, fetcher = fetch) {
       const evt = JSON.parse(raw);
       if (evt?.event === "charge.success" && evt.data?.metadata?.kind === "tip") {
         const t = await makePayouts({ store, paystack, env }).tipPaid(evt.data);
+        if (t.ok && !t.duplicate) {
+          const a = await store.findAccount({ id: evt.data.metadata.account_id });
+          const amount = new Intl.NumberFormat("en-NG", { style: "currency", currency: evt.data.currency, maximumFractionDigits: 0 }).format(evt.data.amount / 100);
+          try { await mail.donation(a.email, { name: a.artist_name || a.full_name, amount, fan: evt.data.metadata.fan_name, dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("donation email failed", e.message); }
+        }
         return json({ ok: true, ...t });
       }
       const r = await billing.handleEvent(evt);
@@ -229,6 +237,42 @@ export async function handle(request, env, fetcher = fetch) {
       const found = await makeSpotify(env, fetcher).lookup(ref);
       if (!found) return json({ ref, found: null });
       return json({ ref, found: { kind: found.kind, name: found.name, image: found.image, genres: found.genres, releases: (found.releases || []).slice(0, 6) } }, 200, { "Cache-Control": "public, max-age=3600" });
+    }
+
+    // --- bookings ---
+    if (is("POST", "/api/booking")) {
+      const b = await readJson(request);
+      if (b["bot-field"] || b.company) return json({ ok: true });
+      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      if (!acc || acc.status === "locked") return json({ error: "This page isn't taking messages right now." }, 404);
+      const t = v => String(v ?? "").trim();
+      const row = { account_id: acc.id, kind: t(b.kind).slice(0, 30) || "Booking", name: t(b.name).slice(0, 100), email: cleanEmail(b.email).slice(0, 200),
+        event_date: t(b.date).slice(0, 40), venue: t(b.venue).slice(0, 160), message: t(b.message).slice(0, 4000), status: "New" };
+      if (!row.name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(row.email) || !row.message) return json({ error: "Please fill in your name, email and message." }, 400);
+      // a simple guard against floods: at most 30 messages a day per artist
+      if ((await store.countRecentBookings(acc.id, new Date(Date.now() - 86400000).toISOString())) >= 30) return json({ error: "Too many messages today. Please try again tomorrow." }, 429);
+      await store.addBooking(row);
+      const page = await store.getPage(acc.id);
+      const to = cleanEmail(page?.live?.contact?.email) || acc.email;
+      try { await mail.booking(to, { name: acc.artist_name || acc.full_name, from: row.name, email: row.email, kind: row.kind, date: row.event_date, venue: row.venue, message: row.message, dashboardUrl: `${site}/dashboard` }); }
+      catch (e) { console.error("booking email failed", e.message); }
+      return json({ ok: true });
+    }
+    if (is("GET", "/api/bookings") || is("POST", "/api/bookings/status")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      if (request.method === "POST") {
+        const b = await readJson(request);
+        if (!["New", "Replied"].includes(b.status)) return json({ error: "Unknown status" }, 400);
+        await store.updateBooking(acc.id, String(b.id || ""), { status: b.status });
+        return json({ ok: true });
+      }
+      const rows = (await store.listBookings(acc.id)).map(r => ({ id: r.id, kind: r.kind, name: r.name, email: r.email, date: r.event_date, venue: r.venue, message: r.message, status: r.status, when: r.created_at }));
+      return json({ count: rows.length, bookings: rows });
+    }
+    if (is("GET", "/api/page/template")) {
+      if (!env.PAGE_TEMPLATE) return new Response("No template", { status: 404 });
+      return new Response(env.PAGE_TEMPLATE, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=300" } });
     }
 
     // --- the signed-in artist's page ---

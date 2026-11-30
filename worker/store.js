@@ -81,6 +81,19 @@ export function makeStore(env, fetcher = fetch) {
     async listEarnings(accountId) {
       return call(`/rest/v1/earnings?account_id=eq.${encodeURIComponent(accountId)}&order=paid_at.desc&limit=5000`);
     },
+    // --- booking requests from the artist's page ---
+    async addBooking(row) {
+      return one(await call("/rest/v1/bookings", { method: "POST", body: row, headers: { Prefer: "return=representation" } }));
+    },
+    async listBookings(accountId) {
+      return call(`/rest/v1/bookings?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=2000`);
+    },
+    async countRecentBookings(accountId, sinceIso) {
+      return (await call(`/rest/v1/bookings?account_id=eq.${encodeURIComponent(accountId)}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=60`)).length;
+    },
+    async updateBooking(accountId, id, patch) {
+      await call(`/rest/v1/bookings?account_id=eq.${encodeURIComponent(accountId)}&id=eq.${encodeURIComponent(id)}`, { method: "PATCH", body: patch });
+    },
     // --- photos (the files live in Cloudflare R2; this keeps count per artist) ---
     async addPhoto(row) {
       await call("/rest/v1/photos", { method: "POST", body: row });

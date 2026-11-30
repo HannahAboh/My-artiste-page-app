@@ -56,6 +56,7 @@ Artists sign up and pay on the sales site, paste a Spotify link, and get a page 
 | --- | --- |
 | `web/` | The sales site, sign-up and account pages |
 | `worker/` | The server: payments (`billing.js`, `fees.js`), Spotify auto-fill (`spotify.js`, `starter.js`), artist pages (`pages.js`, `render.js`) |
+| `dashboard/` | The artist dashboard: `prototype.html` (the design agreed with Joshua), plus `loader.js` and `patch.js` that connect it to the server. `npm run dashboard` makes `web/dashboard.html` |
 | `supabase/schema.sql` | The database tables |
 | `docs/setup-live.md` | Joshua's steps to put it online |
 

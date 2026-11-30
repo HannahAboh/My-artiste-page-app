@@ -148,3 +148,23 @@ alter table public.earnings enable row level security;
 drop policy if exists "artists read their own earnings" on public.earnings;
 create policy "artists read their own earnings" on public.earnings
   for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+
+-- ---------------------------------------------------------------------------------------------
+-- Booking requests from each artist's page (added 30 Nov 2026; replaces Netlify Forms).
+create table if not exists public.bookings (
+  id          bigint generated always as identity primary key,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  kind        text not null default 'Booking',
+  name        text not null,
+  email       text not null,
+  event_date  text,
+  venue       text,
+  message     text not null,
+  status      text not null default 'New' check (status in ('New', 'Replied')),
+  created_at  timestamptz not null default now()
+);
+create index if not exists bookings_account_idx on public.bookings (account_id, created_at desc);
+alter table public.bookings enable row level security;
+drop policy if exists "artists read their own bookings" on public.bookings;
+create policy "artists read their own bookings" on public.bookings
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));

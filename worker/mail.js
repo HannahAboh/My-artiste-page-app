@@ -19,13 +19,13 @@ ${footer ? `<tr><td style="font-size:12px;line-height:1.5;color:#7a6c5f;padding-
 export function makeMail(env, fetcher = fetch) {
   const brand = env.BRAND_NAME || "My Artiste Page";
   const hi = name => (name ? `Hi ${String(name).split(/\s+/)[0]},` : "Hi,");
-  async function send(to, subject, parts) {
+  async function send(to, subject, parts, replyTo) {
     if (!env.RESEND_API_KEY || !env.EMAIL_FROM) { console.warn(`email not sent (Resend not set up): ${subject} -> ${to}`); return; }
     const text = [parts.heading, ...parts.lines, parts.url ? `${parts.button}: ${parts.url}` : "", parts.footer || ""].filter(Boolean).join("\n\n");
     const r = await fetcher("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, html: emailHtml({ brand, ...parts }), text, ...(env.EMAIL_REPLY_TO && { reply_to: env.EMAIL_REPLY_TO }) }),
+      body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, html: emailHtml({ brand, ...parts }), text, ...((replyTo || env.EMAIL_REPLY_TO) && { reply_to: replyTo || env.EMAIL_REPLY_TO }) }),
     });
     if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
   }
@@ -58,6 +58,16 @@ export function makeMail(env, fetcher = fetch) {
     restored: (to, { name, site }) => send(to, "Your page is back", {
       heading: "You're back", button: "Open your account", url: `${site}/account`, footer: help,
       lines: [hi(name), "Thanks, your payment went through. Your page is live again."],
+    }),
+    // to the artist: a booking request from their page (reply goes straight to the person who asked)
+    booking: (to, { name, from, email, kind, date, venue, message, dashboardUrl }) => send(to, `${kind || "Booking"} request from ${from}`, {
+      heading: `New ${String(kind || "booking").toLowerCase()} request`, button: "Open your dashboard", url: dashboardUrl, footer: "Reply to this email to answer them directly.",
+      lines: [hi(name), `${from} (${email}) sent a message from your page.`, ...(date || venue ? [`When and where: ${[date, venue].filter(Boolean).join(" · ")}`] : []), `"${message}"`],
+    }, email),
+    // to the artist: a fan sent a donation
+    donation: (to, { name, amount, fan, dashboardUrl }) => send(to, `You received ${amount}`, {
+      heading: "New donation", button: "See your earnings", url: dashboardUrl, footer: "Paystack pays it into your bank on your payout schedule. " + help,
+      lines: [hi(name), `${fan || "A fan"} just sent you ${amount}. Nice!`],
     }),
     cardExpiring: (to, { name, accountUrl }) => send(to, "Your card expires soon", {
       heading: "Card expiring soon", button: "Update your card", url: accountUrl, footer: help,

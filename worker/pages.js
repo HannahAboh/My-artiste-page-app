@@ -70,6 +70,8 @@ export function publicSite(live, { slug, pageUrl, donations = false }) {
   site.hostCode = "";
   site.siteUrl = pageUrl;
   site.mailingList = { ...(site.mailingList || {}), endpoint: `/api/fans/join?slug=${encodeURIComponent(slug)}` };
+  site.contact = { ...(site.contact || {}), endpoint: `/api/booking?slug=${encodeURIComponent(slug)}` };
+  delete site.dash; // the dashboard's own notes stay private
   return site;
 }
 

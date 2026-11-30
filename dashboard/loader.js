@@ -1,0 +1,89 @@
+// Runs first on the live dashboard: checks the artist is signed in, loads their real page, fans,
+// earnings and bookings from the server, then starts the dashboard (the prototype's script) with them.
+import { api, session, signOut, config, money } from "/assets/app.js";
+
+const me = await api("/api/me", { signedIn: true });
+if (me.locked) location.replace("/account");
+else if (!me.onboarded) location.replace("/start");
+else {
+  const safe = p => p.catch(() => null);
+  const [page, fans, earn, book, conf] = await Promise.all([
+    api("/api/page", { signedIn: true }),
+    safe(api("/api/fans", { signedIn: true })),
+    safe(api("/api/earnings", { signedIn: true })),
+    safe(api("/api/bookings", { signedIn: true })),
+    safe(config()),
+  ]);
+  if (!page.draft) location.replace("/start");
+  const banks = await safe(api("/api/payout/banks", { signedIn: true }));
+
+  const merge = function m(t, s) { for (const k in s) { const v = s[k]; if (v && typeof v === "object" && !Array.isArray(v) && t[k] && typeof t[k] === "object" && !Array.isArray(t[k])) m(t[k], v); else t[k] = v; } return t; };
+  const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+  // The dashboard keeps its own easy-to-edit copy of the settings (site.dash). The first time, it's made from
+  // the page Spotify built at sign-up.
+  function fromSite(s) {
+    const so = s.socials || {}, custom = s.theme && typeof s.theme === "object";
+    return defined({
+      name: s.name || "", descriptor: s.descriptor || "", handle: s.handle || "", headline: s.bio?.headline || "ABOUT ME",
+      short: s.bio?.short || "", long: (s.bio?.text || []).join("\n\n"), photo: s.bio?.photo || "",
+      spotifyArtist: s.spotifyArtist || "", artistPage: s.artistPage || "", youtube: s.youtube || so.youtube || "",
+      videos: (s.songs || []).map(x => x.video?.href).filter(Boolean),
+      relType: s.release?.type || "Single", relTitle: s.release?.title || "", relDate: String(s.release?.date || "").slice(0, 10),
+      relPresave: s.release?.presave && s.release.presave !== "#" ? s.release.presave : "",
+      shows: [], merch: [],
+      instagram: so.instagram || "", tiktok: so.tiktok || "", threads: so.threads || "", facebook: so.facebook || "", xlink: so.x || "", linkedin: so.linkedin || "",
+      bookEmail: s.contact?.email || "",
+      sections: { ...(s.sections || {}) }, theme: custom ? "custom" : s.theme || "classic", custom: custom ? { ...s.theme } : undefined,
+      corners: s.corners ?? 16, flyingNote: s.flyingNote !== false, doodles: !!s.doodles,
+      payCountry: "NG", supCurrency: s.support?.currency || "NGN", supAmounts: s.support?.amounts?.length ? s.support.amounts : undefined, supIntro: s.support?.intro || "",
+      order: Array.isArray(s.order) ? s.order : undefined,
+    });
+  }
+  const dashOf = s => (s && s.dash ? s.dash : s ? fromSite(s) : null);
+  const p = page.payout || earn?.payout || { connected: false };
+  const extra = d => {
+    d.accountEmail = me.email;
+    d.plan = me.plan; d.planCancelled = !!me.endsAtPeriodEnd;
+    if (p.connected) Object.assign(d, { payCountry: "NG", payBank: p.bank, payName: p.accountName, payNumber: "******" + p.last4, payoutSchedule: p.schedule });
+    return d;
+  };
+  const pc = conf?.plans?.[me.currency || conf?.currency] || conf?.prices;
+  const renews = me.paidUntil ? new Date(me.paidUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+
+  window.LIVE = {
+    me, slug: page.slug, pageUrl: page.pageUrl, payout: p, merge,
+    base: page.draft,
+    fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [],
+    banks: banks?.banks || [],
+    plans: pc ? {
+      monthly: ["Monthly", `${money(pc.monthly)} a month`, renews ? `· renews ${renews}` : ""],
+      yearly: ["Yearly", `${money(pc.yearly)} a year`, renews ? `· renews ${renews}` : ""],
+    } : null,
+    api: (path, o = {}) => api(path, { signedIn: true, ...o }),
+    signOut,
+    /** The dashboard's starting state: draft = what they're editing, published = what fans see. */
+    state(START, clone) {
+      const draft = extra({ ...clone(START), ...dashOf(page.draft) });
+      const pub = page.live ? extra({ ...clone(START), ...dashOf(page.live) }) : clone(draft);
+      return { signedIn: true, draft, published: pub, live: !!page.live };
+    },
+    /** Shrinks happen in the dashboard; this sends the photo to our photo storage and returns its address. */
+    async upload(canvas) {
+      const blob = await new Promise(res => canvas.toBlob(res, "image/webp", 0.82));
+      const b = blob && blob.type === "image/webp" ? blob : await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.82));
+      const s = await session();
+      const r = await fetch("/api/photos", { method: "POST", headers: { "Content-Type": b.type, Authorization: `Bearer ${s?.access_token}` }, body: b });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || "That photo didn't upload. Please try again.");
+      return j.url;
+    },
+  };
+
+  // start the dashboard
+  const main = document.getElementById("dashMain");
+  const run = document.createElement("script");
+  run.textContent = main.textContent;
+  document.body.appendChild(run);
+  document.documentElement.classList.add("live-ready");
+}

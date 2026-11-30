@@ -41,6 +41,11 @@ export function makePayouts({ store, paystack, env }) {
     /** Saves the artist's bank: creates their Paystack subaccount the first time, updates it after. */
     async save(acc, { bankCode, bankName, accountNumber, schedule = "daily" }) {
       if (!SCHEDULES[schedule]) return { error: "Choose daily or weekly payouts." };
+      // only changing Daily/Weekly on a bank that's already connected
+      if (!accountNumber && acc.payout_subaccount) {
+        await paystack.updateSubaccount(acc.payout_subaccount, { settlement_schedule: SCHEDULES[schedule] });
+        return payoutSummary(await store.updateAccount(acc.id, { payout_schedule: schedule }));
+      }
       const c = await this.check({ bankCode, accountNumber });
       if (c.error) return c;
       const body = {
