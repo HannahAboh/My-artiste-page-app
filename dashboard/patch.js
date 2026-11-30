@@ -113,6 +113,9 @@ if (D().origPhoto === undefined) D().origPhoto = LV.base?.bio?.photo || "";
 renderPhoto = function(){ $("#photoThumb").src = D().photo || D().origPhoto || ORIGINAL_THUMB; $("#photoReset").hidden = !D().photo || D().photo === D().origPhoto; };
 $("#photoReset").addEventListener("click", () => { D().photo = D().origPhoto || ""; renderPhoto(); changed(); });
 
+// Merch checkout is the next piece to switch on: until then the Store stays hidden from fans
+$("#merchList").insertAdjacentHTML("beforebegin", `<p class="note-line" id="merchSoon"><b>Coming next:</b> fans buying merch straight from your page. Add your products now; your Store shows on your page as soon as it's switched on.</p>`);
+
 // Their real web address
 const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }

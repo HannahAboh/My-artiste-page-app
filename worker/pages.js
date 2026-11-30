@@ -60,7 +60,7 @@ export function checkDraft(input, { slug }) {
 }
 
 /** The live settings as fans get them: the page's own address, and the mailing list saving to our database. */
-export function publicSite(live, { slug, pageUrl, donations = false }) {
+export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false }) {
   const site = structuredClone(live);
   // Artists with a connected bank take donations of any amount through our checkout (see payouts.js)
   if (site.support && typeof site.support === "object") {
@@ -72,6 +72,8 @@ export function publicSite(live, { slug, pageUrl, donations = false }) {
   site.mailingList = { ...(site.mailingList || {}), endpoint: `/api/fans/join?slug=${encodeURIComponent(slug)}` };
   site.contact = { ...(site.contact || {}), endpoint: `/api/booking?slug=${encodeURIComponent(slug)}` };
   delete site.dash; // the dashboard's own notes stay private
+  // The Store only shows once merch checkout is on (MERCH_CHECKOUT), or for artists using their own pay links
+  if (!merchCheckout && site.sections && Array.isArray(site.merch) && site.merch.some(m => !m.href || m.href === "#")) site.sections.store = false;
   return site;
 }
 

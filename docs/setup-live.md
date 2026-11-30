@@ -62,6 +62,18 @@ Your page will be at `SITE_URL/p/your-name` until the domain is bought. After th
 
 ---
 
+## Later: when you buy your domain
+
+Buy it in Cloudflare (**Domain Registration → Register Domains**). Then tell Claude the name. Claude sets `ROOT_DOMAIN`, and you do three clicks:
+
+1. **Workers & Pages → my-artiste-page → Settings → Domains & Routes → Add → Custom domain**: type `yourdomain.com`.
+2. Same place, **Add → Route**: type `*.yourdomain.com/*`, zone `yourdomain.com`.
+3. **yourdomain.com → DNS → Add record**: type `AAAA`, name `*`, address `100::`, Proxy **on** (orange cloud).
+
+Every artist then lives at `name.yourdomain.com`, and the old `/p/name` links keep working. Resend can then send from `hello@yourdomain.com` to anyone.
+
+---
+
 ### Changing prices later
 
 Prices are in `wrangler.toml` (ask Claude). They are the price **before** Paystack's fee; the fee is added on top at checkout. Dollar prices switch on when Paystack approves USD: Claude changes `PLAN_CURRENCIES` to `NGN,USD`.
