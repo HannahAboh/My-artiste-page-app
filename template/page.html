@@ -574,7 +574,7 @@ html.no-doodles body::before,html.linkmode body::before{display:none}
 /* ---------- Support ---------- */
 .sup{max-width:640px;margin:0 auto;display:grid;gap:18px;justify-items:center;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:34px 24px}
 .amts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.amts{display:grid;grid-template-columns:repeat(4,auto);gap:8px}@media (max-width:480px){.amts{grid-template-columns:1fr 1fr;width:100%;max-width:300px}}
+.amts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}@media (max-width:480px){.amts{width:100%;max-width:300px}.amts button{flex:0 0 calc(50% - 4px);min-width:0;padding:0 8px}}
 .amts button{height:44px;min-width:92px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px/1 var(--f-sans);cursor:pointer;font-variant-numeric:lining-nums}
 .amts button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .bank{display:grid;gap:4px;justify-items:center;padding-top:18px;border-top:1px solid var(--line);width:100%}
