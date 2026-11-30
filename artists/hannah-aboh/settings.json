@@ -3,12 +3,12 @@
   "sections": {
     "videos": true,
     "listen": true,
-    "release": true,
-    "tour": true,
-    "store": true,
+    "release": false,
+    "tour": false,
+    "store": false,
     "support": true,
     "mailingList": true,
-    "booking": true
+    "booking": false
   },
   "name": "Hannah Aboh",
   "descriptor": "Singer · Songwriter",
@@ -239,7 +239,7 @@
     "headline": "ABOUT ME",
     "photo": "photos/bio-photo.webp",
     "cutout": "photos/bio-cut.webp",
-    "short": "Hannah Aboh is a singer and songwriter making music that lifts people up. (Placeholder: replace with your own short bio.)",
+    "short": "Hannah Aboh is a singer and songwriter making music that lifts people up.",
     "text": [],
     "facts": [],
     "backdrop": "photos/bio-garden.webp"
@@ -267,7 +267,7 @@
     }
   ],
   "support": {
-    "sample": true,
+    "sample": false,
     "intro": "Love the music? Help Hannah keep making it.",
     "currency": "USD",
     "amounts": [
@@ -276,20 +276,20 @@
       25,
       50
     ],
-    "naira": "#",
+    "naira": "",
     "nairaLabel": "Paystack",
-    "international": "#",
-    "intlLabel": "PayPal",
+    "international": "https://paystack.shop/pay/zlnaeeam2n",
+    "intlLabel": "Paystack",
     "bank": {
-      "bank": "Bank name",
-      "name": "Account name",
-      "number": "0123456789"
+      "bank": "",
+      "name": "",
+      "number": ""
     }
   },
   "joinApps": {
-    "sample": true,
-    "whatsapp": "#",
-    "telegram": "#"
+    "sample": false,
+    "whatsapp": "",
+    "telegram": ""
   },
   "mailingList": {
     "endpoint": ""
@@ -312,8 +312,8 @@
     "youtube": "https://www.youtube.com/@Hannah_Aboh",
     "spotify": "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf",
     "apple": "https://music.apple.com/us/artist/hannah-aboh/1490827577",
-    "instagram": "#",
-    "tiktok": "#"
+    "instagram": "",
+    "tiktok": ""
   },
   "share": {
     "title": "Hannah Aboh · Singer and Songwriter",

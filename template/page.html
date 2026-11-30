@@ -330,6 +330,7 @@ form.join{min-width:0;display:grid;gap:14px;justify-items:center;margin-top:18px
 .consent{display:flex;max-width:100%;min-width:0;box-sizing:border-box;gap:9px;align-items:flex-start;font-size:12px;color:#a99b8b;text-align:left}
 .consent input{margin-top:3px;accent-color:var(--brass)}
 #msg{font-size:13px;color:#e6d4bb;min-height:1.2em}
+#msg:empty{display:none}
 
 /* Contact */
 .contacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -896,7 +897,7 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 
 <footer class="wrap">
   <div class="socials" id="socials"></div>
-  <div class="legal"><span>© <span id="yr"></span> <span data-t="name"></span></span><a href="#">Privacy</a><a href="#">Terms</a></div>
+  <div class="legal"><span>© <span id="yr"></span> <span data-t="name"></span></span></div>
 </footer>
 
 <script>
@@ -1257,7 +1258,7 @@ const SOC = {
   apple:['Apple Music','<svg viewBox="0 0 16 16" fill="currentColor"><path d="M12.5 1.6 6 2.9a.6.6 0 0 0-.5.6v7a2 2 0 1 0 1.2 1.8V6.2l5.1-1v4.1a2 2 0 1 0 1.2 1.8V2.2a.6.6 0 0 0-.5-.6Z"/></svg>'],
   x:['X','<svg viewBox="0 0 16 16" fill="currentColor"><path d="M12.2 1.5h2.2L9.6 7l5.6 7.5h-4.4L7.4 10l-4 4.5H1.2l5.1-5.8L.9 1.5h4.5l3.1 4.1Zm-.8 11.7h1.2L4.7 2.7H3.4Z"/></svg>'],
 };
-$('#socials').innerHTML = Object.entries(SITE.socials).map(([k,u]) => SOC[k] ? `<a href="${esc(u)}"${out(u)} aria-label="${SOC[k][0]}" title="${SOC[k][0]}">${SOC[k][1]}</a>` : "").join("");
+$('#socials').innerHTML = Object.entries(SITE.socials).map(([k,u]) => SOC[k] && u && u !== "#" ? `<a href="${esc(u)}"${out(u)} aria-label="${SOC[k][0]}" title="${SOC[k][0]}">${SOC[k][1]}</a>` : "").join("");
 $('#yr').textContent = new Date().getFullYear();
 
 // Paint every generated image slot
