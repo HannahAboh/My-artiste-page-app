@@ -7,7 +7,7 @@
     "tour": false,
     "store": false,
     "support": true,
-    "mailingList": true,
+    "mailingList": false,
     "booking": false
   },
   "name": "Hannah Aboh",
