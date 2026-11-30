@@ -8,7 +8,7 @@
 //      npm run build hannah-aboh (one artist)
 
 import { readFile, writeFile, readdir, mkdir, cp, rm, access } from "node:fs/promises";
-import { join, dirname } from "node:path";
+import { join, dirname, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -88,6 +88,8 @@ export function render(template, site) {
   return html;
 }
 
+const MIME = { ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".avif": "image/avif", ".gif": "image/gif" };
+
 export async function buildArtist(slug, template) {
   const folder = join(ROOT, "artists", slug);
   const site = JSON.parse(await readFile(join(folder, "settings.json"), "utf8"));
@@ -96,7 +98,14 @@ export async function buildArtist(slug, template) {
   const out = join(ROOT, "dist", slug);
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
-  await writeFile(join(out, "index.html"), render(template, site));
+  // the bio photos are written into the page itself, so they show even if a host or an upload
+  // leaves out the photos folder (the folder is still copied for the link-preview image)
+  const page = structuredClone(site);
+  for (const k of ["photo", "cutout", "backdrop"]) {
+    const p = page.bio?.[k];
+    if (isLocal(p) && MIME[extname(p).toLowerCase()]) page.bio[k] = `data:${MIME[extname(p).toLowerCase()]};base64,${(await readFile(join(folder, p))).toString("base64")}`;
+  }
+  await writeFile(join(out, "index.html"), render(template, page));
   if (await exists(join(folder, "photos"))) await cp(join(folder, "photos"), join(out, "photos"), { recursive: true });
   // the link-in-bio page (yourdomain/links) is the same page in a different mode
   await writeFile(join(out, "_redirects"), "/links  /index.html  200\n");

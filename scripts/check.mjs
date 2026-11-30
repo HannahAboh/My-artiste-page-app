@@ -22,7 +22,11 @@ for (const slug of await artistSlugs()) {
   assert.ok(!/\{\{\w+\}\}|\/\*@SITE\*\//.test(html), `${slug}: no slots left unfilled`);
   const m = html.match(/const SITE = (\{.*?\});  \/\/ this artist/s);
   assert.ok(m, `${slug}: settings are in the page`);
-  assert.deepEqual(JSON.parse(m[1]), site, `${slug}: settings in the page match settings.json`);
+  const inPage = JSON.parse(m[1]);
+  // bio photos are written into the page as data: images; everything else matches settings.json exactly
+  for (const k of ["photo", "cutout", "backdrop"]) if (/^data:image\//.test(inPage.bio?.[k] || "") && site.bio?.[k]) inPage.bio[k] = site.bio[k];
+  assert.deepEqual(inPage, site, `${slug}: settings in the page match settings.json`);
+  assert.ok(!/["'(]photos\/bio-/.test(html), `${slug}: bio photos are inside the page, not loaded from the photos folder`);
   assert.ok(html.includes(`<title>`) && html.startsWith("<!doctype html>"), `${slug}: page has a proper head`);
   for (const p of [site.bio.photo, site.bio.cutout, site.bio.backdrop, site.share?.image].filter(p => p && !/^https?:|^data:/.test(p)))
     await access(join(out, p));
