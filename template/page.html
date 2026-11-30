@@ -1484,7 +1484,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
 
 // Mailing list: saves each sign-up (Netlify Forms now, or the dashboard later via SITE.mailingList.endpoint)
 (() => {
-  const f = $('#joinForm'); if (!f) return;
+  const f = document.getElementById('joinForm'); if (!f) return;
   f.artist.value = SITE.name; f.page.value = location.href.split("#")[0];
   f.addEventListener('submit', async e => {
     e.preventDefault();
