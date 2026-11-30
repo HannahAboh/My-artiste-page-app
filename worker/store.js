@@ -43,6 +43,48 @@ export function makeStore(env, fetcher = fetch) {
     async linkPayment(reference, accountId) {
       await call(`/rest/v1/payments?reference=eq.${encodeURIComponent(reference)}`, { method: "PATCH", body: { account_id: accountId } });
     },
+    // --- artist pages (draft and live settings) ---
+    async getPage(accountId) {
+      return one(await call(`/rest/v1/pages?account_id=eq.${encodeURIComponent(accountId)}&limit=1`));
+    },
+    async savePage(accountId, patch) {
+      return one(await call("/rest/v1/pages?on_conflict=account_id", {
+        method: "POST", body: { account_id: accountId, ...patch, updated_at: new Date().toISOString() },
+        headers: { Prefer: "return=representation,resolution=merge-duplicates" },
+      }));
+    },
+    async findAccountByDomain(host) {
+      return one(await call(`/rest/v1/accounts?custom_domain=eq.${encodeURIComponent(host)}&limit=1`));
+    },
+    // --- mailing list ---
+    /** Returns false when this email was already on the artist's list. */
+    async addFan(row) {
+      const rows = await call("/rest/v1/fans?on_conflict=account_id,email", {
+        method: "POST", body: row, headers: { Prefer: "return=representation,resolution=ignore-duplicates" },
+      });
+      return Array.isArray(rows) && rows.length > 0;
+    },
+    async listFans(accountId) {
+      return call(`/rest/v1/fans?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=10000`);
+    },
+    async removeFan(accountId, id) {
+      await call(`/rest/v1/fans?account_id=eq.${encodeURIComponent(accountId)}&id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
+    },
+    // --- photos (the files live in Cloudflare R2; this keeps count per artist) ---
+    async addPhoto(row) {
+      await call("/rest/v1/photos", { method: "POST", body: row });
+    },
+    async listPhotos(accountId) {
+      return call(`/rest/v1/photos?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=1000`);
+    },
+    async removePhoto(accountId, key) {
+      const rows = await call(`/rest/v1/photos?account_id=eq.${encodeURIComponent(accountId)}&key=eq.${encodeURIComponent(key)}`, { method: "DELETE", headers: { Prefer: "return=representation" } });
+      return Array.isArray(rows) && rows.length > 0;
+    },
+    /** A cheap read so Supabase's free plan never pauses for being idle. */
+    async ping() {
+      await call("/rest/v1/accounts?select=id&limit=1");
+    },
     /** Makes the login (if new) and a one-time link to set a password. */
     async createLoginLink(email) {
       const make = type => call("/auth/v1/admin/generate_link", { method: "POST", body: { type, email } });

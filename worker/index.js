@@ -10,6 +10,18 @@
 //   POST /api/onboarding          save the artist's Spotify link (first login)
 //   POST /api/billing/card        a Paystack link to change the card on file
 //   GET  /api/site-status?slug=   is this artist's page live, or "coming back soon"?
+//   GET  /api/spotify?link=       what a Spotify link would fill in (name, photo, releases), before signing up
+//   GET  /api/page                the signed-in artist's page: draft, live copy, address
+//   PUT  /api/page                save the draft (fans don't see it yet)
+//   POST /api/page/publish        put the draft live
+//   GET  /api/page/preview        the draft as a finished page, for the dashboard preview
+//   POST /api/photos              upload one photo (already shrunk by the dashboard), returns its address
+//   DELETE /api/photos?key=       remove a photo
+//   POST /api/fans/join?slug=     a fan joins an artist's mailing list (from the artist's page)
+//   GET  /api/fans                the signed-in artist's mailing list (?format=csv for a spreadsheet)
+//
+// And the artist pages themselves: name.ROOT_DOMAIN (once the domain is set up), a connected custom
+// domain, or /p/name on any address until then. Photos are served from /media/.
 //
 // Once a day (see wrangler.toml) it sends reminders and locks pages whose grace period is over.
 
@@ -17,6 +29,9 @@ import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currenc
 import { makePaystack, validSignature } from "./paystack.js";
 import { makeStore } from "./store.js";
 import { makeMail } from "./mail.js";
+import { makeSpotify, parseSpotifyLink } from "./spotify.js";
+import { siteFromSpotify } from "./starter.js";
+import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
 
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra } });
@@ -41,29 +56,66 @@ async function signedIn(request, store) {
   return { user, acc };
 }
 
-async function spotifyDetails(env, ref, fetcher) {
-  if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) return {};
-  try {
-    const t = await fetcher("https://accounts.spotify.com/api/token", {
-      method: "POST",
-      headers: { Authorization: "Basic " + btoa(`${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`), "Content-Type": "application/x-www-form-urlencoded" },
-      body: "grant_type=client_credentials",
-    }).then(r => r.json());
-    const r = await fetcher(`https://api.spotify.com/v1/${ref.type}s/${ref.id}?market=US`, { headers: { Authorization: `Bearer ${t.access_token}` } });
-    if (!r.ok) return {};
-    const d = await r.json();
-    return { name: d.name, image: d.images?.[0]?.url };
-  } catch { return {}; }
-}
-
 async function uniqueSlug(store, name, accId) {
   const base = slugify(name);
   for (let i = 1; i < 50; i++) {
     const slug = i === 1 ? base : `${base}-${i}`;
-    const taken = await store.findAccount({ slug });
+    const taken = reservedSlug(slug) ? { id: "reserved" } : await store.findAccount({ slug });
     if (!taken || taken.id === accId) return slug;
   }
   return `${base}-${Date.now().toString(36)}`;
+}
+
+const PHOTO_TYPES = { "image/webp": "webp", "image/jpeg": "jpg", "image/png": "png", "image/avif": "avif" };
+const MAX_PHOTO_BYTES = 2500000;   // 2.5 MB each (the dashboard shrinks photos to well under this)
+const MAX_PHOTOS = 150;            // per artist
+const MAX_PHOTO_TOTAL = 40000000;  // 40 MB per artist, so 10 GB of free storage holds about 250 full accounts
+
+async function putPhoto(env, store, accountId, body, type) {
+  const key = `a/${accountId}/${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}.${PHOTO_TYPES[type]}`;
+  await env.PHOTOS.put(key, body, { httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" } });
+  await store.addPhoto({ key, account_id: accountId, bytes: body.byteLength });
+  return key;
+}
+
+/** Keeps our own copy of a photo from Spotify, so the page never depends on Spotify's links. */
+async function copyPhoto(env, store, accountId, src, fetcher) {
+  try {
+    const r = await fetcher(src);
+    const type = (r.headers.get("Content-Type") || "").split(";")[0];
+    if (!r.ok || !PHOTO_TYPES[type]) return null;
+    const body = await r.arrayBuffer();
+    if (body.byteLength > MAX_PHOTO_BYTES) return null;
+    return `/media/${await putPhoto(env, store, accountId, body, type)}`;
+  } catch (e) { console.error("photo copy failed", e.message); return null; }
+}
+
+async function servePhoto(env, key) {
+  if (!env.PHOTOS || !/^a\/[0-9a-f-]{36}\/[0-9a-f]{16}\.(webp|jpg|png|avif)$/.test(key)) return new Response("Not found", { status: 404 });
+  const obj = await env.PHOTOS.get(key);
+  if (!obj) return new Response("Not found", { status: 404 });
+  return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType || "image/webp", "Cache-Control": "public, max-age=31536000, immutable", ETag: obj.httpEtag || "" } });
+}
+
+const isOwnHost = (host, env) => {
+  const h = host.toLowerCase(), root = String(env.ROOT_DOMAIN || "").toLowerCase();
+  return h === root || h === `www.${root}` || h.endsWith(".workers.dev") || h === "localhost" || h === new URL(env.SITE_URL || "http://localhost").hostname;
+};
+
+async function servePage(env, store, acc, target, url) {
+  const asset = p => (env.ASSETS ? env.ASSETS.fetch(new Request(new URL(p, url.origin))) : null);
+  const status = (r, code) => r && new Response(r.body, { status: code, headers: r.headers });
+  if (!acc) return status(await asset("/404"), 404) || new Response("Page not found", { status: 404 });
+  if (acc.status === "locked") return status(await asset("/coming-soon"), 503) || new Response("Coming back soon", { status: 503 });
+  if (target.rest === "/robots.txt") return new Response("User-agent: *\nAllow: /\n", { headers: { "Content-Type": "text/plain" } });
+  const page = await store.getPage(acc.id);
+  if (!page?.live || !env.PAGE_TEMPLATE) return status(await asset("/coming-soon"), 503) || new Response("Coming soon", { status: 503 });
+  if (!["/", "/links", "/links/"].includes(target.rest)) {
+    const home = url.pathname.slice(0, url.pathname.length - target.rest.length) || "/";
+    return Response.redirect(new URL(home, url.origin).toString(), 302);
+  }
+  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: pageUrlFor(acc.slug, env, url.origin) });
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=30" } });
 }
 
 export async function handle(request, env, fetcher = fetch) {
@@ -136,16 +188,119 @@ export async function handle(request, env, fetcher = fetch) {
       if (!acc) return json({ error: "No plan found for this email." }, 404);
       const b = await readJson(request);
       const patch = { onboarded: true };
+      let found = null;
       if (b.skip !== true) {
-        const ref = parseSpotify(b.spotifyUrl);
-        if (!ref) return json({ error: "That doesn't look like a Spotify artist or podcast link. It should start with open.spotify.com/artist/ or open.spotify.com/show/." }, 400);
-        const d = await spotifyDetails(env, ref, fetcher);
-        Object.assign(patch, { spotify_url: ref.url, spotify_type: ref.type, spotify_id: ref.id, spotify_name: d.name || null, spotify_image: d.image || null });
+        const ref = parseSpotifyLink(b.spotifyUrl);
+        if (!ref) return json({ error: "That doesn't look like a Spotify link. Paste your artist profile, a song, an album or your podcast link from Spotify." }, 400);
+        found = await makeSpotify(env, fetcher).lookup(ref);
+        const kind = found?.kind || (ref.type === "show" || ref.type === "episode" ? "show" : "artist");
+        Object.assign(patch, {
+          spotify_url: found?.url || ref.url, spotify_type: kind, spotify_id: found?.id || ref.id,
+          spotify_name: found?.name || null, spotify_image: found?.image || null,
+        });
       }
       if (b.artistName) patch.artist_name = String(b.artistName).trim().slice(0, 80);
       const name = patch.artist_name || patch.spotify_name || acc.artist_name || acc.full_name || acc.email.split("@")[0];
       if (!acc.slug) patch.slug = await uniqueSlug(store, name, acc.id);
-      return json(accountSummary(await store.updateAccount(acc.id, patch), env));
+      const updated = await store.updateAccount(acc.id, patch);
+      // Build their first page from Spotify (only if they don't have one yet, so nothing they wrote is lost)
+      if (!(await store.getPage(acc.id))) {
+        const draft = siteFromSpotify({ slug: updated.slug, name, spotify: found || (patch.spotify_url ? { url: patch.spotify_url, kind: patch.spotify_type } : null) });
+        if (draft.bio.photo && env.PHOTOS) draft.bio.photo = (await copyPhoto(env, store, acc.id, draft.bio.photo, fetcher)) || draft.bio.photo;
+        await store.savePage(acc.id, { draft });
+      }
+      return json({ ...accountSummary(updated, env), pageUrl: pageUrlFor(updated.slug, env, url.origin), filled: found ? { name: found.name, photo: !!found.image, releases: found.releases?.length || 0 } : null });
+    }
+
+    if (is("GET", "/api/spotify")) {
+      const ref = parseSpotifyLink(url.searchParams.get("link"));
+      if (!ref) return json({ error: "That doesn't look like a Spotify link." }, 400);
+      const found = await makeSpotify(env, fetcher).lookup(ref);
+      if (!found) return json({ ref, found: null });
+      return json({ ref, found: { kind: found.kind, name: found.name, image: found.image, genres: found.genres, releases: (found.releases || []).slice(0, 6) } }, 200, { "Cache-Control": "public, max-age=3600" });
+    }
+
+    // --- the signed-in artist's page ---
+    if (path === "/api/page" || path.startsWith("/api/page/")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user) return json({ error: "Please sign in." }, 401);
+      if (!acc || !acc.slug) return json({ error: "Finish setting up first." }, 404);
+      const page = await store.getPage(acc.id);
+      const pageUrl = pageUrlFor(acc.slug, env, url.origin);
+      if (is("GET", "/api/page")) {
+        return json({ slug: acc.slug, pageUrl, locked: acc.status === "locked", draft: page?.draft || null, live: page?.live || null, publishedAt: page?.published_at || null, updatedAt: page?.updated_at || null,
+          unpublished: !!page && JSON.stringify(page.draft) !== JSON.stringify(page.live) });
+      }
+      if (is("PUT", "/api/page")) {
+        const r = checkDraft((await readJson(request)).draft, { slug: acc.slug });
+        if (r.error) return json(r, 400);
+        const saved = await store.savePage(acc.id, { draft: r.site });
+        return json({ ok: true, updatedAt: saved?.updated_at, unpublished: JSON.stringify(r.site) !== JSON.stringify(page?.live) });
+      }
+      if (is("POST", "/api/page/publish")) {
+        if (acc.status === "locked") return json({ error: "Your plan needs paying before changes can go live." }, 402);
+        if (!page?.draft) return json({ error: "There's nothing to publish yet." }, 400);
+        const saved = await store.savePage(acc.id, { live: page.draft, published_at: new Date().toISOString() });
+        return json({ ok: true, pageUrl, publishedAt: saved?.published_at });
+      }
+      if (is("GET", "/api/page/preview")) {
+        if (!page?.draft || !env.PAGE_TEMPLATE) return new Response("Nothing to preview yet.", { status: 404 });
+        return new Response(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+      }
+    }
+
+    // --- photos ---
+    if (is("POST", "/api/photos")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      if (!env.PHOTOS) return json({ error: "Photo uploads aren't switched on yet." }, 503);
+      const type = (request.headers.get("Content-Type") || "").split(";")[0].trim();
+      if (!PHOTO_TYPES[type]) return json({ error: "Please choose a JPG, PNG or WebP photo." }, 400);
+      const body = await request.arrayBuffer();
+      if (body.byteLength > MAX_PHOTO_BYTES) return json({ error: "That photo is too big. Please choose a smaller one." }, 413);
+      if (body.byteLength < 100) return json({ error: "That photo looks empty." }, 400);
+      const mine = await store.listPhotos(acc.id);
+      if (mine.length >= MAX_PHOTOS || mine.reduce((t, p) => t + p.bytes, 0) + body.byteLength > MAX_PHOTO_TOTAL)
+        return json({ error: "You've reached the photo limit. Remove some old photos first." }, 413);
+      const key = await putPhoto(env, store, acc.id, body, type);
+      return json({ key, url: `/media/${key}` });
+    }
+    if (is("DELETE", "/api/photos")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      const key = url.searchParams.get("key") || "";
+      if (!key.startsWith(`a/${acc.id}/`)) return json({ error: "Not your photo." }, 403);
+      if (await store.removePhoto(acc.id, key)) await env.PHOTOS?.delete(key);
+      return json({ ok: true });
+    }
+
+    // --- mailing list ---
+    if (is("POST", "/api/fans/join")) {
+      const b = await readJson(request);
+      if (b.company || b["bot-field"]) return json({ ok: true }); // the hidden box only robots fill in
+      const email = cleanEmail(b.email);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return json({ error: "Please check your email address." }, 400);
+      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      if (!acc || acc.status === "locked") return json({ error: "This page isn't taking sign-ups right now." }, 404);
+      const added = await store.addFan({ account_id: acc.id, email, source: String(b.page || "page").slice(0, 40) });
+      return json({ ok: true, already: !added });
+    }
+    if (is("GET", "/api/fans")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      const fans = (await store.listFans(acc.id)).map(f => ({ id: f.id, email: f.email, joined: f.created_at, source: f.source }));
+      if (url.searchParams.get("format") === "csv") {
+        const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const csv = ["Email,Joined,Where", ...fans.map(f => [f.email, f.joined, f.source].map(q).join(","))].join("\r\n");
+        return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${acc.slug || "mailing"}-list.csv"`, "Cache-Control": "no-store" } });
+      }
+      return json({ count: fans.length, fans });
+    }
+    if (is("DELETE", "/api/fans")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      await store.removeFan(acc.id, url.searchParams.get("id") || "");
+      return json({ ok: true });
     }
 
     if (is("POST", "/api/billing/card")) {
@@ -162,6 +317,17 @@ export async function handle(request, env, fetcher = fetch) {
     }
 
     if (path.startsWith("/api/")) return json({ error: "Not found" }, 404);
+
+    if (request.method === "GET" && url.pathname.startsWith("/media/")) return servePhoto(env, url.pathname.slice(7));
+
+    // An artist's page: name.ROOT_DOMAIN, /p/name, or a custom domain they connected
+    let target = slugFromRequest(url, env);
+    let acc = target && (await store.findAccount({ slug: target.slug }));
+    if (!target && env.ROOT_DOMAIN && !isOwnHost(url.hostname, env)) {
+      acc = await store.findAccountByDomain(url.hostname.toLowerCase());
+      if (acc) target = { slug: acc.slug, rest: url.pathname };
+    }
+    if (target && request.method === "GET") return servePage(env, store, acc, target, url);
   } catch (e) {
     console.error(path, e.stack || e.message);
     return json({ error: "Something went wrong on our side. Please try again in a minute." }, 500);
@@ -173,6 +339,7 @@ export async function handle(request, env, fetcher = fetch) {
 export default {
   fetch: (request, env) => handle(request, env),
   async scheduled(_event, env, ctx) {
+    // also keeps Supabase's free plan awake (it pauses after a week with no use)
     ctx.waitUntil(services(env).billing.dailyCheck().then(log => console.log("daily check", log)));
   },
 };

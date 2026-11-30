@@ -996,7 +996,7 @@ document.querySelectorAll('[data-href]').forEach(el => { const u = get(el.datase
 
 // Images
 $('#bioPhoto').src = SITE.bio.photo || BIO_IMG.photo; $('#bioPhoto').alt = SITE.name;
-$('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut;
+if (SITE.bio.cutout || BIO_IMG.cut) $('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut; else $('#bioCut').remove(); // no cut-out: the big word sits over the photo
 
 const two = n => String(n).padStart(2,"0");
 
@@ -1034,11 +1034,12 @@ document.addEventListener('click', e => {
    otherwise Apple Music's player. Both are the services' own official players. */
 function audioPlayer(links, audio){
   const spotify = () => {
-    const sp = links.find(([, u]) => /open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album)\//.test(u));
-    if (sp){ const m = sp[1].match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album)\/(\w+)/);
+    const sp = links.find(([, u]) => /open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album|episode)\//.test(u));
+    if (sp){ const m = sp[1].match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album|episode)\/(\w+)/);
       return { src:`https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0`, h:152, name:"Spotify", href:sp[1] }; }
-    const ar = (SITE.spotifyArtist || "").match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?artist\/(\w+)/);
-    if (ar) return { src:`https://open.spotify.com/embed/artist/${ar[1]}?utm_source=generator&theme=0`, h:352, name:"Spotify", href:SITE.spotifyArtist };
+    // an artist profile, or a podcast's show page
+    const ar = (SITE.spotifyArtist || "").match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(artist|show)\/(\w+)/);
+    if (ar) return { src:`https://open.spotify.com/embed/${ar[1]}/${ar[2]}?utm_source=generator&theme=0`, h:352, name:"Spotify", href:SITE.spotifyArtist };
     return null;
   };
   const full = () => {

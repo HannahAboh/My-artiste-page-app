@@ -48,4 +48,15 @@ The sales site runs on Cloudflare Workers (`wrangler.toml`), with Supabase for l
 3. Replace the photos in `photos/`.
 4. Run `npm test`. Any mistake in the settings is explained in plain words.
 
-Later phases replace these steps with the artist dashboard: artists sign up, edit in the dashboard, and their settings are saved to a database instead of a file. The template stays the same.
+## The live system
+
+Artists sign up and pay on the sales site, paste a Spotify link, and get a page built for them. Their settings are saved in Supabase (a draft they edit, and a live copy fans see), photos in Cloudflare R2, and pages are served by one Cloudflare Worker from the same `template/page.html`.
+
+| Folder | What's in it |
+| --- | --- |
+| `web/` | The sales site, sign-up and account pages |
+| `worker/` | The server: payments (`billing.js`, `fees.js`), Spotify auto-fill (`spotify.js`, `starter.js`), artist pages (`pages.js`, `render.js`) |
+| `supabase/schema.sql` | The database tables |
+| `docs/setup-live.md` | Joshua's steps to put it online |
+
+Pages live at `/p/<name>` until the domain is bought, then at `<name>.<domain>` (set `ROOT_DOMAIN` in `wrangler.toml`). Try it locally with `npm run dev`.

@@ -12,7 +12,7 @@ Keep a note open on your laptop. You'll copy 6 things into it as you go, then pa
 
 1. Go to **paystack.com** and tap **Create a free account**. Choose **Nigeria**.
 2. Fill in your business details and upload your ID. Paystack checks them in 1 to 3 working days. You can do steps 2 to 5 while you wait.
-3. Want to charge in dollars ($5)? In the Paystack dashboard open **Support** and ask them to *"enable USD for my account"*. If you'd rather charge in naira, tell Claude the naira prices and Claude changes them for you.
+3. Plans are charged in naira by default (₦7,000 a month, ₦70,000 a year, with Paystack's fee added on top). For dollars, open **Support** in Paystack and ask them to *"enable USD for my account"*; once they do, Claude switches dollar plans on.
 4. Open **Settings → API Keys & Webhooks**. Copy the **Test Secret Key** (starts `sk_test_`) into your note as **PAYSTACK_SECRET_KEY**.
 
 You don't need to create plans. The site makes the monthly and yearly plans in Paystack by itself the first time someone buys.
@@ -79,6 +79,5 @@ That's it. Renewals, failed-payment emails, the 7-day grace period and pausing p
 
 ### Optional extras
 
-- `DASHBOARD_URL`: where artists go after the Spotify step, once the dashboard is online.
-- `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`: from developer.spotify.com (needs Spotify Premium). With these, the artist's name and photo are pulled from Spotify straight away.
-- Prices, currency and grace days are in `wrangler.toml`. Ask Claude to change them.
+- `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`: from developer.spotify.com (needs Spotify Premium). With these, the artist's page is filled in from Spotify straight away. See `docs/setup-live.md`, which is now the main setup guide.
+- Prices, currencies and grace days are in `wrangler.toml`. Prices are before Paystack's fee, which is added on top. Ask Claude to change them.

@@ -11,6 +11,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const env = { SITE_URL: "http://localhost:8787" };
 for (const m of (await readFile(join(ROOT, "wrangler.toml"), "utf8")).matchAll(/^([A-Z_]+)\s*=\s*"([^"]*)"/gm)) env[m[1]] = m[2];
 try { for (const l of (await readFile(join(ROOT, ".dev.vars"), "utf8")).split("\n")) { const m = l.match(/^\s*([A-Z_]+)\s*=\s*"?(.*?)"?\s*$/); if (m) env[m[1]] = m[2]; } } catch {}
+// the page design, and a pretend photo store kept in memory (photos vanish when you stop the server)
+env.PAGE_TEMPLATE = await readFile(join(ROOT, "template", "page.html"), "utf8");
+const photos = new Map();
+env.PHOTOS ||= {
+  async put(key, body, o) { photos.set(key, { body: new Uint8Array(body), type: o?.httpMetadata?.contentType }); },
+  async get(key) { const p = photos.get(key); return p && { body: p.body, httpMetadata: { contentType: p.type } }; },
+  async delete(key) { photos.delete(key); },
+};
 const types = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml" };
 
 env.ASSETS = {

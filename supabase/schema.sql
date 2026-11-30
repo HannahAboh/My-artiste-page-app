@@ -68,3 +68,53 @@ create policy "artists read their own payments" on public.payments
   for select to authenticated using (
     account_id in (select id from public.accounts where user_id = auth.uid())
   );
+
+-- ---------------------------------------------------------------------------------------------
+-- Live artist pages (added 30 Nov 2026). Safe to run again on a database that already has the tables above.
+
+alter table public.accounts add column if not exists currency text;          -- NGN or USD: what their plan is charged in
+alter table public.accounts add column if not exists country text;           -- two letters, for example NG
+alter table public.accounts add column if not exists custom_domain text unique; -- their own .com, once connected
+
+-- Each artist's page settings. draft = what they're editing, live = what fans see.
+create table if not exists public.pages (
+  account_id    uuid primary key references public.accounts (id) on delete cascade,
+  draft         jsonb not null,
+  live          jsonb,
+  published_at  timestamptz,
+  updated_at    timestamptz not null default now()
+);
+
+-- Mailing list sign-ups from each artist's page (this replaces Netlify Forms).
+create table if not exists public.fans (
+  id          bigint generated always as identity primary key,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  email       text not null,
+  source      text,
+  created_at  timestamptz not null default now(),
+  unique (account_id, email)
+);
+create index if not exists fans_account_idx on public.fans (account_id, created_at desc);
+
+-- Photos the artist uploaded. The picture itself is in Cloudflare R2; this is the list.
+create table if not exists public.photos (
+  key         text primary key,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  bytes       int not null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists photos_account_idx on public.photos (account_id);
+
+alter table public.pages enable row level security;
+alter table public.fans enable row level security;
+alter table public.photos enable row level security;
+
+drop policy if exists "artists read their own page" on public.pages;
+create policy "artists read their own page" on public.pages
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+drop policy if exists "artists read their own fans" on public.fans;
+create policy "artists read their own fans" on public.fans
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+drop policy if exists "artists read their own photos" on public.photos;
+create policy "artists read their own photos" on public.photos
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
