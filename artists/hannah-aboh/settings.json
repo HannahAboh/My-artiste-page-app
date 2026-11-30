@@ -269,16 +269,17 @@
   "support": {
     "sample": false,
     "intro": "Love the music? Help Hannah keep making it.",
-    "currency": "USD",
+    "currency": "NGN",
     "amounts": [
-      5,
-      10,
-      25,
-      50
+      5000,
+      15000,
+      20000,
+      30000,
+      50000
     ],
-    "naira": "",
+    "naira": "https://paystack.shop/pay/zlnaeeam2n",
     "nairaLabel": "Paystack",
-    "international": "https://paystack.shop/pay/zlnaeeam2n",
+    "international": "",
     "intlLabel": "Paystack",
     "bank": {
       "bank": "",
