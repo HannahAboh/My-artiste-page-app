@@ -22,7 +22,10 @@ enabled = true
 # Safe, non-secret settings. Change them here or in the Cloudflare dashboard.
 [vars]
 BRAND_NAME = "My Artiste Page"
-PRICE_CURRENCY = "USD"   # USD needs Paystack to approve dollar payments for you. Otherwise use NGN.
-PRICE_MONTHLY = "500"    # in cents (or kobo for NGN): 500 = $5.00
-PRICE_YEARLY = "5000"    # 5000 = $50.00
+# Plan prices BEFORE Paystack's fee, in kobo (naira) or cents (dollars). Paystack's fee is added on top at checkout.
+PLAN_CURRENCIES = "NGN"         # add USD once Paystack approves dollar payments: "NGN,USD"
+PRICE_NGN_MONTHLY = "700000"    # ₦7,000 a month (+ about ₦209 Paystack fee)
+PRICE_NGN_YEARLY = "7000000"    # ₦70,000 a year (+ about ₦1,068 fee)
+PRICE_USD_MONTHLY = "500"       # $5.00 a month (+ about $0.21 fee)
+PRICE_USD_YEARLY = "5000"       # $50.00 a year (+ about $2.03 fee)
 GRACE_DAYS = "7"         # days a page stays live after a failed renewal

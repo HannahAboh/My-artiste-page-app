@@ -185,6 +185,7 @@ footer a{text-decoration:none}
         <div class="plan glass reveal">
           <div class="label">Monthly</div>
           <div class="price"><b data-price="monthly">$5</b><span class="muted">/ month</span></div>
+          <div class="muted fee-note" data-fee="monthly">+ Paystack fee</div>
           <div class="muted">Renews every month. Cancel any time.</div>
           <ul><li>Your full artist page</li><li>Every section and colour theme</li><li>Mailing list, bookings, tips and merch</li><li>Your own web address</li></ul>
           <a class="btn wide" href="/join?plan=monthly">Choose monthly</a>
@@ -193,12 +194,13 @@ footer a{text-decoration:none}
           <span class="tag">2 months free</span>
           <div class="label">Yearly</div>
           <div class="price"><b data-price="yearly">$50</b><span class="muted">/ year</span></div>
+          <div class="muted fee-note" data-fee="yearly">+ Paystack fee</div>
           <div class="muted">Renews once a year. Cancel any time.</div>
           <ul><li>Everything in monthly</li><li>Pay once, forget about it for a year</li><li><span>Save <span data-saving>$10</span> compared with monthly</span></li><li>Your own web address</li></ul>
           <a class="btn wide" href="/join?plan=yearly">Choose yearly</a>
         </div>
       </div>
-      <p class="small-print reveal">Payments are handled by Paystack. Your plan renews by itself, and we email you before anything changes.</p>
+      <p class="small-print reveal">Payments are handled by Paystack, and Paystack's small fee is added on top of the price. Your plan renews by itself, and we email you before anything changes.</p>
     </div>
   </section>
 
@@ -245,6 +247,7 @@ config().then(c => {
   document.querySelectorAll("[data-price]").forEach(el => { el.textContent = money(p[el.dataset.price]); });
   const save = p.monthly.amount * 12 - p.yearly.amount;
   document.querySelectorAll("[data-saving]").forEach(el => { el.textContent = money({ amount: save, currency: p.yearly.currency }); });
+  document.querySelectorAll("[data-fee]").forEach(el => { el.textContent = `+ ${money({ amount: p[el.dataset.fee].fee, currency: p.monthly.currency })} Paystack fee`; });
 }).catch(() => {});
 </script>
 </body>

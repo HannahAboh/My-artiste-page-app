@@ -13,7 +13,7 @@
 //
 // Once a day (see wrangler.toml) it sends reminders and locks pages whose grace period is over.
 
-import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail } from "./billing.js";
+import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currencyFor } from "./billing.js";
 import { makePaystack, validSignature } from "./paystack.js";
 import { makeStore } from "./store.js";
 import { makeMail } from "./mail.js";
@@ -75,19 +75,26 @@ export async function handle(request, env, fetcher = fetch) {
 
   try {
     if (is("GET", "/api/config")) {
-      const p = billing.plans;
+      const plans = billing.plans;
+      const country = String(request.cf?.country || url.searchParams.get("country") || "").toUpperCase();
+      const currency = currencyFor(plans, country);
+      const view = p => ({ amount: p.price, fee: p.fee, total: p.amount, currency: p.currency });
       return json({
         brand: env.BRAND_NAME || "My Artiste Page",
         supabaseUrl: env.SUPABASE_URL || "",
         supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
-        dashboardUrl: env.DASHBOARD_URL || "",
-        prices: { monthly: { amount: p.monthly.amount, currency: p.monthly.currency }, yearly: { amount: p.yearly.amount, currency: p.yearly.currency } },
-      }, 200, { "Cache-Control": "public, max-age=300" });
+        dashboardUrl: env.DASHBOARD_URL || "/dashboard",
+        rootDomain: env.ROOT_DOMAIN || "",
+        country, currency,
+        // the price we keep (amount), Paystack's fee added on top (fee), and what the artist pays (total)
+        plans: Object.fromEntries(Object.entries(plans).map(([c, set]) => [c, { monthly: view(set.monthly), yearly: view(set.yearly) }])),
+        prices: { monthly: view(plans[currency].monthly), yearly: view(plans[currency].yearly) },
+      }, 200, { "Cache-Control": "private, max-age=300" });
     }
 
     if (is("POST", "/api/checkout")) {
       const b = await readJson(request);
-      const r = await billing.startCheckout({ email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan });
+      const r = await billing.startCheckout({ email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country });
       return json(r, r.error ? 400 : 200);
     }
 

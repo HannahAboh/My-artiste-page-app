@@ -24,13 +24,13 @@ function world(start = "2026-12-01T09:00:00Z") {
     async createLoginLink(email) { const type = users.has(email) ? "recovery" : "invite"; users.add(email); return { type, tokenHash: `hash-${email}`, userId: `user-${email}` }; },
   };
   const paystack = {
-    async findOrCreatePlan(p) { return `PLN_${p.key}`; },
+    async findOrCreatePlan(p) { return p.currency === "USD" ? `PLN_${p.key}` : `PLN_${p.currency}_${p.key}`; },
     async initialize(body) { return { authorization_url: `https://checkout.paystack.com/x?plan=${body.plan}`, reference: "ref-init", body }; },
     async verify(ref) { return payments.has(ref) || ref === "ref-paid" ? { status: "success", reference: ref, amount: 500, currency: "USD", paid_at: new Date(clock).toISOString(), plan: "PLN_monthly", customer: { email: "ada@example.com" }, metadata: { kind: "artist-plan", plan: "monthly" } } : { status: "abandoned" }; },
     async disableSubscription(code) { disabled.push(code); },
   };
   const mail = new Proxy({}, { get: (_, kind) => async (to, data) => { sent.push({ kind, to, ...data }); } });
-  const env = { SITE_URL: "https://myartistepage.com", PRICE_CURRENCY: "USD", PRICE_MONTHLY: "500", PRICE_YEARLY: "5000", GRACE_DAYS: "7" };
+  const env = { SITE_URL: "https://myartistepage.com", PLAN_CURRENCIES: "NGN,USD", PRICE_USD_MONTHLY: "500", PRICE_USD_YEARLY: "5000", GRACE_DAYS: "7" };
   const billing = makeBilling({ store, paystack, mail, env, now: () => new Date(clock) });
   return { billing, accounts, payments, sent, disabled, env, tick: days => { clock += days * DAY; }, now: () => clock };
 }
@@ -49,11 +49,16 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
 // --- checkout ---
 {
   const w = world();
-  const r = await w.billing.startCheckout({ email: " Ada@Example.com ", fullName: "Ada", plan: "monthly" });
+  const r = await w.billing.startCheckout({ email: " Ada@Example.com ", fullName: "Ada", plan: "monthly", currency: "USD" });
   assert.match(r.url, /PLN_monthly/);
+  // the Paystack fee is added on top of the price (Joshua, 30 Nov)
+  assert.deepEqual([r.price, r.fee, r.amount, r.currency], [500, 21, 521, "USD"]);
+  const ng = await w.billing.startCheckout({ email: "b@b.co", fullName: "B", plan: "monthly", country: "NG" });
+  assert.deepEqual([ng.price, ng.fee, ng.amount, ng.currency], [700000, 20900, 720900, "NGN"]);
+  assert.match(ng.url, /PLN_NGN_monthly/);
   assert.equal((await w.billing.startCheckout({ email: "nope", plan: "monthly" })).error, "Please check your email address.");
   assert.ok((await w.billing.startCheckout({ email: "a@b.co", plan: "weekly" })).error);
-  ok("checkout sends the artist to Paystack with the right plan, and rejects bad input");
+  ok("checkout sends the artist to Paystack with the right plan and currency, fee on top, and rejects bad input");
 }
 
 // --- payment creates the account once, sends one welcome email ---
@@ -111,7 +116,7 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   const a = w.accounts[0];
   assert.equal(a.status, "past_due");
   assert.equal(w.sent.at(-1).kind, "paymentFailed");
-  assert.equal(w.sent.at(-1).payUrl, "https://myartistepage.com/join?plan=monthly&email=ada%40example.com&renew=1");
+  assert.equal(w.sent.at(-1).payUrl, "https://myartistepage.com/join?plan=monthly&currency=USD&email=ada%40example.com&renew=1");
   assert.equal(accountSummary(a, w.env).locked, false, "page stays live during the grace period");
 
   w.tick(1); await w.billing.dailyCheck();
@@ -220,7 +225,9 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   const res = await handle(new Request("https://x.test/api/config"), env, () => { throw new Error("no network"); });
   const text = await res.text();
   assert.ok(!/SECRET/.test(text));
-  assert.equal(JSON.parse(text).prices.monthly.amount, 500);
+  const pub = JSON.parse(text);
+  assert.equal(pub.prices.monthly.amount, 700000);
+  assert.equal(pub.prices.monthly.total, 720900);
   ok("the public settings never reveal a secret key");
 }
 

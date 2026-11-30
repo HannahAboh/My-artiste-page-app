@@ -9,16 +9,40 @@
 //   still unpaid      ->  locked: page shows "coming back soon", dashboard shows a pay-now screen
 //   pays again        ->  active, everything comes back
 
+import { feeRules, withFee } from "./fees.js";
+
 const DAY = 86400000;
 
 export const PLAN_KIND = "artist-plan"; // marks our own checkouts, so fan tips and merch sales are ignored
 
+/**
+ * The page plans, one set per currency. Each plan's `price` is what we keep; Paystack's fee is
+ * added on top (see fees.js), so the artist pays `amount` = price + fee.
+ * PLAN_CURRENCIES lists the currencies on offer, for example "NGN" or "NGN,USD" (once Paystack approves dollars).
+ */
 export function planSettings(env) {
-  const currency = (env.PRICE_CURRENCY || "USD").toUpperCase();
-  return {
-    monthly: { key: "monthly", interval: "monthly", days: 31, amount: Number(env.PRICE_MONTHLY || 500), currency, name: "Artist page, monthly" },
-    yearly: { key: "yearly", interval: "annually", days: 366, amount: Number(env.PRICE_YEARLY || 5000), currency, name: "Artist page, yearly" },
-  };
+  const list = String(env.PLAN_CURRENCIES || "NGN").toUpperCase().split(/[\s,]+/).filter(Boolean);
+  const out = {};
+  for (const currency of list) {
+    const priceOf = k => Number(env[`PRICE_${currency}_${k}`] || (DEFAULT_PRICES[currency] || DEFAULT_PRICES.USD)[k]);
+    const rules = feeRules(env, currency);
+    const make = (key, interval, days, label) => {
+      const f = withFee(priceOf(key.toUpperCase()), rules, currency === "NGN" ? 100 : 1);
+      return { key, interval, days, currency, price: f.price, fee: f.fee, amount: f.total, name: `Artist page, ${label} (${currency})` };
+    };
+    out[currency] = { monthly: make("monthly", "monthly", 31, "monthly"), yearly: make("yearly", "annually", 366, "yearly") };
+  }
+  return out;
+}
+
+// Prices before the Paystack fee, in kobo / cents. ₦7,000 and ₦70,000 = $5 and $50 at about ₦1,400 to $1.
+const DEFAULT_PRICES = { NGN: { MONTHLY: 700000, YEARLY: 7000000 }, USD: { MONTHLY: 500, YEARLY: 5000 } };
+
+/** Which currency an artist pays in: naira in Nigeria, dollars elsewhere when dollars are switched on. */
+export function currencyFor(plans, country) {
+  const have = Object.keys(plans);
+  if (String(country || "").toUpperCase() === "NG" && have.includes("NGN")) return "NGN";
+  return have.includes("USD") ? "USD" : have[0];
 }
 
 export const cleanEmail = e => String(e || "").trim().toLowerCase();
@@ -48,24 +72,26 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
   const iso = d => new Date(d).toISOString();
   const later = (a, b) => (!a ? b : !b ? a : new Date(a) > new Date(b) ? a : b);
 
-  const renewUrl = acc => `${site}/join?plan=${acc.plan}&email=${encodeURIComponent(acc.email)}&renew=1`;
+  const renewUrl = acc => `${site}/join?plan=${acc.plan}&currency=${acc.currency || ""}&email=${encodeURIComponent(acc.email)}&renew=1`;
   const loginUrl = link => `${site}/set-password?type=${link.type}&token=${encodeURIComponent(link.tokenHash)}`;
 
-  // Paystack plan codes: made once in Paystack by this code, then remembered.
+  // Paystack plan codes: made once in Paystack by this code, then remembered. Keyed "NGN:monthly".
   let planCodes = null;
   async function codes() {
     if (planCodes) return planCodes;
     const found = {};
-    for (const p of Object.values(plans)) {
-      const fromEnv = env[`PAYSTACK_PLAN_${p.key.toUpperCase()}`];
-      found[p.key] = fromEnv || (await paystack.findOrCreatePlan(p));
-    }
+    for (const [cur, set] of Object.entries(plans))
+      for (const p of Object.values(set))
+        found[`${cur}:${p.key}`] = env[`PAYSTACK_PLAN_${cur}_${p.key.toUpperCase()}`] || (await paystack.findOrCreatePlan(p));
     return (planCodes = found);
   }
+  /** "NGN:monthly" for one of our plan codes, or null. */
   async function planFromCode(code) {
+    if (!code) return null;
     const c = await codes();
     return Object.keys(c).find(k => c[k] === code) || null;
   }
+  const splitKey = k => { const [currency, plan] = String(k || "").split(":"); return plans[currency]?.[plan] ? { currency, plan } : null; };
 
   async function sendLogin(acc, kind) {
     try {
@@ -79,24 +105,27 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
   }
 
   /** Step 1: the artist picks a plan and is sent to Paystack's secure payment page. */
-  async function startCheckout({ email, fullName, artistName, plan }) {
+  async function startCheckout({ email, fullName, artistName, plan, currency, country }) {
     email = cleanEmail(email);
     if (!validEmail(email)) return { error: "Please check your email address." };
-    if (!plans[plan]) return { error: "Please pick monthly or yearly." };
+    currency = String(currency || "").toUpperCase();
+    if (!plans[currency]) currency = currencyFor(plans, country);
+    if (!plans[currency][plan]) return { error: "Please pick monthly or yearly." };
+    const p = plans[currency][plan];
     const existing = await store.findAccount({ email });
     if (existing && existing.status === "active" && !existing.cancel_at_period_end && new Date(existing.paid_until) > now())
       return { error: "This email already has an active plan. Sign in instead.", signIn: true };
-    const code = (await codes())[plan];
+    const code = (await codes())[`${currency}:${plan}`];
     const init = await paystack.initialize({
       email,
-      amount: plans[plan].amount,
-      currency: plans[plan].currency,
+      amount: p.amount,
+      currency,
       plan: code,
       callback_url: `${site}/welcome`,
       channels: ["card"],
-      metadata: { kind: PLAN_KIND, plan, full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80) },
+      metadata: { kind: PLAN_KIND, plan, currency, price: p.price, fee: p.fee, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80) },
     });
-    return { url: init.authorization_url, reference: init.reference };
+    return { url: init.authorization_url, reference: init.reference, price: p.price, fee: p.fee, amount: p.amount, currency };
   }
 
   /** A payment Paystack has confirmed. Creates or revives the account. Safe to run twice. */
@@ -104,11 +133,12 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     if (data.status && data.status !== "success") return { ignored: "not successful" };
     const meta = typeof data.metadata === "object" && data.metadata ? data.metadata : {};
     const planCode = typeof data.plan === "string" ? data.plan : data.plan?.plan_code || data.plan_object?.plan_code;
-    const plan = (await planFromCode(planCode)) || (meta.kind === PLAN_KIND ? meta.plan : null);
-    if (!plans[plan]) return { ignored: "not an artist plan payment" };
+    const found = splitKey(await planFromCode(planCode)) || (meta.kind === PLAN_KIND ? splitKey(`${String(meta.currency || data.currency || "").toUpperCase()}:${meta.plan}`) : null);
+    if (!found) return { ignored: "not an artist plan payment" };
+    const { plan, currency } = found;
     const email = cleanEmail(data.customer?.email);
     const paidAt = data.paid_at || data.paidAt || data.transaction_date || iso(now());
-    const until = iso(new Date(paidAt).getTime() + plans[plan].days * DAY);
+    const until = iso(new Date(paidAt).getTime() + plans[currency][plan].days * DAY);
 
     let acc = await store.findAccount({ email });
     const fresh = await store.addPayment({ reference: data.reference, account_id: acc?.id || null, email, plan, amount: data.amount, currency: data.currency, paid_at: paidAt });
@@ -116,7 +146,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
 
     if (!acc) {
       acc = await store.createAccount({
-        email, plan, status: "active", paid_until: until,
+        email, plan, currency, country: meta.country || null, status: "active", paid_until: until,
         full_name: meta.full_name || null, artist_name: meta.artist_name || null,
         paystack_customer: data.customer?.customer_code || null,
       });
@@ -127,7 +157,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
 
     const wasDown = acc.status !== "active";
     acc = await store.updateAccount(acc.id, {
-      plan, status: "active", paid_until: later(acc.paid_until && new Date(acc.paid_until) > now() ? acc.paid_until : null, until),
+      plan, currency, status: "active", paid_until: later(acc.paid_until && new Date(acc.paid_until) > now() ? acc.paid_until : null, until),
       grace_until: null, reminders_sent: 0, last_reminder_at: null,
       paystack_customer: data.customer?.customer_code || acc.paystack_customer,
     });
@@ -144,7 +174,8 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
   }
 
   async function subscriptionCreated(data) {
-    if (!(await planFromCode(data.plan?.plan_code))) return { ignored: "not an artist plan" };
+    const found = splitKey(await planFromCode(data.plan?.plan_code));
+    if (!found) return { ignored: "not an artist plan" };
     const acc = await store.findAccount({ email: cleanEmail(data.customer?.email) });
     // Paystack sometimes sends this before the payment news. Say "try again" so Paystack resends it.
     if (!acc) return { retry: true };
@@ -156,7 +187,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const updated = await store.updateAccount(acc.id, {
       subscription_code: data.subscription_code,
       subscription_token: data.email_token,
-      plan: (await planFromCode(data.plan?.plan_code)) || acc.plan,
+      plan: found.plan, currency: found.currency,
       cancel_at_period_end: false,
       paid_until: later(acc.paid_until, data.next_payment_date || null),
     });
@@ -281,6 +312,7 @@ export function accountSummary(acc, env) {
     endsAtPeriodEnd: !!acc.cancel_at_period_end,
     onboarded: !!acc.onboarded,
     spotifyUrl: acc.spotify_url,
-    payUrl: `${site}/join?plan=${acc.plan}&email=${encodeURIComponent(acc.email)}&renew=1`,
+    currency: acc.currency || null,
+    payUrl: `${site}/join?plan=${acc.plan}&currency=${acc.currency || ""}&email=${encodeURIComponent(acc.email)}&renew=1`,
   };
 }
