@@ -18,7 +18,7 @@ const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
 const ACC = "0b6f3c1e-8a7d-4a51-9a0e-1f2b3c4d5e6f";
 function world({ status = "active", spotify = true } = {}) {
   const accounts = [{ id: ACC, user_id: "user-1", email: "ada@example.com", full_name: "Ada Okafor", artist_name: null, slug: null, plan: "monthly", status, onboarded: false }];
-  const pages = new Map(), fans = [], photos = [], r2 = new Map();
+  const pages = new Map(), fans = [], photos = [], r2 = new Map(), earnings = [], paystackCalls = [];
   const db = {
     "GET accounts": f => accounts.find(a => Object.entries(f).every(([k, v]) => String(a[k]) === v)),
   };
@@ -40,6 +40,10 @@ function world({ status = "active", spotify = true } = {}) {
     if (table === "fans") {
       if (m === "GET") return res(fans.filter(x => x.account_id === f.account_id));
       if (m === "POST") { if (fans.some(x => x.account_id === body.account_id && x.email === body.email)) return res([]); const row = { id: fans.length + 1, created_at: "2026-12-01T10:00:00Z", ...body }; fans.push(row); return res([row]); }
+    }
+    if (table === "earnings") {
+      if (m === "GET") return res(earnings.filter(x => x.account_id === f.account_id));
+      if (m === "POST") { if (earnings.some(x => x.reference === body.reference)) return res([]); earnings.push(body); return res([body]); }
     }
     if (table === "photos") {
       if (m === "GET") return res(photos.filter(x => x.account_id === f.account_id));
@@ -65,10 +69,23 @@ function world({ status = "active", spotify = true } = {}) {
       episodes: { items: [{ id: "e".repeat(22), name: "Episode 1", release_date: "2026-11-01", images: [], external_urls: { spotify: "https://open.spotify.com/episode/" + "e".repeat(22) } }] } });
     return new Response("{}", { status: 404 });
   }
+  // Pretend Paystack: banks, account-name check, subaccounts and checkouts.
+  async function paystack(u, init) {
+    const url = new URL(u), m = init?.method || "GET", body = init?.body ? JSON.parse(init.body) : null;
+    paystackCalls.push({ m, path: url.pathname, body });
+    const res = d => new Response(JSON.stringify({ status: true, data: d }), { status: 200 });
+    if (url.pathname === "/bank") return res([{ name: "GTBank", code: "058", active: true, currency: "NGN" }, { name: "Old Bank", code: "999", active: false }]);
+    if (url.pathname === "/bank/resolve") return url.searchParams.get("account_number") === "0123456789" ? res({ account_name: "HANNAH ABOH" }) : new Response(JSON.stringify({ status: false, message: "Could not resolve" }), { status: 422 });
+    if (url.pathname === "/subaccount" && m === "POST") return res({ subaccount_code: "ACCT_hannah", settlement_bank: "Guaranty Trust Bank" });
+    if (url.pathname.startsWith("/subaccount/") && m === "PUT") return res({ subaccount_code: url.pathname.split("/").pop() });
+    if (url.pathname === "/transaction/initialize") return res({ authorization_url: "https://checkout.paystack.com/tip123", reference: "tip-ref-1" });
+    throw new Error("pretend Paystack doesn't know " + m + " " + url.pathname);
+  }
   const fetcher = async (u, init) => {
     const host = new URL(u).host;
     if (host === "p.supabase.co") return supabase(u, init);
     if (host.endsWith("spotify.com")) return spot(u, init);
+    if (host === "api.paystack.co") return paystack(u, init);
     if (host === "i.scdn.co") return new Response(new Uint8Array(4000), { headers: { "Content-Type": "image/jpeg" } });
     throw new Error("no network in tests: " + u);
   };
@@ -78,10 +95,10 @@ function world({ status = "active", spotify = true } = {}) {
     async delete(k) { r2.delete(k); },
   };
   const env = { SITE_URL: "https://my-artiste-page.joshua.workers.dev", SUPABASE_URL: "https://p.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service",
-    SPOTIFY_CLIENT_ID: spotify ? "id" : "", SPOTIFY_CLIENT_SECRET: spotify ? "secret" : "", PAGE_TEMPLATE: TEMPLATE, PHOTOS };
+    PAYSTACK_SECRET_KEY: "sk_test_x", SPOTIFY_CLIENT_ID: spotify ? "id" : "", SPOTIFY_CLIENT_SECRET: spotify ? "secret" : "", PAGE_TEMPLATE: TEMPLATE, PHOTOS };
   const call = (path, { method = "GET", body, token = "good", host = "my-artiste-page.joshua.workers.dev", raw, type } = {}) =>
     handle(new Request(`https://${host}${path}`, { method, headers: { ...(token && { Authorization: `Bearer ${token}` }), "Content-Type": type || "application/json" }, body: raw ?? (body ? JSON.stringify(body) : undefined) }), env, fetcher);
-  return { accounts, pages, fans, photos, r2, env, call };
+  return { accounts, pages, fans, photos, r2, earnings, paystackCalls, env, call, fetcher };
 }
 
 // --- links ---
@@ -235,6 +252,48 @@ function world({ status = "active", spotify = true } = {}) {
   const csv = await (await w.call("/api/fans?format=csv")).text();
   assert.match(csv, /^Email,Joined,Where\r\n"fan@example.com"/);
   ok("fans join the mailing list from the page, and the artist can download it");
+}
+
+
+// --- donations: any amount, straight to the artist's bank ---
+{
+  const w = world();
+  await w.call("/api/onboarding", { method: "POST", body: { spotifyUrl: "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf" } });
+  const tip = body => w.call("/api/tip?slug=hannah-aboh", { method: "POST", body, token: "" });
+  assert.equal((await tip({ amount: 5000, email: "fan@example.com" })).status, 400, "no donations before a bank is connected");
+  assert.deepEqual((await (await w.call("/api/payout/banks")).json()).banks, [{ name: "GTBank", code: "058" }]);
+  assert.equal((await (await w.call("/api/payout/check", { method: "POST", body: { bankCode: "058", accountNumber: "0123456789" } })).json()).accountName, "HANNAH ABOH");
+  assert.equal((await w.call("/api/payout/check", { method: "POST", body: { bankCode: "058", accountNumber: "123" } })).status, 400);
+  const saved = await (await w.call("/api/payout", { method: "POST", body: { bankCode: "058", bankName: "GTBank", accountNumber: "0123456789", schedule: "weekly" } })).json();
+  assert.deepEqual(saved, { connected: true, bank: "GTBank", accountName: "HANNAH ABOH", last4: "6789", schedule: "weekly" });
+  const sub = w.paystackCalls.find(c => c.path === "/subaccount");
+  assert.equal(sub.body.percentage_charge, 0, "we keep nothing from donations");
+  assert.equal(sub.body.settlement_schedule, "weekly");
+  // a custom amount, exactly as the fan typed it
+  const r = await (await tip({ amount: 7350, email: "Fan@Example.com", currency: "NGN" })).json();
+  assert.equal(r.url, "https://checkout.paystack.com/tip123");
+  const init = w.paystackCalls.find(c => c.path === "/transaction/initialize").body;
+  assert.deepEqual([init.amount, init.currency, init.subaccount, init.bearer], [735000, "NGN", "ACCT_hannah", "subaccount"]);
+  assert.match(init.callback_url, /\/p\/hannah-aboh\?thanks=1#support$/);
+  assert.equal((await tip({ amount: 50, email: "fan@example.com" })).status, 400, "₦100 minimum");
+  assert.equal((await tip({ amount: 5000, email: "nope" })).status, 400);
+  // Paystack confirms it: it shows in Earnings once, even if Paystack tells us twice
+  const { createHmac } = await import("node:crypto");
+  const evt = JSON.stringify({ event: "charge.success", data: { status: "success", reference: "tip-ref-1", amount: 735000, fees: 21025, currency: "NGN", paid_at: "2026-12-02T10:00:00Z", customer: { email: "fan@example.com" }, metadata: { kind: "tip", account_id: ACC, slug: "hannah-aboh" } } });
+  const sign = createHmac("sha512", "sk_test_x").update(evt).digest("hex");
+  for (let i = 0; i < 2; i++) {
+    const res = await handle(new Request("https://x.test/api/paystack/webhook", { method: "POST", headers: { "x-paystack-signature": sign }, body: evt }), w.env, w.fetcher);
+    assert.equal(res.status, 200);
+  }
+  const earn = await (await w.call("/api/earnings")).json();
+  assert.equal(earn.count, 1);
+  assert.equal(earn.total, 735000 - 21025);
+  assert.match(await (await w.call("/api/earnings?format=csv")).text(), /"donation","fan@example.com","7350","210.25","7139.75","NGN"/);
+  // the page fans see gets the any-amount checkout
+  await w.call("/api/page", { method: "PUT", body: { draft: { ...w.pages.get(ACC).draft, sections: { ...w.pages.get(ACC).draft.sections, support: true } } } });
+  await w.call("/api/page/publish", { method: "POST" });
+  assert.match(await (await w.call("/p/hannah-aboh", { token: "" })).text(), /"checkout":"\/api\/tip\?slug=hannah-aboh"/);
+  ok("donations: artist connects a bank (Paystack subaccount), fans give any amount, it lands in Earnings once");
 }
 
 // --- the draft check ---

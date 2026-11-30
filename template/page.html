@@ -573,6 +573,14 @@ html.no-doodles body::before,html.linkmode body::before{display:none}
 .amts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .amts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}@media (max-width:480px){.amts{width:100%;max-width:300px}.amts button{flex:0 0 calc(50% - 4px);min-width:0;padding:0 8px}}
 .amts button{height:44px;min-width:92px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px/1 var(--f-sans);cursor:pointer;font-variant-numeric:lining-nums}
+/* Donations straight through Paystack: any amount, including "Other amount" */
+.sup-pay{display:grid;gap:10px;width:100%;max-width:360px;margin:4px auto 0}
+#supBtns:has(.sup-pay){width:100%;max-width:300px;margin-inline:auto}
+.sup-pay input{height:48px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 20px;font:500 16px/1 var(--f-sans);width:100%;box-sizing:border-box}
+.sup-pay input:focus{outline:none;border-color:var(--ink)}
+.sup-pay .btn{width:100%;justify-content:center}
+.sup-pay .sup-msg{min-height:1em;font-size:14px;text-align:center;margin:0;color:var(--soft)}
+.sup-thanks{text-align:center;padding:14px 18px;border-radius:16px;border:1px solid var(--line);margin:0 auto 6px;max-width:420px}
 .amts button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .bank{display:grid;gap:4px;justify-items:center;padding-top:18px;border-top:1px solid var(--line);width:100%}
 .bank .mail code{font-size:17px;letter-spacing:.06em}
@@ -1467,8 +1475,44 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     });
     $('#supBtns').innerHTML = html;
   };
-  draw();
-  $('#supAmts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; amt = +b.dataset.a; draw(); });
+  // Live system: artists with a connected bank take donations of ANY amount through Paystack
+  // (SITE.support.checkout is set by the server). Fans pick an amount or type their own.
+  if (S.checkout && cur === "NGN") {
+    let other = false;
+    $('#supBtns').innerHTML = `<form class="sup-pay" id="supPay" novalidate>
+      <input id="supOther" type="number" inputmode="numeric" min="100" step="1" placeholder="Amount in naira" aria-label="Your amount in naira" hidden>
+      <input id="supEmail" type="email" inputmode="email" autocomplete="email" placeholder="Your email, for the receipt" aria-label="Your email" required>
+      <button class="btn dark" type="submit" id="supGo"></button>
+      <p class="sup-msg" id="supMsg" role="status"></p></form>`;
+    const go = $('#supGo'), oth = $('#supOther'), msgEl = $('#supMsg');
+    const label = () => { const a = other ? Math.round(+oth.value || 0) : amt; go.textContent = a ? `Support with ${money(a)}` : "Support"; };
+    const drawAmts = () => {
+      $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${!other && a === amt}">${money(a)}</button>`).join("")
+        + `<button type="button" data-a="other" aria-pressed="${other}">Other amount</button>`;
+      oth.hidden = !other; label();
+    };
+    drawAmts();
+    $('#supAmts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+      other = b.dataset.a === "other"; if (!other) amt = +b.dataset.a; drawAmts(); if (other) oth.focus(); });
+    oth.addEventListener('input', label);
+    $('#supPay').addEventListener('submit', async e => {
+      e.preventDefault();
+      const a = other ? Math.round(+oth.value || 0) : amt, em = $('#supEmail').value.trim();
+      if (!a || a < 100) { msgEl.textContent = "Please choose an amount (₦100 or more)."; return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msgEl.textContent = "Please add your email for the receipt."; return; }
+      go.disabled = true; msgEl.textContent = "Opening Paystack…";
+      try {
+        const r = await fetch(S.checkout, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ amount: a, currency: cur, email: em }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.url) throw new Error(j.error || "");
+        location.href = j.url;
+      } catch (err) { msgEl.textContent = err.message || "Sorry, that didn't go through. Please try again."; go.disabled = false; }
+    });
+    if (/[?&]thanks=1\b/.test(location.search)) $('#supAmts').insertAdjacentHTML('beforebegin', `<p class="sup-thanks">Thank you for supporting ${esc(SITE.name)}! Your receipt is on its way to your email.</p>`);
+  } else {
+    draw();
+    $('#supAmts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; amt = +b.dataset.a; draw(); });
+  }
   const bk = S.bank;
   if (bk?.number) $('#supBank').innerHTML = `<span class="label">Or send a bank transfer</span><span class="small">${esc(bk.bank)} · ${esc(bk.name)}</span><div class="mail"><code>${esc(bk.number)}</code><button class="copy" type="button" data-copy="${esc(bk.number)}">Copy</button></div>`;
   else $('#supBank').remove();

@@ -60,8 +60,12 @@ export function checkDraft(input, { slug }) {
 }
 
 /** The live settings as fans get them: the page's own address, and the mailing list saving to our database. */
-export function publicSite(live, { slug, pageUrl }) {
+export function publicSite(live, { slug, pageUrl, donations = false }) {
   const site = structuredClone(live);
+  // Artists with a connected bank take donations of any amount through our checkout (see payouts.js)
+  if (site.support && typeof site.support === "object") {
+    site.support.checkout = donations && String(site.support.currency || "NGN").toUpperCase() === "NGN" ? `/api/tip?slug=${encodeURIComponent(slug)}` : "";
+  }
   site.slug = slug;
   site.hostCode = "";
   site.siteUrl = pageUrl;

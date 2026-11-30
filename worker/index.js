@@ -19,6 +19,11 @@
 //   DELETE /api/photos?key=       remove a photo
 //   POST /api/fans/join?slug=     a fan joins an artist's mailing list (from the artist's page)
 //   GET  /api/fans                the signed-in artist's mailing list (?format=csv for a spreadsheet)
+//   GET  /api/payout/banks        Nigerian banks, for the Donations screen
+//   POST /api/payout/check        the name on a bank account, before saving it
+//   GET|POST /api/payout          the artist's payout bank and Daily/Weekly choice (a Paystack subaccount)
+//   POST /api/tip?slug=           a fan donates any amount: returns Paystack's checkout address
+//   GET  /api/earnings            the artist's donations, with totals (?format=csv for a spreadsheet)
 //
 // And the artist pages themselves: name.ROOT_DOMAIN (once the domain is set up), a connected custom
 // domain, or /p/name on any address until then. Photos are served from /media/.
@@ -31,6 +36,7 @@ import { makeStore } from "./store.js";
 import { makeMail } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
 import { siteFromSpotify } from "./starter.js";
+import { makePayouts, payoutSummary } from "./payouts.js";
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
 
 const json = (data, status = 200, extra = {}) =>
@@ -114,7 +120,7 @@ async function servePage(env, store, acc, target, url) {
     const home = url.pathname.slice(0, url.pathname.length - target.rest.length) || "/";
     return Response.redirect(new URL(home, url.origin).toString(), 302);
   }
-  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: pageUrlFor(acc.slug, env, url.origin) });
+  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount });
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=30" } });
 }
 
@@ -156,7 +162,12 @@ export async function handle(request, env, fetcher = fetch) {
       const raw = await request.text();
       if (!(await validSignature(raw, request.headers.get("x-paystack-signature"), env.PAYSTACK_SECRET_KEY)))
         return json({ error: "bad signature" }, 401);
-      const r = await billing.handleEvent(JSON.parse(raw));
+      const evt = JSON.parse(raw);
+      if (evt?.event === "charge.success" && evt.data?.metadata?.kind === "tip") {
+        const t = await makePayouts({ store, paystack, env }).tipPaid(evt.data);
+        return json({ ok: true, ...t });
+      }
+      const r = await billing.handleEvent(evt);
       // A 500 tells Paystack to send the same news again a little later.
       return json({ ok: !r.retry, ...(r.ignored && { ignored: r.ignored }) }, r.retry ? 500 : 200);
     }
@@ -245,7 +256,7 @@ export async function handle(request, env, fetcher = fetch) {
       }
       if (is("GET", "/api/page/preview")) {
         if (!page?.draft || !env.PAGE_TEMPLATE) return new Response("Nothing to preview yet.", { status: 404 });
-        return new Response(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+        return new Response(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
       }
     }
 
@@ -272,6 +283,36 @@ export async function handle(request, env, fetcher = fetch) {
       if (!key.startsWith(`a/${acc.id}/`)) return json({ error: "Not your photo." }, 403);
       if (await store.removePhoto(acc.id, key)) await env.PHOTOS?.delete(key);
       return json({ ok: true });
+    }
+
+    // --- donations and payouts ---
+    if (path.startsWith("/api/payout")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      const payouts = makePayouts({ store, paystack, env });
+      if (is("GET", "/api/payout/banks")) return json({ banks: await payouts.banks() }, 200, { "Cache-Control": "private, max-age=86400" });
+      if (is("POST", "/api/payout/check")) { const r = await payouts.check(await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("GET", "/api/payout")) return json(payoutSummary(acc));
+      if (is("POST", "/api/payout")) { const r = await payouts.save(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+    }
+    if (is("POST", "/api/tip")) {
+      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      const b = await readJson(request);
+      const back = `${pageUrlFor(acc?.slug || "", env, url.origin)}?thanks=1#support`;
+      const r = await makePayouts({ store, paystack, env }).startTip(acc, { ...b, returnUrl: back });
+      return json(r, r.error ? 400 : 200);
+    }
+    if (is("GET", "/api/earnings")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      const rows = (await store.listEarnings(acc.id)).map(e => ({ reference: e.reference, kind: e.kind, amount: e.amount, fee: e.fee, net: e.net, currency: e.currency, fan: e.fan_name || e.fan_email, paidAt: e.paid_at }));
+      if (url.searchParams.get("format") === "csv") {
+        const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const csv = ["Date,Type,From,Paid,Paystack fee,You receive,Currency,Reference", ...rows.map(e => [e.paidAt, e.kind, e.fan, e.amount / 100, e.fee / 100, e.net / 100, e.currency, e.reference].map(q).join(","))].join("\r\n");
+        return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${acc.slug || "my"}-earnings.csv"`, "Cache-Control": "no-store" } });
+      }
+      const total = rows.reduce((t, e) => t + e.net, 0);
+      return json({ total, currency: rows[0]?.currency || "NGN", count: rows.length, earnings: rows, payout: payoutSummary(acc) });
     }
 
     // --- mailing list ---

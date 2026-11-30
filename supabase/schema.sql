@@ -118,3 +118,33 @@ create policy "artists read their own fans" on public.fans
 drop policy if exists "artists read their own photos" on public.photos;
 create policy "artists read their own photos" on public.photos
   for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+
+-- ---------------------------------------------------------------------------------------------
+-- Donations and payouts (added 30 Nov 2026). Each artist's bank is a Paystack subaccount, so
+-- Paystack pays artists directly and we never hold their money.
+alter table public.accounts add column if not exists payout_subaccount text;
+alter table public.accounts add column if not exists payout_bank text;
+alter table public.accounts add column if not exists payout_bank_code text;
+alter table public.accounts add column if not exists payout_account_name text;
+alter table public.accounts add column if not exists payout_account_last4 text;
+alter table public.accounts add column if not exists payout_schedule text check (payout_schedule in ('daily', 'weekly'));
+
+-- Every donation (and later, merch order) an artist receives. The reference makes each count once.
+create table if not exists public.earnings (
+  reference   text primary key,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  kind        text not null check (kind in ('donation', 'order')),
+  amount      bigint not null,   -- what the fan paid, in kobo or cents
+  fee         bigint not null default 0,
+  net         bigint not null,   -- what the artist receives
+  currency    text not null,
+  fan_email   text,
+  fan_name    text,
+  paid_at     timestamptz not null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists earnings_account_idx on public.earnings (account_id, paid_at desc);
+alter table public.earnings enable row level security;
+drop policy if exists "artists read their own earnings" on public.earnings;
+create policy "artists read their own earnings" on public.earnings
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));

@@ -1,0 +1,97 @@
+// Donations and payouts for artists in Nigeria.
+// Joshua never holds artist money: each artist has a Paystack "subaccount" tied to their own bank account.
+// A fan's donation is charged through our Paystack account but split 100% to the artist's subaccount,
+// and Paystack pays it into their bank daily or weekly (the artist chooses). Paystack's fee comes out of
+// the donation (bearer: subaccount), so nothing is taken from or owed by us.
+//
+// Fans pick any amount: the preset buttons or "Other amount". No payment links per amount.
+
+const MIN = { NGN: 10000 };         // ₦100 smallest donation (in kobo)
+const MAX = { NGN: 500000000 };     // ₦5,000,000 largest
+export const TIP_CURRENCIES = ["NGN"]; // USD joins once Paystack approves dollars
+
+export const SCHEDULES = { daily: "auto", weekly: "weekly" };
+
+export function payoutSummary(acc) {
+  if (!acc?.payout_subaccount) return { connected: false };
+  return {
+    connected: true,
+    bank: acc.payout_bank, accountName: acc.payout_account_name, last4: acc.payout_account_last4,
+    schedule: acc.payout_schedule || "daily",
+  };
+}
+
+export function makePayouts({ store, paystack, env }) {
+  return {
+    async banks() {
+      const list = await paystack.banks("nigeria");
+      return (list || []).filter(b => b.active !== false && !b.is_deleted && (!b.currency || b.currency === "NGN")).map(b => ({ name: b.name, code: b.code }));
+    },
+
+    /** Checks an account number and returns the name on it, so the artist can see it's right. */
+    async check({ bankCode, accountNumber }) {
+      if (!/^\d{10}$/.test(String(accountNumber || ""))) return { error: "Account numbers in Nigeria have 10 digits." };
+      if (!/^[0-9A-Za-z-]{2,12}$/.test(String(bankCode || ""))) return { error: "Please choose your bank." };
+      try {
+        const r = await paystack.resolveAccount(accountNumber, bankCode);
+        return { accountName: r.account_name };
+      } catch { return { error: "We couldn't find that account. Check the number and the bank." }; }
+    },
+
+    /** Saves the artist's bank: creates their Paystack subaccount the first time, updates it after. */
+    async save(acc, { bankCode, bankName, accountNumber, schedule = "daily" }) {
+      if (!SCHEDULES[schedule]) return { error: "Choose daily or weekly payouts." };
+      const c = await this.check({ bankCode, accountNumber });
+      if (c.error) return c;
+      const body = {
+        business_name: String(acc.artist_name || acc.spotify_name || acc.full_name || acc.email).slice(0, 100),
+        settlement_bank: bankCode, account_number: accountNumber,
+        percentage_charge: 0, // we keep nothing from donations
+        primary_contact_email: acc.email, primary_contact_name: acc.full_name || undefined,
+        settlement_schedule: SCHEDULES[schedule],
+      };
+      const sub = acc.payout_subaccount ? await paystack.updateSubaccount(acc.payout_subaccount, body) : await paystack.createSubaccount(body);
+      const updated = await store.updateAccount(acc.id, {
+        payout_subaccount: sub.subaccount_code || acc.payout_subaccount,
+        payout_bank: bankName || sub.settlement_bank || null, payout_bank_code: bankCode,
+        payout_account_name: c.accountName, payout_account_last4: accountNumber.slice(-4), payout_schedule: schedule,
+      });
+      return payoutSummary(updated);
+    },
+
+    /** A fan's donation: a Paystack checkout for exactly the amount they picked or typed. */
+    async startTip(acc, { amount, currency = "NGN", email, name, returnUrl }) {
+      currency = String(currency).toUpperCase();
+      if (!acc || acc.status === "locked" || !acc.payout_subaccount) return { error: "This artist isn't taking donations right now." };
+      if (!TIP_CURRENCIES.includes(currency)) return { error: "Donations in this currency aren't available yet." };
+      const minor = Math.round(Number(amount) * 100);
+      if (!Number.isFinite(minor) || minor < MIN[currency]) return { error: `The smallest donation is ₦${MIN[currency] / 100}.` };
+      if (minor > MAX[currency]) return { error: "That's more than we can take in one go." };
+      const mail = String(email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) return { error: "Please add your email for the receipt." };
+      const init = await paystack.initialize({
+        email: mail, amount: minor, currency,
+        subaccount: acc.payout_subaccount, bearer: "subaccount",
+        callback_url: returnUrl,
+        metadata: { kind: "tip", account_id: acc.id, slug: acc.slug, fan_name: String(name || "").slice(0, 80) },
+      });
+      return { url: init.authorization_url, reference: init.reference };
+    },
+
+    /** Paystack confirmed a donation: add it to the artist's Earnings. Safe to run twice. */
+    async tipPaid(data) {
+      const meta = typeof data.metadata === "object" && data.metadata ? data.metadata : {};
+      if (meta.kind !== "tip" || data.status !== "success") return { ignored: "not a donation" };
+      const acc = await store.findAccount({ id: meta.account_id });
+      if (!acc) return { ignored: "unknown artist" };
+      const fee = Number(data.fees || data.fees_split?.paystack || 0);
+      const added = await store.addEarning({
+        reference: data.reference, account_id: acc.id, kind: "donation",
+        amount: data.amount, fee, net: data.amount - fee, currency: data.currency,
+        fan_email: String(data.customer?.email || "").toLowerCase(), fan_name: meta.fan_name || null,
+        paid_at: data.paid_at || data.paidAt || new Date().toISOString(),
+      });
+      return { ok: true, duplicate: !added };
+    },
+  };
+}

@@ -70,6 +70,17 @@ export function makeStore(env, fetcher = fetch) {
     async removeFan(accountId, id) {
       await call(`/rest/v1/fans?account_id=eq.${encodeURIComponent(accountId)}&id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
     },
+    // --- earnings (donations now, merch orders later) ---
+    /** Returns false when this payment was already recorded. */
+    async addEarning(row) {
+      const rows = await call("/rest/v1/earnings?on_conflict=reference", {
+        method: "POST", body: row, headers: { Prefer: "return=representation,resolution=ignore-duplicates" },
+      });
+      return Array.isArray(rows) && rows.length > 0;
+    },
+    async listEarnings(accountId) {
+      return call(`/rest/v1/earnings?account_id=eq.${encodeURIComponent(accountId)}&order=paid_at.desc&limit=5000`);
+    },
     // --- photos (the files live in Cloudflare R2; this keeps count per artist) ---
     async addPhoto(row) {
       await call("/rest/v1/photos", { method: "POST", body: row });
