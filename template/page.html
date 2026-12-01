@@ -36,6 +36,8 @@ h1,h2,h3{text-wrap:balance}
 .item-t{font:italic 400 22px/1.2 var(--f-serif)}
 .sec{padding-block:var(--gap-sec) 0}
 .sec-head{display:grid;justify-items:center;gap:14px;margin-bottom:56px;text-align:center}
+/* phones: less empty space between sections (about 80px, the usual range is 64 to 96px on a phone) */
+@media (max-width:640px){:root{--gap-sec:80px}.sec-head{margin-bottom:40px}}
 .center{display:flex;justify-content:center;margin-top:44px}
 
 /* Buttons */
@@ -276,7 +278,6 @@ body.menu-open{overflow:hidden}
 .big{font:400 min(25.5vw,158px)/.84 "Anton","Bebas Neue","Impact","Arial Narrow",sans-serif}
 .sig{font:400 min(14vw,87px)/1 "Monsieur La Doulaise","Snell Roundhand","Brush Script MT",cursive}
 .bio-short{font:italic 400 clamp(13.5px,3.3vw,19px)/1.5 var(--f-serif)}
-.poster-foot{font:500 clamp(10px,2.4vw,14px)/1 var(--f-sans)}
 .lower{gap:2.5vw}
 .stars{gap:clamp(12px,4vw,28px)}
 .stars svg{width:clamp(9px,2.2vw,14px)}
@@ -287,9 +288,6 @@ body.menu-open{overflow:hidden}
 .lower{position:absolute;z-index:4;left:6%;right:6%;top:64%;display:grid;justify-items:center;text-align:center;gap:2.5cqw}
 .sig{margin:0;font:400 14cqw/1 "Monsieur La Doulaise","Snell Roundhand","Brush Script MT",cursive;color:#fff;white-space:nowrap;text-shadow:0 2px 18px rgba(0,0,0,.4)}
 .bio-short{margin:0;max-width:40ch;font:italic 400 clamp(13.5px,3.3cqw,19px)/1.5 var(--f-serif);color:#f3eee4;text-shadow:0 1px 10px rgba(0,0,0,.5)}
-.poster-foot{position:absolute;z-index:4;left:5%;right:5%;bottom:3.2%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;font:500 clamp(10px,2.4cqw,14px)/1 var(--f-sans);letter-spacing:.1em;text-transform:uppercase;color:#f3eee4}
-.poster-foot span:first-child{text-align:left}
-.poster-foot span:last-child{text-align:right}
 .stars{display:flex;gap:clamp(12px,4cqw,28px)}
 .stars svg{width:clamp(9px,2.2cqw,14px);fill:#f3eee4}
 .under{padding:28px max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px));display:grid;justify-items:center;gap:20px}
@@ -330,6 +328,7 @@ form.join{min-width:0;display:grid;gap:14px;justify-items:center;margin-top:18px
 .consent{display:flex;max-width:100%;min-width:0;box-sizing:border-box;gap:9px;align-items:flex-start;font-size:12px;color:#a99b8b;text-align:left}
 .consent input{margin-top:3px;accent-color:var(--brass)}
 #msg{font-size:13px;color:#e6d4bb;min-height:1.2em}
+#msg:empty{display:none}
 
 /* Contact */
 .contacts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -373,7 +372,6 @@ footer{padding-block:100px 48px;display:grid;justify-items:center;gap:22px;text-
   .sig{font-size:6.6cqw}
   .bio-short{font-size:clamp(16px,1.4cqw,22px);max-width:32ch}
   .poster-tag{left:5%;top:5%}
-  .poster-foot{left:5%;right:5%;bottom:6%}
   .frame .shade{background:radial-gradient(ellipse 62% 70% at 0% 100%,rgba(14,18,10,.82) 0%,rgba(14,18,10,.5) 45%,rgba(14,18,10,0) 100%),linear-gradient(180deg,rgba(14,18,10,.28) 0%,rgba(14,18,10,0) 14%,rgba(14,18,10,0) 66%,rgba(14,18,10,.6) 100%)}
 }
 
@@ -538,7 +536,7 @@ html.no-doodles body::before,html.linkmode body::before{display:none}
 .sample{display:inline-flex;align-items:center;gap:6px;font:600 9px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:#7a4d00;background:#fff1cc;border:1px dashed #d9a400;border-radius:99px;padding:5px 9px;white-space:nowrap}
 .sample::before{content:"";width:6px;height:6px;border-radius:50%;background:#d9a400}
 
-/* ---------- New single: countdown + pre-save ---------- */
+/* ---------- New release: countdown + pre-save ---------- */
 .nr{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px;align-items:center;max-width:920px;margin:0 auto}
 .nr .cover{max-width:420px;width:100%;justify-self:end;background-size:cover;background-position:50% 30%;border-radius:var(--r-lg);overflow:hidden}
 .nr .cover::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,12,10,0) 45%,rgba(14,12,10,.7) 100%);z-index:1}
@@ -573,8 +571,16 @@ html.no-doodles body::before,html.linkmode body::before{display:none}
 /* ---------- Support ---------- */
 .sup{max-width:640px;margin:0 auto;display:grid;gap:18px;justify-items:center;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:34px 24px}
 .amts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.amts{display:grid;grid-template-columns:repeat(4,auto);gap:8px}@media (max-width:480px){.amts{grid-template-columns:1fr 1fr;width:100%;max-width:300px}}
+.amts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}@media (max-width:480px){.amts{width:100%;max-width:300px}.amts button{flex:0 0 calc(50% - 4px);min-width:0;padding:0 8px}}
 .amts button{height:44px;min-width:92px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px/1 var(--f-sans);cursor:pointer;font-variant-numeric:lining-nums}
+/* Donations straight through Paystack: any amount, including "Other amount" */
+.sup-pay{display:grid;gap:10px;width:100%;max-width:360px;margin:4px auto 0}
+#supBtns:has(.sup-pay){width:100%;max-width:300px;margin-inline:auto}
+.sup-pay input{height:48px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 20px;font:500 16px/1 var(--f-sans);width:100%;box-sizing:border-box}
+.sup-pay input:focus{outline:none;border-color:var(--ink)}
+.sup-pay .btn{width:100%;justify-content:center}
+.sup-pay .sup-msg{min-height:1em;font-size:14px;text-align:center;margin:0;color:var(--soft)}
+.sup-thanks{text-align:center;padding:14px 18px;border-radius:16px;border:1px solid var(--line);margin:0 auto 6px;max-width:420px}
 .amts button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .bank{display:grid;gap:4px;justify-items:center;padding-top:18px;border-top:1px solid var(--line);width:100%}
 .bank .mail code{font-size:17px;letter-spacing:.06em}
@@ -719,8 +725,43 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 .panel-in{border-radius:calc(var(--r-lg) - 8px)}
 .show{border-radius:var(--r-md)}
 .product .box{border-radius:var(--r-md);overflow:hidden}
+.sold-tag{position:absolute;left:10px;top:10px;background:var(--ink);color:var(--paper,#f3eee6);font:700 9px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;padding:6px 9px;border-radius:99px}
 #contact .contacts,.contacts{border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden}
 #consent{border-radius:calc(var(--r-sm)*.4)}
+
+/* merch buyer protection: line under the store, and the order tracking panel */
+.protect{display:grid;justify-items:center;gap:8px;margin-top:22px;text-align:center}
+.protect p{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}
+.protect svg{width:15px;height:15px;flex:none}
+.protect .link-btn{background:none;border:0;padding:6px 4px;font:500 10.5px/1 var(--f-sans);letter-spacing:.2em;text-transform:uppercase;color:var(--ink);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.otrk{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:16px;background:rgba(20,15,12,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);overflow-y:auto}
+.otrk[hidden]{display:none}
+.otrk-card{position:relative;width:min(100%,480px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--card);color:var(--ink);border-radius:var(--r-lg,22px);padding:28px 24px 24px;display:grid;gap:14px;box-shadow:0 30px 80px -30px rgba(0,0,0,.5)}
+.otrk-x{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--ink)}
+.otrk-h{font:italic 400 30px/1.1 var(--f-serif)}
+.otrk label{display:grid;gap:6px;font:500 10.5px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+.otrk input,.otrk select,.otrk textarea{font:400 15px/1.4 var(--f-sans);color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;width:100%;letter-spacing:0;text-transform:none}
+.otrk .btn{justify-content:center}
+.otrk-row{display:flex;gap:10px;flex-wrap:wrap}
+.otrk-item{display:grid;gap:2px;padding:14px 16px;border-radius:14px;border:1px solid var(--line)}
+.otrk-steps{list-style:none;margin:0;padding:0;display:grid}
+.otrk-steps li{position:relative;display:grid;gap:2px;padding:0 0 18px 30px;font-size:14px;line-height:1.4}
+.otrk-steps li::before{content:"";position:absolute;left:5px;top:3px;width:12px;height:12px;border-radius:50%;border:2px solid #c9bcab;background:var(--card)}
+.otrk-steps li::after{content:"";position:absolute;left:11px;top:19px;bottom:2px;width:2px;background:#ddd3c5}
+.otrk-steps li:last-child::after{display:none}
+.otrk-steps li.done::before{background:#1d7a45;border-color:#1d7a45}
+.otrk-steps li.done::after{background:#1d7a45}
+.otrk-steps li.now::before{border-color:var(--ink)}
+.otrk-steps b{font-weight:600}
+.otrk-req{font-size:9.5px;letter-spacing:.14em;color:#b3271f;margin-left:4px}
+.otrk-rules{margin:0;opacity:.85}
+.otrk label .small{font:400 12.5px/1.4 var(--f-sans);letter-spacing:0;text-transform:none}
+#trkRErr{color:#b3271f;margin:0}
+#trkPhWrap[hidden]{display:none}
+.otrk-note{font-size:13px;line-height:1.5;padding:12px 14px;border-radius:12px;background:rgba(184,148,102,.14)}
+.otrk details{border-top:1px solid var(--line);padding-top:12px}
+.otrk summary{cursor:pointer;font-weight:600;font-size:14px}
+.otrk details ol{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.55;display:grid;gap:4px}
 </style>
 
 </head>
@@ -737,7 +778,7 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
   <div class="sn-head"><span class="sn-name" data-t="name"></span><button class="sn-close" id="snClose" type="button" aria-label="Close menu">&times;</button></div>
   <nav class="sn-links">
     <a href="#bio"><span>Bio</span></a>
-    <a href="#release"><span>New single</span><small>Pre-save</small></a>
+    <a href="#release"><span id="nrMenu">New release</span><small id="nrMenuSmall">Pre-save</small></a>
     <a href="#music"><span>Videos</span><small>YouTube</small></a>
     <a href="#song-1" class="sub"><span>Latest video</span></a>
     <a href="#discography"><span>Listen</span><small>Spotify</small></a>
@@ -762,14 +803,12 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
         <p class="sig" data-t="name"></p>
         <p class="bio-short" data-t="bio.short"></p>
       </div>
-      <div class="poster-foot"><span data-t="name"></span><span class="stars" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 0c.6 5.6 3.6 8.8 10 10-6.4 1.2-9.4 4.4-10 10-.6-5.6-3.6-8.8-10-10 6.4-1.2 9.4-4.4 10-10Z"/></svg><svg viewBox="0 0 20 20"><path d="M10 0c.6 5.6 3.6 8.8 10 10-6.4 1.2-9.4 4.4-10 10-.6-5.6-3.6-8.8-10-10 6.4-1.2 9.4-4.4 10-10Z"/></svg><svg viewBox="0 0 20 20"><path d="M10 0c.6 5.6 3.6 8.8 10 10-6.4 1.2-9.4 4.4-10 10-.6-5.6-3.6-8.8-10-10 6.4-1.2 9.4-4.4 10-10Z"/></svg></span><span data-t="handle"></span></div>
     </div>
     <div class="side">
       <div class="side-text">
         <p class="side-sig" data-t="name"></p>
         <span class="side-desc" data-t="descriptor"></span>
         <p class="side-bio" data-t="bio.short"></p>
-        <div class="side-foot"><span class="stars" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 0c.6 5.6 3.6 8.8 10 10-6.4 1.2-9.4 4.4-10 10-.6-5.6-3.6-8.8-10-10 6.4-1.2 9.4-4.4 10-10Z"/></svg><svg viewBox="0 0 20 20"><path d="M10 0c.6 5.6 3.6 8.8 10 10-6.4 1.2-9.4 4.4-10 10-.6-5.6-3.6-8.8-10-10 6.4-1.2 9.4-4.4 10-10Z"/></svg><svg viewBox="0 0 20 20"><path d="M10 0c.6 5.6 3.6 8.8 10 10-6.4 1.2-9.4 4.4-10 10-.6-5.6-3.6-8.8-10-10 6.4-1.2 9.4-4.4 10-10Z"/></svg></span><span data-t="handle"></span></div>
       </div>
     <div class="under">
       <details class="more">
@@ -788,7 +827,7 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
       <div class="cover img" id="nrCover"><div class="ct"><small id="nrKicker">New single</small><b id="nrCoverTitle"></b></div></div>
       <div class="nr-text">
         <span class="label" id="nrWhen"></span>
-        <h2 class="title">New single</h2>
+        <h2 class="title" id="nrHead">New release</h2>
         <p class="nr-song" id="nrSong"></p>
         <div class="cd" id="nrCount" aria-label="Time until release"><div><b data-u="d">00</b><small>Days</small></div><div><b data-u="h">00</b><small>Hours</small></div><div><b data-u="m">00</b><small>Mins</small></div><div><b data-u="s">00</b><small>Secs</small></div></div>
         <div class="btns" id="nrBtns"></div>
@@ -876,6 +915,7 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
     <div class="sec-head"><h2 class="title">Store</h2></div>
     <div class="merch" id="merch"></div>
     <div class="center"><a class="btn line" data-href="store">Shop all</a></div>
+    <div class="protect" id="protect"></div>
   </div>
 </section>
 
@@ -892,11 +932,20 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 
 </main>
 
+<div class="otrk" id="trk" role="dialog" aria-modal="true" aria-labelledby="trkH" hidden>
+  <div class="otrk-card">
+    <button class="otrk-x" type="button" id="trkClose" aria-label="Close">&times;</button>
+    <span class="label">Buyer protection</span>
+    <h2 class="otrk-h" id="trkH">Track your order</h2>
+    <div id="trkBody"></div>
+  </div>
+</div>
+
 <div class="lib" id="lib" aria-label="Links"><div class="lib-in" id="libIn"></div></div>
 
 <footer class="wrap">
   <div class="socials" id="socials"></div>
-  <div class="legal"><span>© <span id="yr"></span> <span data-t="name"></span></span><a href="#">Privacy</a><a href="#">Terms</a></div>
+  <div class="legal"><span>© <span id="yr"></span> <span data-t="name"></span></span></div>
 </footer>
 
 <script>
@@ -950,13 +999,24 @@ function paint(el, img, t){
   });
 })();
 
+// Section order from the dashboard (SITE.order). Bio is always first (Joshua's rule); the menu follows the same order.
+(() => {
+  const o = SITE.order, m = document.querySelector("main"), nav = document.querySelector(".sn-links");
+  if (!Array.isArray(o) || !m) return;
+  const ids = { bio:"bio", release:"release", videos:"music", listen:"discography", mailingList:"join", tour:"shows", booking:"contact", store:"store", support:"support" };
+  ["bio", ...o.filter(k => k !== "bio")].forEach(k => {
+    const sec = document.getElementById(ids[k]); if (sec) m.appendChild(sec);
+    const a = nav?.querySelector(`a[href="#${ids[k]}"]`); if (a){ nav.appendChild(a); if (k === "videos"){ const v = nav.querySelector('a[href="#song-1"]'); if (v) nav.appendChild(v); } }
+  });
+})();
+
 // Text and links
 document.querySelectorAll('[data-t]').forEach(el => el.textContent = get(el.dataset.t) ?? "");
 document.querySelectorAll('[data-href]').forEach(el => { const u = get(el.dataset.href) || "#"; el.href = u; if (out(u)) { el.target = "_blank"; el.rel = "noopener"; } });
 
 // Images
 $('#bioPhoto').src = SITE.bio.photo || BIO_IMG.photo; $('#bioPhoto').alt = SITE.name;
-$('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut;
+if (SITE.bio.cutout || BIO_IMG.cut) $('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut; else $('#bioCut').remove(); // no cut-out: the big word sits over the photo
 
 const two = n => String(n).padStart(2,"0");
 
@@ -994,11 +1054,12 @@ document.addEventListener('click', e => {
    otherwise Apple Music's player. Both are the services' own official players. */
 function audioPlayer(links, audio){
   const spotify = () => {
-    const sp = links.find(([, u]) => /open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album)\//.test(u));
-    if (sp){ const m = sp[1].match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album)\/(\w+)/);
+    const sp = links.find(([, u]) => /open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album|episode)\//.test(u));
+    if (sp){ const m = sp[1].match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(track|album|episode)\/(\w+)/);
       return { src:`https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0`, h:152, name:"Spotify", href:sp[1] }; }
-    const ar = (SITE.spotifyArtist || "").match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?artist\/(\w+)/);
-    if (ar) return { src:`https://open.spotify.com/embed/artist/${ar[1]}?utm_source=generator&theme=0`, h:352, name:"Spotify", href:SITE.spotifyArtist };
+    // an artist profile, or a podcast's show page
+    const ar = (SITE.spotifyArtist || "").match(/open\.spotify\.com\/(?:intl-[\w-]+\/)?(artist|show)\/(\w+)/);
+    if (ar) return { src:`https://open.spotify.com/embed/${ar[1]}/${ar[2]}?utm_source=generator&theme=0`, h:352, name:"Spotify", href:SITE.spotifyArtist };
     return null;
   };
   const full = () => {
@@ -1246,10 +1307,15 @@ const ICONS = {
   tee:'<svg viewBox="0 0 100 100"><path d="M36 16 20 23 10 40l13 6 5-8v48h44V38l5 8 13-6-10-17-16-7c-2 6-7 9-14 9s-12-3-14-9Z" fill="#e6dccd" stroke="#1e1814" stroke-width=".9"/><text x="50" y="56" text-anchor="middle" font-family="Cormorant Garamond,serif" font-style="italic" font-size="9" fill="#1e1814"></text></svg>',
   poster:'<svg viewBox="0 0 100 100"><rect x="25" y="10" width="50" height="76" fill="#2a211b"/><circle cx="50" cy="40" r="14" fill="#c98b4f" opacity=".85"/><path d="M33 74c5-3 10-3 17 0" stroke="#e6dccd" stroke-width="1" fill="none"/><path d="M60 72c2 3 6 3 8 0" stroke="#e6dccd" stroke-width="1" fill="none"/></svg>',
 };
-$('#merch').innerHTML = SITE.merch.map(p => `<a class="product" href="${esc(p.href)}"${out(p.href)}><div class="box">${ICONS[p.icon] || ICONS.tee}</div><div><span class="item-t" style="font-size:20px">${esc(p.name)}</span><span class="small">${esc(p.price)}</span></div></a>`).join("");
+// each product can have a photo (p.photo) and be marked sold out (p.soldOut), set in the dashboard
+$('#merch').innerHTML = SITE.merch.map((p, i) => { const x = { ...(SITE.merchFull?.[i] || {}), ...p };
+  return `<a class="product" href="${esc(x.href)}"${out(x.href)}><div class="box"${x.photo ? ' style="position:relative;overflow:hidden"' : ""}>${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : ICONS[x.icon] || ICONS.tee}${x.soldOut ? '<span class="sold-tag">Sold out</span>' : ""}</div><div><span class="item-t" style="font-size:20px">${esc(x.name)}</span><span class="small">${esc(x.price)}</span></div></a>`; }).join("");
 
 
 const SOC = {
+  threads:['Threads','<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M11.3 7.4c-.3-2-1.6-3-3.4-3-2.2 0-3.5 1.6-3.5 3.7 0 2.2 1.4 3.9 3.8 3.9 1.6 0 2.9-.8 3.1-2.2.2-1.6-1-2.6-3-2.6-1.4 0-2.2.7-2.2 1.6 0 .9.8 1.4 1.7 1.4 1.5 0 2.4-1.2 2.4-3.2"/><path d="M13.6 5.2C12.8 2.9 10.7 1.5 8 1.5 4.3 1.5 1.9 4.1 1.9 8s2.4 6.5 6.1 6.5c2.6 0 4.5-1.1 5.3-3.1"/></svg>'],
+  linkedin:['LinkedIn','<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3.6 5.6H1.4V14h2.2zM2.5 1.9a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zM14.6 9.2c0-2.3-1.2-3.8-3.2-3.8-1.1 0-1.9.6-2.2 1.2V5.6H7.1V14h2.2V9.6c0-1.1.5-2 1.5-2s1.6.8 1.6 2V14h2.2z"/></svg>'],
+  facebook:['Facebook','<svg viewBox="0 0 16 16" fill="currentColor"><path d="M9.2 15V8.9h2l.3-2.4H9.2V5c0-.7.2-1.2 1.2-1.2h1.3V1.7c-.2 0-1-.1-1.9-.1-1.9 0-3.2 1.2-3.2 3.3v1.6H4.5v2.4h2.1V15z"/></svg>'],
   instagram:['Instagram','<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2" y="2" width="12" height="12" rx="3.5"/><circle cx="8" cy="8" r="2.8"/><circle cx="11.7" cy="4.3" r=".5" fill="currentColor"/></svg>'],
   tiktok:['TikTok','<svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.6 1.5h-2.2v8.7a1.9 1.9 0 1 1-1.9-1.9c.2 0 .4 0 .6.1V6.1a4.1 4.1 0 1 0 3.5 4.1V5.8a5 5 0 0 0 2.9.9V4.5a2.9 2.9 0 0 1-2.9-3Z"/></svg>'],
   youtube:['YouTube','<svg viewBox="0 0 16 16" fill="currentColor"><path d="M15.3 4.3a2 2 0 0 0-1.4-1.4C12.7 2.6 8 2.6 8 2.6s-4.7 0-5.9.3A2 2 0 0 0 .7 4.3 21 21 0 0 0 .4 8a21 21 0 0 0 .3 3.7 2 2 0 0 0 1.4 1.4c1.2.3 5.9.3 5.9.3s4.7 0 5.9-.3a2 2 0 0 0 1.4-1.4 21 21 0 0 0 .3-3.7 21 21 0 0 0-.3-3.7ZM6.5 10.3V5.7L10.4 8Z"/></svg>'],
@@ -1257,7 +1323,9 @@ const SOC = {
   apple:['Apple Music','<svg viewBox="0 0 16 16" fill="currentColor"><path d="M12.5 1.6 6 2.9a.6.6 0 0 0-.5.6v7a2 2 0 1 0 1.2 1.8V6.2l5.1-1v4.1a2 2 0 1 0 1.2 1.8V2.2a.6.6 0 0 0-.5-.6Z"/></svg>'],
   x:['X','<svg viewBox="0 0 16 16" fill="currentColor"><path d="M12.2 1.5h2.2L9.6 7l5.6 7.5h-4.4L7.4 10l-4 4.5H1.2l5.1-5.8L.9 1.5h4.5l3.1 4.1Zm-.8 11.7h1.2L4.7 2.7H3.4Z"/></svg>'],
 };
-$('#socials').innerHTML = Object.entries(SITE.socials).map(([k,u]) => SOC[k] ? `<a href="${esc(u)}"${out(u)} aria-label="${SOC[k][0]}" title="${SOC[k][0]}">${SOC[k][1]}</a>` : "").join("");
+// one icon per filled-in link, always in this order; empty ones are left out
+const SOC_ORDER = ['instagram','tiktok','threads','youtube','facebook','x','linkedin','spotify','apple'];
+$('#socials').innerHTML = SOC_ORDER.map(k => [k, SITE.socials?.[k]]).map(([k,u]) => SOC[k] && u && u !== "#" ? `<a href="${esc(u)}"${out(u)} aria-label="${SOC[k][0]}" title="${SOC[k][0]}">${SOC[k][1]}</a>` : "").join("");
 $('#yr').textContent = new Date().getFullYear();
 
 // Paint every generated image slot
@@ -1343,10 +1411,16 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   .forEach(([q, on]) => { const el = document.querySelector(q); if (el) el.outerHTML = sampleTag(on); });
 [["#shows", SITE.showsSample], ["#store", SITE.merchSample]].forEach(([q, on]) => { const h = document.querySelector(q + " .sec-head"); if (h && on) h.insertAdjacentHTML("beforeend", sampleTag(true)); });
 
-// New single: countdown, then "Out now"
+// New release (single, EP, album or podcast): countdown, then "Out now"
 (() => {
   const R = SITE.release, sec = document.getElementById("release"); if (!R || !sec) return;
   const when = new Date(R.date), first = SITE.name.split(" ")[0];
+  // release.type sets the heading and the button: "New EP", "Pre-save the EP"
+  const TYPES = { "single":["single", "Pre-save the single"], "ep":["EP", "Pre-save the EP"], "album":["album", "Pre-save the album"],
+    "podcast":["episode", "Follow the podcast"] };
+  const [noun, cta] = TYPES[String(R.type || "single").toLowerCase()] || TYPES.single, podcast = noun === "episode";
+  $('#nrHead').textContent = `New ${noun}`;
+  const mi = document.getElementById("nrMenu"); if (mi){ mi.textContent = `New ${noun}`; document.getElementById("nrMenuSmall").textContent = podcast ? "Follow" : "Pre-save"; }
   paint($('#nrCover'), R.cover || BIO_IMG.photo, 0);
   $('#nrCoverTitle').textContent = R.title; $('#nrKicker').textContent = SITE.name; $('#nrSong').textContent = `“${R.title}”`;
   const fmt = when.toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long", timeZone:"Africa/Lagos" });
@@ -1363,7 +1437,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     cells.forEach(c => { const u = units[c.dataset.u]; const v = Math.floor(left / u); left -= v * u; c.textContent = String(v).padStart(2, "0"); });
   }
   $('#nrWhen').textContent = `Out ${fmt}`;
-  $('#nrBtns').innerHTML = btn("dark", R.presave, "Pre-save on Spotify") + btn("line", R.presaveApple, "Pre-add on Apple Music") + `<a class="btn line" href="#join">Remind me</a>`;
+  $('#nrBtns').innerHTML = btn("dark", R.presave, cta) + `<a class="btn line" href="#join">Remind me</a>`;
   tick(); timer = setInterval(tick, 1000);
 })();
 
@@ -1381,28 +1455,156 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     }).catch(() => {});
 })();
 
-// Support: amounts in dollars or naira (SITE.support.currency), payment buttons, bank transfer
+// Support: amounts in the artist's currency (SITE.support.currency), payment buttons, bank transfer.
+// Artists in Paystack countries use the naira (Paystack) link; artists elsewhere add their own links (SITE.support.links).
 (() => {
   const S = SITE.support; if (!S || !document.getElementById("support")) return;
-  const usd = String(S.currency || "NGN").toUpperCase() === "USD";
-  const money = n => usd ? "$" + Number(n).toLocaleString("en-US") : "₦" + Number(n).toLocaleString("en-NG");
+  const cur = String(S.currency || "NGN").toUpperCase(), usd = cur === "USD";
+  const SYM = { NGN:"₦", USD:"$", GBP:"£", EUR:"€", GHS:"GH₵", KES:"KSh ", ZAR:"R", XOF:"CFA " };
+  const money = n => (SYM[cur] ?? cur + " ") + Number(n).toLocaleString("en-US");
+  const L = S.links || {};
+  const PAY = [["stripe", "by card"], ["paypal", "with PayPal"], ["cashapp", "with Cash App"], ["kofi", "on Ko-fi"]].filter(([k]) => L[k]);
+  // PayPal.me and Cash App links can carry the amount, so the fan doesn't have to type it
+  const withAmt = (k, u) => {
+    if (!amt) return u;
+    if (k === "paypal" && cur !== "NGN" && /paypal\.me\/[^/?#]+\/?$/i.test(u)) return u.replace(/\/?$/, "/" + amt + cur);
+    if (k === "cashapp" && (usd || cur === "GBP") && /cash\.app\/\$[^/?#]+\/?$/i.test(u)) return u.replace(/\/?$/, "/" + amt);
+    return u;
+  };
   $('#supIntro').textContent = S.intro || "";
   let amt = S.amounts?.[1] ?? S.amounts?.[0];
   const draw = () => {
     $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${a === amt}">${money(a)}</button>`).join("");
-    $('#supBtns').innerHTML = usd
+    let html = usd
       ? (S.international ? `<a class="btn dark" href="${esc(S.international)}"${out(S.international)}>Support with ${amt ? money(amt) : esc(S.intlLabel || "PayPal")}</a>` : "")
         + (S.naira ? `<a class="btn line" href="${esc(S.naira)}"${out(S.naira)}>In Nigeria? Pay in naira</a>` : "")
       : (S.naira ? `<a class="btn dark" href="${esc(S.naira)}"${out(S.naira)}>Support with ${amt ? money(amt) : "naira"}</a>` : "")
         + (S.international ? `<a class="btn line" href="${esc(S.international)}"${out(S.international)}>Outside Nigeria? ${esc(S.intlLabel || "Pay online")}</a>` : "");
+    const before = html;
+    PAY.forEach(([k, how], i) => {
+      const u = withAmt(k, L[k]);
+      html += !before && i === 0
+        ? `<a class="btn dark" href="${esc(u)}"${out(u)}>Pay ${amt ? money(amt) + " " : ""}${how}</a>`
+        : `<a class="btn line" href="${esc(u)}"${out(u)}>${before && S.naira ? "From abroad? Pay " : "Pay "}${how}</a>`;
+    });
+    $('#supBtns').innerHTML = html;
   };
-  draw();
-  $('#supAmts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; amt = +b.dataset.a; draw(); });
+  // Live system: artists with a connected bank take donations of ANY amount through Paystack
+  // (SITE.support.checkout is set by the server). Fans pick an amount or type their own.
+  if (S.checkout && cur === "NGN") {
+    let other = false;
+    $('#supBtns').innerHTML = `<form class="sup-pay" id="supPay" novalidate>
+      <input id="supOther" type="number" inputmode="numeric" min="100" step="1" placeholder="Amount in naira" aria-label="Your amount in naira" hidden>
+      <input id="supEmail" type="email" inputmode="email" autocomplete="email" placeholder="Your email, for the receipt" aria-label="Your email" required>
+      <button class="btn dark" type="submit" id="supGo"></button>
+      <p class="sup-msg" id="supMsg" role="status"></p></form>`;
+    const go = $('#supGo'), oth = $('#supOther'), msgEl = $('#supMsg');
+    const label = () => { const a = other ? Math.round(+oth.value || 0) : amt; go.textContent = a ? `Support with ${money(a)}` : "Support"; };
+    const drawAmts = () => {
+      $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${!other && a === amt}">${money(a)}</button>`).join("")
+        + `<button type="button" data-a="other" aria-pressed="${other}">Other amount</button>`;
+      oth.hidden = !other; label();
+    };
+    drawAmts();
+    $('#supAmts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+      other = b.dataset.a === "other"; if (!other) amt = +b.dataset.a; drawAmts(); if (other) oth.focus(); });
+    oth.addEventListener('input', label);
+    $('#supPay').addEventListener('submit', async e => {
+      e.preventDefault();
+      const a = other ? Math.round(+oth.value || 0) : amt, em = $('#supEmail').value.trim();
+      if (!a || a < 100) { msgEl.textContent = "Please choose an amount (₦100 or more)."; return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msgEl.textContent = "Please add your email for the receipt."; return; }
+      go.disabled = true; msgEl.textContent = "Opening Paystack…";
+      try {
+        const r = await fetch(S.checkout, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ amount: a, currency: cur, email: em }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.url) throw new Error(j.error || "");
+        location.href = j.url;
+      } catch (err) { msgEl.textContent = err.message || "Sorry, that didn't go through. Please try again."; go.disabled = false; }
+    });
+    if (/[?&]thanks=1\b/.test(location.search)) $('#supAmts').insertAdjacentHTML('beforebegin', `<p class="sup-thanks">Thank you for supporting ${esc(SITE.name)}! Your receipt is on its way to your email.</p>`);
+  } else {
+    draw();
+    $('#supAmts').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; amt = +b.dataset.a; draw(); });
+  }
   const bk = S.bank;
   if (bk?.number) $('#supBank').innerHTML = `<span class="label">Or send a bank transfer</span><span class="small">${esc(bk.bank)} · ${esc(bk.name)}</span><div class="mail"><code>${esc(bk.number)}</code><button class="copy" type="button" data-copy="${esc(bk.number)}">Copy</button></div>`;
   else $('#supBank').remove();
 })();
 
+
+// Merch buyer protection: a line under the store, and an order tracking panel (Track an order, #track or ?order=)
+// Fans see each step (paid, sent with a tracking number, delivered), tap "I got it", or report a problem after
+// SITE.merchProtection.reportAfterDays. Reports go to the support email and the artist. The real version looks orders up
+// on the server; with "sample": true any order number shows a sample order.
+(() => {
+  const P = SITE.merchProtection; if (!P || P.on === false || !document.getElementById("store")) return;
+  const name = SITE.name || "the artist", days = P.reportAfterDays || 14, SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
+  document.getElementById("protect").innerHTML = `<p class="small">${SHIELD}<span>Sold and shipped by ${esc(name)}. Every order is covered by buyer protection.</span></p><button type="button" class="link-btn" id="trkOpen">Track an order</button>`;
+  const box = document.getElementById("trk"), body = document.getElementById("trkBody");
+  const fmt = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day:"numeric", month:"long" });
+  const addDays = (d, n) => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
+  const today = new Date().toISOString().slice(0, 10);
+  let order = null, state = "find"; const autoDays = P.autoDeliveredDays || 21;
+  const DISPUTE = `<details><summary>Paid with PayPal or a card from abroad?</summary><ol>
+    <li><b>PayPal:</b> open PayPal, go to the Resolution Centre, tap <i>Report a problem</i> and choose <i>Item not received</i>. You have 180 days.</li>
+    <li><b>Card:</b> contact your bank or card company and ask to dispute the payment for an item that never arrived.</li>
+    <li>Tell us too, using <i>Report a problem</i> above, so we can follow up with ${esc(name)}.</li></ol></details>`;
+  const draw = () => {
+    if (state === "find"){ body.innerHTML = `<p class="small">Enter the order number from your confirmation email.</p>
+      <label>Order number<input id="trkNo" autocomplete="off" placeholder="For example MAP-1042"></label>
+      <label>Email you ordered with<input id="trkEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
+      <p class="small" id="trkErr" hidden>Enter both your order number and email.</p>
+      <button class="btn dark" type="button" id="trkFind">Find my order</button>${DISPUTE}`; return; }
+    const o = order, delivered = !!(o.got || o.courierDelivered), canReport = o.courierDelivered ? addDays(o.courierDelivered, 3) >= today : !o.got && addDays(o.paid, days) <= today;
+    // the artist picks how it was sent: courier (tracking number optional), dispatch rider (name + phone), or hand delivery / pickup
+    const sentHow = o => o.method === "rider" ? `Sent with a dispatch rider${o.riderName ? `, <b>${esc(o.riderName)}</b>` : ""}${o.riderPhone ? ` · <a href="tel:${esc(o.riderPhone.replace(/[^+\d]/g, ""))}">${esc(o.riderPhone)}</a>` : ""}`
+      : o.method === "pickup" ? `Handed over in person or ready for pickup${o.pickupNote ? ` · ${esc(o.pickupNote)}` : ""}`
+      : `Sent by courier${o.courier ? ` (${esc(o.courier)})` : ""}${o.tracking ? `, tracking number <b>${esc(o.tracking)}</b>` : ""}`;
+    const steps = [["Paid", `${fmt(o.paid)} · ${esc(o.amount)}`, true],
+      ["Sent", o.sent ? `${fmt(o.sent)} · ${sentHow(o)}` : `${esc(name)} is getting it ready`, !!o.sent],
+      ["Delivered", o.got ? `You confirmed it arrived. Thank you!` : o.courierDelivered ? `${fmt(o.courierDelivered)} · ${esc(o.courier || "The courier")} shows it was delivered` : o.sent ? `Tap "I got it" when it arrives. If you don't, it's marked delivered on ${fmt(addDays(o.sent, autoDays))}, unless you've reported a problem.` : `Tap "I got it" when it arrives`, delivered]];
+    const nowIx = steps.findIndex(x => !x[2]);
+    body.innerHTML = `<div class="otrk-item"><b>${esc(o.item)}</b><span class="small">Order ${esc(o.id)} · sold by ${esc(name)}</span></div>
+      <ol class="otrk-steps">${steps.map(([t, d, done], i) => `<li class="${done ? "done" : i === nowIx ? "now" : ""}"><b>${t}</b><span class="small">${d}</span></li>`).join("")}</ol>
+      ${state === "reported" ? `<p class="otrk-note"><b>Thanks, we've got your report.</b> We've asked ${esc(name)} for their side too, and we'll decide within 2 working days. If ${esc(name)} can't show it was delivered as ordered, you get your money back.</p>`
+      : state === "report" ? `<label><span>What's wrong? <span class="otrk-req">Required</span></span><select id="trkWhy"><option value="">Choose one</option>${o.courierDelivered ? "" : "<option>It never arrived</option>"}<option>It arrived damaged</option><option>I got the wrong item</option><option>Something else</option></select></label>
+        <label><span>Tell us what happened <span class="otrk-req">Required</span></span><textarea id="trkMsg" rows="3" placeholder="For example: the box was open and the shirt was torn"></textarea></label>
+        <label id="trkPhWrap" hidden><span>Photos <span class="otrk-req">Required</span></span><input id="trkPhotos" type="file" accept="image/*" multiple><span class="small">Show the item and the package.</span></label>
+        <p class="small" id="trkRErr" hidden></p>
+        <p class="small otrk-rules">To keep things fair for artists too: reports need a reason, and photos if the item is damaged or wrong. ${o.courierDelivered ? `Damaged or wrong items must be reported within 3 days of delivery. ` : ""}If the tracking shows it was delivered, we go by that. Reports without proof are closed, and false reports can stop you ordering again.</p>
+        <div class="otrk-row"><button class="btn dark" type="button" id="trkSend">Send report</button><button class="btn line" type="button" id="trkBack">Back</button></div>`
+      : `<div class="otrk-row">${o.got ? "" : `<button class="btn dark" type="button" id="trkGot">I got it</button>`}
+          ${o.got ? "" : `<button class="btn line" type="button" id="trkReport"${canReport ? "" : " disabled"}>Report a problem</button>`}</div>
+        ${o.got ? "" : `<p class="small">${canReport ? `Nothing yet? Report it and we'll step in. If it isn't sorted, you get your money back.` : `If it hasn't arrived by ${fmt(addDays(o.paid, days))}, you can report a problem here and we'll step in.`}</p>`}`}
+      ${DISPUTE}`;
+  };
+  const open = () => { state = "find"; order = null; draw(); box.hidden = false; document.body.style.overflow = "hidden"; setTimeout(() => body.querySelector("input")?.focus(), 30); };
+  const close = () => { box.hidden = true; document.body.style.overflow = ""; if (location.hash === "#track") history.replaceState(null, "", location.pathname + location.search); };
+  document.getElementById("trkOpen").addEventListener("click", open);
+  document.getElementById("trkClose").addEventListener("click", close);
+  box.addEventListener("click", e => { if (e.target === box) close(); });
+  addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) close(); });
+  body.addEventListener("change", e => { if (e.target.id === "trkWhy") body.querySelector("#trkPhWrap").hidden = !/damaged|wrong/i.test(e.target.value); });
+  body.addEventListener("click", e => {
+    const id = e.target.id;
+    if (id === "trkFind"){ const no = body.querySelector("#trkNo").value.trim(), em = body.querySelector("#trkEmail").value.trim();
+      if (!no || !em){ body.querySelector("#trkErr").hidden = false; return; }
+      if (!P.sample){ body.querySelector("#trkErr").hidden = false; body.querySelector("#trkErr").textContent = "We couldn't find that order. Check the number in your email."; return; }
+      order = { ...(P.sampleOrder || {}), id: no.toUpperCase(), email: em }; state = "order"; draw(); }
+    if (id === "trkGot"){ order.got = true; state = "order"; draw(); }
+    if (id === "trkReport"){ state = "report"; draw(); }
+    if (id === "trkBack"){ state = "order"; draw(); }
+    if (id === "trkSend"){ const why = body.querySelector("#trkWhy").value, msg = body.querySelector("#trkMsg").value.trim(), err = body.querySelector("#trkRErr");
+      const needPh = /damaged|wrong/i.test(why), nPh = body.querySelector("#trkPhotos").files.length;
+      const bad = !why ? "Choose what's wrong." : msg.length < 10 ? "Tell us a little more about what happened." : needPh && !nPh ? "Add at least one photo of the item." : "";
+      if (bad){ err.hidden = false; err.textContent = bad; return; }
+      const to = [P.supportEmail, SITE.contact?.email].filter(x => x && /@/.test(x) && !/example\.com$/.test(x)).join(",");
+      if (to) location.href = `mailto:${to}?subject=${encodeURIComponent(`Order problem: ${order.id} (${name})`)}&body=${encodeURIComponent(`${why}\n\n${msg}${nPh ? `\n\n(${nPh} photo${nPh > 1 ? "s" : ""} added. Please attach them to this email.)` : ""}\n\n---\nOrder: ${order.id}\nItem: ${order.item}\nPaid: ${order.paid}\nBuyer email: ${order.email}`)}`;
+      state = "reported"; draw(); }
+  });
+  if (location.hash === "#track" || new URLSearchParams(location.search).get("order")) open();
+})();
 
 // WhatsApp / Telegram beside the mailing list
 (() => {
@@ -1414,7 +1616,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   box.innerHTML = `<span class="small">Or get updates on</span><div>${items.map(([u, n, i]) => `<a href="${esc(u)}"${out(u)}>${i}${n}</a>`).join("")}</div>${J.sample ? sampleTag(true) : ""}`;
 })();
 
-// Bookings form: sends through Netlify Forms when live; otherwise opens an email ready to send
+// Bookings form: sends to the live system (or Netlify Forms) when live; otherwise opens an email ready to send
 (() => {
   const f = document.getElementById("contactForm"), C = SITE.contact || {}; if (!f) return;
   const ev = $('#cfEvent'), msg = $('#cfMsg');
@@ -1431,7 +1633,10 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     msg.textContent = "Sending…";
     try {
       if (!/^https?:$/.test(location.protocol) || /claude|anthropic/.test(location.hostname)) throw 0;
-      const r = await fetch("/", { method:"POST", headers:{ "Content-Type":"application/x-www-form-urlencoded" }, body: new URLSearchParams(d).toString() });
+      // live system: SITE.contact.endpoint saves the request and emails the artist; otherwise Netlify Forms
+      const r = C.endpoint
+        ? await fetch(C.endpoint, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(Object.fromEntries(d)) })
+        : await fetch("/", { method:"POST", headers:{ "Content-Type":"application/x-www-form-urlencoded" }, body: new URLSearchParams(d).toString() });
       if (!r.ok) throw 0;
       f.reset(); sync(); msg.textContent = "Thank you. Your message has been sent and you will hear back soon.";
     } catch(_) {
@@ -1483,7 +1688,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
 
 // Mailing list: saves each sign-up (Netlify Forms now, or the dashboard later via SITE.mailingList.endpoint)
 (() => {
-  const f = $('#joinForm'); if (!f) return;
+  const f = document.getElementById('joinForm'); if (!f) return;
   f.artist.value = SITE.name; f.page.value = location.href.split("#")[0];
   f.addEventListener('submit', async e => {
     e.preventDefault();
@@ -1764,7 +1969,12 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     const center = c => c.offsetLeft + c.offsetWidth / 2 - rail.clientWidth / 2;
     const go = c => c && rail.scrollTo({ left: center(c), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     let cur = -1, n = -1;
+    // side space so the first and last cards can sit in the middle of the screen
+    const pad = () => { const cs = cards(); if (!cs.length) return; const w = rail.clientWidth;
+      list.style.paddingLeft = Math.max(16, (w - cs[0].offsetWidth) / 2) + 'px';
+      list.style.paddingRight = Math.max(16, (w - cs[cs.length - 1].offsetWidth) / 2) + 'px'; };
     const update = () => {
+      pad();
       const cs = cards(); const mid = rail.scrollLeft + rail.clientWidth / 2;
       let i = 0, best = Infinity; cs.forEach((c, k) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < best){ best = d; i = k; } });
       const scrollable = rail.scrollWidth > rail.clientWidth + 4;
@@ -1781,7 +1991,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     new ResizeObserver(() => requestAnimationFrame(update)).observe(list);
     new MutationObserver(() => requestAnimationFrame(update)).observe(list, { childList: true, subtree: false, attributes: true, attributeFilter: ['hidden'] });
     addEventListener('resize', () => requestAnimationFrame(update)); addEventListener('load', update);
-    update();
+    update(); rail.scrollLeft = cards()[0] ? center(cards()[0]) : 0;
   };
   build(document.getElementById('music'), document.getElementById('songs'), document.getElementById('songs'), 'Videos');
   build(document.getElementById('discography'), document.getElementById('discList'), document.querySelector('#discList .disc'), 'Songs');

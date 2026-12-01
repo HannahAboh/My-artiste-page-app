@@ -1,0 +1,42 @@
+// Makes the live dashboard (web/dashboard.html) from the clickable prototype (dashboard/prototype.html).
+// The prototype stays exactly as designed with Joshua; this connects it to the real server:
+//   dashboard/loader.js  signs in and loads the artist's real page, fans, earnings and bookings
+//   dashboard/patch.js   saves, publishes, uploads photos and sets up payouts for real
+// Run: npm run dashboard   (npm test checks web/dashboard.html is up to date)
+import { readFile, writeFile } from "node:fs/promises";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = f => readFile(join(ROOT, f), "utf8");
+
+export async function buildDashboard() {
+  let html = await read("dashboard/prototype.html");
+  const loader = await read("dashboard/loader.js"), patch = await read("dashboard/patch.js");
+  const swap = (from, to, times = 1) => {
+    const n = html.split(from).length - 1;
+    if (n !== times) throw new Error(`dashboard: expected ${times} of ${JSON.stringify(from.slice(0, 60))}, found ${n}. The prototype changed; update scripts/build-dashboard.mjs.`);
+    html = html.split(from).join(to);
+  };
+  swap('<meta charset="utf-8">\n<title>', '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<meta name="robots" content="noindex">\n<title>');
+  swap("<title>Artist Dashboard (first time)</title>", "<title>Your dashboard</title>\n<style>html:not(.live-ready) body{visibility:hidden}#login{display:none!important}</style>");
+  swap('const TODAY = new Date("2026-11-27T12:00:00");', "const TODAY = new Date();");
+  swap("let state = { signedIn:false, draft:clone(START), published:clone(START) };", "let state = window.LIVE.state(START, clone);");
+  swap('try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.draft) state = { ...state, ...s, draft:{ ...clone(START), ...s.draft }, published:{ ...clone(START), ...s.published } }; } catch(e){}', "");
+  swap("const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} };", "const save = () => { if (window.LIVE_SAVE) window.LIVE_SAVE(); };");
+  swap('D().photo = c.toDataURL("image/jpeg", .85); renderPhoto(); changed(); toast("Photo added. Check it in the preview.");',
+    'toast("Uploading your photo…"); window.LIVE.upload(c).then(u => { D().photo = u; renderPhoto(); changed(); toast("Photo added. Check it in the preview."); }, err => toast(err.message));');
+  swap('res(c.toDataURL("image/jpeg", .78));', "window.LIVE.upload(c).then(res, err => { toast(err.message); res(null); });");
+  swap('toast("Published. In the real version fans would see it now.");', "livePublish();", 2);
+  swap("const fanWhen = f => {", "const fanWhen = f => { if (f[4]) return fmtWhen(f[4]);");
+  swap("const spId = v => (String(v).match(/open\\.spotify\\.com\\/(?:intl-[\\w-]+\\/)?artist\\/([A-Za-z0-9]{22})/) || [])[1];",
+    "const spId = v => (String(v).match(/open\\.spotify\\.com\\/(?:intl-[\\w-]+\\/)?(?:artist|show)\\/([A-Za-z0-9]{22})/) || [])[1];");
+  swap("/* ---------- start ---------- */", patch + "\n/* ---------- start ---------- */");
+  swap("<script>\n(() => {", '<script type="module">\n' + loader + "\n</script>\n<script type=\"text/plain\" id=\"dashMain\">\n(() => {");
+  return html.replace(/<\/body>\s*<\/html>\s*$/, "") + "\n</body>\n</html>\n";
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await writeFile(join(ROOT, "web", "dashboard.html"), await buildDashboard());
+  console.log("Made web/dashboard.html");
+}

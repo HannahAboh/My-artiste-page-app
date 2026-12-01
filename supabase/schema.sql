@@ -1,0 +1,170 @@
+-- My Artiste Page: paid accounts.
+-- Paste this whole file into Supabase > SQL Editor > New query, then press Run. Running it again is safe.
+
+-- One row per paying artist (or podcaster).
+create table if not exists public.accounts (
+  id                    uuid primary key default gen_random_uuid(),
+  user_id               uuid unique references auth.users (id) on delete set null,
+  email                 text not null unique,
+  full_name             text,
+  artist_name           text,
+  slug                  text unique,
+  plan                  text not null check (plan in ('monthly', 'yearly')),
+  -- active: paid up. past_due: a renewal failed, page still live during the grace period.
+  -- locked: grace period over or plan ended, page shows "coming back soon" and the dashboard is locked.
+  status                text not null default 'active' check (status in ('active', 'past_due', 'locked')),
+  paid_until            timestamptz,
+  grace_until           timestamptz,
+  reminders_sent        int not null default 0,
+  last_reminder_at      timestamptz,
+  cancel_at_period_end  boolean not null default false,
+  paystack_customer     text,
+  subscription_code     text,
+  subscription_token    text,
+  spotify_url           text,
+  spotify_type          text check (spotify_type in ('artist', 'show')),
+  spotify_id            text,
+  spotify_name          text,
+  spotify_image         text,
+  onboarded             boolean not null default false,
+  created_at            timestamptz not null default now(),
+  updated_at            timestamptz not null default now()
+);
+
+create index if not exists accounts_status_idx on public.accounts (status);
+create index if not exists accounts_subscription_idx on public.accounts (subscription_code);
+
+-- Every subscription payment Paystack confirms. The reference makes each payment count only once,
+-- even when Paystack sends the same news twice.
+create table if not exists public.payments (
+  reference   text primary key,
+  account_id  uuid references public.accounts (id) on delete set null,
+  email       text not null,
+  plan        text,
+  amount      bigint not null,
+  currency    text not null,
+  paid_at     timestamptz not null,
+  created_at  timestamptz not null default now()
+);
+
+create or replace function public.touch_updated_at() returns trigger language plpgsql as $$
+begin new.updated_at = now(); return new; end $$;
+
+drop trigger if exists accounts_touch on public.accounts;
+create trigger accounts_touch before update on public.accounts
+  for each row execute function public.touch_updated_at();
+
+-- Safety: the website's server (with the secret service key) does all writing.
+-- A signed-in artist can only read their own account row, nothing else.
+alter table public.accounts enable row level security;
+alter table public.payments enable row level security;
+
+drop policy if exists "artists read their own account" on public.accounts;
+create policy "artists read their own account" on public.accounts
+  for select to authenticated using (user_id = auth.uid());
+
+drop policy if exists "artists read their own payments" on public.payments;
+create policy "artists read their own payments" on public.payments
+  for select to authenticated using (
+    account_id in (select id from public.accounts where user_id = auth.uid())
+  );
+
+-- ---------------------------------------------------------------------------------------------
+-- Live artist pages (added 30 Nov 2026). Safe to run again on a database that already has the tables above.
+
+alter table public.accounts add column if not exists currency text;          -- NGN or USD: what their plan is charged in
+alter table public.accounts add column if not exists country text;           -- two letters, for example NG
+alter table public.accounts add column if not exists custom_domain text unique; -- their own .com, once connected
+
+-- Each artist's page settings. draft = what they're editing, live = what fans see.
+create table if not exists public.pages (
+  account_id    uuid primary key references public.accounts (id) on delete cascade,
+  draft         jsonb not null,
+  live          jsonb,
+  published_at  timestamptz,
+  updated_at    timestamptz not null default now()
+);
+
+-- Mailing list sign-ups from each artist's page (this replaces Netlify Forms).
+create table if not exists public.fans (
+  id          bigint generated always as identity primary key,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  email       text not null,
+  source      text,
+  created_at  timestamptz not null default now(),
+  unique (account_id, email)
+);
+create index if not exists fans_account_idx on public.fans (account_id, created_at desc);
+
+-- Photos the artist uploaded. The picture itself is in Cloudflare R2; this is the list.
+create table if not exists public.photos (
+  key         text primary key,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  bytes       int not null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists photos_account_idx on public.photos (account_id);
+
+alter table public.pages enable row level security;
+alter table public.fans enable row level security;
+alter table public.photos enable row level security;
+
+drop policy if exists "artists read their own page" on public.pages;
+create policy "artists read their own page" on public.pages
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+drop policy if exists "artists read their own fans" on public.fans;
+create policy "artists read their own fans" on public.fans
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+drop policy if exists "artists read their own photos" on public.photos;
+create policy "artists read their own photos" on public.photos
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+
+-- ---------------------------------------------------------------------------------------------
+-- Donations and payouts (added 30 Nov 2026). Each artist's bank is a Paystack subaccount, so
+-- Paystack pays artists directly and we never hold their money.
+alter table public.accounts add column if not exists payout_subaccount text;
+alter table public.accounts add column if not exists payout_bank text;
+alter table public.accounts add column if not exists payout_bank_code text;
+alter table public.accounts add column if not exists payout_account_name text;
+alter table public.accounts add column if not exists payout_account_last4 text;
+alter table public.accounts add column if not exists payout_schedule text check (payout_schedule in ('daily', 'weekly'));
+
+-- Every donation (and later, merch order) an artist receives. The reference makes each count once.
+create table if not exists public.earnings (
+  reference   text primary key,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  kind        text not null check (kind in ('donation', 'order')),
+  amount      bigint not null,   -- what the fan paid, in kobo or cents
+  fee         bigint not null default 0,
+  net         bigint not null,   -- what the artist receives
+  currency    text not null,
+  fan_email   text,
+  fan_name    text,
+  paid_at     timestamptz not null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists earnings_account_idx on public.earnings (account_id, paid_at desc);
+alter table public.earnings enable row level security;
+drop policy if exists "artists read their own earnings" on public.earnings;
+create policy "artists read their own earnings" on public.earnings
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+
+-- ---------------------------------------------------------------------------------------------
+-- Booking requests from each artist's page (added 30 Nov 2026; replaces Netlify Forms).
+create table if not exists public.bookings (
+  id          bigint generated always as identity primary key,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  kind        text not null default 'Booking',
+  name        text not null,
+  email       text not null,
+  event_date  text,
+  venue       text,
+  message     text not null,
+  status      text not null default 'New' check (status in ('New', 'Replied')),
+  created_at  timestamptz not null default now()
+);
+create index if not exists bookings_account_idx on public.bookings (account_id, created_at desc);
+alter table public.bookings enable row level security;
+drop policy if exists "artists read their own bookings" on public.bookings;
+create policy "artists read their own bookings" on public.bookings
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));

@@ -1,0 +1,44 @@
+# Cloudflare settings for the sales page, sign-up and account pages.
+# Secret keys are NOT kept here. They go in Cloudflare: Workers & Pages > my-artiste-page > Settings > Variables and Secrets.
+# See docs/setup-payments.md.
+
+name = "my-artiste-page"
+main = "worker/main.js"
+compatibility_date = "2026-11-01"
+keep_vars = true   # keep settings added in the Cloudflare dashboard when a new version goes live
+
+# the page design is bundled into the server as text
+[[rules]]
+type = "Text"
+globs = ["**/page.html"]
+fallthrough = true
+
+# Artist photos. Make a bucket called "artist-photos" in Cloudflare > R2 first (see docs/setup-live.md).
+[[r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "artist-photos"
+
+[assets]
+directory = "./web"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = true   # so artist pages (name.yourdomain and /p/name) reach the server first
+
+# Once a day at 08:00 UTC (09:00 in Lagos): payment reminders, grace periods, pausing pages.
+[triggers]
+crons = ["0 8 * * *"]
+
+[observability]
+enabled = true
+
+# Safe, non-secret settings. Change them here or in the Cloudflare dashboard.
+[vars]
+BRAND_NAME = "My Artiste Page"
+# Plan prices BEFORE Paystack's fee, in kobo (naira) or cents (dollars). Paystack's fee is added on top at checkout.
+PLAN_CURRENCIES = "NGN"         # add USD once Paystack approves dollar payments: "NGN,USD"
+PRICE_NGN_MONTHLY = "700000"    # ₦7,000 a month (+ about ₦209 Paystack fee)
+PRICE_NGN_YEARLY = "7000000"    # ₦70,000 a year (+ about ₦1,068 fee)
+PRICE_USD_MONTHLY = "500"       # $5.00 a month (+ about $0.21 fee)
+PRICE_USD_YEARLY = "5000"       # $50.00 a year (+ about $2.03 fee)
+ROOT_DOMAIN = ""          # set to your domain (for example myartistepage.com) once it's bought; pages then live at name.yourdomain
+GRACE_DAYS = "7"         # days a page stays live after a failed renewal

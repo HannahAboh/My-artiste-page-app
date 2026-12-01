@@ -3,12 +3,12 @@
   "sections": {
     "videos": true,
     "listen": true,
-    "release": true,
-    "tour": true,
-    "store": true,
+    "release": false,
+    "tour": false,
+    "store": false,
     "support": true,
-    "mailingList": true,
-    "booking": true
+    "mailingList": false,
+    "booking": false
   },
   "name": "Hannah Aboh",
   "descriptor": "Singer · Songwriter",
@@ -218,11 +218,11 @@
   ],
   "release": {
     "sample": true,
+    "type": "Single",
     "title": "Next Single",
     "date": "2026-12-18T00:00:00+01:00",
     "cover": "",
     "presave": "#",
-    "presaveApple": "#",
     "listen": ""
   },
   "bandsintown": {
@@ -239,7 +239,7 @@
     "headline": "ABOUT ME",
     "photo": "photos/bio-photo.webp",
     "cutout": "photos/bio-cut.webp",
-    "short": "Hannah Aboh is a singer and songwriter making music that lifts people up. (Placeholder: replace with your own short bio.)",
+    "short": "Hannah Aboh is a singer-songwriter and gospel artist that makes music to uplift people.",
     "text": [],
     "facts": [],
     "backdrop": "photos/bio-garden.webp"
@@ -266,30 +266,55 @@
       "icon": "vinyl"
     }
   ],
-  "support": {
+  "merchProtection": {
+    "on": true,
+    "supportEmail": "hannah.abo5@gmail.com",
+    "reportAfterDays": 14,
     "sample": true,
+    "sampleOrder": {
+      "item": "Reach for the Stars tee, size M",
+      "amount": "₦15,500",
+      "paid": "2026-11-10",
+      "sent": "2026-11-12",
+      "method": "rider",
+      "riderName": "Tunde",
+      "riderPhone": "+234 803 555 0142",
+      "courier": "",
+      "tracking": ""
+    },
+    "autoDeliveredDays": 21
+  },
+  "support": {
+    "sample": false,
     "intro": "Love the music? Help Hannah keep making it.",
-    "currency": "USD",
+    "currency": "NGN",
     "amounts": [
-      5,
-      10,
-      25,
-      50
+      5000,
+      15000,
+      20000,
+      30000,
+      50000
     ],
-    "naira": "#",
+    "naira": "https://paystack.shop/pay/zlnaeeam2n",
     "nairaLabel": "Paystack",
-    "international": "#",
-    "intlLabel": "PayPal",
+    "international": "",
+    "intlLabel": "Paystack",
+    "links": {
+      "stripe": "",
+      "paypal": "",
+      "cashapp": "",
+      "kofi": ""
+    },
     "bank": {
-      "bank": "Bank name",
-      "name": "Account name",
-      "number": "0123456789"
+      "bank": "",
+      "name": "",
+      "number": ""
     }
   },
   "joinApps": {
-    "sample": true,
-    "whatsapp": "#",
-    "telegram": "#"
+    "sample": false,
+    "whatsapp": "",
+    "telegram": ""
   },
   "mailingList": {
     "endpoint": ""
@@ -309,11 +334,15 @@
     ]
   },
   "socials": {
+    "instagram": "",
+    "tiktok": "",
+    "threads": "",
     "youtube": "https://www.youtube.com/@Hannah_Aboh",
+    "facebook": "",
+    "x": "",
+    "linkedin": "",
     "spotify": "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf",
-    "apple": "https://music.apple.com/us/artist/hannah-aboh/1490827577",
-    "instagram": "#",
-    "tiktok": "#"
+    "apple": "https://music.apple.com/us/artist/hannah-aboh/1490827577"
   },
   "share": {
     "title": "Hannah Aboh · Singer and Songwriter",

@@ -1,0 +1,103 @@
+// Artist pages on the live system: each artist has a draft (what they're editing in the dashboard)
+// and a live copy (what fans see). Publishing copies the draft to live.
+
+import { render, PRESETS } from "./render.js";
+import { starterSite } from "./starter.js";
+
+export const MAX_SETTINGS_BYTES = 300000; // about 300 KB of text: far more than any page needs; photos are stored separately
+const SECTION_KEYS = ["videos", "listen", "release", "tour", "store", "support", "mailingList", "booking"];
+const HEX = /^#[0-9a-f]{6}$/i;
+const RESERVED = new Set(["www", "app", "api", "admin", "dashboard", "mail", "email", "help", "support", "join", "login", "media", "static", "assets", "p", "blog", "status"]);
+
+export const reservedSlug = s => RESERVED.has(String(s || "").toLowerCase());
+
+/** Links fans can tap must be web, email or phone links. Anything else (like javascript:) is emptied. */
+function safeString(v, key) {
+  const t = v.trim().toLowerCase().replace(/[\s\u0000-\u001f]+/g, "");
+  if (/^(javascript|vbscript|file):/.test(t)) return "";
+  if (t.startsWith("data:") && !/^data:image\/(png|jpe?g|webp|gif|avif);base64,/.test(t)) return "";
+  return v.length > 20000 && key !== "lyrics" ? v.slice(0, 20000) : v;
+}
+function clean(v, key = "", depth = 0) {
+  if (depth > 12) return null;
+  if (typeof v === "string") return safeString(v, key);
+  if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+  if (typeof v === "boolean" || v === null) return v;
+  if (Array.isArray(v)) return v.slice(0, 200).map(x => clean(x, key, depth + 1));
+  if (typeof v === "object") {
+    const out = {};
+    for (const [k, x] of Object.entries(v).slice(0, 200)) {
+      if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+      out[k] = clean(x, k, depth + 1);
+    }
+    return out;
+  }
+  return null;
+}
+
+/**
+ * Checks settings sent from the dashboard. Returns { site } or { error } in plain words.
+ * Settings the artist can't change (their web name, the old colour-editor code) are put back.
+ */
+export function checkDraft(input, { slug }) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { error: "Those page settings look broken. Please refresh and try again." };
+  if (JSON.stringify(input).length > MAX_SETTINGS_BYTES) return { error: "That's too much text for one page. Try shortening the bio or lyrics." };
+  const base = starterSite({ slug });
+  const site = { ...base, ...clean(input) };
+  site.slug = slug;
+  site.hostCode = "";
+  if (typeof site.name !== "string" || !site.name.trim()) return { error: "Your page needs a name." };
+  site.name = site.name.trim().slice(0, 80);
+  site.sections = { ...base.sections, ...(site.sections && typeof site.sections === "object" ? site.sections : {}) };
+  for (const k of SECTION_KEYS) site.sections[k] = site.sections[k] === true;
+  for (const k of ["bio", "support", "socials", "share", "release", "contact", "mailingList", "merchProtection", "joinApps", "bandsintown", "stats", "images"])
+    site[k] = { ...base[k], ...(site[k] && typeof site[k] === "object" && !Array.isArray(site[k]) ? site[k] : {}) };
+  for (const k of ["text", "facts"]) if (!Array.isArray(site.bio[k])) site.bio[k] = [];
+  for (const k of ["discography", "songs", "shows", "merch", "platforms"]) if (!Array.isArray(site[k])) site[k] = base[k];
+  const t = site.theme;
+  if (!(typeof t === "string" && PRESETS[t]) && !(t && typeof t === "object" && ["background", "text", "main", "accent"].every(k => HEX.test(t[k] || "")))) site.theme = "classic";
+  return { site };
+}
+
+/** The live settings as fans get them: the page's own address, and the mailing list saving to our database. */
+export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false }) {
+  const site = structuredClone(live);
+  // Artists with a connected bank take donations of any amount through our checkout (see payouts.js)
+  if (site.support && typeof site.support === "object") {
+    site.support.checkout = donations && String(site.support.currency || "NGN").toUpperCase() === "NGN" ? `/api/tip?slug=${encodeURIComponent(slug)}` : "";
+  }
+  site.slug = slug;
+  site.hostCode = "";
+  site.siteUrl = pageUrl;
+  site.mailingList = { ...(site.mailingList || {}), endpoint: `/api/fans/join?slug=${encodeURIComponent(slug)}` };
+  site.contact = { ...(site.contact || {}), endpoint: `/api/booking?slug=${encodeURIComponent(slug)}` };
+  delete site.dash; // the dashboard's own notes stay private
+  // The Store only shows once merch checkout is on (MERCH_CHECKOUT), or for artists using their own pay links
+  if (!merchCheckout && site.sections && Array.isArray(site.merch) && site.merch.some(m => !m.href || m.href === "#")) site.sections.store = false;
+  return site;
+}
+
+/** The finished page HTML for fans. */
+export function renderPage(template, live, opts) {
+  return render(template, publicSite(live, opts));
+}
+
+/** Where an artist's page lives: name.domain once the domain is set up, until then /p/name on the Cloudflare address. */
+export function pageUrlFor(slug, env, origin = "") {
+  if (env.ROOT_DOMAIN) return `https://${slug}.${env.ROOT_DOMAIN}`;
+  return `${String(env.SITE_URL || origin).replace(/\/$/, "")}/p/${slug}`;
+}
+
+/** The artist web name in a request: name.domain, a connected custom domain (looked up by the caller), or /p/name. */
+export function slugFromRequest(url, env) {
+  const host = url.hostname.toLowerCase();
+  const root = String(env.ROOT_DOMAIN || "").toLowerCase();
+  if (root && host.endsWith(`.${root}`)) {
+    const sub = host.slice(0, -(root.length + 1));
+    if (sub && !sub.includes(".") && !reservedSlug(sub)) return { slug: sub, rest: url.pathname };
+    return null;
+  }
+  const m = url.pathname.match(/^\/p\/([a-z0-9]+(?:-[a-z0-9]+)*)(\/.*)?$/);
+  if (m) return { slug: m[1], rest: m[2] || "/" };
+  return null;
+}

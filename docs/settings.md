@@ -56,11 +56,12 @@ Each artist has one `settings.json` in `artists/<slug>/`. This page explains eve
 
 | Setting | What it does |
 | --- | --- |
-| `release` | Countdown and pre-save: `title`, `date` as `2026-12-18T00:00:00+01:00` (+01:00 is Lagos time), `cover` (empty uses the bio photo), `presave`, `presaveApple`, `listen`. `"sample": true` marks placeholder content. |
+| `release` | Countdown and pre-save for the next release: `type` (`Single`, `EP`, `Album` or `Podcast`; sets the heading, e.g. "New EP", and the button, e.g. "Pre-save the EP"), `title`, `date` as `2026-12-18T00:00:00+01:00` (+01:00 is Lagos time), `cover` (empty uses the bio photo), `presave` (any one link: Spotify, Apple Music or the distributor's pre-save link), `listen`. `"sample": true` marks placeholder content. |
 | `shows` | Tour dates as `[day, month, weekday, city, venue, status, ticket link]`. Status is empty, `Few left` or `Sold out`. |
 | `bandsintown` | Set `artist` and `appId` to load tour dates from Bandsintown instead. |
 | `store`, `merch` | Store link, and products with `name`, `price`, `href` and `icon` (`vinyl`, `tee` or `poster`). |
-| `support` | Tips: `currency` (`USD` or `NGN`), `amounts`, the `naira` payment link (Paystack) and `international` link (PayPal), and optional `bank` details. |
+| `support` | Tips: `currency` (`NGN`, `GHS`, `KES`, `ZAR`, `XOF`, `USD`, `GBP` or `EUR`), `amounts`, the `naira` payment link (Paystack, for artists in Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire), the older `international` link, optional `links` for artists anywhere (`stripe` payment link, `paypal` PayPal.me, `cashapp`, `kofi`; each filled one becomes a button, and PayPal.me and Cash App links get the chosen amount added), and optional `bank` details. |
+| `merchProtection` | Buyer protection for merch: `on`, `supportEmail` (where problem reports go, along with the artist's booking email), `reportAfterDays` (how long a fan waits before they can report a missing order, default 14). Shows "Sold and shipped by…" and a **Track an order** button under the store; the panel also opens from `#track` or `?order=`. `autoDeliveredDays` (default 21): if the fan never taps "I got it", the order counts as delivered this many days after it was sent, unless they reported a problem. Each order has a `method`: `courier` (optional `courier` name and `tracking` number), `rider` (`riderName`, `riderPhone`) or `pickup`. Seller protection: an order with `courierDelivered` (the date the courier's tracking shows it delivered) counts as delivered, a "never arrived" report is no longer offered, and damaged or wrong items must be reported within 3 days. Reports need a reason and a description, plus photos for damaged or wrong items. `sample: true` with `sampleOrder` shows a pretend order for any order number. |
 
 ## Fans and contact
 
@@ -69,7 +70,7 @@ Each artist has one `settings.json` in `artists/<slug>/`. This page explains eve
 | `mailingList.endpoint` | Where sign-ups go. Empty uses Netlify Forms. Later it will point at the dashboard. Every sign-up is tagged with the artist's name. |
 | `joinApps` | WhatsApp channel and Telegram links beside the sign-up box. Empty hides a button. |
 | `contact` | Booking email and contact cards. |
-| `socials` | Links for the icons at the bottom: `youtube`, `spotify`, `apple`, `instagram`, `tiktok`. |
+| `socials` | Links for the icons at the bottom: `instagram`, `tiktok`, `threads`, `youtube`, `facebook`, `x`, `linkedin`, `spotify`, `apple`. Leave a link empty (`""`) to hide its icon. |
 | `linkInBio` | Turns on the short link-in-bio page at `/links`. |
 | `stats.goatcounter` | A free GoatCounter account name for visit counts. |
 

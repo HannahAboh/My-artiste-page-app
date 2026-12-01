@@ -1,0 +1,79 @@
+# Putting the live system online: your steps
+
+Everything is built. These steps connect it to the free accounts you already made. About 30 minutes on your laptop. You never touch code.
+
+**Never paste a secret key into a chat, an email or GitHub.** Keys only go into Cloudflare (step 4).
+
+Keep a note open. You'll copy a few things into it, then paste them all in step 4.
+
+---
+
+## 1. Supabase: make the tables
+
+1. Open **supabase.com**, open your project **my-artist-page**.
+2. Left side: **SQL Editor → New query**.
+3. In GitHub open the file `supabase/schema.sql`, tap **Copy raw file** (the copy icon), paste it into Supabase, tap **Run**. You should see "Success".
+4. Open **Project Settings → API Keys** (or **Data API**) and copy into your note:
+   - **Project URL** as `SUPABASE_URL`
+   - the **anon / publishable** key as `SUPABASE_ANON_KEY`
+   - the **service_role / secret** key as `SUPABASE_SERVICE_ROLE_KEY`
+5. Open **Authentication → URL Configuration**. Leave it for now; you'll paste the site address here in step 3.
+
+## 2. Cloudflare: a home for photos
+
+1. Open **dash.cloudflare.com → R2 Object Storage**.
+2. Tap **Create bucket**. Name it exactly `artist-photos`. Location: **Automatic**. Tap **Create**.
+   - Cloudflare may ask you to add a card to switch R2 on. It's free up to 10 GB of photos (about 250 full artist accounts); nothing is charged under that.
+
+## 3. Cloudflare: put the site online
+
+1. **Workers & Pages → Create → Import a repository**. Connect GitHub and pick **my-artiste-page-app**. Leave every setting as it is and tap **Deploy**.
+   - If the repo doesn't show, Hannah owns it, so she taps **Approve** on the message GitHub sends her.
+2. Cloudflare shows the address, like `https://my-artiste-page.yourname.workers.dev`. Copy it into your note as `SITE_URL`.
+3. Back in Supabase **Authentication → URL Configuration**, paste that address into **Site URL** and tap **Save**.
+
+## 4. Paste your keys into Cloudflare
+
+**Workers & Pages → my-artiste-page → Settings → Variables and Secrets.** For each line tap **Add**, choose **Secret**, type the name exactly, paste the value, tap **Deploy**.
+
+| Name | Where it comes from |
+| --- | --- |
+| `SITE_URL` | Step 3 |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Step 1 |
+| `PAYSTACK_SECRET_KEY` | Paystack → **Settings → API Keys & Webhooks** → **Test Secret Key** (`sk_test_…`) |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | developer.spotify.com → **Dashboard** → your app → **Settings** (tap **View client secret**) |
+| `RESEND_API_KEY` | resend.com → **API Keys → Create API key** |
+| `EMAIL_FROM` | For now type `My Artiste Page <onboarding@resend.dev>` |
+
+Then in **Paystack → Settings → API Keys & Webhooks**, put your `SITE_URL` followed by `/api/paystack/webhook` into **Test Webhook URL** and tap **Save**.
+
+> Until your domain is bought, Resend only sends to **your own** email (the one you signed up to Resend with). That's fine for testing. Once the domain is bought, Claude switches emails to `hello@yourdomain`.
+
+## 5. Try it
+
+1. Open your `SITE_URL`, tap **Get started**. Pick **I'm in Nigeria**, Monthly. You'll see **₦7,000 + ₦209 Paystack fee**.
+2. Use the email you signed up to Resend with. On Paystack's test page pick the pretend card marked **Success**. No real money moves.
+3. Set your password from the email, then paste a Spotify link (try Hannah's: `https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf`).
+4. You land in your dashboard. Change the bio, add your bank under **Donations** (the real name on the account appears), and tap **Publish**.
+5. Open your page (the address is on the dashboard's Home). Try a donation with Paystack's pretend card.
+6. Tell Claude it worked, or send a screenshot of what you saw.
+
+Your page will be at `SITE_URL/p/your-name` until the domain is bought. After that, Claude switches it to `your-name.yourdomain.com` with one setting (`ROOT_DOMAIN`), and every page moves over by itself.
+
+---
+
+## Later: when you buy your domain
+
+Buy it in Cloudflare (**Domain Registration → Register Domains**). Then tell Claude the name. Claude sets `ROOT_DOMAIN`, and you do three clicks:
+
+1. **Workers & Pages → my-artiste-page → Settings → Domains & Routes → Add → Custom domain**: type `yourdomain.com`.
+2. Same place, **Add → Route**: type `*.yourdomain.com/*`, zone `yourdomain.com`.
+3. **yourdomain.com → DNS → Add record**: type `AAAA`, name `*`, address `100::`, Proxy **on** (orange cloud).
+
+Every artist then lives at `name.yourdomain.com`, and the old `/p/name` links keep working. Resend can then send from `hello@yourdomain.com` to anyone.
+
+---
+
+### Changing prices later
+
+Prices are in `wrangler.toml` (ask Claude). They are the price **before** Paystack's fee; the fee is added on top at checkout. Dollar prices switch on when Paystack approves USD: Claude changes `PLAN_CURRENCIES` to `NGN,USD`.
