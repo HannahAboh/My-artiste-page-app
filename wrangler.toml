@@ -1,8 +1,8 @@
 # Cloudflare settings for the sales page, sign-up and account pages.
-# Secret keys are NOT kept here. They go in Cloudflare: Workers & Pages > my-artiste-page > Settings > Variables and Secrets.
+# Secret keys are NOT kept here. They go in Cloudflare: Workers & Pages > my-artiste-page-app > Settings > Variables and Secrets.
 # See docs/setup-payments.md.
 
-name = "my-artiste-page"
+name = "my-artiste-page-app"
 main = "worker/main.js"
 compatibility_date = "2026-11-01"
 keep_vars = true   # keep settings added in the Cloudflare dashboard when a new version goes live
