@@ -425,14 +425,18 @@ main>section:not(#bio),footer{position:relative;z-index:1}
 .hs-rail::-webkit-scrollbar{display:none}
 .hs-track{display:flex;gap:24px;align-items:stretch;width:max-content;padding:10px max(24px,calc((100vw - var(--col)) / 2 + 24px)) 72px}
 .hs-track > *{scroll-snap-align:center;scroll-snap-stop:always}
+/* cover-flow: the card in the middle is full size; as you swipe it shrinks and fades a little while the next one
+   grows into the middle (set per frame from the swipe position, so it follows the finger exactly) */
+html.hs-fx .hs-track > *{transform-origin:50% 50%;will-change:transform,opacity;backface-visibility:hidden}
 #music .hs-track{max-width:none;margin:0}
 #music .hs-track .song{flex:0 0 min(88vw,820px);border-top:0;padding-block:0;gap:18px}
-/* phones: each video fills the width (24px either side), with a sliver of the next one peeking in */
-@media (max-width:640px){#music .hs-track{gap:12px;padding-bottom:56px}#music .hs-track .song{flex-basis:calc(100vw - 48px);gap:12px}#music .hs-ctrl{margin-top:-26px}#music .hs-pin > .wrap:last-child .center{margin-top:16px}}
+/* phones: the middle card fills most of the width, with the smaller neighbours peeking in at the sides */
+@media (max-width:640px){#music .hs-track{gap:6px;padding-bottom:56px}#music .hs-track .song{flex-basis:calc(100vw - 64px);gap:12px}#discography .disc.hs-track{gap:6px;padding-bottom:56px}#discography .hs-ctrl{margin-top:-26px}#discography .hs-track li.trk{flex-basis:calc(100vw - 64px)}#music .hs-ctrl{margin-top:-26px}#music .hs-pin > .wrap:last-child .center{margin-top:16px}}
 #music .hs-track .song-head h3{font-size:clamp(24px,3.2vw,40px);overflow-wrap:anywhere}
 #music .hs-track .song[hidden]{display:none}
 #discography .disc.hs-track{display:flex;margin:0;gap:24px}
 #discography .hs-track li.trk{flex:0 0 min(86vw,540px);align-self:start}
+#discography .disc.hs-track{padding-top:10px;padding-bottom:72px}   /* room for the shadow and the dots under the songs */
 #music .hs-pin > .wrap:last-child,#discography .hs-pin > .wrap:last-child{padding-top:8px}
 @media (max-width:640px){.hs-track,#discography .disc.hs-track{gap:14px}}
 .hs-ctrl{display:flex;justify-content:center;align-items:center;gap:18px;margin:-40px 0 12px;position:relative;z-index:56}
@@ -1975,9 +1979,17 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     const pad = () => { const cs = cards(); if (!cs.length) return; const w = rail.clientWidth;
       list.style.paddingLeft = Math.max(16, (w - cs[0].offsetWidth) / 2) + 'px';
       list.style.paddingRight = Math.max(16, (w - cs[cs.length - 1].offsetWidth) / 2) + 'px'; };
+    const FX = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (FX) document.documentElement.classList.add('hs-fx');
     const update = () => {
       pad();
       const cs = cards(); const mid = rail.scrollLeft + rail.clientWidth / 2;
+      if (FX) cs.forEach(c => {   // 0 = in the middle, 1 = one card away (or further)
+        const d = c.offsetLeft + c.offsetWidth / 2 - mid, t = Math.min(1, Math.abs(d) / (c.offsetWidth || 1)), e = t * t * (3 - 2 * t);
+        // shrinking pulls a neighbour's edge away from the middle; slide it back in so it still peeks at the side
+        const k = .14 * e, x = -Math.sign(d) * c.offsetWidth * k / 2;
+        c.style.transform = `translate3d(${x.toFixed(1)}px,0,0) scale(${(1 - k).toFixed(4)})`; c.style.opacity = (1 - .4 * e).toFixed(3);
+      });
       let i = 0, best = Infinity; cs.forEach((c, k) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < best){ best = d; i = k; } });
       const scrollable = rail.scrollWidth > rail.clientWidth + 4;
       if (cs.length !== n){ n = cs.length; dots.innerHTML = '';
