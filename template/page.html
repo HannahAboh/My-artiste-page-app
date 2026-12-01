@@ -15,7 +15,7 @@
   --f-serif:"Instrument Serif", "Times New Roman", serif;
   --f-sans:"Instrument Sans", "Helvetica Neue", Arial, system-ui, sans-serif;
   --col:1040px;
-  --gap-sec:120px;
+  --gap-sec:96px;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -35,9 +35,9 @@ h1,h2,h3{text-wrap:balance}
 .title{font:italic 300 clamp(40px,5.4vw,56px)/1.05 var(--f-serif);text-align:center;letter-spacing:-.005em}
 .item-t{font:italic 400 22px/1.2 var(--f-serif)}
 .sec{padding-block:var(--gap-sec) 0}
-.sec-head{display:grid;justify-items:center;gap:14px;margin-bottom:56px;text-align:center}
+.sec-head{display:grid;justify-items:center;gap:14px;margin-bottom:44px;text-align:center}
 /* phones: less empty space between sections (about 80px, the usual range is 64 to 96px on a phone) */
-@media (max-width:640px){:root{--gap-sec:80px}.sec-head{margin-bottom:40px}}
+@media (max-width:640px){:root{--gap-sec:56px}.sec-head{margin-bottom:28px}.center{margin-top:28px}}
 .center{display:flex;justify-content:center;margin-top:44px}
 
 /* Buttons */
@@ -424,7 +424,10 @@ main>section:not(#bio),footer{position:relative;z-index:1}
 .hs-rail{width:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y;outline:none}
 .hs-rail::-webkit-scrollbar{display:none}
 .hs-track{display:flex;gap:24px;align-items:stretch;width:max-content;padding:10px max(24px,calc((100vw - var(--col)) / 2 + 24px)) 72px}
-.hs-track > *{scroll-snap-align:center;scroll-snap-stop:always}
+/* Snap points are invisible markers laid exactly over each card, not the cards themselves: the cards shrink
+   and slide as you swipe, and iPhone Safari snaps to that moved box, which left cards stopping off-centre. */
+.hs-rail{position:relative}
+.hs-snap{position:absolute;top:0;height:1px;pointer-events:none;visibility:hidden;scroll-snap-align:center;scroll-snap-stop:always}
 /* cover-flow: the card in the middle is full size; as you swipe it shrinks and fades a little while the next one
    grows into the middle (set per frame from the swipe position, so it follows the finger exactly) */
 html.hs-fx .hs-track > *{transform-origin:50% 50%;will-change:transform,opacity;backface-visibility:hidden}
@@ -472,7 +475,7 @@ html.rv-on .rv-done .rv-in{transform:none}
 .trk .art{grid-row:1/3;align-self:start;width:72px;height:72px;border-radius:var(--r-sm);background:var(--cover,#2a211b) center 22%/cover;box-shadow:0 6px 14px -8px rgba(0,0,0,.6)}
 .trk .meta{display:grid;gap:2px;min-width:0}
 .trk .meta .n{font:700 9.5px/1 var(--f-sans);letter-spacing:.2em;color:color-mix(in srgb,var(--dv-ink) 55%,transparent)}
-.trk .meta b{font:700 16px/1.25 var(--f-sans);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .meta b{font:700 16px/1.25 var(--f-sans);letter-spacing:-.02em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .trk .meta .small{font-size:11.5px;line-height:1.3;color:color-mix(in srgb,var(--dv-ink) 62%,transparent)}
 .trk .wv{grid-column:2/-1;position:relative;height:46px;min-width:0;overflow:hidden}
 .trk .wv .lay{position:absolute;inset:0;display:grid;grid-template-rows:66% 34%;row-gap:1px}
@@ -1976,13 +1979,19 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     const go = c => c && rail.scrollTo({ left: center(c), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     let cur = -1, n = -1;
     // side space so the first and last cards can sit in the middle of the screen
+    const marks = [];
+    const snaps = cs => {   // one snap marker per card, kept exactly over it
+      while (marks.length < cs.length){ const m = document.createElement('span'); m.className = 'hs-snap'; m.setAttribute('aria-hidden', 'true'); rail.append(m); marks.push(m); }
+      marks.forEach((m, k) => { const c = cs[k]; m.hidden = !c; if (!c) return;
+        const l = c.offsetLeft + 'px', w = c.offsetWidth + 'px'; if (m.style.left !== l) m.style.left = l; if (m.style.width !== w) m.style.width = w; });
+    };
     const pad = () => { const cs = cards(); if (!cs.length) return; const w = rail.clientWidth;
       list.style.paddingLeft = Math.max(16, (w - cs[0].offsetWidth) / 2) + 'px';
       list.style.paddingRight = Math.max(16, (w - cs[cs.length - 1].offsetWidth) / 2) + 'px'; };
     const FX = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (FX) document.documentElement.classList.add('hs-fx');
     const update = () => {
-      pad();
+      pad(); snaps(cards());
       const cs = cards(); const mid = rail.scrollLeft + rail.clientWidth / 2;
       if (FX) cs.forEach(c => {   // 0 = in the middle, 1 = one card away (or further)
         const d = c.offsetLeft + c.offsetWidth / 2 - mid, t = Math.min(1, Math.abs(d) / (c.offsetWidth || 1)), e = t * t * (3 - 2 * t);
