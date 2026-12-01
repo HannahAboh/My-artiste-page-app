@@ -426,7 +426,9 @@ main>section:not(#bio),footer{position:relative;z-index:1}
 .hs-track{display:flex;gap:24px;align-items:stretch;width:max-content;padding:10px max(24px,calc((100vw - var(--col)) / 2 + 24px)) 72px}
 .hs-track > *{scroll-snap-align:center;scroll-snap-stop:always}
 #music .hs-track{max-width:none;margin:0}
-#music .hs-track .song{flex:0 0 min(80vw,720px);border-top:0;padding-block:0;gap:18px}
+#music .hs-track .song{flex:0 0 min(88vw,820px);border-top:0;padding-block:0;gap:18px}
+/* phones: each video fills the width (24px either side), with a sliver of the next one peeking in */
+@media (max-width:640px){#music .hs-track{gap:12px;padding-bottom:56px}#music .hs-track .song{flex-basis:calc(100vw - 48px);gap:12px}#music .hs-ctrl{margin-top:-26px}#music .hs-pin > .wrap:last-child .center{margin-top:16px}}
 #music .hs-track .song-head h3{font-size:clamp(24px,3.2vw,40px);overflow-wrap:anywhere}
 #music .hs-track .song[hidden]{display:none}
 #discography .disc.hs-track{display:flex;margin:0;gap:24px}
