@@ -439,6 +439,8 @@ html.hs-fx .hs-track > *{transform-origin:50% 50%;will-change:transform,opacity;
    Every screen: a video is never taller than the screen, so a phone turned sideways shows the whole video */
 @media (max-width:640px){#music .hs-track{gap:6px;padding-bottom:56px}#music .hs-track .song{flex-basis:min(calc(100vw - 40px),calc((100svh - 88px) * 16 / 9));gap:12px}#discography .disc.hs-track{gap:6px;padding-bottom:56px}#discography .hs-ctrl{margin-top:-26px}#discography .hs-track li.trk{flex-basis:calc(100vw - 40px)}#music .hs-ctrl{margin-top:-26px}#music .hs-pin > .wrap:last-child .center{margin-top:16px}}
 #music .hs-track .song-head h3{font-size:clamp(24px,3.2vw,40px);overflow-wrap:anywhere}
+/* phone turned sideways: the video takes nearly the whole screen height (the full 16:9 picture, never cropped) */
+@media (orientation:landscape) and (max-height:500px){#music .hs-track .song{flex-basis:min(92vw,calc((100vh - 20px) * 16 / 9));flex-basis:min(92vw,calc((100svh - 20px) * 16 / 9))}#music .hs-track{gap:10px}}
 #music .hs-track .song[hidden]{display:none}
 #discography .disc.hs-track{display:flex;margin:0;gap:24px}
 #discography .hs-track li.trk{flex:0 0 min(88vw,760px);align-self:start}
