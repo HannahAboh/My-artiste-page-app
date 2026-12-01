@@ -427,6 +427,8 @@ main>section:not(#bio),footer{position:relative;z-index:1}
 /* Snap points are invisible markers laid exactly over each card, not the cards themselves: the cards shrink
    and slide as you swipe, and iPhone Safari snaps to that moved box, which left cards stopping off-centre. */
 .hs-rail{position:relative}
+.hs-track::before,.hs-track::after{content:"";flex:0 0 auto;align-self:stretch;width:var(--hs-a,24px)}
+.hs-track::after{width:var(--hs-b,24px)}
 .hs-snap{position:absolute;top:0;height:1px;pointer-events:none;visibility:hidden;scroll-snap-align:center;scroll-snap-stop:always}
 /* cover-flow: the card in the middle is full size; as you swipe it shrinks and fades a little while the next one
    grows into the middle (set per frame from the swipe position, so it follows the finger exactly) */
@@ -1986,13 +1988,21 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
         const l = c.offsetLeft + 'px', w = c.offsetWidth + 'px'; if (m.style.left !== l) m.style.left = l; if (m.style.width !== w) m.style.width = w; });
     };
     const pad = () => { const cs = cards(); if (!cs.length) return; const w = rail.clientWidth;
-      list.style.paddingLeft = Math.max(16, (w - cs[0].offsetWidth) / 2) + 'px';
-      list.style.paddingRight = Math.max(16, (w - cs[cs.length - 1].offsetWidth) / 2) + 'px'; };
+      // the space before the first card and after the last one is made of real spacer boxes, not padding:
+      // iPhone Safari can leave end padding out of the scroll distance, so the last card couldn't reach the middle
+      const g = parseFloat(getComputedStyle(list).columnGap) || 0;
+      list.style.paddingLeft = list.style.paddingRight = '0px';
+      list.style.setProperty('--hs-a', Math.max(0, Math.max(16, (w - cs[0].offsetWidth) / 2) - g) + 'px');
+      list.style.setProperty('--hs-b', Math.max(0, Math.max(16, (w - cs[cs.length - 1].offsetWidth) / 2) - g) + 'px'); };
     const FX = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (FX) document.documentElement.classList.add('hs-fx');
     const update = () => {
       pad(); snaps(cards());
       const cs = cards(); const mid = rail.scrollLeft + rail.clientWidth / 2;
+      cs.forEach(c => { // a video that is swiped away stops playing and goes back to its picture
+        const f = c.querySelector('.video-frame.playing'); if (!f) return;
+        if (Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid) > c.offsetWidth * .6){ f.querySelector('iframe')?.remove(); f.classList.remove('playing'); }
+      });
       if (FX) cs.forEach(c => {   // 0 = in the middle, 1 = one card away (or further)
         const d = c.offsetLeft + c.offsetWidth / 2 - mid, t = Math.min(1, Math.abs(d) / (c.offsetWidth || 1)), e = t * t * (3 - 2 * t);
         // shrinking pulls a neighbour's edge away from the middle; slide it back in so it still peeks at the side
