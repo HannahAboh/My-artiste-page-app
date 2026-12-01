@@ -434,9 +434,10 @@ main>section:not(#bio),footer{position:relative;z-index:1}
    grows into the middle (set per frame from the swipe position, so it follows the finger exactly) */
 html.hs-fx .hs-track > *{transform-origin:50% 50%;will-change:transform,opacity;backface-visibility:hidden}
 #music .hs-track{max-width:none;margin:0}
-#music .hs-track .song{flex:0 0 min(88vw,820px);border-top:0;padding-block:0;gap:18px}
-/* phones: the middle card fills most of the width, with the smaller neighbours peeking in at the sides */
-@media (max-width:640px){#music .hs-track{gap:6px;padding-bottom:56px}#music .hs-track .song{flex-basis:calc(100vw - 64px);gap:12px}#discography .disc.hs-track{gap:6px;padding-bottom:56px}#discography .hs-ctrl{margin-top:-26px}#discography .hs-track li.trk{flex-basis:calc(100vw - 64px)}#music .hs-ctrl{margin-top:-26px}#music .hs-pin > .wrap:last-child .center{margin-top:16px}}
+#music .hs-track .song{flex:0 0 min(88vw,820px);flex-basis:min(88vw,820px,calc((100vh - 88px) * 16 / 9));flex-basis:min(88vw,820px,calc((100svh - 88px) * 16 / 9));border-top:0;padding-block:0;gap:18px}
+/* phones: the middle card fills most of the width, with the smaller neighbours peeking in at the sides.
+   Every screen: a video is never taller than the screen, so a phone turned sideways shows the whole video */
+@media (max-width:640px){#music .hs-track{gap:6px;padding-bottom:56px}#music .hs-track .song{flex-basis:min(calc(100vw - 64px),calc((100svh - 88px) * 16 / 9));gap:12px}#discography .disc.hs-track{gap:6px;padding-bottom:56px}#discography .hs-ctrl{margin-top:-26px}#discography .hs-track li.trk{flex-basis:calc(100vw - 64px)}#music .hs-ctrl{margin-top:-26px}#music .hs-pin > .wrap:last-child .center{margin-top:16px}}
 #music .hs-track .song-head h3{font-size:clamp(24px,3.2vw,40px);overflow-wrap:anywhere}
 #music .hs-track .song[hidden]{display:none}
 #discography .disc.hs-track{display:flex;margin:0;gap:24px}
