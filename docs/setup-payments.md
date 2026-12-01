@@ -41,11 +41,11 @@ Emails need a web address (domain) of your own, such as `myartistepage.com`. If 
 1. Go to **dash.cloudflare.com** and sign up (free).
 2. Open **Workers & Pages → Create → Import a repository**, connect GitHub, and pick **my-artiste-page-app**. Leave every setting as it is and tap **Deploy**.
    - If GitHub doesn't show the repo, Hannah owns it, so she needs to tap **Approve** on the GitHub message Cloudflare sends her.
-3. When it's done, Cloudflare shows the address, like `https://my-artiste-page.yourname.workers.dev`. Copy it into your note as **SITE_URL**. (Later you can link your own domain under **Settings → Domains & Routes**. Then change SITE_URL to it.)
+3. When it's done, Cloudflare shows the address, like `https://my-artiste-page-app.yourname.workers.dev`. Copy it into your note as **SITE_URL**. (Later you can link your own domain under **Settings → Domains & Routes**. Then change SITE_URL to it.)
 
 ## 5. Paste your keys into Cloudflare
 
-1. In Cloudflare open **Workers & Pages → my-artiste-page → Settings → Variables and Secrets**.
+1. In Cloudflare open **Workers & Pages → my-artiste-page-app → Settings → Variables and Secrets**.
 2. For each line in your note tap **Add**, choose type **Secret**, type the name exactly (in capitals), paste the value, and tap **Deploy**:
 
 | Name | What it is |
@@ -58,7 +58,7 @@ Emails need a web address (domain) of your own, such as `myartistepage.com`. If 
 | `RESEND_API_KEY` | From step 3 |
 | `EMAIL_FROM` | From step 3 |
 
-3. Back in **Paystack → Settings → API Keys & Webhooks**, in **Test Webhook URL**, paste your SITE_URL followed by `/api/paystack/webhook`, for example `https://my-artiste-page.yourname.workers.dev/api/paystack/webhook`. Tap **Save**.
+3. Back in **Paystack → Settings → API Keys & Webhooks**, in **Test Webhook URL**, paste your SITE_URL followed by `/api/paystack/webhook`, for example `https://my-artiste-page-app.yourname.workers.dev/api/paystack/webhook`. Tap **Save**.
 
 ## 6. Try it with a pretend card
 

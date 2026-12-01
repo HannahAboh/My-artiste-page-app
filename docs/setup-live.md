@@ -29,12 +29,12 @@ Keep a note open. You'll copy a few things into it, then paste them all in step 
 
 1. **Workers & Pages → Create → Import a repository**. Connect GitHub and pick **my-artiste-page-app**. Leave every setting as it is and tap **Deploy**.
    - If the repo doesn't show, Hannah owns it, so she taps **Approve** on the message GitHub sends her.
-2. Cloudflare shows the address, like `https://my-artiste-page.yourname.workers.dev`. Copy it into your note as `SITE_URL`.
+2. Cloudflare shows the address, like `https://my-artiste-page-app.yourname.workers.dev`. Copy it into your note as `SITE_URL`.
 3. Back in Supabase **Authentication → URL Configuration**, paste that address into **Site URL** and tap **Save**.
 
 ## 4. Paste your keys into Cloudflare
 
-**Workers & Pages → my-artiste-page → Settings → Variables and Secrets.** For each line tap **Add**, choose **Secret**, type the name exactly, paste the value, tap **Deploy**.
+**Workers & Pages → my-artiste-page-app → Settings → Variables and Secrets.** For each line tap **Add**, choose **Secret**, type the name exactly, paste the value, tap **Deploy**.
 
 | Name | Where it comes from |
 | --- | --- |
@@ -66,7 +66,7 @@ Your page will be at `SITE_URL/p/your-name` until the domain is bought. After th
 
 Buy it in Cloudflare (**Domain Registration → Register Domains**). Then tell Claude the name. Claude sets `ROOT_DOMAIN`, and you do three clicks:
 
-1. **Workers & Pages → my-artiste-page → Settings → Domains & Routes → Add → Custom domain**: type `yourdomain.com`.
+1. **Workers & Pages → my-artiste-page-app → Settings → Domains & Routes → Add → Custom domain**: type `yourdomain.com`.
 2. Same place, **Add → Route**: type `*.yourdomain.com/*`, zone `yourdomain.com`.
 3. **yourdomain.com → DNS → Add record**: type `AAAA`, name `*`, address `100::`, Proxy **on** (orange cloud).
 
