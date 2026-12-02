@@ -1590,7 +1590,7 @@ function toSite(d){
     bio:{ headline:d.headline || "ABOUT ME", short:d.short, text:(d.long || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean) },
     socials:{ instagram:d.instagram || "", tiktok:d.tiktok || "", threads:d.threads || "", youtube:d.youtube || "", facebook:d.facebook || "", x:d.xlink || "", linkedin:d.linkedin || "", spotify:d.spotifyArtist, apple:d.artistPage },
   };
-  if (d.photo){ o.bio.photo = d.photo; o.bio.cutout = BLANK; }
+  if (d.photo){ o.bio.photo = d.photo; o.bio.cutout = ""; }
   if (d.relEdited) o.release = { sample:false, type:d.relType || "Single", title:d.relTitle || "Untitled", date:(d.relDate || "2026-12-18") + "T00:00:00+01:00", cover:"", presave:d.relPresave || "#", listen:"" };
   if (d.showsEdited){
     o.showsSample = false;
