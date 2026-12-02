@@ -1,8 +1,15 @@
 // Reads and writes accounts in Supabase. Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
 // This key can see everything, so it only ever lives in Cloudflare's secret settings, never in the website code.
 
+/** Just "https://xyz.supabase.co", even if the saved address has /rest/v1/ or spaces on it. */
+export function supabaseBase(env) {
+  const raw = String(env.SUPABASE_URL || "").trim();
+  if (!raw) return "";
+  try { return new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).origin; } catch { return raw.replace(/\/+$/, ""); }
+}
+
 export function makeStore(env, fetcher = fetch) {
-  const base = String(env.SUPABASE_URL || "").replace(/\/$/, "");
+  const base = supabaseBase(env);
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   async function call(path, { method = "GET", body, headers = {} } = {}) {
     if (!base || !key) throw new Error("SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set");
@@ -13,7 +20,7 @@ export function makeStore(env, fetcher = fetch) {
     });
     const text = await r.text();
     const data = text ? JSON.parse(text) : null;
-    if (!r.ok) { const e = new Error(`Supabase ${r.status}: ${data?.msg || data?.message || text}`); e.status = r.status; e.data = data; throw e; }
+    if (!r.ok) { const e = new Error(`Supabase ${r.status} on ${method} ${path.split("?")[0]}: ${data?.msg || data?.message || text}`); e.status = r.status; e.data = data; throw e; }
     return data;
   }
   const where = filter => Object.entries(filter).map(([k, v]) => `${k}=eq.${encodeURIComponent(v)}`).join("&");

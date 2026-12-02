@@ -35,7 +35,7 @@
 
 import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currencyFor } from "./billing.js";
 import { makePaystack, validSignature } from "./paystack.js";
-import { makeStore } from "./store.js";
+import { makeStore, supabaseBase } from "./store.js";
 import { makeMail } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
 import { siteFromSpotify } from "./starter.js";
@@ -142,7 +142,7 @@ export async function handle(request, env, fetcher = fetch) {
       const view = p => ({ amount: p.price, fee: p.fee, total: p.amount, currency: p.currency });
       return json({
         brand: env.BRAND_NAME || "My Artiste Page",
-        supabaseUrl: env.SUPABASE_URL || "",
+        supabaseUrl: supabaseBase(env),
         supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
         dashboardUrl: env.DASHBOARD_URL || "/dashboard",
         rootDomain: env.ROOT_DOMAIN || "",
