@@ -59,7 +59,7 @@ try {
     // 3. fill in the sections Joshua hadn't tried yet, then publish
     const go = nav => page.click(`.sr-it[data-nav="${nav}"]`);
     await go("page:g-release"); await page.fill("#f-rt", "New Dawn"); await page.fill("#f-rd", "2026-12-25");
-    await go("page:g-shows"); await page.click("#showAdd"); await page.fill("#sd0", "2026-12-20"); await page.fill("#sc0", "Lagos"); await page.fill("#sv0", "Terra Kulture");
+    await go("page:g-shows"); await page.click("#tourAdd"); await page.click("#showAdd"); await page.fill("#sd0", "2026-12-20"); await page.fill("#sc0", "Lagos"); await page.fill("#sv0", "Terra Kulture");
     await page.fill("#sl0", "https://tix.africa/x"); // a tour date with tickets
     await page.fill("#f-tourName", "Uplift Tour 2027"); await page.setInputFiles("#tourFly [data-tflyer]", { name: "tour.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNk+M/AwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==", "base64") }); await page.waitForFunction(() => document.querySelector("#tourFly img"));
     await page.click("#showAdd"); await page.fill("#sd1", "2025-01-10"); await page.fill("#sc1", "Old Town"); // a date that has passed

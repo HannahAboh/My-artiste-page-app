@@ -180,6 +180,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .ev-part{display:grid;gap:12px}.ev-part+.ev-part{border-top:1px solid var(--line);padding-top:20px}
 .ev-ph{display:grid;gap:3px}.ev-ph b{font:700 16px/1.2 var(--f)}.ev-ph span{font-size:12.5px;color:var(--soft)}
 .ev-fly{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ev-fly img{width:64px;height:80px;object-fit:cover;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.ev-tourcard .items .item{background:#fff;padding:14px}
 .ev-empty{display:grid;gap:4px;justify-items:center;text-align:center;padding:26px 16px;border:1px dashed var(--line);border-radius:var(--r)}
 .ev-regs{background:#fffdf9;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:10px}
 .ev-regs .ev-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -880,11 +881,16 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
             <div class="ev-part"><div class="ev-ph"><b>Events</b><span>A single concert or show: give it a name, a poster, and say if it's free or paid.</span></div>
               <div class="items" id="eventList"></div>
               <button class="btn line sm" type="button" id="eventAdd" style="justify-self:start">Add an event</button></div>
-            <div class="ev-part"><div class="ev-ph"><b>Tour</b><span>Going on tour? Give it a name and add each date of the tour here.</span></div>
-              <div class="field"><label for="f-tourName">Tour name <i class="opt-in">Optional</i></label><input id="f-tourName" type="text" data-k="tourName" placeholder="The name of your tour"></div>
-              <div class="field"><span class="lab">Tour poster <i class="opt-in">Optional</i></span><div class="ev-fly" id="tourFly"></div><span class="hint">Shows above your tour dates. Fans tap it to see it big.</span></div>
-              <div class="items" id="showList"></div>
-              <button class="btn line sm" type="button" id="showAdd" style="justify-self:start">Add a tour date</button></div>
+            <div class="ev-part"><div class="ev-ph"><b>Tour</b><span>Going on tour? Add it here, with its name, a picture and every date.</span></div>
+              <div class="ev-empty" id="tourEmpty"><b>No tour yet</b><span class="small">Tap Add a tour if you're going on tour. Leave it empty otherwise.</span></div>
+              <div class="item ev-tourcard" id="tourCard" hidden>
+                <div class="item-head"><span class="tx" id="tourHead"><b>New tour</b><span>No dates yet</span></span><button class="x" type="button" id="tourDel" aria-label="Remove this tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+                <div class="field"><label for="f-tourName">Tour name</label><input id="f-tourName" type="text" data-k="tourName" placeholder="The name of your tour"></div>
+                <div class="field"><span class="lab">Tour poster</span><div class="ev-fly" id="tourFly"></div><span class="hint">Shows above your tour dates. Fans tap it to see it big.</span></div>
+                <div class="field"><span class="lab">Tour dates</span><div class="items" id="showList"></div></div>
+                <button class="btn line sm" type="button" id="showAdd" style="justify-self:start">Add a tour date</button>
+              </div>
+              <button class="btn line sm" type="button" id="tourAdd" style="justify-self:start">Add a tour</button></div>
           </div>
         </details>
 
@@ -1470,7 +1476,7 @@ $$("[data-k]").forEach(el => {
   el.addEventListener("input", () => {
     D()[el.dataset.k] = el.value;
     if (/^rel/.test(el.dataset.k)) D().relEdited = true;
-    if (el.dataset.k === "tourName") D().showsEdited = true;
+    if (el.dataset.k === "tourName"){ D().showsEdited = true; tourHead(); }
     if (el.dataset.k === "short") $("#c-short").textContent = `${el.value.length} / 220`;
     if (el.dataset.k === "spotifyArtist"){ const bad = el.value && !spId(el.value); document.querySelector('[data-err="spotifyArtist"]').hidden = !bad; }
     changed();
@@ -1548,8 +1554,15 @@ function renderEvents(){
       ${regs.length ? `<ul>${regs.slice(0, 50).map(r => `<li>${esc(r.name)} <span>${esc(r.email)}</span></li>`).join("")}</ul>` : `<span class="hint">No one yet. Registrations show here as soon as fans sign up on your page.</span>`}</div>` : ""}
   </div>`; }).join("") : `<div class="ev-empty"><b>No events yet</b><span class="small">Tap Add an event to put your next concert or show on your page.</span></div>`;
 }
+const hasTour = () => !!(D().tourOn || D().shows.length || (D().tourName || "").trim() || D().tourFlyer);
+function tourHead(){
+  const n = D().shows.length, h = $("#tourHead");
+  h.querySelector("b").textContent = (D().tourName || "").trim() || "New tour";
+  h.querySelector("span").textContent = n ? (n === 1 ? "1 date" : `${n} dates`) : "No dates yet";
+}
 function renderShows(){
-  const s = D().shows, tf = D().tourFlyer || "";
+  const s = D().shows, tf = D().tourFlyer || "", on = hasTour(); if (on) D().tourOn = true;
+  $("#tourCard").hidden = !on; $("#tourEmpty").hidden = on; $("#tourAdd").hidden = on; tourHead();
   $("#tourFly").innerHTML = `${tf ? `<img src="${esc(tf)}" alt="">` : ""}<label class="btn line sm">${tf ? "Change picture" : "Add a picture"}<input type="file" accept="image/*" data-tflyer hidden></label>${tf ? `<button class="btn line sm" type="button" data-tflyer-rm>Remove</button>` : ""}`;
   $("#showList").innerHTML = s.length ? s.map((x, i) => `<div class="item" data-i="${i}">
     <div class="item-head"><span class="tx"><b>${esc(x.city) || `Tour date ${i + 1}`}</b><span>${evDay(x)}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove tour date ${i + 1}">${X_ICON}</button></div>
@@ -1557,7 +1570,7 @@ function renderShows(){
     <div class="field"><label for="sc${i}">City</label><input id="sc${i}" type="text" data-sf="city" value="${esc(x.city)}"></div></div>
     <div class="field"><label for="sv${i}">Venue</label><input id="sv${i}" type="text" data-sf="venue" value="${esc(x.venue)}"></div>
     <div class="two"><div class="field"><label for="sl${i}">Ticket link</label><input id="sl${i}" type="url" inputmode="url" data-sf="link" value="${esc(x.link)}" placeholder="https://..."></div>${TICKETS(x, "ss" + i)}</div>
-  </div>`).join("") : `<div class="ev-empty"><b>No tour dates</b><span class="small">Only if you're going on tour. Leave it empty otherwise.</span></div>`;
+  </div>`).join("") : `<span class="hint">No dates yet. Tap Add a tour date.</span>`;
 }
 const turnOnTour = () => { if (!D().sections.tour){ D().sections = { ...D().sections, tour:true }; renderSwitches(); } };
 // typing in either list
@@ -1593,6 +1606,8 @@ $("#eventList").addEventListener("change", e => {
 $("#tourFly").addEventListener("change", e => { const inp = e.target.closest("[data-tflyer]"); if (!inp) return; const f = inp.files[0]; inp.value = ""; pickPoster(f, url => { D().tourFlyer = url; renderShows(); }); });
 $("#tourFly").addEventListener("click", e => { if (!e.target.closest("[data-tflyer-rm]")) return; D().tourFlyer = ""; D().showsEdited = true; renderShows(); changed(); });
 $("#eventAdd").addEventListener("click", () => { D().events = [...(D().events || []), { id:"e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name:"", flyer:"", date:"", time:"", city:"", venue:"", paid:false, status:"", link:"", reg:false }]; D().showsEdited = true; turnOnTour(); renderEvents(); changed(); $$("#eventList [data-sf=name]").pop()?.focus(); });
+$("#tourAdd").addEventListener("click", () => { D().tourOn = true; D().showsEdited = true; turnOnTour(); renderShows(); changed(); $("#f-tourName").focus(); });
+$("#tourDel").addEventListener("click", () => { Object.assign(D(), { tourOn:false, shows:[], tourName:"", tourFlyer:"", showsEdited:true }); $("#f-tourName").value = ""; renderShows(); changed(); });
 $("#showAdd").addEventListener("click", () => { D().shows = [...D().shows, { date:"", city:"", venue:"", status:"", link:"" }]; D().showsEdited = true; turnOnTour(); renderShows(); changed(); $$("#showList [data-sf=date]").pop()?.focus(); });
 
 /* ---------- look ---------- */
