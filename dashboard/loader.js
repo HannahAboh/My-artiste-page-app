@@ -32,7 +32,7 @@ else {
       videos: (s.songs || []).map(x => x.video?.href).filter(Boolean),
       relType: s.release?.type || "Single", relTitle: s.release?.title || "", relDate: String(s.release?.date || "").slice(0, 10),
       relPresave: s.release?.presave && s.release.presave !== "#" ? s.release.presave : "",
-      shows: [], events: [], merch: [],
+      shows: [], events: [], tourName: s.tourName || "", merch: [],
       instagram: so.instagram || "", tiktok: so.tiktok || "", threads: so.threads || "", facebook: so.facebook || "", xlink: so.x || "", linkedin: so.linkedin || "",
       bookEmail: s.contact?.email || "",
       sections: { ...(s.sections || {}) }, theme: custom ? "custom" : s.theme || "classic", custom: custom ? { ...s.theme } : undefined,

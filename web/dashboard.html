@@ -880,7 +880,8 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
             <div class="ev-part"><div class="ev-ph"><b>Events</b><span>A single concert or show: give it a name, a poster, and say if it's free or paid.</span></div>
               <div class="items" id="eventList"></div>
               <button class="btn line sm" type="button" id="eventAdd" style="justify-self:start">Add an event</button></div>
-            <div class="ev-part"><div class="ev-ph"><b>Tour</b><span>Going on tour? Add each date of the tour here.</span></div>
+            <div class="ev-part"><div class="ev-ph"><b>Tour</b><span>Going on tour? Give it a name and add each date of the tour here.</span></div>
+              <div class="field"><label for="f-tourName">Tour name <i class="opt-in">Optional</i></label><input id="f-tourName" type="text" data-k="tourName" placeholder="The name of your tour"></div>
               <div class="items" id="showList"></div>
               <button class="btn line sm" type="button" id="showAdd" style="justify-self:start">Add a tour date</button></div>
           </div>
@@ -1244,7 +1245,7 @@ else {
       videos: (s.songs || []).map(x => x.video?.href).filter(Boolean),
       relType: s.release?.type || "Single", relTitle: s.release?.title || "", relDate: String(s.release?.date || "").slice(0, 10),
       relPresave: s.release?.presave && s.release.presave !== "#" ? s.release.presave : "",
-      shows: [], events: [], merch: [],
+      shows: [], events: [], tourName: s.tourName || "", merch: [],
       instagram: so.instagram || "", tiktok: so.tiktok || "", threads: so.threads || "", facebook: so.facebook || "", xlink: so.x || "", linkedin: so.linkedin || "",
       bookEmail: s.contact?.email || "",
       sections: { ...(s.sections || {}) }, theme: custom ? "custom" : s.theme || "classic", custom: custom ? { ...s.theme } : undefined,
@@ -1322,7 +1323,7 @@ const START = {
   shows:[
     {date:"2027-02-14", city:"Lagos", venue:"Venue name · Lagos", status:"Few left", link:""},
     {date:"2027-03-06", city:"Abuja", venue:"Venue name · Abuja", status:"", link:""},
-  ], events:[], showsEdited:false,
+  ], events:[], tourName:"", showsEdited:false,
   instagram:"", tiktok:"", threads:"", facebook:"", xlink:"", linkedin:"", bookEmail:"",
   sections:{ videos:true, listen:true, release:true, tour:true, store:true, support:true, mailingList:true, booking:true },
   theme:"classic", custom:{ background:"#f2ece4", text:"#1f3550", main:"#1f3550", accent:"#e4674f" },
@@ -1365,7 +1366,7 @@ const TODAY = new Date();
 const FIRST_RUN = true;
 const FIRST_RUN_US = false;
 if (FIRST_RUN){
-  Object.assign(START, { short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], merch:[],
+  Object.assign(START, { short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], tourName:"", merch:[],
     sections:{ videos:false, listen:true, release:false, tour:false, store:false, support:false, mailingList:true, booking:true } });
   FANS.length = 0;
   if (FIRST_RUN_US) Object.assign(START, { payCountry:"US", supCurrency:"USD", supAmounts:[5, 10, 25, 50], merchCurrency:"USD" });
@@ -1468,6 +1469,7 @@ $$("[data-k]").forEach(el => {
   el.addEventListener("input", () => {
     D()[el.dataset.k] = el.value;
     if (/^rel/.test(el.dataset.k)) D().relEdited = true;
+    if (el.dataset.k === "tourName") D().showsEdited = true;
     if (el.dataset.k === "short") $("#c-short").textContent = `${el.value.length} / 220`;
     if (el.dataset.k === "spotifyArtist"){ const bad = el.value && !spId(el.value); document.querySelector('[data-err="spotifyArtist"]').hidden = !bad; }
     changed();
@@ -1669,6 +1671,7 @@ function toSite(d){
   if (d.relEdited) o.release = { sample:false, type:d.relType || "Single", title:d.relTitle || "Untitled", date:(d.relDate || "2026-12-18") + "T00:00:00+01:00", cover:"", presave:d.relPresave || "#", listen:"" };
   if (d.showsEdited){
     o.showsSample = false;
+    o.tourName = (d.tourName || "").trim();
     o.shows = d.shows.filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00");
       return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, s.status, s.link || "#", s.date]; });
     // single events: the same row, plus { id, name, time, poster, paid, registrations }

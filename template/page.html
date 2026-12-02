@@ -250,6 +250,7 @@ body.menu-open{overflow:hidden}
 .ev-reg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:14px}
 .ev-reg input{flex:1 1 160px;min-width:0;height:44px;border-radius:99px;border:1px solid var(--line);background:#fffdf9;padding:0 16px;font:400 16px var(--f-sans);color:var(--ink)}
 .ev-part+.ev-part{margin-top:40px}.ev-h{display:block;text-align:center;margin:0 0 14px}
+.ev-h.ev-tour{font:700 clamp(20px,3.2vw,26px)/1.2 var(--f-sans);letter-spacing:-.01em;text-transform:none;color:var(--ink);text-wrap:balance}
 .ev-mid{display:flex;align-items:center;gap:14px;min-width:0}.ev-mid .where{min-width:0}
 .ev-fly{flex:none;width:58px;height:72px;border-radius:10px;border:0;padding:0;background:#ddd center/cover;cursor:zoom-in;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .ev-lb{position:fixed;inset:0;z-index:300;background:rgba(15,10,8,.88);display:grid;place-items:center;padding:20px;cursor:zoom-out}.ev-lb img{max-width:100%;max-height:88vh;border-radius:12px}
@@ -1408,10 +1409,15 @@ if ($('#eventList')) $('#eventList').innerHTML = SITE.events.map(([d,m,w,city,ve
     <div class="where"><strong>${esc(x.name || city)}</strong><span class="small">${esc((x.name ? [venue, city] : [venue]).filter(Boolean).join(", "))}</span></div></div>
     <div class="right">${right}</div>
   </div>`; }).join("");
-// the Events and Tour headings show only when both have dates; an empty part hides
+// An empty part doesn't show at all (and with both empty the whole section hides, above). The small headings
+// show only when both parts have dates; a tour with a name ("Uplift Tour 2027") always shows its name.
+const hasTour = SITE.shows.length || SITE.bandsintown?.artist, both = SITE.events.length && hasTour;
 if (!SITE.events.length) $('#eventPart')?.remove();
-if (!SITE.shows.length && !SITE.bandsintown?.artist) $('#tourPart')?.remove();
-if (!(SITE.events.length && (SITE.shows.length || SITE.bandsintown?.artist))) document.querySelectorAll('#shows .ev-h').forEach(h => h.remove());
+if (!hasTour) $('#tourPart')?.remove();
+if (!both) $('#eventPart .ev-h')?.remove();
+const tourH = $('#tourPart .ev-h');
+if (tourH && String(SITE.tourName || "").trim()) { tourH.textContent = SITE.tourName.trim(); tourH.classList.add('ev-tour'); }
+else if (tourH && !both) tourH.remove();
 // tap a poster to see it big; Register opens a small name + email form under the event
 document.getElementById('eventList')?.addEventListener('click', e => {
   const f = e.target.closest('[data-fly]');
