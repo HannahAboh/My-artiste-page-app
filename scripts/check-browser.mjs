@@ -60,9 +60,9 @@ try {
     const go = nav => page.click(`.sr-it[data-nav="${nav}"]`);
     await go("page:g-release"); await page.fill("#f-rt", "New Dawn"); await page.fill("#f-rd", "2026-12-25");
     await go("page:g-shows"); await page.click("#showAdd"); await page.fill("#sd0", "2026-12-20"); await page.fill("#sc0", "Lagos"); await page.fill("#sv0", "Terra Kulture");
-    await page.click('#showList [data-i="0"] .toggle:has([data-sf=paid])'); await page.fill("#sp0", "10000"); await page.fill("#sl0", "https://tix.africa/x"); // a paid show
+    await page.click('#showList [data-i="0"] .toggle:has([data-sf=paid])'); await page.fill("#sl0", "https://tix.africa/x"); // a paid show
     await page.click("#showAdd"); await page.fill("#sd1", "2025-01-10"); await page.fill("#sc1", "Old Town"); // a date that has passed
-    await page.click("#showAdd"); await page.fill("#sd2", "2026-12-27"); await page.fill("#sn2", "Praise Night"); await page.fill("#sc2", "Abuja"); await page.fill("#st2", "18:00"); // a free event taking registrations
+    await page.click("#showAdd"); await page.fill("#sd2", "2026-12-27"); await page.fill("#sc2", "Abuja"); await page.fill("#sv2", "Praise Night at Transcorp"); // a free event taking registrations
     await page.click('#showList [data-i="2"] .toggle:has([data-sf=reg])');
     await go("page:g-booking"); await page.fill("#f-be", "bookings@example.com");
     await go("page:g-payouts"); await page.selectOption("#f-bank", "GTBank"); await page.fill("#f-acct", "0123456789");
@@ -86,10 +86,10 @@ try {
     for (const id of ["bio", "release", "shows", "contact", "support"]) assert.ok(await fan.locator("#" + id).count(), `fan page has #${id}`);
     assert.match(await fan.textContent("#shows"), /Lagos/); assert.doesNotMatch(await fan.textContent("#shows"), /Old Town/, "a tour date that has passed is hidden");
     assert.equal(await fan.locator("#shows [data-href=allDates]").count(), 0, "no \"All tour dates\" button without a link");
-    assert.match(await fan.textContent("#shows"), /₦10,000/); assert.match(await fan.textContent("#shows"), /Praise Night[\s\S]*Starts 6pm/);
+    assert.match(await fan.textContent("#shows"), /Abuja[\s\S]*Free[\s\S]*Register/);
     await fan.click("#shows [data-reg]"); await fan.fill(".ev-reg [name=name]", "Tobi"); await fan.fill(".ev-reg [name=email]", "tobi@example.com"); await fan.click(".ev-reg button");
     await fan.waitForFunction(() => /registered/.test(document.querySelector("#shows .ev-ok")?.textContent || ""));
-    assert.ok(w.T.bookings.some(b => b.kind === "Registration" && b.email === "tobi@example.com" && b.message === "Praise Night"), "the registration is saved");
+    assert.ok(w.T.bookings.some(b => b.kind === "Registration" && b.email === "tobi@example.com" && b.message === "Abuja"), "the registration is saved");
     assert.ok(await fan.locator("#support a", { hasText: "PayPal" }).count(), "PayPal button shows beside Paystack");
     const nameFits = await fan.evaluate(() => [...document.querySelectorAll("#bio .sig")].every(el => el.scrollWidth <= el.parentElement.clientWidth + 2));
     assert.ok(nameFits, "the name fits on screen");

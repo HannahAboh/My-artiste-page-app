@@ -171,7 +171,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .pillfield.dark:focus-within{border-color:var(--brass)}
 
 /* tours/events */
-.ev-fly{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ev-fly img{width:64px;height:80px;object-fit:cover;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.ev-empty{display:grid;gap:4px;justify-items:center;text-align:center;padding:26px 16px;border:1px dashed var(--line);border-radius:var(--r)}
 .ev-regs{background:#fffdf9;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:10px}
 .ev-regs .ev-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .ev-regs ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13.5px;max-height:260px;overflow:auto}
@@ -1328,7 +1328,7 @@ function go(tab, open){
 $$(".sn-links [data-tab], .tabbar [data-tab]").forEach(b => b.addEventListener("click", () => go(b.dataset.tab)));
 $$("[data-go]").forEach(b => b.addEventListener("click", () => { const [t, g] = b.dataset.go.split(":"); go(t, g || undefined); }));
 $$("[data-nav]").forEach(b => b.addEventListener("click", () => { const [t, g] = b.dataset.nav.split(":"); go(t, g || undefined); }));
-const PANELS = {"g-sections":["Sections","Drag the dots to change the order fans see. Switch a section off to hide it."], "g-profile":["Bio and photo","The photo and words at the top of your page."], "g-music":["Music links","Where fans go to listen to you."], "g-videos":["Videos","Your YouTube videos, newest first."], "g-release":["New release","A countdown and pre-save for whatever you're putting out next."], "g-shows":["Tours/Events","One event or a whole tour. Add each date: free or paid, with a poster if you have one."], "g-merch":["Merch","Things fans can buy from your page. Payments go to your payout account."], "g-payouts":["Donations","Where your money is paid, and what fans see when they donate."], "g-contact":["Socials","Your social links. Only the ones you fill in show on your page."], "g-booking":["Bookings","Where booking requests from your page are sent."]};
+const PANELS = {"g-sections":["Sections","Drag the dots to change the order fans see. Switch a section off to hide it."], "g-profile":["Bio and photo","The photo and words at the top of your page."], "g-music":["Music links","Where fans go to listen to you."], "g-videos":["Videos","Your YouTube videos, newest first."], "g-release":["New release","A countdown and pre-save for whatever you're putting out next."], "g-shows":["Tours/Events","One event or a whole tour. Add each date, and say if it's free or paid."], "g-merch":["Merch","Things fans can buy from your page. Payments go to your payout account."], "g-payouts":["Donations","Where your money is paid, and what fans see when they donate."], "g-contact":["Socials","Your social links. Only the ones you fill in show on your page."], "g-booking":["Bookings","Where booking requests from your page are sent."]};
 const PG = $('[data-screen="page"]'), PG_TITLE = PG.querySelector(".rv-in").textContent, PG_SUB = PG.querySelector(".head .sub").textContent;
 function setPagePanel(id){
   const one = PANELS[id] ? id : "";
@@ -1404,62 +1404,40 @@ $("#vidAdd").addEventListener("click", () => {
   $("#vidNew").value = ""; renderVideos(); renderSwitches(); changed(); toast(wasOff ? "Video added. Your Videos section is now on." : "Video added to the top.");
 });
 
-/* ---------- tours/events (Joshua, 2 Dec): one event or a whole tour. Each one is free or paid (a switch);
-   paid ones have a price and ticket link, free ones can take registrations (name + email). ---------- */
+/* ---------- tours/events (Joshua, 2 Dec): the tour dates as before, plus a Paid switch per event.
+   Paid ones have a ticket link (and On sale / Few left / Sold out); free ones can take registrations (name + email). ---------- */
 const evPaid = x => x.paid ?? !!(x.link || x.status); // dates added before the switch existed were ticketed shows
 const evToday = () => new Date().toLocaleDateString("en-CA");
-/** Saves an event poster. Here it stays in the page; the live dashboard sends it to photo storage instead. */
-function saveFlyer(canvas){ return Promise.resolve(canvas.toDataURL("image/jpeg", .8)); }
 /** Registrations for one event (the live dashboard fills this from the server). */
 function eventRegs(id){ return []; }
 function renderShows(){
   const s = D().shows;
   $("#showList").innerHTML = s.length ? s.map((x, i) => { const paid = evPaid(x), regs = x.id ? eventRegs(x.id) : [];
     return `<div class="item" data-i="${i}">
-    <div class="item-head"><span class="tx"><b>${esc(x.name || x.city) || `Event ${i + 1}`}</b><span>${x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"long", year:"numeric" }) + (x.date < evToday() ? " · passed, so it's hidden on your page" : "") : "Pick a date"}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove event ${i + 1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="item-head"><span class="tx"><b>${esc(x.city) || `Event ${i + 1}`}</b><span>${x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"long", year:"numeric" }) + (x.date < evToday() ? " · passed, so it's hidden on your page" : "") : "Pick a date"}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove event ${i + 1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="two"><div class="field"><label for="sd${i}">Date</label><input id="sd${i}" type="date" data-sf="date" value="${esc(x.date)}"></div>
-    <div class="field"><label for="st${i}">Time <i class="opt-in">Optional</i></label><input id="st${i}" type="time" data-sf="time" value="${esc(x.time || "")}"></div></div>
-    <div class="field"><label for="sn${i}">Event name <i class="opt-in">Optional</i></label><input id="sn${i}" type="text" data-sf="name" value="${esc(x.name || "")}" placeholder="Like: Hannah Live in Lagos"></div>
-    <div class="two"><div class="field"><label for="sc${i}">City</label><input id="sc${i}" type="text" data-sf="city" value="${esc(x.city)}"></div>
-    <div class="field"><label for="sv${i}">Venue</label><input id="sv${i}" type="text" data-sf="venue" value="${esc(x.venue)}"></div></div>
-    <div class="field"><span class="lab">Poster or flyer <i class="opt-in">Optional</i></span>
-      <div class="ev-fly">${x.flyer ? `<img src="${esc(x.flyer)}" alt="">` : ""}<label class="btn line sm">${x.flyer ? "Change picture" : "Add a picture"}<input type="file" accept="image/*" data-sflyer="${i}" hidden></label>${x.flyer ? `<button class="btn line sm" type="button" data-sflyer-rm="${i}">Remove</button>` : ""}</div>
-      <span class="hint">Fans tap it on your page to see it big.</span></div>
+    <div class="field"><label for="sc${i}">City</label><input id="sc${i}" type="text" data-sf="city" value="${esc(x.city)}"></div></div>
+    <div class="field"><label for="sv${i}">Venue</label><input id="sv${i}" type="text" data-sf="venue" value="${esc(x.venue)}"></div>
     <div class="sw-list">
       <div class="sw"><div class="t"><b>Paid event</b><span>Switch on if fans pay to get in</span></div><label class="toggle"><input type="checkbox" data-sf="paid" ${paid ? "checked" : ""} aria-label="Paid event"><span></span></label></div>
       ${paid ? "" : `<div class="sw"><div class="t"><b>Take registrations</b><span>Fans tap Register and leave their name and email. They get a confirmation email, and you see the list here.</span></div><label class="toggle"><input type="checkbox" data-sf="reg" ${x.reg ? "checked" : ""} aria-label="Take registrations"><span></span></label></div>`}
     </div>
-    ${paid ? `<div class="two"><div class="field"><label for="sp${i}">Price (${esc(CUR_SYM())})</label><input id="sp${i}" type="text" inputmode="numeric" data-sf="price" value="${esc(x.price || "")}" placeholder="Like: 10000"></div>
-    <div class="field"><label for="ss${i}">Tickets</label><select id="ss${i}" data-sf="status">${["", "Few left", "Sold out"].map(o => `<option value="${o}" ${o === x.status ? "selected" : ""}>${o || "On sale"}</option>`).join("")}</select></div></div>
-    <div class="field"><label for="sl${i}">Ticket link</label><input id="sl${i}" type="url" inputmode="url" data-sf="link" value="${esc(x.link)}" placeholder="https://..."><span class="hint">Where fans buy tickets: Tix.africa, Eventbrite or your own page.</span></div>` : ""}
+    ${paid ? `<div class="two"><div class="field"><label for="sl${i}">Ticket link</label><input id="sl${i}" type="url" inputmode="url" data-sf="link" value="${esc(x.link)}" placeholder="https://..."></div>
+    <div class="field"><label for="ss${i}">Tickets</label><select id="ss${i}" data-sf="status">${["", "Few left", "Sold out"].map(o => `<option value="${o}" ${o === x.status ? "selected" : ""}>${o || "On sale"}</option>`).join("")}</select></div></div>` : ""}
     ${!paid && x.reg ? `<div class="ev-regs"><div class="ev-top"><b>${regs.length === 1 ? "1 person registered" : `${regs.length} people registered`}</b>${regs.length ? `<button class="btn line sm" type="button" data-sregs="${i}">Download list</button>` : ""}</div>
       ${regs.length ? `<ul>${regs.slice(0, 50).map(r => `<li>${esc(r.name)} <span>${esc(r.email)}</span></li>`).join("")}</ul>` : `<span class="hint">No one yet. Registrations show here as soon as fans sign up on your page.</span>`}</div>` : ""}
-  </div>`; }).join("") : `<p class="small">No events yet. The Tours/Events section hides itself until you add one.</p>`;
+  </div>`; }).join("") : `<div class="ev-empty"><b>No events yet</b><span class="small">Tap Add an event to put your first concert or show on your page.</span></div>`;
 }
-const CUR_SYM = () => ({ NGN:"₦", USD:"$", GBP:"£", EUR:"€", GHS:"GH₵", KES:"KSh", ZAR:"R" })[String(D().supCurrency || "NGN").toUpperCase()] || "₦";
 $("#showList").addEventListener("input", e => { const f = e.target.dataset.sf; if (!f) return; const i = +e.target.closest("[data-i]").dataset.i;
   const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
   D().shows[i] = { ...D().shows[i], [f]: v }; if (f === "paid") D().shows[i].paid = v; D().showsEdited = true;
   if (e.target.type === "checkbox") renderShows(); changed(); });
-$("#showList").addEventListener("change", e => {
-  const inp = e.target.closest("[data-sflyer]"); if (!inp) return; const i = +inp.dataset.sflyer, f = inp.files[0]; inp.value = ""; if (!f) return;
-  if (!/^image\//.test(f.type)){ toast("That file isn't a picture. Choose a JPG or PNG."); return; }
-  const r = new FileReader();
-  r.onload = () => { const img = new Image(); img.onload = async () => {
-    const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement("canvas");
-    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    try { toast("Adding your picture…"); const url = await saveFlyer(c); D().shows[i] = { ...D().shows[i], flyer: url }; D().showsEdited = true; renderShows(); changed(); toast("Picture added. Check it in the preview."); }
-    catch (err) { toast(err.message || "That picture didn't upload. Please try again."); }
-  }; img.onerror = () => toast("That picture couldn't be opened. Try a JPG or PNG."); img.src = r.result; };
-  r.readAsDataURL(f);
-});
 $("#showList").addEventListener("click", e => {
-  const rm = e.target.closest("[data-sflyer-rm]"); if (rm){ const i = +rm.dataset.sflyerRm; D().shows[i] = { ...D().shows[i], flyer: "" }; D().showsEdited = true; renderShows(); changed(); return; }
   const dl = e.target.closest("[data-sregs]"); if (dl){ const x = D().shows[+dl.dataset.sregs], rows = eventRegs(x.id);
     const csv = [["Name", "Email", "Registered"], ...rows.map(r => [r.name, r.email, r.when || ""])].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `registrations-${(x.name || x.city || "event").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.csv`; a.click(); return; }
   const b = e.target.closest("[data-sdel]"); if (!b) return; D().shows = D().shows.filter((_, i) => i !== +b.dataset.sdel); D().showsEdited = true; renderShows(); changed(); });
-$("#showAdd").addEventListener("click", () => { D().shows = [...D().shows, { id:"e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date:"", time:"", name:"", city:"", venue:"", flyer:"", paid:false, price:"", status:"", link:"", reg:false }]; D().showsEdited = true; if (!D().sections.tour){ D().sections = { ...D().sections, tour:true }; renderSwitches(); } renderShows(); changed(); const last = $$("#showList [data-sf=date]").pop(); last?.focus(); });
+$("#showAdd").addEventListener("click", () => { D().shows = [...D().shows, { id:"e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date:"", city:"", venue:"", paid:false, status:"", link:"", reg:false }]; D().showsEdited = true; if (!D().sections.tour){ D().sections = { ...D().sections, tour:true }; renderSwitches(); } renderShows(); changed(); const last = $$("#showList [data-sf=date]").pop(); last?.focus(); });
 
 /* ---------- look ---------- */
 function themeColours(){ return D().theme === "custom" ? D().custom : PRESETS[D().theme]; }
@@ -1545,9 +1523,9 @@ function toSite(d){
   if (d.showsEdited){
     o.showsSample = false;
     o.shows = d.shows.filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00");
-      const paid = evPaid(s), n = Math.round(+String(s.price || "").replace(/[^0-9.]/g, ""));
+      const paid = evPaid(s);
       return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, paid ? s.status : "", paid && s.link ? s.link : "#", s.date,
-        { id: s.id || "", name: s.name || "", time: s.time || "", flyer: s.flyer || "", paid, price: paid && n ? CUR_SYM() + n.toLocaleString("en-US") : "", reg: !paid && !!s.reg }]; });
+        { id: s.id || "", paid, reg: !paid && !!s.reg }]; });
   }
   if (d.videosEdited){
     o.songs = d.videos.map((u, i) => ytId(u) === "p3BmVlMOoyU"
