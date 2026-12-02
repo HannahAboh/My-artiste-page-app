@@ -83,6 +83,14 @@ import { world, ACC } from "./test-world.mjs";
   assert.equal(w.pages.get(ACC).live.name, "Hannah Aboh", "the live page waits for Publish");
   ok("starting again from a new Spotify link rebuilds the draft only");
 }
+{
+  const w = world();
+  const bad = await w.call("/api/img?u=" + encodeURIComponent("https://evil.example.com/x.jpg"));
+  assert.equal(bad.status, 400, "only Spotify's image hosts pass through");
+  const notHttps = await w.call("/api/img?u=" + encodeURIComponent("http://i.scdn.co/image/x"));
+  assert.equal(notHttps.status, 400);
+  ok("the photo pass-through only fetches Spotify images");
+}
 
 // --- dashboard: save, preview, publish; fans see only published ---
 {

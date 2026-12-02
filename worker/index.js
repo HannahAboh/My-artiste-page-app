@@ -241,6 +241,19 @@ export async function handle(request, env, fetcher = fetch) {
       return json({ ...accountSummary(updated, env), pageUrl: pageUrlFor(updated.slug, env, url.origin), filled: found ? { name: found.name, photo: !!found.image, releases: found.releases?.length || 0 } : null });
     }
 
+    // A Spotify photo passed through our own address, so the dashboard can read its pixels (for the cut-out
+    // and the photo colours). Only Spotify's image hosts, only images, at most 5 MB.
+    if (is("GET", "/api/img")) {
+      let u; try { u = new URL(url.searchParams.get("u") || ""); } catch { return json({ error: "Bad address" }, 400); }
+      if (u.protocol !== "https:" || !/^(i\.scdn\.co|mosaic\.scdn\.co|image-cdn-[a-z0-9-]+\.spotifycdn\.com)$/.test(u.hostname)) return json({ error: "Not allowed" }, 400);
+      const r = await fetcher(u.toString());
+      const type = (r.headers.get("Content-Type") || "").split(";")[0];
+      if (!r.ok || !type.startsWith("image/")) return json({ error: "Not found" }, 404);
+      const body = await r.arrayBuffer();
+      if (body.byteLength > 5 * 1024 * 1024) return json({ error: "Too big" }, 413);
+      return new Response(body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400" } });
+    }
+
     if (is("GET", "/api/spotify")) {
       const ref = parseSpotifyLink(url.searchParams.get("link"));
       if (!ref) return json({ error: "That doesn't look like a Spotify link." }, 400);

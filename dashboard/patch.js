@@ -148,18 +148,19 @@ $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); l
     const d = D(); if (busy || !needsCut(d)) return;
     busy = true; const photo = d.photo; tried.add(photo);
     try {
-      const img = new Image(); img.crossOrigin = "anonymous"; img.src = photo; await img.decode();
+      toast("Getting your photo ready so ABOUT ME can sit behind you. The first time can take a minute.");
+      const img = new Image(); img.crossOrigin = "anonymous"; img.src = /^https?:/.test(photo) && !photo.startsWith(location.origin) ? "/api/img?u=" + encodeURIComponent(photo) : photo; await img.decode();
       const { makeCutout } = await import("/assets/cutout/cut.js");
       const { canvas, share } = await makeCutout(img);
       // nobody found, or the "person" is the whole picture (a logo or artwork): keep the plain photo
-      if (share < 0.04 || share > 0.92) return;
+      if (share < 0.04 || share > 0.92) { toast("We couldn't find a person in this photo, so ABOUT ME sits at the top. A clear photo of you puts it behind you."); return; }
       let c = canvas; const max = 1600, k = Math.min(1, max / Math.max(c.width, c.height));
       if (k < 1) { const s = document.createElement("canvas"); s.width = Math.round(c.width * k); s.height = Math.round(c.height * k); s.getContext("2d").drawImage(c, 0, 0, s.width, s.height); c = s; }
       const url = await LV.upload(c, { alpha: true });
       if (D().photo !== photo) return; // they changed photo meanwhile; the new one gets its own
       D().cutout = url; D().cutoutFor = photo; changed();
       toast("Your photo is ready: ABOUT ME now sits behind you. Publish to show fans.");
-    } catch (e) { console.warn("cut-out skipped:", e && e.message); }
+    } catch (e) { console.warn("cut-out skipped:", e && e.message); toast("Your photo couldn't be prepared just now (" + ((e && e.message) || "unknown problem").slice(0, 80) + "). Refresh the page to try again."); }
     finally { busy = false; setTimeout(makeCut, 0); }
   }
   const _changed = changed; changed = function(){ _changed(); if (needsCut(D())) setTimeout(makeCut, 1200); };
