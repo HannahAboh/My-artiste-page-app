@@ -1008,6 +1008,15 @@ function paint(el, img, t){
   else el.style.backgroundImage = tone(t);
 }
 
+// Tour dates whose day has passed drop off by themselves (the dashboard stores each date as its 8th part,
+// "2026-12-20"). With no dates left, the Tour section hides, the same as when none were added.
+(() => {
+  if (!Array.isArray(SITE.shows)) return;
+  const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  SITE.shows = SITE.shows.filter(r => !r[7] || r[7] >= today);
+  if (!SITE.shows.length && !SITE.showsSample && !SITE.bandsintown?.artist) SITE.sections = { ...(SITE.sections || {}), tour: false };
+})();
+
 // Apply the on/off switches
 (() => {
   const ids = { release:"release", videos:"music", listen:"discography", tour:"shows", store:"store", support:"support", mailingList:"join", booking:"contact" };
@@ -1033,6 +1042,7 @@ function paint(el, img, t){
 // Text and links
 document.querySelectorAll('[data-t]').forEach(el => el.textContent = get(el.dataset.t) ?? "");
 document.querySelectorAll('[data-href]').forEach(el => { const u = get(el.dataset.href) || "#"; el.href = u; if (out(u)) { el.target = "_blank"; el.rel = "noopener"; } });
+if (!SITE.allDates || SITE.allDates === "#") document.querySelector('#shows [data-href="allDates"]')?.parentElement.remove(); // no "All tour dates" link: no button going nowhere
 
 // Images
 if (SITE.bio.photo || BIO_IMG.photo) { $('#bioPhoto').src = SITE.bio.photo || BIO_IMG.photo; $('#bioPhoto').alt = SITE.name; }
@@ -1368,7 +1378,7 @@ $('#showList').innerHTML = SITE.shows.map(([d,m,w,city,venue,st,u]) => `
   <div class="show">
     <div class="d"><b>${esc(d)}</b><span><i>${esc(m)}</i><em>${esc(w)}</em></span></div>
     <div class="where"><strong>${esc(city)}</strong><span class="small">${esc(venue)}</span></div>
-    <div class="right">${st && st !== "Sold out" ? `<span class="status">${esc(st)}</span>` : ""}${st === "Sold out" ? `<span class="btn line sold">Sold out</span>` : `<a class="btn dark" href="${esc(u)}"${out(u)}>Tickets</a>`}</div>
+    <div class="right">${st && st !== "Sold out" ? `<span class="status">${esc(st)}</span>` : ""}${st === "Sold out" ? `<span class="btn line sold">Sold out</span>` : u && u !== "#" ? `<a class="btn dark" href="${esc(u)}"${out(u)}>Tickets</a>` : ""}</div>
   </div>`).join("");
 
 if (!SITE.bio.text.length && !SITE.bio.facts.length) document.querySelector('.more')?.remove();

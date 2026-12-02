@@ -59,7 +59,7 @@ try {
     // 3. fill in the sections Joshua hadn't tried yet, then publish
     const go = nav => page.click(`.sr-it[data-nav="${nav}"]`);
     await go("page:g-release"); await page.fill("#f-rt", "New Dawn"); await page.fill("#f-rd", "2026-12-25");
-    await go("page:g-shows"); await page.click("#showAdd"); await page.fill("#sd0", "2026-12-20"); await page.fill("#sc0", "Lagos"); await page.fill("#sv0", "Terra Kulture"); await page.fill("#sl0", "https://tix.africa/x");
+    await go("page:g-shows"); await page.click("#showAdd"); await page.fill("#sd0", "2026-12-20"); await page.fill("#sc0", "Lagos"); await page.fill("#sv0", "Terra Kulture"); await page.fill("#sl0", "https://tix.africa/x"); await page.click("#showAdd"); await page.fill("#sd1", "2025-01-10"); await page.fill("#sc1", "Old Town"); // a date that has passed
     await go("page:g-booking"); await page.fill("#f-be", "bookings@example.com");
     await go("page:g-payouts"); await page.selectOption("#f-bank", "GTBank"); await page.fill("#f-acct", "0123456789");
     await page.waitForFunction(() => /HANNAH ABOH/.test(document.querySelector("#acctName")?.textContent || ""), null, { timeout: 8000 });
@@ -80,6 +80,8 @@ try {
     fan.on("pageerror", e => errors.push(`fan page: ${e.message}`));
     await fan.goto(`${w.origin}/p/${acc.slug}`);
     for (const id of ["bio", "release", "shows", "contact", "support"]) assert.ok(await fan.locator("#" + id).count(), `fan page has #${id}`);
+    assert.match(await fan.textContent("#shows"), /Lagos/); assert.doesNotMatch(await fan.textContent("#shows"), /Old Town/, "a tour date that has passed is hidden");
+    assert.equal(await fan.locator("#shows [data-href=allDates]").count(), 0, "no \"All tour dates\" button without a link");
     assert.ok(await fan.locator("#support a", { hasText: "PayPal" }).count(), "PayPal button shows beside Paystack");
     const nameFits = await fan.evaluate(() => [...document.querySelectorAll("#bio .sig")].every(el => el.scrollWidth <= el.parentElement.clientWidth + 2));
     assert.ok(nameFits, "the name fits on screen");

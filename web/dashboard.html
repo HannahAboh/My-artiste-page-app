@@ -1502,7 +1502,7 @@ $("#vidAdd").addEventListener("click", () => {
 function renderShows(){
   const s = D().shows;
   $("#showList").innerHTML = s.length ? s.map((x, i) => `<div class="item" data-i="${i}">
-    <div class="item-head"><span class="tx"><b>${esc(x.city) || `Show ${i + 1}`}</b><span>${x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"long", year:"numeric" }) : "Pick a date"}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove show ${i + 1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="item-head"><span class="tx"><b>${esc(x.city) || `Show ${i + 1}`}</b><span>${x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"long", year:"numeric" }) + (x.date < new Date().toLocaleDateString("en-CA") ? " · passed, so it's hidden on your page" : "") : "Pick a date"}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove show ${i + 1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="two"><div class="field"><label for="sd${i}">Date</label><input id="sd${i}" type="date" data-sf="date" value="${esc(x.date)}"></div>
     <div class="field"><label for="sc${i}">City</label><input id="sc${i}" type="text" data-sf="city" value="${esc(x.city)}"></div></div>
     <div class="field"><label for="sv${i}">Venue</label><input id="sv${i}" type="text" data-sf="venue" value="${esc(x.venue)}"></div>
@@ -1598,7 +1598,7 @@ function toSite(d){
   if (d.showsEdited){
     o.showsSample = false;
     o.shows = d.shows.filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00");
-      return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, s.status, s.link || "#"]; });
+      return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, s.status, s.link || "#", s.date]; });
   }
   if (d.videosEdited){
     o.songs = d.videos.map((u, i) => ytId(u) === "p3BmVlMOoyU"
