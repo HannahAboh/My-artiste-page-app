@@ -249,10 +249,15 @@ body.menu-open{overflow:hidden}
 .ev-tag{font:600 9.5px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;padding:7px 10px;border-radius:99px;border:1px solid #7fa37a;color:#3f6b3a;white-space:nowrap}
 .ev-reg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:14px}
 .ev-reg input{flex:1 1 160px;min-width:0;height:44px;border-radius:99px;border:1px solid var(--line);background:#fffdf9;padding:0 16px;font:400 16px var(--f-sans);color:var(--ink)}
+.ev-part+.ev-part{margin-top:40px}.ev-h{display:block;text-align:center;margin:0 0 14px}
+.ev-mid{display:flex;align-items:center;gap:14px;min-width:0}.ev-mid .where{min-width:0}
+.ev-fly{flex:none;width:58px;height:72px;border-radius:10px;border:0;padding:0;background:#ddd center/cover;cursor:zoom-in;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.ev-lb{position:fixed;inset:0;z-index:300;background:rgba(15,10,8,.88);display:grid;place-items:center;padding:20px;cursor:zoom-out}.ev-lb img{max-width:100%;max-height:88vh;border-radius:12px}
+.ev-lb button{position:absolute;top:14px;right:16px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:26px;cursor:pointer}
 .ev-msg{flex-basis:100%;margin:0;font-size:12.5px;color:var(--soft)}.ev-msg:empty{display:none}.ev-ok{margin:0;font-size:13.5px;font-weight:600;color:#3f6b3a}
 
 @media (min-width:641px){.show{grid-template-columns:170px 1fr auto}.show .where{padding-left:0}}
-@media (max-width:640px){.show{grid-template-columns:1fr auto;padding:18px}.show .where{padding-left:0;grid-column:1;grid-row:2}.d{grid-column:1}.show .right{grid-column:2;grid-row:1/3;flex-direction:column;align-items:flex-end;gap:8px}}
+@media (max-width:640px){.show{grid-template-columns:1fr auto;padding:18px}.show .where,.show .ev-mid{padding-left:0;grid-column:1;grid-row:2}.d{grid-column:1}.show .right{grid-column:2;grid-row:1/3;flex-direction:column;align-items:flex-end;gap:8px}}
 
 /* About */
 .about{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:72px;align-items:center}
@@ -909,8 +914,9 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 <section class="sec" id="shows">
   <div class="wrap narrow">
     <div class="sec-head"><h2 class="title">Tours/Events</h2></div>
-    <div class="shows" id="showList"></div>
-    <div class="center"><a class="btn line" data-href="allDates">All tour dates</a></div>
+    <div class="ev-part" id="eventPart"><h3 class="label ev-h">Events</h3><div class="shows" id="eventList"></div></div>
+    <div class="ev-part" id="tourPart"><h3 class="label ev-h">Tour</h3><div class="shows" id="showList"></div>
+    <div class="center"><a class="btn line" data-href="allDates">All tour dates</a></div></div>
   </div>
 </section>
 
@@ -1017,10 +1023,10 @@ function paint(el, img, t){
 // Tour dates whose day has passed drop off by themselves (the dashboard stores each date as its 8th part,
 // "2026-12-20"). With no dates left, the Tour section hides, the same as when none were added.
 (() => {
-  if (!Array.isArray(SITE.shows)) return;
   const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
-  SITE.shows = SITE.shows.filter(r => !r[7] || r[7] >= today);
-  if (!SITE.shows.length && !SITE.showsSample && !SITE.bandsintown?.artist) SITE.sections = { ...(SITE.sections || {}), tour: false };
+  SITE.shows = (Array.isArray(SITE.shows) ? SITE.shows : []).filter(r => !r[7] || r[7] >= today);
+  SITE.events = (Array.isArray(SITE.events) ? SITE.events : []).filter(r => Array.isArray(r) && (!r[7] || r[7] >= today));
+  if (!SITE.shows.length && !SITE.events.length && !SITE.showsSample && !SITE.bandsintown?.artist) SITE.sections = { ...(SITE.sections || {}), tour: false };
 })();
 
 // Apply the on/off switches
@@ -1380,24 +1386,39 @@ function lyricsBox(r){
   }, true);
 })();
 
-// Tours/Events (Joshua, 2 Dec). Each row: [day, month, weekday, city, venue, ticket status, ticket link, "2026-12-20",
-// { id, paid, reg }]. Paid events look as before (status and Tickets); free ones show "Free", and a Register
-// button if they take registrations. Rows from before have no 9th part: they were ticketed shows.
-$('#showList').innerHTML = SITE.shows.map(([d,m,w,city,venue,st,u,iso,x], i) => { x = x || {}; const paid = x.paid !== false, link = u && u !== "#";
-  const right = !paid ? `<span class="ev-tag free">Free</span>${x.reg ? `<button class="btn dark" type="button" data-reg="${i}">Register</button>` : ""}`
-    : st === "Sold out" ? `<span class="btn line sold">Sold out</span>`
-    : `${st ? `<span class="status">${esc(st)}</span>` : ""}${link ? `<a class="btn dark" href="${esc(u)}"${out(u)}>Tickets</a>` : ""}`;
-  return `
+// Tours/Events (Joshua, 2 Dec): Events (single concerts or shows) and Tour (tour dates, as before).
+// Each row: [day, month, weekday, city, venue, ticket status, ticket link, "2026-12-20", extra]. Events have
+// extra = { id, name, time, flyer, paid, reg }: paid ones show status and Tickets; free ones show "Free", and a
+// Register button if they take registrations. Tour dates have no extra.
+const evTime = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); if (!m) return ""; const h = +m[1]; return `${h % 12 || 12}${m[2] === "00" ? "" : ":" + m[2]}${h < 12 ? "am" : "pm"}`; };
+const ticketBits = (st, u) => st === "Sold out" ? `<span class="btn line sold">Sold out</span>`
+  : `${st ? `<span class="status">${esc(st)}</span>` : ""}${u && u !== "#" ? `<a class="btn dark" href="${esc(u)}"${out(u)}>Tickets</a>` : ""}`;
+$('#showList').innerHTML = SITE.shows.map(([d,m,w,city,venue,st,u]) => `
   <div class="show">
     <div class="d"><b>${esc(d)}</b><span><i>${esc(m)}</i><em>${esc(w)}</em></span></div>
     <div class="where"><strong>${esc(city)}</strong><span class="small">${esc(venue)}</span></div>
+    <div class="right">${ticketBits(st, u)}</div>
+  </div>`).join("");
+if ($('#eventList')) $('#eventList').innerHTML = SITE.events.map(([d,m,w,city,venue,st,u,iso,x], i) => { x = x || {};
+  const right = x.paid === false ? `<span class="ev-tag">Free</span>${x.reg ? `<button class="btn dark" type="button" data-reg="${i}">Register</button>` : ""}` : ticketBits(st, u);
+  return `
+  <div class="show">
+    <div class="d"><b>${esc(d)}</b><span><i>${esc(m)}</i><em>${esc(w)}${evTime(x.time) ? " · " + evTime(x.time) : ""}</em></span></div>
+    <div class="ev-mid">${x.flyer ? `<button class="ev-fly" type="button" data-fly="${esc(x.flyer)}" style="background-image:url('${esc(x.flyer)}')" aria-label="See the poster"></button>` : ""}
+    <div class="where"><strong>${esc(x.name || city)}</strong><span class="small">${esc((x.name ? [venue, city] : [venue]).filter(Boolean).join(", "))}</span></div></div>
     <div class="right">${right}</div>
   </div>`; }).join("");
-// Register opens a small name + email form under the event
-document.getElementById('showList')?.addEventListener('click', e => {
+// the Events and Tour headings show only when both have dates; an empty part hides
+if (!SITE.events.length) $('#eventPart')?.remove();
+if (!SITE.shows.length && !SITE.bandsintown?.artist) $('#tourPart')?.remove();
+if (!(SITE.events.length && (SITE.shows.length || SITE.bandsintown?.artist))) document.querySelectorAll('#shows .ev-h').forEach(h => h.remove());
+// tap a poster to see it big; Register opens a small name + email form under the event
+document.getElementById('eventList')?.addEventListener('click', e => {
+  const f = e.target.closest('[data-fly]');
+  if (f){ const lb = document.createElement('div'); lb.className = 'ev-lb'; lb.innerHTML = `<img src="${esc(f.dataset.fly)}" alt="Event poster"><button type="button" aria-label="Close">×</button>`; lb.onclick = () => lb.remove(); document.body.append(lb); return; }
   const r = e.target.closest('[data-reg]'); if (!r) return;
   const row = r.closest('.show'); if (row.querySelector('.ev-reg')) { row.querySelector('.ev-reg input')?.focus(); return; }
-  const ev = (SITE.shows[+r.dataset.reg] || [])[8] || {};
+  const ev = (SITE.events[+r.dataset.reg] || [])[8] || {};
   row.insertAdjacentHTML('beforeend', `<form class="ev-reg" novalidate><input name="name" autocomplete="name" placeholder="Your name" aria-label="Your name"><input name="email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email"><button class="btn dark" type="submit">Register</button><p class="ev-msg" role="status"></p></form>`);
   const fm = row.querySelector('.ev-reg'), msg = fm.querySelector('.ev-msg'); fm.name.focus();
   fm.addEventListener('submit', async e2 => {
@@ -1407,11 +1428,11 @@ document.getElementById('showList')?.addEventListener('click', e => {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ msg.textContent = "Please add a valid email address."; return; }
     msg.textContent = "Registering…";
     try {
-      if (SITE.events?.endpoint){
-        const res = await fetch(SITE.events.endpoint + "&event=" + encodeURIComponent(ev.id || ""), { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name, email }) });
+      if (SITE.registerEndpoint){
+        const res = await fetch(SITE.registerEndpoint + "&event=" + encodeURIComponent(ev.id || ""), { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name, email }) });
         const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || "");
       }
-      fm.innerHTML = `<p class="ev-ok">✓ You're registered${SITE.events?.endpoint ? ". Check your email for the details" : " (this is a preview, so nothing was sent)"}.</p>`;
+      fm.innerHTML = `<p class="ev-ok">✓ You're registered${SITE.registerEndpoint ? ". Check your email for the details" : " (this is a preview, so nothing was sent)"}.</p>`;
     } catch (err) { msg.textContent = err.message || "That didn't go through. Please try again."; }
   });
 });

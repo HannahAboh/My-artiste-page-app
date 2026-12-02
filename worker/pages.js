@@ -53,7 +53,7 @@ export function checkDraft(input, { slug }) {
   for (const k of ["bio", "support", "socials", "share", "release", "contact", "mailingList", "merchProtection", "joinApps", "bandsintown", "stats", "images"])
     site[k] = { ...base[k], ...(site[k] && typeof site[k] === "object" && !Array.isArray(site[k]) ? site[k] : {}) };
   for (const k of ["text", "facts"]) if (!Array.isArray(site.bio[k])) site.bio[k] = [];
-  for (const k of ["discography", "songs", "shows", "merch", "platforms"]) if (!Array.isArray(site[k])) site[k] = base[k];
+  for (const k of ["discography", "songs", "shows", "events", "merch", "platforms"]) if (!Array.isArray(site[k])) site[k] = base[k] || [];
   const t = site.theme;
   if (!(typeof t === "string" && PRESETS[t]) && !(t && typeof t === "object" && ["background", "text", "main", "accent"].every(k => HEX.test(t[k] || "")))) site.theme = "classic";
   return { site };
@@ -71,7 +71,7 @@ export function publicSite(live, { slug, pageUrl, donations = false, merchChecko
   site.siteUrl = pageUrl;
   site.mailingList = { ...(site.mailingList || {}), endpoint: `/api/fans/join?slug=${encodeURIComponent(slug)}` };
   site.contact = { ...(site.contact || {}), endpoint: `/api/booking?slug=${encodeURIComponent(slug)}` };
-  site.events = { endpoint: `/api/events/register?slug=${encodeURIComponent(slug)}` };
+  site.registerEndpoint = `/api/events/register?slug=${encodeURIComponent(slug)}`;
   delete site.dash; // the dashboard's own notes stay private
   // The Store only shows once merch checkout is on (MERCH_CHECKOUT), or for artists using their own pay links
   if (!merchCheckout && site.sections && Array.isArray(site.merch) && site.merch.some(m => !m.href || m.href === "#")) site.sections.store = false;

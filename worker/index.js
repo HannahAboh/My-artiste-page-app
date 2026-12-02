@@ -289,7 +289,7 @@ export async function handle(request, env, fetcher = fetch) {
       if (!acc || acc.status === "locked") return json({ error: "This page isn't taking registrations right now." }, 404);
       const page = await store.getPage(acc.id);
       const id = String(url.searchParams.get("event") || "");
-      const row = (page?.live?.shows || []).find(r => Array.isArray(r) && r[8] && r[8].id && r[8].id === id);
+      const row = [...(page?.live?.events || []), ...(page?.live?.shows || [])].find(r => Array.isArray(r) && r[8] && r[8].id && r[8].id === id);
       const ev = row?.[8];
       if (!ev || ev.paid !== false || !ev.reg) return json({ error: "This event isn't taking registrations." }, 404);
       const name = String(b.name ?? "").trim().slice(0, 100), email = cleanEmail(b.email).slice(0, 200);
