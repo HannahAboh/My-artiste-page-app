@@ -33,7 +33,7 @@ export async function buildDashboard() {
     "const spId = v => (String(v).match(/open\\.spotify\\.com\\/(?:intl-[\\w-]+\\/)?(?:artist|show)\\/([A-Za-z0-9]{22})/) || [])[1];");
   swap("/* ---------- start ---------- */", patch + "\n/* ---------- start ---------- */");
   swap("<script>\n(() => {", '<script type="module">\n' + loader + "\n</script>\n<script type=\"text/plain\" id=\"dashMain\">\n(() => {");
-  return html.replace(/<\/body>\s*<\/html>\s*$/, "") + "\n</body>\n</html>\n";
+  return html.replace(/<\/body>\s*<\/html>\s*$/, "") + "\n<script src=\"/assets/pw-eye.js\" defer></script>\n</body>\n</html>\n";
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
