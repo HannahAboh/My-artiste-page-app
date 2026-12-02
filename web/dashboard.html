@@ -181,6 +181,10 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .ev-ph{display:grid;gap:3px}.ev-ph b{font:700 16px/1.2 var(--f)}.ev-ph span{font-size:12.5px;color:var(--soft)}
 .ev-fly{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ev-fly img{width:64px;height:80px;object-fit:cover;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .ev-tourcard .items .item{background:#fff;padding:14px}
+.field.bad input,.field.bad select{border-color:var(--bad)}.field.bad .ev-fly img{outline:2px solid var(--bad)}
+.ev-st{font-style:normal;font-size:10px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:5px 9px;border-radius:99px;white-space:nowrap;background:#f3e3d6;color:#9a5a2e}
+.ev-st.ok{background:#e3eedf;color:#3f6b3a}
+.ev-save{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:14px}.ev-save .hint{flex:1 1 200px}
 .ev-empty{display:grid;gap:4px;justify-items:center;text-align:center;padding:26px 16px;border:1px dashed var(--line);border-radius:var(--r)}
 .ev-regs{background:#fffdf9;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:10px}
 .ev-regs .ev-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -884,11 +888,12 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
             <div class="ev-part"><div class="ev-ph"><b>Tour</b><span>Going on tour? Add it here, with its name, a picture and every date.</span></div>
               <div class="ev-empty" id="tourEmpty"><b>No tour yet</b><span class="small">Tap Add a tour if you're going on tour. Leave it empty otherwise.</span></div>
               <div class="item ev-tourcard" id="tourCard" hidden>
-                <div class="item-head"><span class="tx" id="tourHead"><b>New tour</b><span>No dates yet</span></span><button class="x" type="button" id="tourDel" aria-label="Remove this tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-                <div class="field"><label for="f-tourName">Tour name</label><input id="f-tourName" type="text" data-k="tourName" placeholder="The name of your tour"></div>
-                <div class="field"><span class="lab">Tour poster</span><div class="ev-fly" id="tourFly"></div><span class="hint">Shows above your tour dates. Fans tap it to see it big.</span></div>
-                <div class="field"><span class="lab">Tour dates</span><div class="items" id="showList"></div></div>
+                <div class="item-head"><span class="tx" id="tourHead"><b>New tour</b><span>No dates yet</span></span><span id="tourPill"></span><button class="x" type="button" id="tourDel" aria-label="Remove this tour"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+                <div class="field" data-tf="name"><label for="f-tourName">Tour name</label><input id="f-tourName" type="text" data-k="tourName" placeholder="The name of your tour"></div>
+                <div class="field" data-tf="flyer"><span class="lab">Tour poster</span><div class="ev-fly" id="tourFly"></div><span class="hint" id="tourFlyMsg"></span></div>
+                <div class="field"><span class="lab">Tour dates</span><div class="items" id="showList"></div><span id="tourDatesErr"></span></div>
                 <button class="btn line sm" type="button" id="showAdd" style="justify-self:start">Add a tour date</button>
+                <div class="ev-save"><button class="btn sm" type="button" id="tourSave">Save tour</button><span class="hint" id="tourSaveHint"></span></div>
               </div>
               <button class="btn line sm" type="button" id="tourAdd" style="justify-self:start">Add a tour</button></div>
           </div>
@@ -1476,7 +1481,7 @@ $$("[data-k]").forEach(el => {
   el.addEventListener("input", () => {
     D()[el.dataset.k] = el.value;
     if (/^rel/.test(el.dataset.k)) D().relEdited = true;
-    if (el.dataset.k === "tourName"){ D().showsEdited = true; tourHead(); }
+    if (el.dataset.k === "tourName"){ D().showsEdited = true; tourHead(); clearBad(el); evStatus(); }
     if (el.dataset.k === "short") $("#c-short").textContent = `${el.value.length} / 220`;
     if (el.dataset.k === "spotifyArtist"){ const bad = el.value && !spId(el.value); document.querySelector('[data-err="spotifyArtist"]').hidden = !bad; }
     changed();
@@ -1532,26 +1537,61 @@ function saveFlyer(canvas){ return Promise.resolve(canvas.toDataURL("image/jpeg"
 /** Registrations for one event (the live dashboard fills this from the server). */
 function eventRegs(id){ return []; }
 
+// Everything has to be filled in (except the venue) and saved before an event or tour shows on the page.
+// The page always shows the last saved copy, so editing a saved event doesn't take it off the page.
+const LINK_OK = u => /^https?:\/\/[^\s.]+\.\S+/.test((u || "").trim());
+function evNeed(x){ const m = {};
+  if (!(x.name || "").trim()) m.name = "Add the event's name";
+  if (!x.flyer) m.flyer = "Add a picture";
+  if (!x.date) m.date = "Pick the date";
+  if (!x.time) m.time = "Add the start time";
+  if (!(x.city || "").trim()) m.city = "Add the city";
+  if (x.paid && x.status !== "Sold out" && !LINK_OK(x.link)) m.link = "Add the link where fans buy tickets";
+  return m; }
+function showNeed(x){ const m = {};
+  if (!x.date) m.date = "Pick the date";
+  if (!(x.city || "").trim()) m.city = "Add the city";
+  if (x.status !== "Sold out" && !LINK_OK(x.link)) m.link = "Add the link where fans buy tickets";
+  return m; }
+function tourNeed(){ const d = D(), m = {};
+  if (!(d.tourName || "").trim()) m.name = "Add the tour's name";
+  if (!d.tourFlyer) m.flyer = "Add a picture";
+  if (!d.shows.length) m.dates = "Add at least one tour date";
+  return m; }
+const evSnap = x => ({ id:x.id || "", name:(x.name || "").trim(), flyer:x.flyer || "", date:x.date || "", time:x.time || "", city:(x.city || "").trim(), venue:(x.venue || "").trim(), paid:!!x.paid, status:x.paid ? x.status || "" : "", link:x.paid ? (x.link || "").trim() : "", reg:!x.paid && !!x.reg });
+const showSnap = x => ({ date:x.date || "", city:(x.city || "").trim(), venue:(x.venue || "").trim(), status:x.status || "", link:(x.link || "").trim() });
+const tourSnap = () => ({ name:(D().tourName || "").trim(), flyer:D().tourFlyer || "", shows:D().shows.map(showSnap) });
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const evState = x => !x.saved ? "new" : same(evSnap(x), x.saved) ? "saved" : "changed";
+const tourState = () => !D().tourSaved ? "new" : same(tourSnap(), D().tourSaved) ? "saved" : "changed";
+const ST_PILL = (st, what) => st === "saved" ? `<i class="ev-st ok">On your page</i>` : st === "changed" ? `<i class="ev-st">Changes not saved</i>` : `<i class="ev-st">Not saved yet</i>`;
+const ST_HINT = (st, what) => st === "saved" ? `Saved. This ${what} shows on your page once you publish.` : st === "changed" ? `Your page still shows the last saved version. Save to update it.` : `Fill in every box (the venue is optional), then save. It only shows on your page after you save.`;
+const evTried = new Set(); let tourTried = false;
+// a red message under a box that still needs filling in (only after they've tried to save)
+const ERR = (need, f, on) => on && need[f] ? `<span class="err">${need[f]}</span>` : "";
+const BAD = (need, f, on) => on && need[f] ? " bad" : "";
+
 function renderEvents(){
   const s = D().events || [];
-  $("#eventList").innerHTML = s.length ? s.map((x, i) => { const regs = x.id ? eventRegs(x.id) : [];
+  $("#eventList").innerHTML = s.length ? s.map((x, i) => { const regs = x.id ? eventRegs(x.id) : [], need = evNeed(x), t = evTried.has(i), st = evState(x);
     return `<div class="item" data-i="${i}">
-    <div class="item-head"><span class="tx"><b>${esc(x.name) || "New event"}</b><span>${evDay(x)}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove this event">${X_ICON}</button></div>
-    <div class="field"><label for="en${i}">Event name</label><input id="en${i}" type="text" data-sf="name" value="${esc(x.name || "")}" placeholder="Like: ${esc(D().name || "My")} Live in Lagos"></div>
-    <div class="field"><span class="lab">Poster or flyer</span>
+    <div class="item-head"><span class="tx"><b>${esc(x.name) || "New event"}</b><span>${evDay(x)}</span></span>${ST_PILL(st)}<button class="x" type="button" data-sdel="${i}" aria-label="Remove this event">${X_ICON}</button></div>
+    <div class="field${BAD(need, "name", t)}"><label for="en${i}">Event name</label><input id="en${i}" type="text" data-sf="name" value="${esc(x.name || "")}" placeholder="Like: ${esc(D().name || "My")} Live in Lagos">${ERR(need, "name", t)}</div>
+    <div class="field${BAD(need, "flyer", t)}"><span class="lab">Poster or flyer</span>
       <div class="ev-fly">${x.flyer ? `<img src="${esc(x.flyer)}" alt="">` : ""}<label class="btn line sm">${x.flyer ? "Change picture" : "Add a picture"}<input type="file" accept="image/*" data-sflyer="${i}" hidden></label>${x.flyer ? `<button class="btn line sm" type="button" data-sflyer-rm="${i}">Remove</button>` : ""}</div>
-      <span class="hint">Fans tap it on your page to see it big.</span></div>
-    <div class="two"><div class="field"><label for="ed${i}">Date</label><input id="ed${i}" type="date" data-sf="date" value="${esc(x.date || "")}"></div>
-    <div class="field"><label for="et${i}">Time <i class="opt-in">Optional</i></label><input id="et${i}" type="time" data-sf="time" value="${esc(x.time || "")}"></div></div>
-    <div class="two"><div class="field"><label for="ec${i}">City</label><input id="ec${i}" type="text" data-sf="city" value="${esc(x.city || "")}"></div>
-    <div class="field"><label for="ev${i}">Venue</label><input id="ev${i}" type="text" data-sf="venue" value="${esc(x.venue || "")}"></div></div>
+      ${ERR(need, "flyer", t) || `<span class="hint">Fans see it first, and can tap it to see it big.</span>`}</div>
+    <div class="two"><div class="field${BAD(need, "date", t)}"><label for="ed${i}">Date</label><input id="ed${i}" type="date" data-sf="date" value="${esc(x.date || "")}">${ERR(need, "date", t)}</div>
+    <div class="field${BAD(need, "time", t)}"><label for="et${i}">Time</label><input id="et${i}" type="time" data-sf="time" value="${esc(x.time || "")}">${ERR(need, "time", t)}</div></div>
+    <div class="two"><div class="field${BAD(need, "city", t)}"><label for="ec${i}">City</label><input id="ec${i}" type="text" data-sf="city" value="${esc(x.city || "")}">${ERR(need, "city", t)}</div>
+    <div class="field"><label for="ev${i}">Venue <i class="opt-in">Optional</i></label><input id="ev${i}" type="text" data-sf="venue" value="${esc(x.venue || "")}"></div></div>
     <div class="sw-list">
       <div class="sw"><div class="t"><b>Paid event</b><span>Switch on if fans pay to get in</span></div><label class="toggle"><input type="checkbox" data-sf="paid" ${x.paid ? "checked" : ""} aria-label="Paid event"><span></span></label></div>
       ${x.paid ? "" : `<div class="sw"><div class="t"><b>Take registrations</b><span>Fans tap Register and leave their name and email. They get a confirmation email, and you see the list here.</span></div><label class="toggle"><input type="checkbox" data-sf="reg" ${x.reg ? "checked" : ""} aria-label="Take registrations"><span></span></label></div>`}
     </div>
-    ${x.paid ? `<div class="two"><div class="field"><label for="el${i}">Ticket link</label><input id="el${i}" type="url" inputmode="url" data-sf="link" value="${esc(x.link || "")}" placeholder="https://..."></div>${TICKETS(x, "es" + i)}</div>` : ""}
+    ${x.paid ? `<div class="two"><div class="field${BAD(need, "link", t)}"><label for="el${i}">Ticket link</label><input id="el${i}" type="url" inputmode="url" data-sf="link" value="${esc(x.link || "")}" placeholder="https://...">${ERR(need, "link", t)}</div>${TICKETS(x, "es" + i)}</div>` : ""}
     ${!x.paid && x.reg ? `<div class="ev-regs"><div class="ev-top"><b>${regs.length === 1 ? "1 person registered" : `${regs.length} people registered`}</b>${regs.length ? `<button class="btn line sm" type="button" data-sregs="${i}">Download list</button>` : ""}</div>
       ${regs.length ? `<ul>${regs.slice(0, 50).map(r => `<li>${esc(r.name)} <span>${esc(r.email)}</span></li>`).join("")}</ul>` : `<span class="hint">No one yet. Registrations show here as soon as fans sign up on your page.</span>`}</div>` : ""}
+    <div class="ev-save"><button class="btn sm" type="button" data-ssave="${i}">Save event</button><span class="hint">${ST_HINT(st, "event")}</span></div>
   </div>`; }).join("") : `<div class="ev-empty"><b>No events yet</b><span class="small">Tap Add an event to put your next concert or show on your page.</span></div>`;
 }
 const hasTour = () => !!(D().tourOn || D().shows.length || (D().tourName || "").trim() || D().tourFlyer);
@@ -1564,13 +1604,18 @@ function renderShows(){
   const s = D().shows, tf = D().tourFlyer || "", on = hasTour(); if (on) D().tourOn = true;
   $("#tourCard").hidden = !on; $("#tourEmpty").hidden = on; $("#tourAdd").hidden = on; tourHead();
   $("#tourFly").innerHTML = `${tf ? `<img src="${esc(tf)}" alt="">` : ""}<label class="btn line sm">${tf ? "Change picture" : "Add a picture"}<input type="file" accept="image/*" data-tflyer hidden></label>${tf ? `<button class="btn line sm" type="button" data-tflyer-rm>Remove</button>` : ""}`;
-  $("#showList").innerHTML = s.length ? s.map((x, i) => `<div class="item" data-i="${i}">
+  const t = tourTried, tn = tourNeed(), st = tourState();
+  $("#tourCard [data-tf=name]").className = "field" + BAD(tn, "name", t); $("#tourCard [data-tf=name] .err")?.remove(); $("#tourCard [data-tf=name]").insertAdjacentHTML("beforeend", ERR(tn, "name", t));
+  $("#tourCard [data-tf=flyer]").className = "field" + BAD(tn, "flyer", t); $("#tourFlyMsg").innerHTML = ERR(tn, "flyer", t) || "Fans see it first, above your tour dates, and can tap it to see it big.";
+  $("#tourDatesErr").innerHTML = ERR(tn, "dates", t);
+  $("#tourPill").innerHTML = ST_PILL(st); $("#tourSaveHint").innerHTML = ST_HINT(st, "tour");
+  $("#showList").innerHTML = s.length ? s.map((x, i) => { const need = showNeed(x); return `<div class="item" data-i="${i}">
     <div class="item-head"><span class="tx"><b>${esc(x.city) || `Tour date ${i + 1}`}</b><span>${evDay(x)}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove tour date ${i + 1}">${X_ICON}</button></div>
-    <div class="two"><div class="field"><label for="sd${i}">Date</label><input id="sd${i}" type="date" data-sf="date" value="${esc(x.date)}"></div>
-    <div class="field"><label for="sc${i}">City</label><input id="sc${i}" type="text" data-sf="city" value="${esc(x.city)}"></div></div>
-    <div class="field"><label for="sv${i}">Venue</label><input id="sv${i}" type="text" data-sf="venue" value="${esc(x.venue)}"></div>
-    <div class="two"><div class="field"><label for="sl${i}">Ticket link</label><input id="sl${i}" type="url" inputmode="url" data-sf="link" value="${esc(x.link)}" placeholder="https://..."></div>${TICKETS(x, "ss" + i)}</div>
-  </div>`).join("") : `<span class="hint">No dates yet. Tap Add a tour date.</span>`;
+    <div class="two"><div class="field${BAD(need, "date", t)}"><label for="sd${i}">Date</label><input id="sd${i}" type="date" data-sf="date" value="${esc(x.date)}">${ERR(need, "date", t)}</div>
+    <div class="field${BAD(need, "city", t)}"><label for="sc${i}">City</label><input id="sc${i}" type="text" data-sf="city" value="${esc(x.city)}">${ERR(need, "city", t)}</div></div>
+    <div class="field"><label for="sv${i}">Venue <i class="opt-in">Optional</i></label><input id="sv${i}" type="text" data-sf="venue" value="${esc(x.venue)}"></div>
+    <div class="two"><div class="field${BAD(need, "link", t)}"><label for="sl${i}">Ticket link</label><input id="sl${i}" type="url" inputmode="url" data-sf="link" value="${esc(x.link)}" placeholder="https://...">${ERR(need, "link", t)}</div>${TICKETS(x, "ss" + i)}</div>
+  </div>`; }).join("") : `<span class="hint">No dates yet. Tap Add a tour date.</span>`;
 }
 const turnOnTour = () => { if (!D().sections.tour){ D().sections = { ...D().sections, tour:true }; renderSwitches(); } };
 // typing in either list
@@ -1578,16 +1623,29 @@ const turnOnTour = () => { if (!D().sections.tour){ D().sections = { ...D().sect
   $(sel).addEventListener("input", e => { const f = e.target.dataset.sf; if (!f) return; const i = +e.target.closest("[data-i]").dataset.i;
     const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
     D()[key][i] = { ...D()[key][i], [f]: v }; D().showsEdited = true;
-    if (e.target.type === "checkbox") draw();
+    clearBad(e.target);
+    if (e.target.type === "checkbox" || e.target.tagName === "SELECT") draw();
     else if (f === "name" || f === "city" || f === "date") { const h = e.target.closest(".item").querySelector(".item-head .tx"); const x = D()[key][i]; h.querySelector("b").textContent = (key === "events" ? x.name : x.city) || (key === "events" ? "New event" : `Tour date ${i + 1}`); h.querySelector("span").textContent = evDay(x); }
+    evStatus();
     changed(); });
   $(sel).addEventListener("click", e => {
     const rm = e.target.closest("[data-sflyer-rm]"); if (rm){ const i = +rm.dataset.sflyerRm; D().events[i] = { ...D().events[i], flyer: "" }; D().showsEdited = true; renderEvents(); changed(); return; }
     const dl = e.target.closest("[data-sregs]"); if (dl){ const x = D().events[+dl.dataset.sregs], rows = eventRegs(x.id);
       const csv = [["Name", "Email", "Registered"], ...rows.map(r => [r.name, r.email, r.when || ""])].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `registrations-${(x.name || x.city || "event").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.csv`; a.click(); return; }
-    const b = e.target.closest("[data-sdel]"); if (!b) return; D()[key] = D()[key].filter((_, i) => i !== +b.dataset.sdel); D().showsEdited = true; draw(); changed(); });
+    const sv = e.target.closest("[data-ssave]"); if (sv){ const i = +sv.dataset.ssave, x = D().events[i];
+      if (Object.keys(evNeed(x)).length){ evTried.add(i); renderEvents(); toast("Fill in the boxes marked in red, then save."); $(`#eventList [data-i="${i}"] .field.bad input`)?.focus(); return; }
+      evTried.delete(i); D().events[i] = { ...x, saved: evSnap(x) }; D().showsEdited = true; renderEvents(); changed(); toast("Event saved. Publish to put it on your page."); return; }
+    const b = e.target.closest("[data-sdel]"); if (!b) return; D()[key] = D()[key].filter((_, i) => i !== +b.dataset.sdel); if (key === "events") evTried.clear(); D().showsEdited = true; draw(); changed(); });
 });
+// once they start fixing a box, its red message goes away
+function clearBad(input){ const fl = input.closest(".field"); if (!fl) return; fl.classList.toggle("bad", false); const m = fl.querySelector(".err"); if (m) m.outerHTML = ""; }
+// keeps the "On your page / Changes not saved" labels right while they type
+function evStatus(){
+  $$("#eventList .item[data-i]").forEach(el => { const x = D().events[+el.dataset.i]; if (!x) return; const st = evState(x);
+    el.querySelector(".item-head .ev-st").outerHTML = ST_PILL(st); el.querySelector(".ev-save .hint").innerHTML = ST_HINT(st, "event"); });
+  if (!$("#tourCard").hidden){ const st = tourState(); $("#tourPill").innerHTML = ST_PILL(st); $("#tourSaveHint").innerHTML = ST_HINT(st, "tour"); }
+}
 function pickPoster(f, done){
   if (!f) return; if (!/^image\//.test(f.type)){ toast("That file isn't a picture. Choose a JPG or PNG."); return; }
   const r = new FileReader();
@@ -1607,7 +1665,11 @@ $("#tourFly").addEventListener("change", e => { const inp = e.target.closest("[d
 $("#tourFly").addEventListener("click", e => { if (!e.target.closest("[data-tflyer-rm]")) return; D().tourFlyer = ""; D().showsEdited = true; renderShows(); changed(); });
 $("#eventAdd").addEventListener("click", () => { D().events = [...(D().events || []), { id:"e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name:"", flyer:"", date:"", time:"", city:"", venue:"", paid:false, status:"", link:"", reg:false }]; D().showsEdited = true; turnOnTour(); renderEvents(); changed(); $$("#eventList [data-sf=name]").pop()?.focus(); });
 $("#tourAdd").addEventListener("click", () => { D().tourOn = true; D().showsEdited = true; turnOnTour(); renderShows(); changed(); $("#f-tourName").focus(); });
-$("#tourDel").addEventListener("click", () => { Object.assign(D(), { tourOn:false, shows:[], tourName:"", tourFlyer:"", showsEdited:true }); $("#f-tourName").value = ""; renderShows(); changed(); });
+$("#tourSave").addEventListener("click", () => {
+  if (Object.keys(tourNeed()).length || D().shows.some(x => Object.keys(showNeed(x)).length)){ tourTried = true; renderShows(); toast("Fill in the boxes marked in red, then save."); $("#tourCard .field.bad input")?.focus(); return; }
+  tourTried = false; D().tourSaved = tourSnap(); D().showsEdited = true; renderShows(); changed(); toast("Tour saved. Publish to put it on your page.");
+});
+$("#tourDel").addEventListener("click", () => { tourTried = false; Object.assign(D(), { tourOn:false, shows:[], tourName:"", tourFlyer:"", tourSaved:null, showsEdited:true }); $("#f-tourName").value = ""; renderShows(); changed(); });
 $("#showAdd").addEventListener("click", () => { D().shows = [...D().shows, { date:"", city:"", venue:"", status:"", link:"" }]; D().showsEdited = true; turnOnTour(); renderShows(); changed(); $$("#showList [data-sf=date]").pop()?.focus(); });
 
 /* ---------- look ---------- */
@@ -1693,12 +1755,15 @@ function toSite(d){
   if (d.relEdited) o.release = { sample:false, type:d.relType || "Single", title:d.relTitle || "Untitled", date:(d.relDate || "2026-12-18") + "T00:00:00+01:00", cover:"", presave:d.relPresave || "#", listen:"" };
   if (d.showsEdited){
     o.showsSample = false;
-    o.tourName = (d.tourName || "").trim();
-    o.tourFlyer = d.tourFlyer || "";
-    o.shows = d.shows.filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00");
+    // only what's been saved goes on the page (older drafts from before the Save button count as saved when complete)
+    const ok = (x, need) => !Object.keys(need(x)).length;
+    const tour = d.tourSaved !== undefined ? d.tourSaved : { name: d.tourName || "", flyer: d.tourFlyer || "", shows: d.shows.filter(x => ok(x, showNeed)) };
+    o.tourName = tour?.name || "";
+    o.tourFlyer = tour?.flyer || "";
+    o.shows = (tour?.shows || []).filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00");
       return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, s.status, s.link || "#", s.date]; });
     // single events: the same row, plus { id, name, time, poster, paid, registrations }
-    o.events = (d.events || []).filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00"), paid = !!s.paid;
+    o.events = (d.events || []).map(x => x.saved !== undefined ? x.saved : ok(x, evNeed) ? x : null).filter(s => s && s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00"), paid = !!s.paid;
       return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, paid ? s.status : "", paid && s.link ? s.link : "#", s.date,
         { id: s.id || "", name: s.name || "", time: s.time || "", flyer: s.flyer || "", paid, reg: !paid && !!s.reg }]; });
   }
