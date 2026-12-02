@@ -1029,7 +1029,9 @@ document.querySelectorAll('[data-href]').forEach(el => { const u = get(el.datase
 
 // Images
 $('#bioPhoto').src = SITE.bio.photo || BIO_IMG.photo; $('#bioPhoto').alt = SITE.name;
-if (SITE.bio.cutout || BIO_IMG.cut) $('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut; else { $('#bioCut').remove(); $('#bio').classList.add('no-cut'); if (!matchMedia('(min-width:900px) and (min-aspect-ratio:1/1)').matches) $('#bio .lower').prepend($('#bio .big')); } // no cut-out: lift the big word above the face
+// a 1x1 placeholder (the dashboard's way of saying "no cut-out") counts as none
+const realCut = c => !!c && !/^data:image\/gif;base64,R0lGODlhAQAB/.test(c);
+if (realCut(SITE.bio.cutout || BIO_IMG.cut)) $('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut; else { $('#bioCut').remove(); $('#bio').classList.add('no-cut'); if (!matchMedia('(min-width:900px) and (min-aspect-ratio:1/1)').matches) $('#bio .lower').prepend($('#bio .big')); } // no cut-out: lift the big word above the face
 
 const two = n => String(n).padStart(2,"0");
 
