@@ -367,7 +367,7 @@ footer{padding-block:100px 48px;display:grid;justify-items:center;gap:22px;text-
 .lower{top:62%}
 /* No cut-out photo yet (e.g. straight from Spotify, before the dashboard makes one): same full-photo design,
    but ABOUT ME moves up to the top so it never crosses the face. With a cut-out it sits behind the head as usual. */
-.no-cut .big{top:calc(env(safe-area-inset-top,0px) + 84px);font-size:19cqw;z-index:3}
+.no-cut .big{top:calc(env(safe-area-inset-top,0px) + 84px);font-size:19cqw}
 @media (min-width:900px) and (min-aspect-ratio:1/1){
   .poster{max-width:none;padding:0}
   .frame{--bio-y:47%;height:min(100vh, 62.5vw);height:min(100svh, 62.5vw);min-height:460px;box-shadow:none}
@@ -377,7 +377,7 @@ footer{padding-block:100px 48px;display:grid;justify-items:center;gap:22px;text-
   .sig{font-size:6.6cqw}
   .bio-short{font-size:clamp(16px,1.4cqw,22px);max-width:32ch}
   .poster-tag{left:5%;top:5%}
-  .no-cut .big{top:6%;font-size:17cqw;z-index:3}
+  .no-cut .big{top:6%;font-size:17cqw}
   .frame .shade{background:radial-gradient(ellipse 62% 70% at 0% 100%,rgba(14,18,10,.82) 0%,rgba(14,18,10,.5) 45%,rgba(14,18,10,0) 100%),linear-gradient(180deg,rgba(14,18,10,.28) 0%,rgba(14,18,10,0) 14%,rgba(14,18,10,0) 66%,rgba(14,18,10,.6) 100%)}
 }
 
@@ -1046,26 +1046,39 @@ if (/^#[0-9a-f]{6}$/i.test(SITE.bio.tone || "")) document.documentElement.style.
   });
   fit(); document.fonts?.ready.then(fit); addEventListener('resize', fit); addEventListener('load', fit);
 })();
-// With a close-up photo the person can fill the whole width, hiding ABOUT ME completely behind them.
-// Check how much of the word's band the cut-out covers; if nearly all of it, lift the word to the top.
+// ABOUT ME always stays BEHIND the person (Joshua, 2 Dec). With a close-up photo the person can cover
+// the word's usual spot, and with a small or low person the word floats above the head. So look at the
+// cut-out and slide the word up or down (top half of the photo) to where the head hides a little of it
+// and most of its letters peek out. It never moves in front.
 function wordPeek(){
   try {
     const cut = $('#bioCut'), big = $('#bio .big'), fr = $('#bio .frame');
+    big.style.top = '';
     const iw = cut.naturalWidth, ih = cut.naturalHeight, fw = fr.clientWidth, fh = fr.clientHeight; if (!iw || !fw) return;
     const cs = getComputedStyle(cut).objectPosition.split(' ').map(v => parseFloat(v) / 100);
     const k = Math.max(fw / iw, fh / ih), dx = (fw - iw * k) * (cs[0] || .5), dy = (fh - ih * k) * (cs[1] || .5);
     const c = document.createElement('canvas'), sw = 200, sh = Math.round(200 * ih / iw); c.width = sw; c.height = sh;
     const g = c.getContext('2d'); g.drawImage(cut, 0, 0, sw, sh); const a = g.getImageData(0, 0, sw, sh).data;
-    const top = big.offsetTop, h = big.offsetHeight; let n = 0, hit = 0;
-    for (let yi = 1; yi <= 6; yi++) for (let xi = 1; xi <= 40; xi++) {
-      const x = fw * (.08 + .84 * xi / 41), y = top + h * yi / 7;
-      const ix = Math.floor((x - dx) / k / iw * sw), iy = Math.floor((y - dy) / k / ih * sh);
-      n++; if (ix >= 0 && iy >= 0 && ix < sw && iy < sh && a[(iy * sw + ix) * 4 + 3] > 128) hit++;
-    }
-    $('#bio').classList.toggle('no-cut', hit / n > .72);
+    const h = big.offsetHeight;
+    const cover = top => { let n = 0, hit = 0;
+      for (let yi = 1; yi <= 6; yi++) for (let xi = 1; xi <= 40; xi++) {
+        const x = fw * (.08 + .84 * xi / 41), y = top + h * yi / 7;
+        const ix = Math.floor((x - dx) / k / iw * sw), iy = Math.floor((y - dy) / k / ih * sh);
+        n++; if (ix >= 0 && iy >= 0 && ix < sw && iy < sh && a[(iy * sw + ix) * 4 + 3] > 128) hit++;
+      } return hit / n; };
+    // Like Hannah's page: the head should hide some of the letters (behind), but most must still read.
+    // Keep the usual spot if it already looks like that; otherwise take the nearest spot that does.
+    const GOOD = c => c >= .12 && c <= .5;
+    const home = big.offsetTop, here = cover(home);
+    if (GOOD(here)) return;
+    const lo = Math.max(64, fh * .06), hi = Math.max(lo, fh * .5 - h); let best = home, bestC = here, bestD = Infinity;
+    for (let t = lo; t <= hi; t += fh * .01) { const cv = cover(t), d = Math.abs(t - home); if (GOOD(cv) && d < bestD) { best = t; bestC = cv; bestD = d; } }
+    if (bestD === Infinity && here > .5) // nowhere looks just right: at least let most of the word show
+      for (let t = lo; t <= hi; t += fh * .02) { const cv = cover(t); if (cv < bestC - .05) { best = t; bestC = cv; } }
+    if (best !== home) big.style.top = Math.round(best) + 'px';
   } catch (e) {}
 }
-addEventListener('resize', () => { if (realCut(SITE.bio.cutout || BIO_IMG.cut)) { $('#bio').classList.remove('no-cut'); wordPeek(); } });
+addEventListener('resize', () => { if (realCut(SITE.bio.cutout || BIO_IMG.cut)) wordPeek(); });
 // a 1x1 placeholder (the dashboard's way of saying "no cut-out") counts as none
 const realCut = c => !!c && !/^data:image\/gif;base64,R0lGODlhAQAB/.test(c);
 if (realCut(SITE.bio.cutout || BIO_IMG.cut)) { $('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut; $('#bioCut').addEventListener('load', wordPeek); } else { $('#bioCut').remove(); $('#bio').classList.add('no-cut'); } // no cut-out: the big word moves to the top, off the face
