@@ -219,11 +219,14 @@ export async function handle(request, env, fetcher = fetch) {
         });
       }
       if (b.artistName) patch.artist_name = String(b.artistName).trim().slice(0, 80);
+      else if (b.rebuild === true && patch.spotify_name) patch.artist_name = patch.spotify_name;
       const name = patch.artist_name || patch.spotify_name || acc.artist_name || acc.full_name || acc.email.split("@")[0];
       if (!acc.slug) patch.slug = await uniqueSlug(store, name, acc.id);
       const updated = await store.updateAccount(acc.id, patch);
-      // Build their first page from Spotify (only if they don't have one yet, so nothing they wrote is lost)
-      if (!(await store.getPage(acc.id))) {
+      // Build their first page from Spotify. Only if they don't have one yet (so nothing they wrote is lost),
+      // or when they asked to start over from a new link: that replaces the draft only, the live page stays until they publish.
+      const rebuild = b.rebuild === true && !b.skip;
+      if (rebuild || !(await store.getPage(acc.id))) {
         const draft = siteFromSpotify({ slug: updated.slug, name, spotify: found || (patch.spotify_url ? { url: patch.spotify_url, kind: patch.spotify_type } : null) });
         if (draft.bio.photo && env.PHOTOS) draft.bio.photo = (await copyPhoto(env, store, acc.id, draft.bio.photo, fetcher)) || draft.bio.photo;
         await store.savePage(acc.id, { draft });

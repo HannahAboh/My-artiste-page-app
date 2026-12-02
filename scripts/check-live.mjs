@@ -72,6 +72,17 @@ import { world, ACC } from "./test-world.mjs";
   assert.equal(none.pages.get(ACC).draft.spotifyArtist, "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf");
   ok("a song link finds its artist, podcasts get a podcast page, and sign-up works even if Spotify is down");
 }
+{
+  const w = world();
+  await w.call("/api/onboarding", { method: "POST", body: { spotifyUrl: "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf" } });
+  w.pages.get(ACC).live = { name: "Hannah Aboh" };
+  await w.call("/api/onboarding", { method: "POST", body: { spotifyUrl: "https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk" } });
+  assert.equal(w.pages.get(ACC).draft.name, "Hannah Aboh", "a second link without asking to start over changes nothing");
+  await w.call("/api/onboarding", { method: "POST", body: { spotifyUrl: "https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk", rebuild: true } });
+  assert.equal(w.pages.get(ACC).draft.name, "Talk Lagos", "starting over rebuilds the draft from the new link");
+  assert.equal(w.pages.get(ACC).live.name, "Hannah Aboh", "the live page waits for Publish");
+  ok("starting again from a new Spotify link rebuilds the draft only");
+}
 
 // --- dashboard: save, preview, publish; fans see only published ---
 {
