@@ -250,6 +250,7 @@ body.menu-open{overflow:hidden}
 .ev-reg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:14px}
 .ev-reg input{flex:1 1 160px;min-width:0;height:44px;border-radius:99px;border:1px solid var(--line);background:#fffdf9;padding:0 16px;font:400 16px var(--f-sans);color:var(--ink)}
 .ev-part+.ev-part{margin-top:40px}.ev-h{display:block;text-align:center;margin:0 0 14px}
+.ev-tourfly{display:block;margin:0 auto 18px;padding:0;border:0;background:none;cursor:zoom-in;max-width:min(100%,420px)}.ev-tourfly img{display:block;width:100%;max-height:520px;object-fit:contain;border-radius:var(--r-md,16px);box-shadow:0 8px 28px rgba(0,0,0,.14)}
 .ev-h.ev-tour{font:700 clamp(20px,3.2vw,26px)/1.2 var(--f-sans);letter-spacing:-.01em;text-transform:none;color:var(--ink);text-wrap:balance}
 .ev-mid{display:flex;align-items:center;gap:14px;min-width:0}.ev-mid .where{min-width:0}
 .ev-fly{flex:none;width:58px;height:72px;border-radius:10px;border:0;padding:0;background:#ddd center/cover;cursor:zoom-in;box-shadow:0 2px 8px rgba(0,0,0,.12)}
@@ -1418,8 +1419,10 @@ if (!both) $('#eventPart .ev-h')?.remove();
 const tourH = $('#tourPart .ev-h');
 if (tourH && String(SITE.tourName || "").trim()) { tourH.textContent = SITE.tourName.trim(); tourH.classList.add('ev-tour'); }
 else if (tourH && !both) tourH.remove();
+// the tour poster, under the tour name; tap to see it big
+if (SITE.tourFlyer && $('#showList')) $('#showList').insertAdjacentHTML('beforebegin', `<button class="ev-tourfly" type="button" data-fly="${esc(SITE.tourFlyer)}" aria-label="See the tour poster"><img src="${esc(SITE.tourFlyer)}" alt="${esc(SITE.tourName || "Tour poster")}"></button>`);
 // tap a poster to see it big; Register opens a small name + email form under the event
-document.getElementById('eventList')?.addEventListener('click', e => {
+document.getElementById('shows')?.addEventListener('click', e => {
   const f = e.target.closest('[data-fly]');
   if (f){ const lb = document.createElement('div'); lb.className = 'ev-lb'; lb.innerHTML = `<img src="${esc(f.dataset.fly)}" alt="Event poster"><button type="button" aria-label="Close">×</button>`; lb.onclick = () => lb.remove(); document.body.append(lb); return; }
   const r = e.target.closest('[data-reg]'); if (!r) return;

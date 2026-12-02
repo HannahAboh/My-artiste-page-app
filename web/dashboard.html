@@ -882,6 +882,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
               <button class="btn line sm" type="button" id="eventAdd" style="justify-self:start">Add an event</button></div>
             <div class="ev-part"><div class="ev-ph"><b>Tour</b><span>Going on tour? Give it a name and add each date of the tour here.</span></div>
               <div class="field"><label for="f-tourName">Tour name <i class="opt-in">Optional</i></label><input id="f-tourName" type="text" data-k="tourName" placeholder="The name of your tour"></div>
+              <div class="field"><span class="lab">Tour poster <i class="opt-in">Optional</i></span><div class="ev-fly" id="tourFly"></div><span class="hint">Shows above your tour dates. Fans tap it to see it big.</span></div>
               <div class="items" id="showList"></div>
               <button class="btn line sm" type="button" id="showAdd" style="justify-self:start">Add a tour date</button></div>
           </div>
@@ -1245,7 +1246,7 @@ else {
       videos: (s.songs || []).map(x => x.video?.href).filter(Boolean),
       relType: s.release?.type || "Single", relTitle: s.release?.title || "", relDate: String(s.release?.date || "").slice(0, 10),
       relPresave: s.release?.presave && s.release.presave !== "#" ? s.release.presave : "",
-      shows: [], events: [], tourName: s.tourName || "", merch: [],
+      shows: [], events: [], tourName: s.tourName || "", tourFlyer: s.tourFlyer || "", merch: [],
       instagram: so.instagram || "", tiktok: so.tiktok || "", threads: so.threads || "", facebook: so.facebook || "", xlink: so.x || "", linkedin: so.linkedin || "",
       bookEmail: s.contact?.email || "",
       sections: { ...(s.sections || {}) }, theme: custom ? "custom" : s.theme || "classic", custom: custom ? { ...s.theme } : undefined,
@@ -1323,7 +1324,7 @@ const START = {
   shows:[
     {date:"2027-02-14", city:"Lagos", venue:"Venue name · Lagos", status:"Few left", link:""},
     {date:"2027-03-06", city:"Abuja", venue:"Venue name · Abuja", status:"", link:""},
-  ], events:[], tourName:"", showsEdited:false,
+  ], events:[], tourName:"", tourFlyer:"", showsEdited:false,
   instagram:"", tiktok:"", threads:"", facebook:"", xlink:"", linkedin:"", bookEmail:"",
   sections:{ videos:true, listen:true, release:true, tour:true, store:true, support:true, mailingList:true, booking:true },
   theme:"classic", custom:{ background:"#f2ece4", text:"#1f3550", main:"#1f3550", accent:"#e4674f" },
@@ -1366,7 +1367,7 @@ const TODAY = new Date();
 const FIRST_RUN = true;
 const FIRST_RUN_US = false;
 if (FIRST_RUN){
-  Object.assign(START, { short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], tourName:"", merch:[],
+  Object.assign(START, { short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], tourName:"", tourFlyer:"", merch:[],
     sections:{ videos:false, listen:true, release:false, tour:false, store:false, support:false, mailingList:true, booking:true } });
   FANS.length = 0;
   if (FIRST_RUN_US) Object.assign(START, { payCountry:"US", supCurrency:"USD", supAmounts:[5, 10, 25, 50], merchCurrency:"USD" });
@@ -1548,7 +1549,8 @@ function renderEvents(){
   </div>`; }).join("") : `<div class="ev-empty"><b>No events yet</b><span class="small">Tap Add an event to put your next concert or show on your page.</span></div>`;
 }
 function renderShows(){
-  const s = D().shows;
+  const s = D().shows, tf = D().tourFlyer || "";
+  $("#tourFly").innerHTML = `${tf ? `<img src="${esc(tf)}" alt="">` : ""}<label class="btn line sm">${tf ? "Change picture" : "Add a picture"}<input type="file" accept="image/*" data-tflyer hidden></label>${tf ? `<button class="btn line sm" type="button" data-tflyer-rm>Remove</button>` : ""}`;
   $("#showList").innerHTML = s.length ? s.map((x, i) => `<div class="item" data-i="${i}">
     <div class="item-head"><span class="tx"><b>${esc(x.city) || `Tour date ${i + 1}`}</b><span>${evDay(x)}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove tour date ${i + 1}">${X_ICON}</button></div>
     <div class="two"><div class="field"><label for="sd${i}">Date</label><input id="sd${i}" type="date" data-sf="date" value="${esc(x.date)}"></div>
@@ -1573,18 +1575,23 @@ const turnOnTour = () => { if (!D().sections.tour){ D().sections = { ...D().sect
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `registrations-${(x.name || x.city || "event").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.csv`; a.click(); return; }
     const b = e.target.closest("[data-sdel]"); if (!b) return; D()[key] = D()[key].filter((_, i) => i !== +b.dataset.sdel); D().showsEdited = true; draw(); changed(); });
 });
-$("#eventList").addEventListener("change", e => {
-  const inp = e.target.closest("[data-sflyer]"); if (!inp) return; const i = +inp.dataset.sflyer, f = inp.files[0]; inp.value = ""; if (!f) return;
-  if (!/^image\//.test(f.type)){ toast("That file isn't a picture. Choose a JPG or PNG."); return; }
+function pickPoster(f, done){
+  if (!f) return; if (!/^image\//.test(f.type)){ toast("That file isn't a picture. Choose a JPG or PNG."); return; }
   const r = new FileReader();
   r.onload = () => { const img = new Image(); img.onload = async () => {
     const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement("canvas");
     c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    try { toast("Adding your picture…"); const url = await saveFlyer(c); D().events[i] = { ...D().events[i], flyer: url }; D().showsEdited = true; renderEvents(); changed(); toast("Picture added. Check it in the preview."); }
+    try { toast("Adding your picture…"); const url = await saveFlyer(c); done(url); D().showsEdited = true; changed(); toast("Picture added. Check it in the preview."); }
     catch (err) { toast(err.message || "That picture didn't upload. Please try again."); }
   }; img.onerror = () => toast("That picture couldn't be opened. Try a JPG or PNG."); img.src = r.result; };
   r.readAsDataURL(f);
+}
+$("#eventList").addEventListener("change", e => {
+  const inp = e.target.closest("[data-sflyer]"); if (!inp) return; const i = +inp.dataset.sflyer, f = inp.files[0]; inp.value = "";
+  pickPoster(f, url => { D().events[i] = { ...D().events[i], flyer: url }; renderEvents(); });
 });
+$("#tourFly").addEventListener("change", e => { const inp = e.target.closest("[data-tflyer]"); if (!inp) return; const f = inp.files[0]; inp.value = ""; pickPoster(f, url => { D().tourFlyer = url; renderShows(); }); });
+$("#tourFly").addEventListener("click", e => { if (!e.target.closest("[data-tflyer-rm]")) return; D().tourFlyer = ""; D().showsEdited = true; renderShows(); changed(); });
 $("#eventAdd").addEventListener("click", () => { D().events = [...(D().events || []), { id:"e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name:"", flyer:"", date:"", time:"", city:"", venue:"", paid:false, status:"", link:"", reg:false }]; D().showsEdited = true; turnOnTour(); renderEvents(); changed(); $$("#eventList [data-sf=name]").pop()?.focus(); });
 $("#showAdd").addEventListener("click", () => { D().shows = [...D().shows, { date:"", city:"", venue:"", status:"", link:"" }]; D().showsEdited = true; turnOnTour(); renderShows(); changed(); $$("#showList [data-sf=date]").pop()?.focus(); });
 
@@ -1672,6 +1679,7 @@ function toSite(d){
   if (d.showsEdited){
     o.showsSample = false;
     o.tourName = (d.tourName || "").trim();
+    o.tourFlyer = d.tourFlyer || "";
     o.shows = d.shows.filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00");
       return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, s.status, s.link || "#", s.date]; });
     // single events: the same row, plus { id, name, time, poster, paid, registrations }

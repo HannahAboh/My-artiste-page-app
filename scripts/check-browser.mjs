@@ -61,7 +61,7 @@ try {
     await go("page:g-release"); await page.fill("#f-rt", "New Dawn"); await page.fill("#f-rd", "2026-12-25");
     await go("page:g-shows"); await page.click("#showAdd"); await page.fill("#sd0", "2026-12-20"); await page.fill("#sc0", "Lagos"); await page.fill("#sv0", "Terra Kulture");
     await page.fill("#sl0", "https://tix.africa/x"); // a tour date with tickets
-    await page.fill("#f-tourName", "Uplift Tour 2027");
+    await page.fill("#f-tourName", "Uplift Tour 2027"); await page.setInputFiles("#tourFly [data-tflyer]", { name: "tour.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNk+M/AwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==", "base64") }); await page.waitForFunction(() => document.querySelector("#tourFly img"));
     await page.click("#showAdd"); await page.fill("#sd1", "2025-01-10"); await page.fill("#sc1", "Old Town"); // a date that has passed
     await page.click("#eventAdd"); await page.fill("#en0", "Praise Night"); await page.fill("#ed0", "2026-12-27"); await page.fill("#et0", "18:00"); await page.fill("#ec0", "Abuja"); await page.fill("#ev0", "Transcorp Hilton"); // a free event taking registrations
     await page.click('#eventList [data-i="0"] .toggle:has([data-sf=reg])');
@@ -92,6 +92,7 @@ try {
     assert.match(await fan.textContent("#eventList"), /6pm[\s\S]*Praise Night[\s\S]*Transcorp Hilton, Abuja[\s\S]*Free[\s\S]*Register[\s\S]*Live in Ibadan[\s\S]*Few left[\s\S]*Tickets/);
     assert.match(await fan.textContent("#showList"), /Lagos[\s\S]*Terra Kulture[\s\S]*Tickets/);
     assert.equal((await fan.textContent("#tourPart .ev-h")).trim(), "Uplift Tour 2027", "the tour name is the heading of the tour dates");
+    assert.ok(await fan.locator("#tourPart .ev-tourfly img").count(), "the tour poster shows above the tour dates");
     await fan.click("#shows [data-reg]"); await fan.fill(".ev-reg [name=name]", "Tobi"); await fan.fill(".ev-reg [name=email]", "tobi@example.com"); await fan.click(".ev-reg button");
     await fan.waitForFunction(() => /registered/.test(document.querySelector("#shows .ev-ok")?.textContent || ""));
     assert.ok(w.T.bookings.some(b => b.kind === "Registration" && b.email === "tobi@example.com" && b.message === "Praise Night"), "the registration is saved");
