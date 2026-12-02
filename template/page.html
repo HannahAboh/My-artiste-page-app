@@ -1047,8 +1047,9 @@ if (/^#[0-9a-f]{6}$/i.test(SITE.bio.tone || "")) document.documentElement.style.
   fit(); document.fonts?.ready.then(fit); addEventListener('resize', fit); addEventListener('load', fit);
 })();
 // ABOUT ME always stays BEHIND the person (Joshua, 2 Dec). With a close-up photo the person can cover
-// the word's usual spot, so look at the cut-out and slide the word up or down (top half of the photo)
-// to where most of its letters peek out around the head. It never moves in front.
+// the word's usual spot, and with a small or low person the word floats above the head. So look at the
+// cut-out and slide the word up or down (top half of the photo) to where the head hides a little of it
+// and most of its letters peek out. It never moves in front.
 function wordPeek(){
   try {
     const cut = $('#bioCut'), big = $('#bio .big'), fr = $('#bio .frame');
@@ -1065,10 +1066,15 @@ function wordPeek(){
         const ix = Math.floor((x - dx) / k / iw * sw), iy = Math.floor((y - dy) / k / ih * sh);
         n++; if (ix >= 0 && iy >= 0 && ix < sw && iy < sh && a[(iy * sw + ix) * 4 + 3] > 128) hit++;
       } return hit / n; };
+    // Like Hannah's page: the head should hide some of the letters (behind), but most must still read.
+    // Keep the usual spot if it already looks like that; otherwise take the nearest spot that does.
+    const GOOD = c => c >= .12 && c <= .5;
     const home = big.offsetTop, here = cover(home);
-    if (here <= .55) return; // enough of the word shows where it is
-    const lo = Math.max(64, fh * .06), hi = Math.max(lo, fh * .5 - h); let best = home, bestC = here;
-    for (let t = lo; t <= hi; t += fh * .02) { const cv = cover(t); if (cv < bestC - .05) { best = t; bestC = cv; } }
+    if (GOOD(here)) return;
+    const lo = Math.max(64, fh * .06), hi = Math.max(lo, fh * .5 - h); let best = home, bestC = here, bestD = Infinity;
+    for (let t = lo; t <= hi; t += fh * .01) { const cv = cover(t), d = Math.abs(t - home); if (GOOD(cv) && d < bestD) { best = t; bestC = cv; bestD = d; } }
+    if (bestD === Infinity && here > .5) // nowhere looks just right: at least let most of the word show
+      for (let t = lo; t <= hi; t += fh * .02) { const cv = cover(t); if (cv < bestC - .05) { best = t; bestC = cv; } }
     if (best !== home) big.style.top = Math.round(best) + 'px';
   } catch (e) {}
 }
