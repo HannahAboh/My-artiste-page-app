@@ -255,8 +255,7 @@ body.menu-open{overflow:hidden}
 .ev-lb{position:fixed;inset:0;z-index:300;background:rgba(15,10,8,.88);display:grid;place-items:center;padding:20px;cursor:zoom-out}.ev-lb img{max-width:100%;max-height:88vh;border-radius:12px}
 .ev-lb button{position:absolute;top:14px;right:16px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:26px;cursor:pointer}
 .ev-msg{flex-basis:100%;margin:0;font-size:12.5px;color:var(--soft)}.ev-msg:empty{display:none}.ev-ok{margin:0;font-size:13.5px;font-weight:600;color:#3f6b3a}
-/* Events as poster cards: the picture first and big, the date, name and place underneath (layout A), or the
-   picture on one side and the details on the other (layout B, class ev-side on #shows; stacks on a phone). */
+/* Events as poster cards: the picture first and big, the date, name and place underneath. */
 #eventList.shows{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;margin-left:calc(50% - min(500px, 50vw - 24px));margin-right:calc(50% - min(500px, 50vw - 24px))}
 .show.ev-card{flex:0 1 320px}
 .show.ev-card{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;width:min(100%,340px);border-radius:var(--r-md,16px)}
@@ -274,21 +273,6 @@ body.menu-open{overflow:hidden}
 #tourPart.has-fly .show{border-radius:0;border-top:1px solid var(--line)}
 #tourPart.has-fly .show:last-child{border-radius:0 0 var(--r-md,16px) var(--r-md,16px)}
 @media (min-width:641px){#tourPart.has-fly .show{grid-template-columns:150px 1fr auto}}
-@media (min-width:761px){
-  .ev-side #eventList.shows{flex-direction:column;align-items:center;margin-left:0;margin-right:0}
-  .ev-side .show.ev-card{flex:none;flex-direction:row;flex-wrap:wrap;width:min(100%,760px)}
-  .ev-side .ev-poster{width:42%;flex:none}.ev-side .ev-body{padding:28px 30px;justify-content:center}.ev-side .ev-foot{margin-top:10px}
-  .ev-side .ev-name{font-size:28px}.ev-side .ev-card .ev-reg{flex-basis:100%;margin:0 30px 24px}
-  .ev-side #tourPart.has-fly{max-width:900px;display:grid;grid-template-columns:38% 1fr;grid-template-rows:auto auto 1fr;column-gap:0}
-  .ev-side #tourPart.has-fly>.ev-h{grid-column:1/-1}
-  .ev-side #tourPart.has-fly .ev-tourfly{grid-column:1;grid-row:2/4;height:100%}
-  .ev-side #tourPart.has-fly .ev-tourfly img{height:100%;max-height:none;object-fit:cover;border-radius:var(--r-md,16px) 0 0 var(--r-md,16px)}
-  .ev-side #tourPart.has-fly .shows{grid-column:2;grid-row:2/4;align-content:start;background:var(--card);border-radius:0 var(--r-md,16px) var(--r-md,16px) 0;overflow:hidden}
-  .ev-side #tourPart.has-fly .show{border-radius:0;grid-template-columns:auto 1fr auto;gap:18px;padding:18px 22px}
-  .ev-side #tourPart.has-fly .show .d b{font-size:36px}
-  .ev-side #tourPart.has-fly .show:first-child{border-top:0}
-  .ev-side #tourPart.has-fly .center{grid-column:1/-1}
-}
 @media (max-width:640px){.show.ev-card{width:100%}}
 
 @media (min-width:641px){.show{grid-template-columns:170px 1fr auto}.show .where{padding-left:0}}
