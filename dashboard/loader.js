@@ -27,6 +27,7 @@ else {
     return defined({
       name: s.name || "", descriptor: s.descriptor || "", handle: s.handle || "", headline: s.bio?.headline || "ABOUT ME",
       short: s.bio?.short || "", long: (s.bio?.text || []).join("\n\n"), photo: s.bio?.photo || "",
+      cutout: s.bio?.cutout || "", cutoutFor: s.bio?.cutout ? s.bio?.photo || "" : "",
       spotifyArtist: s.spotifyArtist || "", artistPage: s.artistPage || "", youtube: s.youtube || so.youtube || "",
       videos: (s.songs || []).map(x => x.video?.href).filter(Boolean),
       relType: s.release?.type || "Single", relTitle: s.release?.title || "", relDate: String(s.release?.date || "").slice(0, 10),
@@ -69,9 +70,10 @@ else {
       return { signedIn: true, draft, published: pub, live: !!page.live };
     },
     /** Shrinks happen in the dashboard; this sends the photo to our photo storage and returns its address. */
-    async upload(canvas) {
+    async upload(canvas, { alpha = false } = {}) {
       const blob = await new Promise(res => canvas.toBlob(res, "image/webp", 0.82));
-      const b = blob && blob.type === "image/webp" ? blob : await new Promise(res => canvas.toBlob(res, "image/jpeg", 0.82));
+      // a cut-out needs its see-through background, which JPEG can't keep, so it falls back to PNG
+      const b = blob && blob.type === "image/webp" ? blob : await new Promise(res => canvas.toBlob(res, alpha ? "image/png" : "image/jpeg", 0.82));
       const s = await session();
       const r = await fetch("/api/photos", { method: "POST", headers: { "Content-Type": b.type, Authorization: `Bearer ${s?.access_token}` }, body: b });
       const j = await r.json().catch(() => ({}));

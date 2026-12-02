@@ -138,3 +138,30 @@ $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); l
   const cap = $(".pv-cap"); if (cap) { const lbl = cap.querySelectorAll(".label")[1]; const b = btn("btn line sm"); lbl ? lbl.replaceWith(b) : cap.append(b); }
   const bar = $("#sheet .bar [data-publish]"); if (bar) bar.before(btn("btn line sm"));
 }
+
+// The cut-out: the person from their photo with the background removed, so ABOUT ME can sit behind
+// their head like on Hannah's page. Made here in their browser the first time a photo has none.
+{
+  let busy = false; const tried = new Set();
+  const needsCut = d => d.photo && !(d.cutout && d.cutoutFor === d.photo) && !tried.has(d.photo);
+  async function makeCut(){
+    const d = D(); if (busy || !needsCut(d)) return;
+    busy = true; const photo = d.photo; tried.add(photo);
+    try {
+      const img = new Image(); img.crossOrigin = "anonymous"; img.src = photo; await img.decode();
+      const { makeCutout } = await import("/assets/cutout/cut.js");
+      const { canvas, share } = await makeCutout(img);
+      // nobody found, or the "person" is the whole picture (a logo or artwork): keep the plain photo
+      if (share < 0.04 || share > 0.92) return;
+      let c = canvas; const max = 1600, k = Math.min(1, max / Math.max(c.width, c.height));
+      if (k < 1) { const s = document.createElement("canvas"); s.width = Math.round(c.width * k); s.height = Math.round(c.height * k); s.getContext("2d").drawImage(c, 0, 0, s.width, s.height); c = s; }
+      const url = await LV.upload(c, { alpha: true });
+      if (D().photo !== photo) return; // they changed photo meanwhile; the new one gets its own
+      D().cutout = url; D().cutoutFor = photo; changed();
+      toast("Your photo is ready: ABOUT ME now sits behind you. Publish to show fans.");
+    } catch (e) { console.warn("cut-out skipped:", e && e.message); }
+    finally { busy = false; setTimeout(makeCut, 0); }
+  }
+  const _changed = changed; changed = function(){ _changed(); if (needsCut(D())) setTimeout(makeCut, 1200); };
+  setTimeout(makeCut, 2500);
+}
