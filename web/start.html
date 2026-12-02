@@ -21,7 +21,7 @@
   <h1 class="title">Paste your<br>Spotify link</h1>
   <p>We'll use it to fill in your name, photo and music. Podcasters, paste your show link.</p>
   <div class="form">
-    <label class="field"><span>Spotify artist or podcast link</span><input name="spotify" inputmode="url" autocomplete="off" placeholder="open.spotify.com/artist/..."><small>In Spotify, open your profile, tap the three dots, then Share and Copy link.</small></label>
+    <label class="field"><span>Link to your Spotify artist profile</span><input name="spotify" inputmode="url" autocomplete="off" placeholder="open.spotify.com/artist/..."><small>Your profile page, not a song. In the Spotify app, open your artist profile, tap <b>&middot;&middot;&middot;</b>, then <b>Share</b> &rarr; <b>Copy link to artist</b>. Podcasters: open your show and tap <b>Share</b> &rarr; <b>Copy link</b>.</small><small id="kind" hidden></small></label>
     <label class="field"><span>Artist or podcast name</span><input name="artistName" maxlength="80"></label>
     <div class="msg" id="msg" role="alert" hidden></div>
     <button class="btn wide" id="go">Build my page</button>
@@ -37,6 +37,18 @@ const me = await api("/api/me", { signedIn: true });
 if (me.locked) location.href = "/account";
 if (me.artistName) f.artistName.value = me.artistName;
 if (me.spotifyUrl) f.spotify.value = me.spotifyUrl;
+const kind = $("#kind");
+const KINDS = { artist: "\u2713 Artist profile link. Perfect.", show: "\u2713 Podcast link. Perfect.",
+  track: "That's a song link. That works too: we'll build the page for the main artist on the song.",
+  album: "That's an album link. That works too: we'll build the page for the main artist on it.",
+  episode: "That's an episode link. That works too: we'll use the whole podcast." };
+function hint() {
+  const v = f.spotify.value.trim();
+  const m = v.match(/spotify\.com\/(?:intl-[\w-]+\/)?(artist|show|track|album|episode)\//i) || v.match(/^spotify:(artist|show|track|album|episode):/i);
+  const text = m ? KINDS[m[1].toLowerCase()] : v ? "That doesn't look like a Spotify link. It should start with open.spotify.com/artist/" : "";
+  kind.textContent = text; kind.hidden = !text;
+}
+f.spotify.addEventListener("input", hint); hint();
 async function done(body) {
   const btn = $("#go");
   busy(btn, true); showMsg(msg, "");
