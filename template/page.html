@@ -363,6 +363,14 @@ footer{padding-block:100px 48px;display:grid;justify-items:center;gap:22px;text-
 @supports not (height:100svh){.frame::before{display:none}.frame{height:100vh;min-height:420px}}
 .big{top:31%}
 .lower{top:62%}
+/* No cut-out photo (e.g. straight from Spotify): the big word can't tuck behind the head, so it sits at the top instead of across the face. */
+@media not ((min-width:900px) and (min-aspect-ratio:1/1)){
+  .no-cut .big{position:static;font-size:17cqw;margin-bottom:1cqw}
+  .no-cut .frame .photo{height:68%;-webkit-mask-image:linear-gradient(180deg,#000 78%,transparent);mask-image:linear-gradient(180deg,#000 78%,transparent)}
+  .no-cut .frame{background:#141a0f}
+  .no-cut .lower{top:auto;bottom:6%}
+  .no-cut .frame .shade{background:linear-gradient(180deg,rgba(14,18,10,.45) 0%,rgba(14,18,10,0) 18%)}
+}
 @media (min-width:900px) and (min-aspect-ratio:1/1){
   .poster{max-width:none;padding:0}
   .frame{--bio-y:47%;height:min(100vh, 62.5vw);height:min(100svh, 62.5vw);min-height:460px;box-shadow:none}
@@ -372,6 +380,11 @@ footer{padding-block:100px 48px;display:grid;justify-items:center;gap:22px;text-
   .sig{font-size:6.6cqw}
   .bio-short{font-size:clamp(16px,1.4cqw,22px);max-width:32ch}
   .poster-tag{left:5%;top:5%}
+  /* no cut-out: photo on the right, words on a dark panel to the left, so nothing covers the face */
+  .no-cut .frame{background:#141a0f}
+  .no-cut .frame .photo{left:auto;right:0;width:60%;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%);mask-image:linear-gradient(90deg,transparent,#000 22%)}
+  .no-cut .big{left:5%;right:auto;top:auto;bottom:calc(15% + 13cqw);width:40%;text-align:left;font-size:8.5cqw}
+  .no-cut .frame .shade{background:none}
   .frame .shade{background:radial-gradient(ellipse 62% 70% at 0% 100%,rgba(14,18,10,.82) 0%,rgba(14,18,10,.5) 45%,rgba(14,18,10,0) 100%),linear-gradient(180deg,rgba(14,18,10,.28) 0%,rgba(14,18,10,0) 14%,rgba(14,18,10,0) 66%,rgba(14,18,10,.6) 100%)}
 }
 
@@ -1016,7 +1029,7 @@ document.querySelectorAll('[data-href]').forEach(el => { const u = get(el.datase
 
 // Images
 $('#bioPhoto').src = SITE.bio.photo || BIO_IMG.photo; $('#bioPhoto').alt = SITE.name;
-if (SITE.bio.cutout || BIO_IMG.cut) $('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut; else $('#bioCut').remove(); // no cut-out: the big word sits over the photo
+if (SITE.bio.cutout || BIO_IMG.cut) $('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut; else { $('#bioCut').remove(); $('#bio').classList.add('no-cut'); if (!matchMedia('(min-width:900px) and (min-aspect-ratio:1/1)').matches) $('#bio .lower').prepend($('#bio .big')); } // no cut-out: lift the big word above the face
 
 const two = n => String(n).padStart(2,"0");
 

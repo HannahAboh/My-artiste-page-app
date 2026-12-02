@@ -2763,6 +2763,20 @@ $("#signOut").addEventListener("click", () => { LV.signOut(); location.href = "/
 $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); location.href = "/login"; }));
 
 
+// Full-size preview: opens the draft page in a new tab, so it can be seen at real size
+{
+  const openFull = () => {
+    const w = window.open("", "_blank");
+    if (!w) { toast("Your browser blocked the new tab. Allow pop-ups for this site and try again."); return; }
+    w.document.write("<p style='font:16px system-ui;padding:24px'>Loading your page...</p>");
+    loadTemplate().then(() => { w.document.open(); w.document.write(build()); w.document.close(); })
+      .catch(() => { w.document.body.textContent = "The preview couldn't load. Check your connection and try again."; });
+  };
+  const btn = cls => { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = "Open full size"; b.addEventListener("click", openFull); return b; };
+  const cap = $(".pv-cap"); if (cap) { const lbl = cap.querySelectorAll(".label")[1]; const b = btn("btn line sm"); lbl ? lbl.replaceWith(b) : cap.append(b); }
+  const bar = $("#sheet .bar [data-publish]"); if (bar) bar.before(btn("btn line sm"));
+}
+
 /* ---------- start ---------- */
 if (state.signedIn){ show("#login", false); show("#app", true); renderAll(); go("home"); queuePreview(true); }
 renderStatus();

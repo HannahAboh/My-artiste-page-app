@@ -22,7 +22,7 @@
   <p>We'll use it to fill in your name, photo and music. Podcasters, paste your show link.</p>
   <div class="form">
     <label class="field"><span>Link to your Spotify artist profile</span><input name="spotify" inputmode="url" autocomplete="off" placeholder="open.spotify.com/artist/..."><small>Your profile page, not a song. In the Spotify app, open your artist profile, tap <b>&middot;&middot;&middot;</b>, then <b>Share</b> &rarr; <b>Copy link to artist</b>. Podcasters: open your show and tap <b>Share</b> &rarr; <b>Copy link</b>.</small><small id="kind" hidden></small></label>
-    <label class="field"><span>Artist or podcast name</span><input name="artistName" maxlength="80"></label>
+    <label class="field"><span>Artist or podcast name</span><input name="artistName" maxlength="80"><small>Leave empty to use the name on Spotify.</small></label>
     <div class="msg" id="msg" role="alert" hidden></div>
     <button class="btn wide" id="go">Build my page</button>
   </div>
@@ -35,8 +35,16 @@ reveals();
 const f = $("#f"), msg = $("#msg");
 const me = await api("/api/me", { signedIn: true });
 if (me.locked) location.href = "/account";
-if (me.artistName) f.artistName.value = me.artistName;
-if (me.spotifyUrl) f.spotify.value = me.spotifyUrl;
+// Coming back after the first build: a new link rebuilds the draft from scratch (the live page waits for Publish)
+const again = !!me.onboarded;
+if (again) {
+  $(".label").textContent = "Start again from Spotify";
+  $("#f > p").textContent = "Paste a new link and we'll rebuild your page draft from it. This replaces what's in your dashboard now. Your live page won't change until you tap Publish.";
+  $("#skip").closest("p").innerHTML = `<a href="${(await config()).dashboardUrl || "/account"}">Back to my dashboard</a>`;
+} else {
+  if (me.artistName) f.artistName.value = me.artistName;
+  if (me.spotifyUrl) f.spotify.value = me.spotifyUrl;
+}
 const kind = $("#kind");
 const KINDS = { artist: "\u2713 Artist profile link. Perfect.", show: "\u2713 Podcast link. Perfect.",
   track: "That's a song link. That works too: we'll build the page for the main artist on the song.",
@@ -60,9 +68,9 @@ async function done(body) {
 f.addEventListener("submit", e => {
   e.preventDefault();
   if (!f.spotify.value.trim()) return showMsg(msg, "Paste your Spotify link first, or tap \"I'm not on Spotify yet\"."), f.spotify.focus();
-  done({ spotifyUrl: f.spotify.value.trim(), artistName: f.artistName.value.trim() });
+  done({ spotifyUrl: f.spotify.value.trim(), artistName: f.artistName.value.trim(), rebuild: again });
 });
-$("#skip").addEventListener("click", e => { e.preventDefault(); done({ skip: true, artistName: f.artistName.value.trim() }); });
+$("#skip")?.addEventListener("click", e => { e.preventDefault(); done({ skip: true, artistName: f.artistName.value.trim() }); });
 </script>
 </body>
 </html>
