@@ -246,6 +246,36 @@ body.menu-open{overflow:hidden}
 .show .right{display:flex;align-items:center;gap:16px}
 .status{font:500 9.5px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:#9b7b55}
 .btn.sold{border-color:var(--line);color:#a99c8e;pointer-events:none}
+.ev-tag{font:600 9.5px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;padding:7px 10px;border-radius:99px;border:1px solid #7fa37a;color:#3f6b3a;white-space:nowrap}
+.ev-reg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:14px}
+.ev-reg input{flex:1 1 160px;min-width:0;height:44px;border-radius:99px;border:1px solid var(--line);background:#fffdf9;padding:0 16px;font:400 16px var(--f-sans);color:var(--ink)}
+.ev-part+.ev-part{margin-top:40px}.ev-h{display:block;text-align:center;margin:0 0 14px}
+.ev-tourfly{display:block;margin:0 auto 18px;padding:0;border:0;background:none;cursor:zoom-in;max-width:min(100%,420px)}.ev-tourfly img{display:block;width:100%;max-height:520px;object-fit:contain;border-radius:var(--r-md,16px);box-shadow:0 8px 28px rgba(0,0,0,.14)}
+.ev-h.ev-tour{font:700 clamp(20px,3.2vw,26px)/1.2 var(--f-sans);letter-spacing:-.01em;text-transform:none;color:var(--ink);text-wrap:balance}
+.ev-lb{position:fixed;inset:0;z-index:300;background:rgba(15,10,8,.88);display:grid;place-items:center;padding:20px;cursor:zoom-out}.ev-lb img{max-width:100%;max-height:88vh;border-radius:12px}
+.ev-lb button{position:absolute;top:14px;right:16px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:26px;cursor:pointer}
+.ev-msg{flex-basis:100%;margin:0;font-size:12.5px;color:var(--soft)}.ev-msg:empty{display:none}.ev-ok{margin:0;font-size:13.5px;font-weight:600;color:#3f6b3a}
+/* Events as poster cards: the picture first and big, the date, name and place underneath. */
+#eventList.shows{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;margin-left:calc(50% - min(500px, 50vw - 24px));margin-right:calc(50% - min(500px, 50vw - 24px))}
+.show.ev-card{flex:0 1 320px}
+.show.ev-card{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;width:min(100%,340px);border-radius:var(--r-md,16px)}
+.ev-poster{display:block;width:100%;aspect-ratio:4/5;padding:0;border:0;background:#e9e2d8;cursor:zoom-in}.ev-poster img{display:block;width:100%;height:100%;object-fit:cover}
+.ev-body{display:flex;flex-direction:column;gap:6px;padding:18px 20px 20px;flex:1}
+.ev-when{margin:0;font:600 10.5px/1.3 var(--f-sans);letter-spacing:.16em;text-transform:uppercase;color:#9b7b55}
+.ev-name{margin:0;font:700 22px/1.15 var(--f-sans);letter-spacing:-.02em;color:var(--ink);text-wrap:balance}
+.ev-where{margin:0;font-size:14px;color:var(--soft)}
+.ev-foot{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:auto;padding-top:12px}
+.ev-card .ev-reg{margin:0 20px 20px;padding-top:14px}
+#tourPart.has-fly{max-width:500px;margin-left:auto;margin-right:auto}
+#tourPart.has-fly .ev-tourfly{max-width:100%;width:100%;margin:0}
+#tourPart.has-fly .ev-tourfly img{max-height:600px;object-fit:cover;border-radius:var(--r-md,16px) var(--r-md,16px) 0 0;box-shadow:none}
+#tourPart.has-fly .shows{gap:0}
+#tourPart.has-fly .show{border-radius:0;border-top:1px solid var(--line)}
+#tourPart.has-fly .show:last-child{border-radius:0 0 var(--r-md,16px) var(--r-md,16px)}
+@media (min-width:641px){#tourPart.has-fly .show{grid-template-columns:150px 1fr auto}}
+@media (max-width:640px){.show.ev-card{width:100%}}
+
+@media (min-width:641px){.show{grid-template-columns:170px 1fr auto}.show .where{padding-left:0}}
 @media (max-width:640px){.show{grid-template-columns:1fr auto;padding:18px}.show .where{padding-left:0;grid-column:1;grid-row:2}.d{grid-column:1}.show .right{grid-column:2;grid-row:1/3;flex-direction:column;align-items:flex-end;gap:8px}}
 
 /* About */
@@ -803,7 +833,7 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
     <a href="#song-1" class="sub"><span>Latest video</span></a>
     <a href="#discography"><span>Listen</span><small>Spotify</small></a>
     <a href="#join"><span>Join the list</span></a>
-    <a href="#shows"><span>Tour</span><small>Tickets</small></a>
+    <a href="#shows"><span>Tours/Events</span><small>Tickets</small></a>
     <a href="#contact"><span>Bookings</span><small>Contact</small></a>
     <a href="#store"><span>Store</span></a>
     <a href="#support"><span>Support</span></a>
@@ -902,9 +932,10 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 
 <section class="sec" id="shows">
   <div class="wrap narrow">
-    <div class="sec-head"><h2 class="title">Tour</h2></div>
-    <div class="shows" id="showList"></div>
-    <div class="center"><a class="btn line" data-href="allDates">All tour dates</a></div>
+    <div class="sec-head"><h2 class="title">Tours/Events</h2></div>
+    <div class="ev-part" id="eventPart"><h3 class="label ev-h">Events</h3><div class="shows" id="eventList"></div></div>
+    <div class="ev-part" id="tourPart"><h3 class="label ev-h">Tour</h3><div class="shows" id="showList"></div>
+    <div class="center"><a class="btn line" data-href="allDates">All tour dates</a></div></div>
   </div>
 </section>
 
@@ -1008,6 +1039,15 @@ function paint(el, img, t){
   else el.style.backgroundImage = tone(t);
 }
 
+// Tour dates whose day has passed drop off by themselves (the dashboard stores each date as its 8th part,
+// "2026-12-20"). With no dates left, the Tour section hides, the same as when none were added.
+(() => {
+  const t = new Date(), today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  SITE.shows = (Array.isArray(SITE.shows) ? SITE.shows : []).filter(r => !r[7] || r[7] >= today);
+  SITE.events = (Array.isArray(SITE.events) ? SITE.events : []).filter(r => Array.isArray(r) && (!r[7] || r[7] >= today));
+  if (!SITE.shows.length && !SITE.events.length && !SITE.showsSample && !SITE.bandsintown?.artist) SITE.sections = { ...(SITE.sections || {}), tour: false };
+})();
+
 // Apply the on/off switches
 (() => {
   const ids = { release:"release", videos:"music", listen:"discography", tour:"shows", store:"store", support:"support", mailingList:"join", booking:"contact" };
@@ -1033,6 +1073,7 @@ function paint(el, img, t){
 // Text and links
 document.querySelectorAll('[data-t]').forEach(el => el.textContent = get(el.dataset.t) ?? "");
 document.querySelectorAll('[data-href]').forEach(el => { const u = get(el.dataset.href) || "#"; el.href = u; if (out(u)) { el.target = "_blank"; el.rel = "noopener"; } });
+if (!SITE.allDates || SITE.allDates === "#") document.querySelector('#shows [data-href="allDates"]')?.parentElement.remove(); // no "All tour dates" link: no button going nowhere
 
 // Images
 if (SITE.bio.photo || BIO_IMG.photo) { $('#bioPhoto').src = SITE.bio.photo || BIO_IMG.photo; $('#bioPhoto').alt = SITE.name; }
@@ -1364,12 +1405,67 @@ function lyricsBox(r){
   }, true);
 })();
 
+// Tours/Events (Joshua, 2 Dec): Events (single concerts or shows) and Tour (tour dates, as before).
+// Each row: [day, month, weekday, city, venue, ticket status, ticket link, "2026-12-20", extra]. Events have
+// extra = { id, name, time, flyer, paid, reg }: paid ones show status and Tickets; free ones show "Free", and a
+// Register button if they take registrations. Tour dates have no extra.
+const evTime = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t || ""); if (!m) return ""; const h = +m[1]; return `${h % 12 || 12}${m[2] === "00" ? "" : ":" + m[2]}${h < 12 ? "am" : "pm"}`; };
+const ticketBits = (st, u) => st === "Sold out" ? `<span class="btn line sold">Sold out</span>`
+  : `${st ? `<span class="status">${esc(st)}</span>` : ""}${u && u !== "#" ? `<a class="btn dark" href="${esc(u)}"${out(u)}>Tickets</a>` : ""}`;
 $('#showList').innerHTML = SITE.shows.map(([d,m,w,city,venue,st,u]) => `
   <div class="show">
     <div class="d"><b>${esc(d)}</b><span><i>${esc(m)}</i><em>${esc(w)}</em></span></div>
     <div class="where"><strong>${esc(city)}</strong><span class="small">${esc(venue)}</span></div>
-    <div class="right">${st && st !== "Sold out" ? `<span class="status">${esc(st)}</span>` : ""}${st === "Sold out" ? `<span class="btn line sold">Sold out</span>` : `<a class="btn dark" href="${esc(u)}"${out(u)}>Tickets</a>`}</div>
+    <div class="right">${ticketBits(st, u)}</div>
   </div>`).join("");
+if ($('#eventList')) $('#eventList').innerHTML = SITE.events.map(([d,m,w,city,venue,st,u,iso,x], i) => { x = x || {};
+  const right = x.paid === false ? `<span class="ev-tag">Free</span>${x.reg ? `<button class="btn dark" type="button" data-reg="${i}">Register</button>` : ""}` : ticketBits(st, u);
+  const when = [w, d, m].filter(Boolean).join(" ") + (evTime(x.time) ? " · " + evTime(x.time) : "");
+  return `
+  <article class="show ev-card">
+    ${x.flyer ? `<button class="ev-poster" type="button" data-fly="${esc(x.flyer)}" aria-label="See the poster"><img src="${esc(x.flyer)}" alt="${esc(x.name || "Event poster")}" loading="lazy"></button>` : ""}
+    <div class="ev-body">
+      <p class="ev-when">${esc(when)}</p>
+      <h4 class="ev-name">${esc(x.name || city)}</h4>
+      <p class="ev-where">${esc((x.name ? [venue, city] : [venue]).filter(Boolean).join(", "))}</p>
+      <div class="ev-foot">${right}</div>
+    </div>
+  </article>`; }).join("");
+// An empty part doesn't show at all (and with both empty the whole section hides, above). The small headings
+// show only when both parts have dates; a tour with a name ("Uplift Tour 2027") always shows its name.
+const hasTour = SITE.shows.length || SITE.bandsintown?.artist, both = SITE.events.length && hasTour;
+if (!SITE.events.length) $('#eventPart')?.remove();
+if (!hasTour) $('#tourPart')?.remove();
+if (!both) $('#eventPart .ev-h')?.remove();
+const tourH = $('#tourPart .ev-h');
+if (tourH && String(SITE.tourName || "").trim()) { tourH.textContent = SITE.tourName.trim(); tourH.classList.add('ev-tour'); }
+else if (tourH && !both) tourH.remove();
+// the tour poster, under the tour name; tap to see it big
+if (SITE.tourFlyer && $('#showList')) $('#tourPart').classList.add('has-fly'), $('#showList').insertAdjacentHTML('beforebegin', `<button class="ev-tourfly" type="button" data-fly="${esc(SITE.tourFlyer)}" aria-label="See the tour poster"><img src="${esc(SITE.tourFlyer)}" alt="${esc(SITE.tourName || "Tour poster")}"></button>`);
+// tap a poster to see it big; Register opens a small name + email form under the event
+document.getElementById('shows')?.addEventListener('click', e => {
+  const f = e.target.closest('[data-fly]');
+  if (f){ const lb = document.createElement('div'); lb.className = 'ev-lb'; lb.innerHTML = `<img src="${esc(f.dataset.fly)}" alt="Event poster"><button type="button" aria-label="Close">×</button>`; lb.onclick = () => lb.remove(); document.body.append(lb); return; }
+  const r = e.target.closest('[data-reg]'); if (!r) return;
+  const row = r.closest('.show'); if (row.querySelector('.ev-reg')) { row.querySelector('.ev-reg input')?.focus(); return; }
+  const ev = (SITE.events[+r.dataset.reg] || [])[8] || {};
+  row.insertAdjacentHTML('beforeend', `<form class="ev-reg" novalidate><input name="name" autocomplete="name" placeholder="Your name" aria-label="Your name"><input name="email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email"><button class="btn dark" type="submit">Register</button><p class="ev-msg" role="status"></p></form>`);
+  const fm = row.querySelector('.ev-reg'), msg = fm.querySelector('.ev-msg'); fm.name.focus();
+  fm.addEventListener('submit', async e2 => {
+    e2.preventDefault();
+    const name = fm.name.value.trim(), email = fm.email.value.trim();
+    if (!name){ msg.textContent = "Please add your name."; return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ msg.textContent = "Please add a valid email address."; return; }
+    msg.textContent = "Registering…";
+    try {
+      if (SITE.registerEndpoint){
+        const res = await fetch(SITE.registerEndpoint + "&event=" + encodeURIComponent(ev.id || ""), { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name, email }) });
+        const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || "");
+      }
+      fm.innerHTML = `<p class="ev-ok">✓ You're registered${SITE.registerEndpoint ? ". Check your email for the details" : " (this is a preview, so nothing was sent)"}.</p>`;
+    } catch (err) { msg.textContent = err.message || "That didn't go through. Please try again."; }
+  });
+});
 
 if (!SITE.bio.text.length && !SITE.bio.facts.length) document.querySelector('.more')?.remove();
 if (!document.querySelector('.under > *')){ document.querySelector('.under')?.remove(); document.querySelector('.poster')?.classList.add('no-under'); }
@@ -1736,7 +1832,7 @@ window.linkMode = on => {
     if (SITE.spotifyArtist) L.push([SITE.spotifyArtist, "Listen on Spotify"]);
     if (SITE.artistPage) L.push([SITE.artistPage, "Listen on Apple Music"]);
     if (SITE.youtube) L.push([SITE.youtube, "YouTube channel"]);
-    if (document.getElementById("shows")) L.push(["#shows", "Tour dates"]);
+    if (document.getElementById("shows")) L.push(["#shows", "Tours/Events"]);
     if (SITE.joinApps?.whatsapp && document.getElementById("join")) L.push([SITE.joinApps.whatsapp, "WhatsApp channel"]);
     if (document.getElementById("join")) L.push(["#join", "Join the mailing list"]);
     if (document.getElementById("support")) L.push(["#support", `Support ${first}`]);

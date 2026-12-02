@@ -28,6 +28,7 @@ export function starterSite({ slug, name, kind = "artist" } = {}) {
     songs: [],
     allDates: "",
     shows: [],
+    events: [],
     release: { sample: false, type: podcast ? "Podcast" : "Single", title: "", date: "", cover: "", presave: "", listen: "" },
     bandsintown: { artist: "", appId: "" },
     showsSample: false,

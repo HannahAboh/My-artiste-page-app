@@ -17,7 +17,10 @@ LV.earnings.filter(e => e.kind === "donation").forEach(e => {
   if (Date.now() - new Date(e.paidAt).getTime() > days * 864e5) PAID_OUT.add(e.reference);
 });
 HIST.booking.length = 0;
-LV.bookings.forEach(b => HIST.booking.push({ id: "bk" + b.id, bid: b.id, who: b.name, email: b.email, event: b.kind, date: b.date || "", place: b.venue || "", budget: "", msg: b.message, when: String(b.when).slice(0, 16), status: b.status }));
+LV.bookings.filter(b => b.kind !== "Registration").forEach(b => HIST.booking.push({ id: "bk" + b.id, bid: b.id, who: b.name, email: b.email, event: b.kind, date: b.date || "", place: b.venue || "", budget: "", msg: b.message, when: String(b.when).slice(0, 16), status: b.status }));
+// Tours/Events: posters go to photo storage; registrations from fans come from the server (saved with bookings, kind "Registration")
+saveFlyer = c => LV.upload(c);
+eventRegs = id => LV.bookings.filter(b => b.kind === "Registration" && b.venue === id).map(b => ({ name: b.name, email: b.email, when: String(b.when || "").slice(0, 16).replace("T", " ") }));
 { const _net = netOf; netOf = function(k, r){ return r.net != null ? r.net : _net(k, r); }; }
 
 /** The full page settings from the dashboard's copy: the page Spotify built, with every change on top. */

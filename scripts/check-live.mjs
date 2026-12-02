@@ -249,6 +249,32 @@ import { world, ACC } from "./test-world.mjs";
   ok("booking requests from the page are saved for the artist, who can mark them replied");
 }
 
+// --- registrations for free events (Tours/Events) ---
+{
+  const w = world();
+  await w.call("/api/onboarding", { method: "POST", body: { spotifyUrl: "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf" } });
+  await w.call("/api/page/publish", { method: "POST" });
+  const pg = w.pages.get(w.accounts[0].id);
+  pg.live.events = [
+    ["27", "December", "Sun", "Abuja", "Transcorp Hilton", "", "#", "2026-12-27", { id: "efree", name: "Praise Night", time: "18:00", paid: false, reg: true }],
+    ["20", "December", "Sat", "Lagos", "Terra Kulture", "", "https://tix.africa/x", "2026-12-20", { id: "epaid", paid: true, price: "₦10,000" }],
+    ["24", "January", "Sat", "Lagos", "Freedom Park", "", "#", "2027-01-24", { id: "enoreg", paid: false, reg: false }],
+  ];
+  const reg = (ev, body) => w.call(`/api/events/register?slug=hannah-aboh&event=${ev}`, { method: "POST", body, token: "" });
+  assert.equal((await reg("efree", { name: "Tobi", email: "tobi@example.com" })).status, 200);
+  assert.equal((await reg("efree", { name: "Tobi again", email: "tobi@example.com" })).status, 200, "registering twice is fine");
+  assert.equal((await reg("efree", { name: "", email: "x@example.com" })).status, 400);
+  assert.equal((await reg("epaid", { name: "Ada", email: "ada2@example.com" })).status, 404, "paid events use their ticket link");
+  assert.equal((await reg("enoreg", { name: "Ada", email: "ada2@example.com" })).status, 404, "registrations switched off");
+  assert.equal((await reg("nope", { name: "Ada", email: "ada2@example.com" })).status, 404);
+  const regs = w.bookings.filter(b => b.kind === "Registration");
+  assert.deepEqual(regs.map(b => [b.name, b.email, b.venue, b.message]), [["Tobi", "tobi@example.com", "efree", "Praise Night"]]);
+  // they don't count against booking requests, and a booking request still works
+  assert.equal((await w.call("/api/booking?slug=hannah-aboh", { method: "POST", body: { name: "Ada", email: "a@example.com", message: "Hi" }, token: "" })).status, 200);
+  assert.match(await (await w.call("/p/hannah-aboh", { token: "" })).text(), /"registerEndpoint":"\/api\/events\/register\?slug=hannah-aboh"/);
+  ok("fans register for free events that take registrations (once each), and paid events don't");
+}
+
 // --- the live dashboard is up to date with its prototype ---
 {
   const { buildDashboard } = await import("./build-dashboard.mjs");

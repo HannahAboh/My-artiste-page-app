@@ -35,7 +35,8 @@ export function world({ status = "active", spotify = true } = {}) {
       if (m === "POST") { if (fans.some(x => x.account_id === body.account_id && x.email === body.email)) return res([]); const row = { id: fans.length + 1, created_at: "2026-12-01T10:00:00Z", ...body }; fans.push(row); return res([row]); }
     }
     if (table === "bookings") {
-      if (m === "GET") return res(bookings.filter(x => x.account_id === f.account_id && (!f["created_at"] || x.created_at >= f["created_at"].replace(/^gte\./, ""))));
+      if (m === "GET") return res(bookings.filter(x => x.account_id === f.account_id && (!f["created_at"] || x.created_at >= f["created_at"].replace(/^gte\./, ""))
+        && ["kind", "venue", "email"].every(k => !f[k] || (f[k].startsWith("neq.") ? x[k] !== f[k].slice(4) : x[k] === f[k]))));
       if (m === "POST") { const row = { id: bookings.length + 1, created_at: new Date().toISOString(), ...body }; bookings.push(row); return res([row]); }
       if (m === "PATCH") { const r = bookings.find(x => String(x.id) === f.id && x.account_id === f.account_id); if (r) Object.assign(r, body); return res(null); }
     }

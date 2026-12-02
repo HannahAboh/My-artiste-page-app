@@ -95,8 +95,14 @@ export function makeStore(env, fetcher = fetch) {
     async listBookings(accountId) {
       return call(`/rest/v1/bookings?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=2000`);
     },
-    async countRecentBookings(accountId, sinceIso) {
-      return (await call(`/rest/v1/bookings?account_id=eq.${encodeURIComponent(accountId)}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=60`)).length;
+    async countRecentBookings(accountId, sinceIso, kind = "") {
+      // kind "Registration" counts event registrations; without it, everything else (booking requests)
+      const k = kind ? `&kind=eq.${encodeURIComponent(kind)}` : `&kind=neq.Registration`;
+      return (await call(`/rest/v1/bookings?account_id=eq.${encodeURIComponent(accountId)}${k}&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=${kind ? 1001 : 60}`)).length;
+    },
+    /** Someone already registered for this event with this email? (registrations are kept with bookings: venue = the event's id) */
+    async findRegistration(accountId, eventId, email) {
+      return one(await call(`/rest/v1/bookings?account_id=eq.${encodeURIComponent(accountId)}&kind=eq.Registration&venue=eq.${encodeURIComponent(eventId)}&email=eq.${encodeURIComponent(email)}&select=id&limit=1`));
     },
     async updateBooking(accountId, id, patch) {
       await call(`/rest/v1/bookings?account_id=eq.${encodeURIComponent(accountId)}&id=eq.${encodeURIComponent(id)}`, { method: "PATCH", body: patch });

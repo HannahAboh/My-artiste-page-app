@@ -59,7 +59,26 @@ try {
     // 3. fill in the sections Joshua hadn't tried yet, then publish
     const go = nav => page.click(`.sr-it[data-nav="${nav}"]`);
     await go("page:g-release"); await page.fill("#f-rt", "New Dawn"); await page.fill("#f-rd", "2026-12-25");
-    await go("page:g-shows"); await page.click("#showAdd"); await page.fill("#sd0", "2026-12-20"); await page.fill("#sc0", "Lagos"); await page.fill("#sv0", "Terra Kulture"); await page.fill("#sl0", "https://tix.africa/x");
+    const PNG = { name: "poster.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNk+M/AwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==", "base64") };
+    await go("page:g-shows"); await page.click("#tourAdd");
+    await page.click("#tourSave"); // nothing filled in yet: it must say what's missing, not save
+    assert.match(await page.textContent("#tourCard"), /Add the tour's name[\s\S]*Add a picture[\s\S]*Add at least one tour date/, "saving an empty tour says what's missing"); await page.click("#showAdd"); await page.fill("#sd0", "2026-12-20"); await page.fill("#sc0", "Lagos"); await page.fill("#sv0", "Terra Kulture");
+    await page.fill("#sl0", "https://tix.africa/x"); // a tour date with tickets
+    await page.fill("#f-tourName", "Uplift Tour 2027"); await page.setInputFiles("#tourFly [data-tflyer]", PNG); await page.waitForFunction(() => document.querySelector("#tourFly img"));
+    await page.click("#showAdd"); await page.fill("#sd1", "2025-01-10"); await page.fill("#sc1", "Old Town"); // a date that has passed
+    await page.click("#tourSave"); assert.match(await page.textContent("#showList"), /Add the link where fans buy tickets/, "a tour date needs its ticket link");
+    await page.fill("#sl1", "https://tix.africa/old"); await page.click("#tourSave");
+    await page.waitForFunction(() => /On your page/.test(document.querySelector("#tourPill").textContent));
+    await page.click("#eventAdd"); await page.fill("#en0", "Praise Night"); await page.fill("#ed0", "2026-12-27"); await page.fill("#et0", "18:00"); await page.fill("#ec0", "Abuja"); await page.fill("#ev0", "Transcorp Hilton"); // a free event taking registrations
+    await page.click('#eventList [data-i="0"] .toggle:has([data-sf=reg])');
+    await page.click('[data-ssave="0"]'); assert.match(await page.textContent('#eventList [data-i="0"]'), /Add a picture/, "an event needs its picture");
+    await page.setInputFiles('#eventList [data-sflyer="0"]', PNG); await page.waitForFunction(() => document.querySelector('#eventList [data-i="0"] .ev-fly img'));
+    await page.click('[data-ssave="0"]'); await page.waitForFunction(() => /On your page/.test(document.querySelector('#eventList [data-i="0"] .ev-st').textContent));
+    await page.click("#eventAdd"); await page.fill("#en1", "Live in Ibadan"); await page.fill("#ed1", "2027-01-10"); await page.fill("#ec1", "Ibadan");
+    await page.click('#eventList [data-i="1"] .toggle:has([data-sf=paid])'); await page.fill("#el1", "https://tix.africa/y"); await page.selectOption("#es1", "Few left"); // a paid event
+    await page.fill("#et1", "19:30"); await page.setInputFiles('#eventList [data-sflyer="1"]', PNG); await page.waitForFunction(() => document.querySelector('#eventList [data-i="1"] .ev-fly img'));
+    await page.click('[data-ssave="1"]'); await page.waitForFunction(() => /On your page/.test(document.querySelector('#eventList [data-i="1"] .ev-st').textContent));
+    await page.click("#eventAdd"); await page.fill("#en2", "Not saved yet"); await page.fill("#ed2", "2027-03-01"); // a half-filled event that's never saved: it mustn't show
     await go("page:g-booking"); await page.fill("#f-be", "bookings@example.com");
     await go("page:g-payouts"); await page.selectOption("#f-bank", "GTBank"); await page.fill("#f-acct", "0123456789");
     await page.waitForFunction(() => /HANNAH ABOH/.test(document.querySelector("#acctName")?.textContent || ""), null, { timeout: 8000 });
@@ -80,6 +99,16 @@ try {
     fan.on("pageerror", e => errors.push(`fan page: ${e.message}`));
     await fan.goto(`${w.origin}/p/${acc.slug}`);
     for (const id of ["bio", "release", "shows", "contact", "support"]) assert.ok(await fan.locator("#" + id).count(), `fan page has #${id}`);
+    assert.match(await fan.textContent("#shows"), /Lagos/); assert.doesNotMatch(await fan.textContent("#shows"), /Old Town/, "a tour date that has passed is hidden");
+    assert.equal(await fan.locator("#shows [data-href=allDates]").count(), 0, "no \"All tour dates\" button without a link");
+    assert.match(await fan.textContent("#eventList"), /6pm[\s\S]*Praise Night[\s\S]*Transcorp Hilton, Abuja[\s\S]*Free[\s\S]*Register[\s\S]*Live in Ibadan[\s\S]*Few left[\s\S]*Tickets/);
+    assert.match(await fan.textContent("#showList"), /Lagos[\s\S]*Terra Kulture[\s\S]*Tickets/);
+    assert.doesNotMatch(await fan.textContent("#eventList"), /Not saved yet/, "an event that was never saved doesn't show");
+    assert.equal((await fan.textContent("#tourPart .ev-h")).trim(), "Uplift Tour 2027", "the tour name is the heading of the tour dates");
+    assert.ok(await fan.locator("#tourPart .ev-tourfly img").count(), "the tour poster shows above the tour dates");
+    await fan.click("#shows [data-reg]"); await fan.fill(".ev-reg [name=name]", "Tobi"); await fan.fill(".ev-reg [name=email]", "tobi@example.com"); await fan.click(".ev-reg button");
+    await fan.waitForFunction(() => /registered/.test(document.querySelector("#shows .ev-ok")?.textContent || ""));
+    assert.ok(w.T.bookings.some(b => b.kind === "Registration" && b.email === "tobi@example.com" && b.message === "Praise Night"), "the registration is saved");
     assert.ok(await fan.locator("#support a", { hasText: "PayPal" }).count(), "PayPal button shows beside Paystack");
     const nameFits = await fan.evaluate(() => [...document.querySelectorAll("#bio .sig")].every(el => el.scrollWidth <= el.parentElement.clientWidth + 2));
     assert.ok(nameFits, "the name fits on screen");

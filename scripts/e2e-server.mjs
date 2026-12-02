@@ -35,7 +35,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const T = { accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
-  const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|gte)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : String(row[k]) >= m[2]; });
+  const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|neq|gte)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : String(row[k]) >= m[2]; });
   const tokenUser = h => { const t = String(h || "").replace(/^Bearer\s+/i, ""); return T.users.find(u => u.token === t); };
 
   async function supabase(u, init = {}) {
