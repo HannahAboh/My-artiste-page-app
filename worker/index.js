@@ -281,6 +281,34 @@ export async function handle(request, env, fetcher = fetch) {
       catch (e) { console.error("booking email failed", e.message); }
       return json({ ok: true });
     }
+    // --- registrations for free events (Tours/Events): saved with bookings as kind "Registration", venue = the event's id ---
+    if (is("POST", "/api/events/register")) {
+      const b = await readJson(request);
+      if (b["bot-field"] || b.company) return json({ ok: true });
+      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      if (!acc || acc.status === "locked") return json({ error: "This page isn't taking registrations right now." }, 404);
+      const page = await store.getPage(acc.id);
+      const id = String(url.searchParams.get("event") || "");
+      const row = (page?.live?.shows || []).find(r => Array.isArray(r) && r[8] && r[8].id && r[8].id === id);
+      const ev = row?.[8];
+      if (!ev || ev.paid !== false || !ev.reg) return json({ error: "This event isn't taking registrations." }, 404);
+      const name = String(b.name ?? "").trim().slice(0, 100), email = cleanEmail(b.email).slice(0, 200);
+      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ error: "Please add your name and a valid email address." }, 400);
+      if (await store.findRegistration(acc.id, id, email)) return json({ ok: true, already: true });
+      if ((await store.countRecentBookings(acc.id, new Date(Date.now() - 86400000).toISOString(), "Registration")) >= 1000) return json({ error: "Too many registrations today. Please try again tomorrow." }, 429);
+      const title = ev.name || row[3] || "the event";
+      await store.addBooking({ account_id: acc.id, kind: "Registration", name, email, event_date: String(row[7] || "").slice(0, 40), venue: id, message: title.slice(0, 200), status: "New" });
+      const artist = acc.artist_name || acc.full_name || "the artist";
+      const when = [row[7] ? new Date(row[7] + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "", ev.time ? `starts ${ev.time}` : ""].filter(Boolean).join(", ");
+      const where = [row[4], row[3]].filter(Boolean).join(", ");
+      try { await mail.registered(email, { artist, event: title, when, where, pageUrl: pageUrlFor(acc.slug, env, site) }); } catch (e) { console.error("registration email failed", e.message); }
+      if (await wantsEmail(store, acc.id, "booking")) try {
+        const count = (await store.listBookings(acc.id)).filter(r => r.kind === "Registration" && r.venue === id).length;
+        await mail.registration(cleanEmail(page?.live?.contact?.email) || acc.email, { name: artist, from: name, email, event: title, count, dashboardUrl: `${site}/dashboard` });
+      } catch (e) { console.error("registration email failed", e.message); }
+      return json({ ok: true });
+    }
+
     if (is("GET", "/api/bookings") || is("POST", "/api/bookings/status")) {
       const { user, acc } = await signedIn(request, store);
       if (!user || !acc) return json({ error: "Please sign in." }, 401);

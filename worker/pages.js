@@ -71,6 +71,7 @@ export function publicSite(live, { slug, pageUrl, donations = false, merchChecko
   site.siteUrl = pageUrl;
   site.mailingList = { ...(site.mailingList || {}), endpoint: `/api/fans/join?slug=${encodeURIComponent(slug)}` };
   site.contact = { ...(site.contact || {}), endpoint: `/api/booking?slug=${encodeURIComponent(slug)}` };
+  site.events = { endpoint: `/api/events/register?slug=${encodeURIComponent(slug)}` };
   delete site.dash; // the dashboard's own notes stay private
   // The Store only shows once merch checkout is on (MERCH_CHECKOUT), or for artists using their own pay links
   if (!merchCheckout && site.sections && Array.isArray(site.merch) && site.merch.some(m => !m.href || m.href === "#")) site.sections.store = false;

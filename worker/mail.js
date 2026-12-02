@@ -64,6 +64,16 @@ export function makeMail(env, fetcher = fetch) {
       heading: `New ${String(kind || "booking").toLowerCase()} request`, button: "Open your dashboard", url: dashboardUrl, footer: "Reply to this email to answer them directly.",
       lines: [hi(name), `${from} (${email}) sent a message from your page.`, ...(date || venue ? [`When and where: ${[date, venue].filter(Boolean).join(" · ")}`] : []), `"${message}"`],
     }, email),
+    // to the fan: they registered for a free event on an artist's page
+    registered: (to, { artist, event, when, where, pageUrl }) => send(to, `You're registered: ${event}`, {
+      heading: "You're registered", button: `Visit ${artist}'s page`, url: pageUrl,
+      lines: [hi(""), `Thanks for registering for ${event} with ${artist}.`, ...(when ? [`When: ${when}`] : []), ...(where ? [`Where: ${where}`] : []), "Keep this email. See you there!"],
+    }),
+    // to the artist: a fan registered for one of their free events
+    registration: (to, { name, from, email, event, count, dashboardUrl }) => send(to, `${from} registered for ${event}`, {
+      heading: "New registration", button: "See the list", url: dashboardUrl,
+      lines: [hi(name), `${from} (${email}) registered for ${event}.`, `That's ${count === 1 ? "1 person" : `${count} people`} so far.`],
+    }),
     // to the artist: a fan sent a donation
     donation: (to, { name, amount, fan, dashboardUrl }) => send(to, `You received ${amount}`, {
       heading: "New donation", button: "See your earnings", url: dashboardUrl, footer: "Paystack pays it into your bank on your payout schedule. " + help,

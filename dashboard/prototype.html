@@ -154,7 +154,7 @@ details.group .inner{padding:4px 20px 22px;display:grid;gap:16px;border-top:1px 
 .field>label,.field>.lab{font:600 10px/1 var(--f);letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
 .hint{font-size:12.5px;color:var(--soft)}
 .err{font-size:12.5px;color:var(--bad);font-weight:600}
-input[type=text],input[type=email],input[type=url],input[type=date],textarea,select{width:100%;min-width:0;height:50px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:#fffdf9;font:400 16px/1.4 var(--f);color:var(--ink);-webkit-appearance:none;appearance:none}
+input[type=text],input[type=email],input[type=url],input[type=date],input[type=time],textarea,select{width:100%;min-width:0;height:50px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:#fffdf9;font:400 16px/1.4 var(--f);color:var(--ink);-webkit-appearance:none;appearance:none}
 textarea{height:auto;min-height:110px;padding:14px 16px;resize:vertical;line-height:1.5}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a6c5f' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;padding-right:40px}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
@@ -170,6 +170,12 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .pillfield.dark input::placeholder{color:#9d8f80}
 .pillfield.dark:focus-within{border-color:var(--brass)}
 
+/* tours/events */
+.ev-fly{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ev-fly img{width:64px;height:80px;object-fit:cover;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.ev-regs{background:#fffdf9;border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:10px}
+.ev-regs .ev-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ev-regs ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:13.5px;max-height:260px;overflow:auto}
+.ev-regs li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:6px}.ev-regs li span{color:var(--soft);overflow:hidden;text-overflow:ellipsis}
 /* switches */
 .sw-list{display:grid}
 .sw{display:flex;align-items:center;gap:14px;padding:15px 0;border-top:1px solid var(--line)}
@@ -683,7 +689,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
     <button type="button" class="sr-it" data-nav="page:g-music" title="Music"><small class="sr-cap">Music</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Music links</span></button>
     <button type="button" class="sr-it" data-nav="page:g-videos" title="Videos"><small class="sr-cap">Videos</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.2 9.2 4.6 2.8-4.6 2.8z"/></svg><span>Videos</span></button>
     <button type="button" class="sr-it" data-nav="page:g-release" title="New release"><small class="sr-cap">Release</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.4"/></svg><span>New release</span></button>
-    <button type="button" class="sr-it" data-nav="page:g-shows" title="Tour"><small class="sr-cap">Tour</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Tour dates</span></button>
+    <button type="button" class="sr-it" data-nav="page:g-shows" title="Tours/Events"><small class="sr-cap">Events</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Tours/Events</span></button>
     <button type="button" class="sr-it" data-nav="page:g-booking" title="Bookings"><small class="sr-cap">Bookings</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Bookings</span></button>
     <button type="button" class="sr-it" data-nav="page:g-contact" title="Socials"><small class="sr-cap">Socials</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M15.6 12v1.6a2.6 2.6 0 0 0 5.2 0V12a8.8 8.8 0 1 0-3.4 6.9"/></svg><span>Socials</span></button>
     <span class="label sr-label">Money</span>
@@ -767,7 +773,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
           <div class="rows">
             <button class="rowlink" type="button" data-go="page:g-profile"><span class="ball sm"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg></span><span class="item-t">Bio and photo</span><small>Edit</small></button>
             <button class="rowlink" type="button" data-go="page:g-videos"><span class="ball sm"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span><span class="item-t">Add a video</span><small>YouTube</small></button>
-            <button class="rowlink" type="button" data-go="page:g-shows"><span class="ball sm"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4z M4 10h16" stroke="#2a211b" stroke-width="2" fill="none"/></svg></span><span class="item-t">Tour dates</span><small>Tickets</small></button>
+            <button class="rowlink" type="button" data-go="page:g-shows"><span class="ball sm"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4z M4 10h16" stroke="#2a211b" stroke-width="2" fill="none"/></svg></span><span class="item-t">Tours/Events</span><small>Tickets</small></button>
             <button class="rowlink" type="button" data-go="look"><span class="ball sm"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke="#2a211b" stroke-width="2" fill="none"/><path d="M12 4a8 8 0 0 1 0 16z"/></svg></span><span class="item-t">Colours</span><small>Look</small></button>
           </div>
         </div>
@@ -794,7 +800,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
             <button class="rowlink" type="button" data-go="page:g-music"><span class="ball sm pg-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><span class="item-t">Music links</span><small>Spotify</small></button>
             <button class="rowlink" type="button" data-go="page:g-videos"><span class="ball sm pg-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.2 9.2 4.6 2.8-4.6 2.8z"/></svg></span><span class="item-t">Videos</span><small>YouTube</small></button>
             <button class="rowlink" type="button" data-go="page:g-release"><span class="ball sm pg-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="2.4"/></svg></span><span class="item-t">New release</span><small>Countdown</small></button>
-            <button class="rowlink" type="button" data-go="page:g-shows"><span class="ball sm pg-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="item-t">Tour dates</span><small>Tickets</small></button>
+            <button class="rowlink" type="button" data-go="page:g-shows"><span class="ball sm pg-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="item-t">Tours/Events</span><small>Tickets</small></button>
             <button class="rowlink" type="button" data-go="page:g-contact"><span class="ball sm pg-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="item-t">Socials</span><small>Links</small></button>
         </div></div>
 
@@ -860,10 +866,10 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
         </details>
 
         <details class="card group fade" id="g-shows">
-          <summary><span class="sum-t"><span class="item-t">Tour dates</span><span id="sumShows"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+          <summary><span class="sum-t"><span class="item-t">Tours/Events</span><span id="sumShows"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
           <div class="inner">
             <div class="items" id="showList"></div>
-            <button class="btn line sm" type="button" id="showAdd" style="justify-self:start">Add a date</button>
+            <button class="btn line sm" type="button" id="showAdd" style="justify-self:start">Add an event</button>
           </div>
         </details>
 
@@ -1226,7 +1232,7 @@ const SECTIONS = [
   ["videos","Videos","Your YouTube videos"],
   ["listen","Listen","Spotify player and streaming buttons"],
   ["release","New release","Countdown and pre-save for your next single, EP, album or podcast"],
-  ["tour","Tour dates","Upcoming shows and ticket links"],
+  ["tour","Tours/Events","Your concerts, shows and tours"],
   ["store","Store","Merch and music for sale"],
   ["support","Support me","Fans can tip you in naira or dollars"],
   ["mailingList","Mailing list","Fans join with their email or WhatsApp"],
@@ -1322,7 +1328,7 @@ function go(tab, open){
 $$(".sn-links [data-tab], .tabbar [data-tab]").forEach(b => b.addEventListener("click", () => go(b.dataset.tab)));
 $$("[data-go]").forEach(b => b.addEventListener("click", () => { const [t, g] = b.dataset.go.split(":"); go(t, g || undefined); }));
 $$("[data-nav]").forEach(b => b.addEventListener("click", () => { const [t, g] = b.dataset.nav.split(":"); go(t, g || undefined); }));
-const PANELS = {"g-sections":["Sections","Drag the dots to change the order fans see. Switch a section off to hide it."], "g-profile":["Bio and photo","The photo and words at the top of your page."], "g-music":["Music links","Where fans go to listen to you."], "g-videos":["Videos","Your YouTube videos, newest first."], "g-release":["New release","A countdown and pre-save for whatever you're putting out next."], "g-shows":["Tour dates","Upcoming shows and ticket links."], "g-merch":["Merch","Things fans can buy from your page. Payments go to your payout account."], "g-payouts":["Donations","Where your money is paid, and what fans see when they donate."], "g-contact":["Socials","Your social links. Only the ones you fill in show on your page."], "g-booking":["Bookings","Where booking requests from your page are sent."]};
+const PANELS = {"g-sections":["Sections","Drag the dots to change the order fans see. Switch a section off to hide it."], "g-profile":["Bio and photo","The photo and words at the top of your page."], "g-music":["Music links","Where fans go to listen to you."], "g-videos":["Videos","Your YouTube videos, newest first."], "g-release":["New release","A countdown and pre-save for whatever you're putting out next."], "g-shows":["Tours/Events","One event or a whole tour. Add each date: free or paid, with a poster if you have one."], "g-merch":["Merch","Things fans can buy from your page. Payments go to your payout account."], "g-payouts":["Donations","Where your money is paid, and what fans see when they donate."], "g-contact":["Socials","Your social links. Only the ones you fill in show on your page."], "g-booking":["Bookings","Where booking requests from your page are sent."]};
 const PG = $('[data-screen="page"]'), PG_TITLE = PG.querySelector(".rv-in").textContent, PG_SUB = PG.querySelector(".head .sub").textContent;
 function setPagePanel(id){
   const one = PANELS[id] ? id : "";
@@ -1398,21 +1404,62 @@ $("#vidAdd").addEventListener("click", () => {
   $("#vidNew").value = ""; renderVideos(); renderSwitches(); changed(); toast(wasOff ? "Video added. Your Videos section is now on." : "Video added to the top.");
 });
 
-/* ---------- tour dates ---------- */
+/* ---------- tours/events (Joshua, 2 Dec): one event or a whole tour. Each one is free or paid (a switch);
+   paid ones have a price and ticket link, free ones can take registrations (name + email). ---------- */
+const evPaid = x => x.paid ?? !!(x.link || x.status); // dates added before the switch existed were ticketed shows
+const evToday = () => new Date().toLocaleDateString("en-CA");
+/** Saves an event poster. Here it stays in the page; the live dashboard sends it to photo storage instead. */
+function saveFlyer(canvas){ return Promise.resolve(canvas.toDataURL("image/jpeg", .8)); }
+/** Registrations for one event (the live dashboard fills this from the server). */
+function eventRegs(id){ return []; }
 function renderShows(){
   const s = D().shows;
-  $("#showList").innerHTML = s.length ? s.map((x, i) => `<div class="item" data-i="${i}">
-    <div class="item-head"><span class="tx"><b>${esc(x.city) || `Show ${i + 1}`}</b><span>${x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"long", year:"numeric" }) + (x.date < new Date().toLocaleDateString("en-CA") ? " · passed, so it's hidden on your page" : "") : "Pick a date"}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove show ${i + 1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  $("#showList").innerHTML = s.length ? s.map((x, i) => { const paid = evPaid(x), regs = x.id ? eventRegs(x.id) : [];
+    return `<div class="item" data-i="${i}">
+    <div class="item-head"><span class="tx"><b>${esc(x.name || x.city) || `Event ${i + 1}`}</b><span>${x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"long", year:"numeric" }) + (x.date < evToday() ? " · passed, so it's hidden on your page" : "") : "Pick a date"}</span></span><button class="x" type="button" data-sdel="${i}" aria-label="Remove event ${i + 1}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <div class="two"><div class="field"><label for="sd${i}">Date</label><input id="sd${i}" type="date" data-sf="date" value="${esc(x.date)}"></div>
-    <div class="field"><label for="sc${i}">City</label><input id="sc${i}" type="text" data-sf="city" value="${esc(x.city)}"></div></div>
-    <div class="field"><label for="sv${i}">Venue</label><input id="sv${i}" type="text" data-sf="venue" value="${esc(x.venue)}"></div>
-    <div class="two"><div class="field"><label for="sl${i}">Ticket link</label><input id="sl${i}" type="url" inputmode="url" data-sf="link" value="${esc(x.link)}" placeholder="https://..."></div>
+    <div class="field"><label for="st${i}">Time <i class="opt-in">Optional</i></label><input id="st${i}" type="time" data-sf="time" value="${esc(x.time || "")}"></div></div>
+    <div class="field"><label for="sn${i}">Event name <i class="opt-in">Optional</i></label><input id="sn${i}" type="text" data-sf="name" value="${esc(x.name || "")}" placeholder="Like: Hannah Live in Lagos"></div>
+    <div class="two"><div class="field"><label for="sc${i}">City</label><input id="sc${i}" type="text" data-sf="city" value="${esc(x.city)}"></div>
+    <div class="field"><label for="sv${i}">Venue</label><input id="sv${i}" type="text" data-sf="venue" value="${esc(x.venue)}"></div></div>
+    <div class="field"><span class="lab">Poster or flyer <i class="opt-in">Optional</i></span>
+      <div class="ev-fly">${x.flyer ? `<img src="${esc(x.flyer)}" alt="">` : ""}<label class="btn line sm">${x.flyer ? "Change picture" : "Add a picture"}<input type="file" accept="image/*" data-sflyer="${i}" hidden></label>${x.flyer ? `<button class="btn line sm" type="button" data-sflyer-rm="${i}">Remove</button>` : ""}</div>
+      <span class="hint">Fans tap it on your page to see it big.</span></div>
+    <div class="sw-list">
+      <div class="sw"><div class="t"><b>Paid event</b><span>Switch on if fans pay to get in</span></div><label class="toggle"><input type="checkbox" data-sf="paid" ${paid ? "checked" : ""} aria-label="Paid event"><span></span></label></div>
+      ${paid ? "" : `<div class="sw"><div class="t"><b>Take registrations</b><span>Fans tap Register and leave their name and email. They get a confirmation email, and you see the list here.</span></div><label class="toggle"><input type="checkbox" data-sf="reg" ${x.reg ? "checked" : ""} aria-label="Take registrations"><span></span></label></div>`}
+    </div>
+    ${paid ? `<div class="two"><div class="field"><label for="sp${i}">Price (${esc(CUR_SYM())})</label><input id="sp${i}" type="text" inputmode="numeric" data-sf="price" value="${esc(x.price || "")}" placeholder="Like: 10000"></div>
     <div class="field"><label for="ss${i}">Tickets</label><select id="ss${i}" data-sf="status">${["", "Few left", "Sold out"].map(o => `<option value="${o}" ${o === x.status ? "selected" : ""}>${o || "On sale"}</option>`).join("")}</select></div></div>
-  </div>`).join("") : `<p class="small">No dates yet. The Tour section hides itself until you add one.</p>`;
+    <div class="field"><label for="sl${i}">Ticket link</label><input id="sl${i}" type="url" inputmode="url" data-sf="link" value="${esc(x.link)}" placeholder="https://..."><span class="hint">Where fans buy tickets: Tix.africa, Eventbrite or your own page.</span></div>` : ""}
+    ${!paid && x.reg ? `<div class="ev-regs"><div class="ev-top"><b>${regs.length === 1 ? "1 person registered" : `${regs.length} people registered`}</b>${regs.length ? `<button class="btn line sm" type="button" data-sregs="${i}">Download list</button>` : ""}</div>
+      ${regs.length ? `<ul>${regs.slice(0, 50).map(r => `<li>${esc(r.name)} <span>${esc(r.email)}</span></li>`).join("")}</ul>` : `<span class="hint">No one yet. Registrations show here as soon as fans sign up on your page.</span>`}</div>` : ""}
+  </div>`; }).join("") : `<p class="small">No events yet. The Tours/Events section hides itself until you add one.</p>`;
 }
-$("#showList").addEventListener("input", e => { const f = e.target.dataset.sf; if (!f) return; const i = +e.target.closest("[data-i]").dataset.i; D().shows[i] = { ...D().shows[i], [f]: e.target.value }; D().showsEdited = true; changed(); });
-$("#showList").addEventListener("click", e => { const b = e.target.closest("[data-sdel]"); if (!b) return; D().shows = D().shows.filter((_, i) => i !== +b.dataset.sdel); D().showsEdited = true; renderShows(); changed(); });
-$("#showAdd").addEventListener("click", () => { D().shows = [...D().shows, { date:"", city:"", venue:"", status:"", link:"" }]; D().showsEdited = true; if (!D().sections.tour){ D().sections = { ...D().sections, tour:true }; renderSwitches(); } renderShows(); changed(); const last = $$("#showList [data-sf=date]").pop(); last?.focus(); });
+const CUR_SYM = () => ({ NGN:"₦", USD:"$", GBP:"£", EUR:"€", GHS:"GH₵", KES:"KSh", ZAR:"R" })[String(D().supCurrency || "NGN").toUpperCase()] || "₦";
+$("#showList").addEventListener("input", e => { const f = e.target.dataset.sf; if (!f) return; const i = +e.target.closest("[data-i]").dataset.i;
+  const v = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+  D().shows[i] = { ...D().shows[i], [f]: v }; if (f === "paid") D().shows[i].paid = v; D().showsEdited = true;
+  if (e.target.type === "checkbox") renderShows(); changed(); });
+$("#showList").addEventListener("change", e => {
+  const inp = e.target.closest("[data-sflyer]"); if (!inp) return; const i = +inp.dataset.sflyer, f = inp.files[0]; inp.value = ""; if (!f) return;
+  if (!/^image\//.test(f.type)){ toast("That file isn't a picture. Choose a JPG or PNG."); return; }
+  const r = new FileReader();
+  r.onload = () => { const img = new Image(); img.onload = async () => {
+    const k = Math.min(1, 1200 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    try { toast("Adding your picture…"); const url = await saveFlyer(c); D().shows[i] = { ...D().shows[i], flyer: url }; D().showsEdited = true; renderShows(); changed(); toast("Picture added. Check it in the preview."); }
+    catch (err) { toast(err.message || "That picture didn't upload. Please try again."); }
+  }; img.onerror = () => toast("That picture couldn't be opened. Try a JPG or PNG."); img.src = r.result; };
+  r.readAsDataURL(f);
+});
+$("#showList").addEventListener("click", e => {
+  const rm = e.target.closest("[data-sflyer-rm]"); if (rm){ const i = +rm.dataset.sflyerRm; D().shows[i] = { ...D().shows[i], flyer: "" }; D().showsEdited = true; renderShows(); changed(); return; }
+  const dl = e.target.closest("[data-sregs]"); if (dl){ const x = D().shows[+dl.dataset.sregs], rows = eventRegs(x.id);
+    const csv = [["Name", "Email", "Registered"], ...rows.map(r => [r.name, r.email, r.when || ""])].map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `registrations-${(x.name || x.city || "event").replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.csv`; a.click(); return; }
+  const b = e.target.closest("[data-sdel]"); if (!b) return; D().shows = D().shows.filter((_, i) => i !== +b.dataset.sdel); D().showsEdited = true; renderShows(); changed(); });
+$("#showAdd").addEventListener("click", () => { D().shows = [...D().shows, { id:"e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date:"", time:"", name:"", city:"", venue:"", flyer:"", paid:false, price:"", status:"", link:"", reg:false }]; D().showsEdited = true; if (!D().sections.tour){ D().sections = { ...D().sections, tour:true }; renderSwitches(); } renderShows(); changed(); const last = $$("#showList [data-sf=date]").pop(); last?.focus(); });
 
 /* ---------- look ---------- */
 function themeColours(){ return D().theme === "custom" ? D().custom : PRESETS[D().theme]; }
@@ -1475,7 +1522,7 @@ function renderSummaries(){
   { const on = [["instagram","Instagram"],["tiktok","TikTok"],["threads","Threads"],["youtube","YouTube"],["facebook","Facebook"],["xlink","X"],["linkedin","LinkedIn"]].filter(([k]) => D()[k]).map(([, n]) => n);
     $("#sumSocial").textContent = on.length ? on.join(", ") : "No social links yet"; }
   $("#sumRelease").textContent = D().relDate ? `${D().relType || "Single"} · ${D().relTitle || "Untitled"} · ${new Date(D().relDate + "T12:00:00").toLocaleDateString("en-GB", { day:"numeric", month:"long", year:"numeric" })}` : "No date set";
-  $("#sumShows").textContent = D().shows.length === 1 ? "1 date" : `${D().shows.length} dates`;
+  $("#sumShows").textContent = D().shows.length === 1 ? "1 event" : `${D().shows.length} events`;
   $("#topName").textContent = $("#snName").textContent = (D().name || "").toUpperCase(); $("#hiName").textContent = (D().name || "there").split(" ")[0];
   $("#addr").textContent = `${(D().name || "artist").toLowerCase().split(" ")[0].replace(/[^a-z0-9]/g, "") || "artist"}.yourbrand.com`;
 }
@@ -1498,7 +1545,9 @@ function toSite(d){
   if (d.showsEdited){
     o.showsSample = false;
     o.shows = d.shows.filter(s => s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00");
-      return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, s.status, s.link || "#", s.date]; });
+      const paid = evPaid(s), n = Math.round(+String(s.price || "").replace(/[^0-9.]/g, ""));
+      return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, paid ? s.status : "", paid && s.link ? s.link : "#", s.date,
+        { id: s.id || "", name: s.name || "", time: s.time || "", flyer: s.flyer || "", paid, price: paid && n ? CUR_SYM() + n.toLocaleString("en-US") : "", reg: !paid && !!s.reg }]; });
   }
   if (d.videosEdited){
     o.songs = d.videos.map((u, i) => ytId(u) === "p3BmVlMOoyU"
