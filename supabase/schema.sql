@@ -168,3 +168,13 @@ alter table public.bookings enable row level security;
 drop policy if exists "artists read their own bookings" on public.bookings;
 create policy "artists read their own bookings" on public.bookings
   for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+
+-- Newer Supabase projects don't give the API roles access to tables made in the SQL editor.
+-- The server (service_role) reads and writes everything; signed-in artists may only read,
+-- and the "read their own" rules above still limit them to their own rows.
+grant usage on schema public to service_role, authenticated;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant select on all tables in schema public to authenticated;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
