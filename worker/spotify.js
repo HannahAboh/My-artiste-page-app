@@ -32,9 +32,12 @@ export function makeSpotify(env, fetcher = fetch, now = () => Date.now()) {
     cached = { token: j.access_token, until: now() + (j.expires_in || 3600) * 1000, id: env.SPOTIFY_CLIENT_ID };
     return cached.token;
   }
-  async function get(path) {
+  async function get(path, { log = true } = {}) {
     const r = await fetcher(`https://api.spotify.com/v1/${path}`, { headers: { Authorization: `Bearer ${await token()}` } });
-    if (!r.ok) return null;
+    if (!r.ok) {
+      if (log) console.error(`Spotify ${r.status} on ${path.split("?")[0]}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
+      return null;
+    }
     return r.json();
   }
   const bigImage = imgs => (imgs || []).slice().sort((a, b) => (b.width || 0) - (a.width || 0))[0]?.url || "";
@@ -43,7 +46,12 @@ export function makeSpotify(env, fetcher = fetch, now = () => Date.now()) {
   async function artist(id) {
     const a = await get(`artists/${id}`);
     if (!a) return null;
-    const list = await get(`artists/${id}/albums?include_groups=album,single&limit=20&market=NG`);
+    // Spotify's newer rules cap how many items one call may ask for, so ask for 10 and try simpler forms if refused
+    let list = null;
+    for (const q of ["include_groups=album,single&limit=10&market=NG", "include_groups=album,single&limit=10", "limit=10", ""]) {
+      list = await get(`artists/${id}/albums${q ? "?" + q : ""}`);
+      if (list?.items?.length) break;
+    }
     const seen = new Set();
     const releases = (list?.items || [])
       .sort((x, y) => String(y.release_date).localeCompare(String(x.release_date)))
