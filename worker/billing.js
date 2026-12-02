@@ -52,7 +52,7 @@ export function slugify(name) {
   return String(name || "")
     .normalize("NFKD").replace(/[̀-ͯ]/g, "")
     .toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
-    .slice(0, 40).replace(/-+$/, "") || "artist";
+    .replace(/^(.{40}).*$/, (_, a) => a.replace(/-[^-]*$/, "")).replace(/-+$/, "") || "artist"; // long names stop at a whole word
 }
 
 /** Reads a Spotify artist or podcast link. Returns { type, id, url } or null. */
@@ -113,8 +113,10 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     if (!plans[currency][plan]) return { error: "Please pick monthly or yearly." };
     const p = plans[currency][plan];
     const existing = await store.findAccount({ email });
-    if (existing && existing.status === "active" && !existing.cancel_at_period_end && new Date(existing.paid_until) > now())
-      return { error: "This email already has an active plan. Sign in instead.", signIn: true };
+    // Paying again for the plan they already have makes no sense; switching monthly <-> yearly is fine:
+    // the new plan starts today and the old one is stopped once Paystack confirms the new one (subscriptionCreated).
+    if (existing && existing.status === "active" && !existing.cancel_at_period_end && new Date(existing.paid_until) > now() && existing.plan === plan)
+      return { error: `This email already has an active ${plan} plan. Sign in instead.`, signIn: true };
     const code = (await codes())[`${currency}:${plan}`];
     const init = await paystack.initialize({
       email,

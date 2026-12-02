@@ -12,7 +12,8 @@ export function config() {
 
 export function money({ amount, currency }) {
   const n = amount / 100;
-  try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); }
+  // narrowSymbol: "₦7,000" everywhere, not "NGN 7,000" on phones set to US or UK English
+  try { return new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); }
   catch { return `${currency} ${n}`; }
 }
 
@@ -52,11 +53,24 @@ export async function signIn(email, password) {
 
 /** Uses the one-time link from the email, then sets the password. */
 export async function setPasswordWithLink(type, tokenHash, password) {
-  let s;
-  try { s = save(await auth("verify", { type, token_hash: tokenHash })); }
-  catch { throw new Error("This link has expired or was already used. Ask for a new one below."); }
+  // The link works once. If it already worked on this page but the password was refused (too weak, say),
+  // keep the session it gave us so trying again with a better password still works.
+  let s = verified.get(tokenHash);
+  if (!s) {
+    try { s = save(await auth("verify", { type, token_hash: tokenHash })); }
+    catch { throw new Error("This link has expired or was already used. Ask for a new one below."); }
+    verified.set(tokenHash, s);
+  }
   await auth("user", { password }, s.access_token);
   return s;
+}
+const verified = new Map();
+
+/** Changes the signed-in artist's password (dashboard Settings). */
+export async function changePassword(password) {
+  const s = await session();
+  if (!s) throw new Error("Please sign in again first.");
+  await auth("user", { password }, s.access_token);
 }
 
 export async function session() {

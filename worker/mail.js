@@ -69,6 +69,11 @@ export function makeMail(env, fetcher = fetch) {
       heading: "New donation", button: "See your earnings", url: dashboardUrl, footer: "Paystack pays it into your bank on your payout schedule. " + help,
       lines: [hi(name), `${fan || "A fan"} just sent you ${amount}. Nice!`],
     }),
+    // to our support inbox: a message from the dashboard's Help screen (reply goes straight to the artist)
+    support: (to, { artist, email, page, topic, message }) => send(to, `Help: ${topic || "Question"} (${artist || email})`, {
+      heading: topic || "Help request", footer: "Reply to this email to answer the artist directly.",
+      lines: [`From ${artist || "an artist"} (${email})`, page ? `Page: ${page}` : "", message].filter(Boolean),
+    }, email),
     cardExpiring: (to, { name, accountUrl }) => send(to, "Your card expires soon", {
       heading: "Card expiring soon", button: "Update your card", url: accountUrl, footer: help,
       lines: [hi(name), "The card on your plan expires before your next payment.", "Update it now so your page stays live without a break."],

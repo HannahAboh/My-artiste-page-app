@@ -46,12 +46,21 @@ export function makeSpotify(env, fetcher = fetch, now = () => Date.now()) {
   async function artist(id) {
     const a = await get(`artists/${id}`);
     if (!a) return null;
-    // Spotify's newer rules cap how many items one call may ask for, so ask for 10 and try simpler forms if refused
-    let list = null;
-    for (const q of ["include_groups=album,single&limit=10&market=NG", "include_groups=album,single&limit=10", "limit=10", ""]) {
-      list = await get(`artists/${id}/albums${q ? "?" + q : ""}`);
-      if (list?.items?.length) break;
+    // Spotify lists albums before singles, so asking for both at once can miss a busy artist's newest single.
+    // Ask for each kind separately (10 at a time, Spotify's newer limit), then put them together, newest first.
+    // If Spotify refuses those, fall back to simpler forms of the same request.
+    let items = [];
+    for (const g of ["single", "album"]) {
+      const r = await get(`artists/${id}/albums?include_groups=${g}&limit=10&market=NG`, { log: false }) || await get(`artists/${id}/albums?include_groups=${g}&limit=10`);
+      items.push(...(r?.items || []));
     }
+    if (!items.length) {
+      for (const q of ["include_groups=album,single&limit=10", "limit=10", ""]) {
+        const list = await get(`artists/${id}/albums${q ? "?" + q : ""}`);
+        if (list?.items?.length) { items = list.items; break; }
+      }
+    }
+    const list = { items: items.filter(Boolean) };
     const seen = new Set();
     const releases = (list?.items || [])
       .sort((x, y) => String(y.release_date).localeCompare(String(x.release_date)))

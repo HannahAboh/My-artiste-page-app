@@ -41,4 +41,5 @@ PRICE_NGN_YEARLY = "7000000"    # ₦70,000 a year (+ about ₦1,068 fee)
 PRICE_USD_MONTHLY = "500"       # $5.00 a month (+ about $0.21 fee)
 PRICE_USD_YEARLY = "5000"       # $50.00 a year (+ about $2.03 fee)
 ROOT_DOMAIN = ""          # set to your domain (for example myartistepage.com) once it's bought; pages then live at name.yourdomain
+SUPPORT_EMAIL = "hannah.abo5@gmail.com"   # Help messages and domain requests from the dashboard go here
 GRACE_DAYS = "7"         # days a page stays live after a failed renewal

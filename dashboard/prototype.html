@@ -1394,7 +1394,8 @@ $("#vidAdd").addEventListener("click", () => {
   const u = $("#vidNew").value.trim(), id = ytId(u);
   if (!id){ $("#vidErr").hidden = false; return; }
   $("#vidErr").hidden = true; D().videos = [`https://youtu.be/${id}`, ...D().videos.filter(x => ytId(x) !== id)]; D().videosEdited = true;
-  $("#vidNew").value = ""; renderVideos(); changed(); toast("Video added to the top.");
+  const wasOff = !D().sections.videos; if (wasOff) D().sections = { ...D().sections, videos:true }; // adding a video turns the Videos section on
+  $("#vidNew").value = ""; renderVideos(); renderSwitches(); changed(); toast(wasOff ? "Video added. Your Videos section is now on." : "Video added to the top.");
 });
 
 /* ---------- tour dates ---------- */
@@ -1411,7 +1412,7 @@ function renderShows(){
 }
 $("#showList").addEventListener("input", e => { const f = e.target.dataset.sf; if (!f) return; const i = +e.target.closest("[data-i]").dataset.i; D().shows[i] = { ...D().shows[i], [f]: e.target.value }; D().showsEdited = true; changed(); });
 $("#showList").addEventListener("click", e => { const b = e.target.closest("[data-sdel]"); if (!b) return; D().shows = D().shows.filter((_, i) => i !== +b.dataset.sdel); D().showsEdited = true; renderShows(); changed(); });
-$("#showAdd").addEventListener("click", () => { D().shows = [...D().shows, { date:"", city:"", venue:"", status:"", link:"" }]; D().showsEdited = true; renderShows(); changed(); const last = $$("#showList [data-sf=date]").pop(); last?.focus(); });
+$("#showAdd").addEventListener("click", () => { D().shows = [...D().shows, { date:"", city:"", venue:"", status:"", link:"" }]; D().showsEdited = true; if (!D().sections.tour){ D().sections = { ...D().sections, tour:true }; renderSwitches(); } renderShows(); changed(); const last = $$("#showList [data-sf=date]").pop(); last?.focus(); });
 
 /* ---------- look ---------- */
 function themeColours(){ return D().theme === "custom" ? D().custom : PRESETS[D().theme]; }
@@ -1492,7 +1493,7 @@ function toSite(d){
     bio:{ headline:d.headline || "ABOUT ME", short:d.short, text:(d.long || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean) },
     socials:{ instagram:d.instagram || "", tiktok:d.tiktok || "", threads:d.threads || "", youtube:d.youtube || "", facebook:d.facebook || "", x:d.xlink || "", linkedin:d.linkedin || "", spotify:d.spotifyArtist, apple:d.artistPage },
   };
-  if (d.photo){ o.bio.photo = d.photo; o.bio.cutout = ""; }
+  if (d.photo){ o.bio.photo = d.photo; o.bio.cutout = d.cutout && d.cutoutFor === d.photo ? d.cutout : ""; }
   if (d.relEdited) o.release = { sample:false, type:d.relType || "Single", title:d.relTitle || "Untitled", date:(d.relDate || "2026-12-18") + "T00:00:00+01:00", cover:"", presave:d.relPresave || "#", listen:"" };
   if (d.showsEdited){
     o.showsSample = false;

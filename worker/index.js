@@ -27,6 +27,8 @@
 //   GET|POST /api/payout          the artist's payout bank and Daily/Weekly choice (a Paystack subaccount)
 //   POST /api/tip?slug=           a fan donates any amount: returns Paystack's checkout address
 //   GET  /api/earnings            the artist's donations, with totals (?format=csv for a spreadsheet)
+//   POST /api/page/spotify        fetch the artist's newest releases from Spotify into the draft ("Update songs from Spotify")
+//   POST /api/support             a message from the dashboard's Help screen, emailed to our support inbox
 //
 // And the artist pages themselves: name.ROOT_DOMAIN (once the domain is set up), a connected custom
 // domain, or /p/name on any address until then. Photos are served from /media/.
@@ -38,7 +40,7 @@ import { makePaystack, validSignature } from "./paystack.js";
 import { makeStore, supabaseBase } from "./store.js";
 import { makeMail } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
-import { siteFromSpotify } from "./starter.js";
+import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
 import { makePayouts, payoutSummary } from "./payouts.js";
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
 
@@ -63,6 +65,11 @@ async function signedIn(request, store) {
   const acc = (await store.findAccount({ user_id: user.id })) || (await store.findAccount({ email: cleanEmail(user.email) }));
   if (acc && !acc.user_id) await store.updateAccount(acc.id, { user_id: user.id });
   return { user, acc };
+}
+
+/** The artist's own "email me about this" switches (dashboard Settings > Email alerts). On unless switched off. */
+async function wantsEmail(store, accountId, kind) {
+  try { return (await store.getPage(accountId))?.draft?.dash?.notify?.[kind] !== false; } catch { return true; }
 }
 
 async function uniqueSlug(store, name, accId) {
@@ -168,7 +175,7 @@ export async function handle(request, env, fetcher = fetch) {
       const evt = JSON.parse(raw);
       if (evt?.event === "charge.success" && evt.data?.metadata?.kind === "tip") {
         const t = await makePayouts({ store, paystack, env }).tipPaid(evt.data);
-        if (t.ok && !t.duplicate) {
+        if (t.ok && !t.duplicate && (await wantsEmail(store, evt.data.metadata.account_id, "money"))) {
           const a = await store.findAccount({ id: evt.data.metadata.account_id });
           const amount = new Intl.NumberFormat("en-NG", { style: "currency", currency: evt.data.currency, maximumFractionDigits: 0 }).format(evt.data.amount / 100);
           try { await mail.donation(a.email, { name: a.artist_name || a.full_name, amount, fan: evt.data.metadata.fan_name, dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("donation email failed", e.message); }
@@ -257,7 +264,7 @@ export async function handle(request, env, fetcher = fetch) {
       await store.addBooking(row);
       const page = await store.getPage(acc.id);
       const to = cleanEmail(page?.live?.contact?.email) || acc.email;
-      try { await mail.booking(to, { name: acc.artist_name || acc.full_name, from: row.name, email: row.email, kind: row.kind, date: row.event_date, venue: row.venue, message: row.message, dashboardUrl: `${site}/dashboard` }); }
+      if (await wantsEmail(store, acc.id, "booking")) try { await mail.booking(to, { name: acc.artist_name || acc.full_name, from: row.name, email: row.email, kind: row.kind, date: row.event_date, venue: row.venue, message: row.message, dashboardUrl: `${site}/dashboard` }); }
       catch (e) { console.error("booking email failed", e.message); }
       return json({ ok: true });
     }
@@ -300,6 +307,15 @@ export async function handle(request, env, fetcher = fetch) {
         if (!page?.draft) return json({ error: "There's nothing to publish yet." }, 400);
         const saved = await store.savePage(acc.id, { live: page.draft, published_at: new Date().toISOString() });
         return json({ ok: true, pageUrl, publishedAt: saved?.published_at });
+      }
+      if (is("POST", "/api/page/spotify")) {
+        if (!page?.draft) return json({ error: "Finish setting up first." }, 400);
+        const found = acc.spotify_url ? await makeSpotify(env, fetcher).lookup(acc.spotify_url) : null;
+        if (!found) return json({ error: acc.spotify_url ? "Spotify didn't answer just now. Please try again in a minute." : "Add your Spotify link first (Music links)." }, 502);
+        const draft = { ...page.draft, discography: releasesFromSpotify(found, page.draft.discography) };
+        if (draft.discography.length) draft.sections = { ...(draft.sections || {}), listen: true };
+        await store.savePage(acc.id, { draft });
+        return json({ ok: true, draft, count: draft.discography.length });
       }
       if (is("GET", "/api/page/preview")) {
         if (!page?.draft || !env.PAGE_TEMPLATE) return new Response("Nothing to preview yet.", { status: 404 });
@@ -388,6 +404,19 @@ export async function handle(request, env, fetcher = fetch) {
       const { user, acc } = await signedIn(request, store);
       if (!user || !acc) return json({ error: "Please sign in." }, 401);
       await store.removeFan(acc.id, url.searchParams.get("id") || "");
+      return json({ ok: true });
+    }
+
+    if (is("POST", "/api/support")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      const b = await readJson(request);
+      const message = String(b.message || "").trim().slice(0, 5000);
+      if (!message) return json({ error: "Please tell us what happened." }, 400);
+      try {
+        await mail.support(env.SUPPORT_EMAIL || "hannah.abo5@gmail.com", { artist: acc.artist_name || acc.spotify_name || acc.full_name, email: acc.email,
+          page: acc.slug ? pageUrlFor(acc.slug, env, url.origin) : "", topic: String(b.topic || "Question").slice(0, 80), message });
+      } catch (e) { console.error("support email failed", e.message); return json({ error: "Your message didn't send. Please try again, or email us." }, 502); }
       return json({ ok: true });
     }
 
