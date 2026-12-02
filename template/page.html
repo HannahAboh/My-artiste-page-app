@@ -265,7 +265,7 @@ body.menu-open{overflow:hidden}
 
 /* Bio poster: huge headline, cut-out portrait overlapping it, signature name, short bio */
 /* Bio poster: the original photo, big headline behind the artist (an aligned cut-out layer sits on top), script name and short bio over the photo */
-.bio-band{position:relative;overflow:hidden;color:#f3eee4;background:#1f2617 var(--bio-backdrop,none) center/cover}
+.bio-band{position:relative;overflow:hidden;color:#f3eee4;background:var(--bio-tone,#1f2617) var(--bio-backdrop,none) center/cover} /* --bio-tone: a deep shade of the artist's own photo (SITE.bio.tone, set by the dashboard) */
 .bio-band::before{content:"";position:absolute;inset:0;background:rgba(16,20,12,.35)}
 .poster{position:relative;z-index:1;max-width:none;margin:0;padding:0}
 .frame{position:relative;container-type:inline-size;overflow:hidden;width:100%}
@@ -1035,7 +1035,17 @@ document.querySelectorAll('[data-t]').forEach(el => el.textContent = get(el.data
 document.querySelectorAll('[data-href]').forEach(el => { const u = get(el.dataset.href) || "#"; el.href = u; if (out(u)) { el.target = "_blank"; el.rel = "noopener"; } });
 
 // Images
-$('#bioPhoto').src = SITE.bio.photo || BIO_IMG.photo; $('#bioPhoto').alt = SITE.name;
+if (SITE.bio.photo || BIO_IMG.photo) { $('#bioPhoto').src = SITE.bio.photo || BIO_IMG.photo; $('#bioPhoto').alt = SITE.name; }
+else $('#bioPhoto').remove(); // no photo yet (some Spotify profiles have none): a plain band, never a broken-image icon
+if (/^#[0-9a-f]{6}$/i.test(SITE.bio.tone || "")) document.documentElement.style.setProperty('--bio-tone', SITE.bio.tone);
+// Long names: shrink the signature line until it fits the photo, instead of running off the screen
+(() => {
+  const fit = () => document.querySelectorAll('#bio .sig, #bio .side-sig').forEach(el => {
+    el.style.fontSize = ""; const room = el.parentElement.clientWidth;
+    if (room && el.scrollWidth > room) el.style.fontSize = Math.max(14, parseFloat(getComputedStyle(el).fontSize) * room / el.scrollWidth * .96) + "px";
+  });
+  fit(); document.fonts?.ready.then(fit); addEventListener('resize', fit); addEventListener('load', fit);
+})();
 // With a close-up photo the person can fill the whole width, hiding ABOUT ME completely behind them.
 // Check how much of the word's band the cut-out covers; if nearly all of it, lift the word to the top.
 function wordPeek(){
@@ -1575,6 +1585,8 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
         location.href = j.url;
       } catch (err) { msgEl.textContent = err.message || "Sorry, that didn't go through. Please try again."; go.disabled = false; }
     });
+    // Fans abroad: the artist's own PayPal.me / Stripe / Cash App / Ko-fi links show under the Paystack button
+    if (PAY.length) $('#supPay').insertAdjacentHTML('afterend', `<div class="sup-alt" style="display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px">${PAY.map(([k, how]) => `<a class="btn line" href="${esc(L[k])}"${out(L[k])}>From abroad? Pay ${how}</a>`).join("")}</div>`);
     if (/[?&]thanks=1\b/.test(location.search)) $('#supAmts').insertAdjacentHTML('beforebegin', `<p class="sup-thanks">Thank you for supporting ${esc(SITE.name)}! Your receipt is on its way to your email.</p>`);
   } else {
     draw();

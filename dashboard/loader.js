@@ -1,6 +1,6 @@
 // Runs first on the live dashboard: checks the artist is signed in, loads their real page, fans,
 // earnings and bookings from the server, then starts the dashboard (the prototype's script) with them.
-import { api, session, signOut, config, money } from "/assets/app.js";
+import { api, session, signOut, config, money, changePassword } from "/assets/app.js";
 
 const me = await api("/api/me", { signedIn: true });
 if (me.locked) location.replace("/account");
@@ -14,7 +14,7 @@ else {
     safe(api("/api/bookings", { signedIn: true })),
     safe(config()),
   ]);
-  if (!page.draft) location.replace("/start");
+  if (!page.draft) { location.replace("/start"); throw new Error("no page yet"); }
   const banks = await safe(api("/api/payout/banks", { signedIn: true }));
 
   const merge = function m(t, s) { for (const k in s) { const v = s[k]; if (v && typeof v === "object" && !Array.isArray(v) && t[k] && typeof t[k] === "object" && !Array.isArray(t[k])) m(t[k], v); else t[k] = v; } return t; };
@@ -62,7 +62,7 @@ else {
       yearly: ["Yearly", `${money(pc.yearly)} a year`, renews ? `· renews ${renews}` : ""],
     } : null,
     api: (path, o = {}) => api(path, { signedIn: true, ...o }),
-    signOut,
+    signOut, changePassword,
     /** The dashboard's starting state: draft = what they're editing, published = what fans see. */
     state(START, clone) {
       const draft = extra({ ...clone(START), ...dashOf(page.draft) });

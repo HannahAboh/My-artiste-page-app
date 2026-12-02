@@ -31,6 +31,9 @@ export async function buildDashboard() {
   swap("const fanWhen = f => {", "const fanWhen = f => { if (f[4]) return fmtWhen(f[4]);");
   swap("const spId = v => (String(v).match(/open\\.spotify\\.com\\/(?:intl-[\\w-]+\\/)?artist\\/([A-Za-z0-9]{22})/) || [])[1];",
     "const spId = v => (String(v).match(/open\\.spotify\\.com\\/(?:intl-[\\w-]+\\/)?(?:artist|show)\\/([A-Za-z0-9]{22})/) || [])[1];");
+  // prototype-only bits that must never show to real artists
+  swap('\n      <button class="link small setup-reset" type="button" id="setupReset">Prototype: start over as a new artist</button>`;', "`;");
+  swap(' <button class="link" type="button" id="stFakeConfirm">(Prototype: pretend I tapped it)</button>', "");
   swap("/* ---------- start ---------- */", patch + "\n/* ---------- start ---------- */");
   swap("<script>\n(() => {", '<script type="module">\n' + loader + "\n</script>\n<script type=\"text/plain\" id=\"dashMain\">\n(() => {");
   return html.replace(/<\/body>\s*<\/html>\s*$/, "") + "\n<script src=\"/assets/pw-eye.js\" defer></script>\n</body>\n</html>\n";

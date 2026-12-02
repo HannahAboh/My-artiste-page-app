@@ -26,6 +26,8 @@ You need [Node.js](https://nodejs.org) 20 or newer. There is nothing to install.
 npm run build              # every artist
 npm run build hannah-aboh  # one artist
 npm test                   # build everything and run the safety checks
+npm run test:browser       # click through the whole system in a real browser, phone and laptop size (needs Playwright)
+npm run try                # the whole system on http://localhost:8790 with pretend Paystack, Supabase, Spotify and email
 ```
 
 Each finished page lands in `dist/<name>/`, with its photos beside it, ready for any static host (Netlify, Cloudflare Pages).

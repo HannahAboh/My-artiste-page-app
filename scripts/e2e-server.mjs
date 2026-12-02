@@ -1,0 +1,218 @@
+// A complete pretend world for trying the whole system in a real browser, with no real accounts:
+// the real server (worker/), the real web pages (web/), and pretend Supabase (database + logins),
+// Paystack (checkout, webhooks, banks), Spotify (several kinds of artist), Resend (emails kept in memory)
+// and photo storage. Used by scripts/check-browser.mjs; also handy by hand:
+//   node scripts/e2e-server.mjs   then open http://localhost:8790/join
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { join, extname, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHmac, randomUUID } from "node:crypto";
+import { handle } from "../worker/index.js";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml" };
+const PHOTO = await readFile(join(ROOT, "artists/hannah-aboh/photos/share.jpg"));
+const TEMPLATE = await readFile(join(ROOT, "template/page.html"), "utf8");
+
+// --- pretend Spotify: different kinds of artist ---
+const id = c => c.repeat(22);
+const rel = (name, type, date, n, cover = true) => ({ id: randomUUID().replace(/-/g, "").slice(0, 22), name, album_type: type, total_tracks: n, release_date: date,
+  images: cover ? [{ url: `https://i.scdn.co/image/${encodeURIComponent(name)}`, width: 640 }] : [], external_urls: { spotify: "https://open.spotify.com/album/" + id("r") } });
+export const ARTISTS = {
+  "5YKklNWFgD4II8iXeaXGjf": { name: "Hannah Aboh", genres: ["gospel", "afro soul"], img: true, albums: [rel("Reach For The Stars", "single", "2026-10-30", 1), rel("Dream", "single", "2025-03-01", 1), rel("Who We Are", "single", "2024-06-01", 5, false)] },
+  [id("A")]: { name: "Tems Solo", genres: [], img: false, albums: [] },                                  // no photo, no releases, no genres
+  [id("B")]: { name: "Ọlá & The Band", genres: ["afrobeats"], img: true, albums: [rel("One", "single", "2026-01-01", 1)] }, // one release, accents and &
+  // 12 older albums and 3 newer singles (one a repeat title): Spotify lists albums first, so the newest singles come last
+  [id("C")]: { name: "Very Busy Artist With A Long Name That Goes On", genres: ["afropop", "r&b", "highlife"], img: true,
+    albums: Array.from({ length: 12 }, (_, i) => rel(`Album ${i + 1}`, "album", `20${10 + i}-05-01`, 12)).concat([rel("Newest Single", "single", "2026-11-20", 1), rel("Summer", "single", "2026-06-01", 1), rel("Album 3", "single", "2013-01-01", 1)]) },
+};
+const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly chats about life in Lagos.", images: [{ url: "https://i.scdn.co/image/show", width: 640 }],
+  episodes: { items: [{ id: id("e"), name: "Episode 1", release_date: "2026-11-01", images: [], external_urls: { spotify: "https://open.spotify.com/episode/" + id("e") } }] } };
+
+export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
+  const origin = `http://localhost:${port}`;
+  const T = { accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
+  const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
+  const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
+  const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|gte)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : String(row[k]) >= m[2]; });
+  const tokenUser = h => { const t = String(h || "").replace(/^Bearer\s+/i, ""); return T.users.find(u => u.token === t); };
+
+  async function supabase(u, init = {}) {
+    const url = new URL(u), m = init.method || "GET", body = init.body ? JSON.parse(init.body) : null, f = filt(url);
+    const hdr = k => (init.headers?.get ? init.headers.get(k) : init.headers?.[k] || init.headers?.[k.toLowerCase()]);
+    const p = url.pathname;
+    // --- logins ---
+    if (p === "/auth/v1/admin/generate_link") {
+      let user = T.users.find(x => x.email === body.email);
+      if (body.type === "invite" && user) return res({ msg: "A user with this email address has already been registered" }, 422);
+      if (!user) { user = { id: randomUUID(), email: body.email, password: null, token: "tok-" + randomUUID() }; T.users.push(user); }
+      const hash = "h" + randomUUID().replace(/-/g, "");
+      T.links.set(hash, { user: user.id, used: false });
+      return res({ id: user.id, hashed_token: hash });
+    }
+    if (p === "/auth/v1/verify") {
+      const l = T.links.get(body.token_hash);
+      if (!l || l.used) return res({ msg: "Token has expired or is invalid" }, 403);
+      l.used = true;
+      const user = T.users.find(x => x.id === l.user);
+      return res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 });
+    }
+    if (p === "/auth/v1/token") {
+      if (url.searchParams.get("grant_type") === "refresh_token") { const user = T.users.find(x => "r-" + x.token === body.refresh_token); return user ? res({ access_token: user.token, refresh_token: body.refresh_token, expires_in: 3600 }) : res({ msg: "Invalid Refresh Token" }, 400); }
+      const user = T.users.find(x => x.email === String(body.email).toLowerCase() && x.password && x.password === body.password);
+      return user ? res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 }) : res({ error_description: "Invalid login credentials" }, 400);
+    }
+    if (p === "/auth/v1/user") {
+      const user = tokenUser(hdr("Authorization"));
+      if (!user) return res({ msg: "invalid JWT" }, 401);
+      if (m === "PUT") { if (String(body.password || "").length < 6) return res({ msg: "Password should be at least 6 characters." }, 422); user.password = body.password; }
+      return res({ id: user.id, email: user.email });
+    }
+    // --- tables ---
+    const table = p.split("/").pop();
+    const rows = { accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings }[table];
+    const conflict = url.searchParams.get("on_conflict"), prefer = hdr("Prefer") || "";
+    if (table === "pages") {
+      if (m === "GET") return res([...T.pages.values()].filter(r => match(r, f)));
+      if (m === "POST") { const row = { ...(T.pages.get(body.account_id) || {}), ...body }; T.pages.set(body.account_id, row); return res([row], 201); }
+    }
+    if (rows) {
+      if (m === "GET") return res(rows.filter(r => match(r, f)));
+      if (m === "POST") {
+        if (conflict) { const keys = conflict.split(","); if (rows.some(r => keys.every(k => r[k] === body[k]))) return res([], 201); }
+        if (table === "accounts" && rows.some(r => r.email === body.email)) return res({ message: "duplicate key value violates unique constraint" }, 409);
+        const row = { ...(table === "accounts" && { id: randomUUID(), user_id: null, slug: null, onboarded: false, reminders_sent: 0, cancel_at_period_end: false }), ...(["fans", "bookings"].includes(table) && { id: rows.length + 1 }), created_at: new Date().toISOString(), ...body };
+        rows.push(row); return res(prefer.includes("return=representation") ? [row] : undefined, 201);
+      }
+      if (m === "PATCH") { const hit = rows.filter(r => match(r, f)); hit.forEach(r => Object.assign(r, body)); return res(prefer.includes("return=representation") ? hit : undefined); }
+      if (m === "DELETE") { const hit = rows.filter(r => match(r, f)); hit.forEach(r => rows.splice(rows.indexOf(r), 1)); return res(prefer.includes("return=representation") ? hit : undefined); }
+    }
+    T.errors.push(`pretend Supabase doesn't know ${m} ${p}`);
+    return res({ message: "unknown" }, 400);
+  }
+
+  async function spotify(u) {
+    const url = new URL(u);
+    if (url.host === "accounts.spotify.com") return res({ access_token: "tok", expires_in: 3600 });
+    const p = url.pathname.replace("/v1/", "");
+    let mm;
+    if ((mm = p.match(/^artists\/(\w{22})$/)) && ARTISTS[mm[1]]) { const a = ARTISTS[mm[1]]; return res({ name: a.name, genres: a.genres, images: a.img ? [{ url: `https://i.scdn.co/image/${mm[1]}`, width: 640 }] : [] }); }
+    if ((mm = p.match(/^artists\/(\w{22})\/albums$/)) && ARTISTS[mm[1]]) {
+      // Spotify's newer rule: more than 10 at once is refused
+      if (Number(url.searchParams.get("limit") || 20) > 10) return res({ error: { status: 400, message: "Invalid limit" } }, 400);
+      const groups = (url.searchParams.get("include_groups") || "album,single,compilation,appears_on").split(",");
+      const all = ARTISTS[mm[1]].albums.filter(a => groups.includes(a.album_type)).sort((a, b) => (a.album_type === b.album_type ? b.release_date.localeCompare(a.release_date) : a.album_type === "album" ? -1 : 1));
+      return res({ items: all.slice(0, Number(url.searchParams.get("limit") || 20)) });
+    }
+    if (p === "tracks/" + id("t")) return res({ artists: [{ id: "5YKklNWFgD4II8iXeaXGjf" }] });
+    if (p === "shows/4rOoJ6Egrf8K2IrywzwOMk") return res(SHOW);
+    if (p === "episodes/" + id("e")) return res({ show: { id: "4rOoJ6Egrf8K2IrywzwOMk" } });
+    return res({ error: { status: 404 } }, 404);
+  }
+
+  let txn = 0;
+  async function paystack(u, init = {}) {
+    const url = new URL(u), m = init.method || "GET", body = init.body ? JSON.parse(init.body) : null;
+    const ok = d => res({ status: true, data: d });
+    const p = url.pathname;
+    if (p === "/plan" && m === "GET") return ok(T.plans);
+    if (p === "/plan" && m === "POST") { const pl = { ...body, plan_code: "PLN_" + body.interval + "_" + body.currency }; T.plans.push(pl); return ok(pl); }
+    if (p === "/transaction/initialize") {
+      const reference = "ref" + ++txn;
+      T.tx.set(reference, { ...body, reference, status: "pending" });
+      return ok({ authorization_url: `${origin}/__paystack?reference=${reference}`, reference });
+    }
+    if (p.startsWith("/transaction/verify/")) { const t = T.tx.get(decodeURIComponent(p.split("/").pop())); return t ? ok(txData(t)) : res({ status: false, message: "not found" }, 400); }
+    if (p === "/bank") return ok([{ name: "GTBank", code: "058", active: true, currency: "NGN" }, { name: "Opay", code: "999992", active: true, currency: "NGN" }]);
+    if (p === "/bank/resolve") return url.searchParams.get("account_number") === "0123456789" ? ok({ account_name: "HANNAH ABOH" }) : res({ status: false, message: "Could not resolve" }, 422);
+    if (p === "/subaccount" && m === "POST") return ok({ subaccount_code: "ACCT_x", settlement_bank: "Guaranty Trust Bank" });
+    if (p.startsWith("/subaccount/") && m === "PUT") return ok({ subaccount_code: p.split("/").pop() });
+    if (p.endsWith("/manage/link")) return ok({ link: `${origin}/__paystack-manage` });
+    if (p === "/subscription/disable") return ok({});
+    T.errors.push("pretend Paystack doesn't know " + m + " " + p);
+    return res({ status: false, message: "unknown" }, 400);
+  }
+  const txData = t => ({ reference: t.reference, status: t.status, amount: t.amount, currency: t.currency || "NGN", paid_at: t.paid_at, fees: Math.round(t.amount * 0.015),
+    customer: { email: t.email, customer_code: "CUS_" + t.email }, metadata: t.metadata, plan: t.plan || null });
+
+  async function resend(u, init) { const b = JSON.parse(init.body); T.mail.push({ to: b.to[0], subject: b.subject, text: b.text, reply_to: b.reply_to }); return res({ id: "m" + T.mail.length }); }
+
+  const fetcher = async (u, init) => {
+    const url = new URL(u instanceof Request ? u.url : u);
+    if (url.origin === origin) return supabase(String(url), init);
+    if (url.host.endsWith("spotify.com")) return spotify(String(url), init);
+    if (url.host === "api.paystack.co") return paystack(String(url), init);
+    if (url.host === "api.resend.com") return resend(String(url), init);
+    if (url.host === "i.scdn.co") return new Response(PHOTO, { headers: { "Content-Type": "image/jpeg" } });
+    T.errors.push("no network in tests: " + url);
+    throw new Error("no network in tests: " + url);
+  };
+
+  const env = { SITE_URL: origin, SUPABASE_URL: origin, SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", PAYSTACK_SECRET_KEY: secret,
+    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", PAGE_TEMPLATE: TEMPLATE };
+  env.PHOTOS = {
+    async put(k, b, o) { T.r2.set(k, { b: new Uint8Array(b), t: o.httpMetadata.contentType }); },
+    async get(k) { const x = T.r2.get(k); return x && { body: x.b, httpMetadata: { contentType: x.t } }; },
+    async delete(k) { T.r2.delete(k); },
+  };
+  env.ASSETS = {
+    async fetch(req) {
+      let p = new URL(req.url).pathname;
+      if (p.endsWith("/")) p += "index.html";
+      if (!extname(p)) p += ".html";
+      try { return new Response(await readFile(join(ROOT, "web", p.replace(/\.\.+/g, ""))), { headers: { "Content-Type": TYPES[extname(p)] || "application/octet-stream" } }); }
+      catch { return new Response(await readFile(join(ROOT, "web", "404.html")), { status: 404, headers: { "Content-Type": TYPES[".html"] } }); }
+    },
+  };
+
+  /** Pays a pretend checkout: Paystack's webhook first (signed), like the real thing. */
+  async function pay(reference, { webhook = true } = {}) {
+    const t = T.tx.get(reference);
+    t.status = "success"; t.paid_at = new Date().toISOString();
+    if (!webhook) return t;
+    const raw = JSON.stringify({ event: "charge.success", data: txData(t) });
+    const sig = createHmac("sha512", secret).update(raw).digest("hex");
+    await handle(new Request(`${origin}/api/paystack/webhook`, { method: "POST", headers: { "x-paystack-signature": sig, "Content-Type": "application/json" }, body: raw }), env, fetcher);
+    return t;
+  }
+
+  async function serve(req) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith("/auth/v1/")) {
+      const r = await supabase(req.url, { method: req.method, headers: req.headers, body: req.method === "GET" ? undefined : await req.text() });
+      r.headers.set("Access-Control-Allow-Origin", "*");
+      return r;
+    }
+    if (url.pathname === "/__paystack") {
+      const t = T.tx.get(url.searchParams.get("reference"));
+      return new Response(`<!doctype html><meta name=viewport content="width=device-width"><title>Pretend Paystack</title><h1>Pretend Paystack</h1><p>${t.email} pays ${t.currency || "NGN"} ${t.amount / 100}</p><form method=post><button id=pay>Pay</button></form>`, { headers: { "Content-Type": "text/html" } });
+    }
+    return handle(req, env, fetcher);
+  }
+
+  return { T, env, fetcher, origin, pay, serve, handle: req => handle(req, env, fetcher) };
+}
+
+export async function start(port = 8790) {
+  const w = makeWorld({ port });
+  const server = createServer(async (req, res) => {
+    const chunks = []; for await (const c of req) chunks.push(c);
+    const body = chunks.length ? Buffer.concat(chunks) : undefined;
+    const url = new URL(req.url, w.origin);
+    let r;
+    try {
+      if (url.pathname === "/__paystack" && req.method === "POST") {
+        const ref = url.searchParams.get("reference");
+        const t = await w.pay(ref);
+        r = Response.redirect(`${t.callback_url}?trxref=${ref}&reference=${ref}`, 302);
+      } else r = await w.serve(new Request(w.origin + req.url, { method: req.method, headers: req.headers, body: ["GET", "HEAD"].includes(req.method) ? undefined : body }));
+    } catch (e) { w.T.errors.push(e.stack); r = new Response("harness error " + e.message, { status: 500 }); }
+    res.writeHead(r.status, Object.fromEntries(r.headers));
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise(ok => server.listen(port, ok));
+  return { ...w, close: () => new Promise(ok => server.close(ok)) };
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const w = await start(); console.log("Open " + w.origin + "/join"); }

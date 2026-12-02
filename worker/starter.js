@@ -71,14 +71,22 @@ export function siteFromSpotify({ slug, name, spotify }) {
     if (g.length) site.descriptor = g.join(" · ");
     site.bio.short = `${who} makes music${g.length ? ` rooted in ${g.join(" and ").toLowerCase()}` : ""}. Welcome to the official page.`;
   }
-  site.discography = (sp.releases || []).slice(0, 12).map(r => ({
-    title: r.title, type: r.type, year: r.year, sample: false, cover: r.cover || "", story: "", lyrics: "",
-    links: [["Spotify", r.url]],
-  }));
+  site.discography = releasesFromSpotify(sp);
   if (site.discography.length || sp.url) site.sections.listen = true;
   const latest = sp.releases?.[0];
   if (latest && sp.kind !== "show") site.heroNote = `New ${String(latest.type || "single").toLowerCase()} out now`;
   site.share.title = [who, site.descriptor].filter(Boolean).join(" · ");
   site.share.description = site.bio.short;
   return site;
+}
+
+/** Releases for the Listen section, newest first. Keeps anything the artist already wrote (story, lyrics, extra links) for a release. */
+export function releasesFromSpotify(sp, existing = []) {
+  const had = new Map((Array.isArray(existing) ? existing : []).filter(r => r && r.title).map(r => [String(r.title).toLowerCase(), r]));
+  return (sp?.releases || []).slice(0, 12).map(r => {
+    const old = had.get(String(r.title).toLowerCase()) || {};
+    const links = Array.isArray(old.links) && old.links.length ? old.links.map(l => (l[0] === "Spotify" ? ["Spotify", r.url] : l)) : [["Spotify", r.url]];
+    if (!links.some(l => l[0] === "Spotify")) links.unshift(["Spotify", r.url]);
+    return { ...old, title: r.title, type: r.type, year: r.year, sample: false, cover: r.cover || old.cover || "", story: old.story || "", lyrics: old.lyrics || "", links };
+  });
 }
