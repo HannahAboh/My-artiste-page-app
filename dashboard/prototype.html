@@ -425,8 +425,8 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .mx-none{display:grid;place-items:center;background:var(--card);color:var(--soft);border:1px solid var(--line)}
 .mx-none svg{width:22px;height:22px}
 .mx .plus{background:none;cursor:pointer}
-.mx:not(.open) .plus{transform:none;background:none;color:var(--soft);border-color:var(--line)}
-.mx.open .plus{transform:rotate(45deg);background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.group .mx:not(.open) .plus{transform:none;background:none;color:var(--soft);border-color:var(--line)}
+.group .mx.open .plus{transform:rotate(45deg);background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .mx-body .inner{display:grid;gap:16px;border-top:1px solid var(--line);margin:0 16px;padding:18px 0 20px}
 .mx-photos{display:flex;flex-wrap:wrap;gap:10px}
 .mx-ph{position:relative;width:84px;height:84px}
@@ -1972,9 +1972,10 @@ function renderMerch(){
   const d = D();
   const mo = merchCurOptions(); if (!mo.includes(d.merchCurrency)) d.merchCurrency = mo[0];
   $("#merchCur").innerHTML = mo.map(c => `<option value="${c}"${c === d.merchCurrency ? " selected" : ""}>${CUR[c][0]} (${CUR[c][1].trim()})</option>`).join(""); $("#merchCur").disabled = mo.length < 2;
-  $("#merchCurHint").textContent = usesPaystack()
+  $("#merchCurHint").innerHTML = (usesPaystack()
     ? `Paystack takes card payments for your store in ${CUR[mo[0]][0].toLowerCase()}. Fans abroad still pay by card, and your page shows them about how much it is in their own money.`
-    : "Pick the money your fans pay in. Use the same currency in your Stripe or PayPal payment links.";
+    : "Pick the money your fans pay in. Use the same currency in your Stripe or PayPal payment links.")
+    + ` The choices follow your country, which you can change in <button class="link" type="button" data-nav-x="page:g-payouts">Donation/Payout</button>.`;
   $("#merchTip").innerHTML = !usesPaystack()
     ? "<b>Tip:</b> Stripe and PayPal keep a small fee from each sale, usually about 3% plus a few cents. Add it to your price so you don't lose profit."
     : d.payCountry === "NG" || !d.payCountry
@@ -2174,7 +2175,7 @@ function renderPaySummary(){
   const d = D(), n = (d.payNumber || "").replace(/\D/g, ""), L = payLinks(d);
   $("#sumPay").textContent = usesPaystack() ? (d.payName ? `${d.payBank} · ****${n.slice(-4)}` : "No payout account yet")
     : (L.length ? `${L.length} payment link${L.length > 1 ? "s" : ""}` : "No payment links yet");
-  if ($("#merchNoPay")){ $("#merchNoPay").hidden = payReady(); $("#merchNoPayWhat").textContent = usesPaystack() ? "Add your bank account" : "Add a Stripe or PayPal link"; }
+  if ($("#merchNoPay")){ $("#merchNoPay").hidden = payReady() || (!usesPaystack() && D().merch.length > 0 && D().merch.every(p => /^https:\/\//.test(p.link || ""))); $("#merchNoPayWhat").textContent = usesPaystack() ? "Add your bank account" : "Add a Stripe or PayPal link"; }
 }
 let verifyT = 0;
 function renderPay(){
