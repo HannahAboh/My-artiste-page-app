@@ -29,11 +29,12 @@ export function shopOf(site) {
     photos: (Array.isArray(p.photos) ? p.photos : []).filter(x => typeof x === "string").slice(0, 5),
     stock: p.stock === null || p.stock === undefined || p.stock === "" ? null : Math.max(0, Math.round(+p.stock) || 0),
     stockAt: str(p.stockAt, 40), soldOut: !!p.soldOut,
-  }));
+    link: /^https:\/\/\S+$/.test(String(p.link || "")) ? String(p.link).slice(0, 500) : "",
+  })).filter(p => s.mode !== "links" || p.link);
   const delivery = (Array.isArray(s.delivery) ? s.delivery : []).filter(d => d && d.id && d.name).map(d => ({
     id: str(d.id, 40), name: str(d.name, 60), price: Math.max(0, Math.round(+d.price || 0)), pickup: !!d.pickup, note: str(d.note, 80),
   }));
-  return { currency: String(s.currency || "NGN").toUpperCase(), products, delivery };
+  return { mode: s.mode === "links" ? "links" : "checkout", currency: String(s.currency || "NGN").toUpperCase(), products, delivery };
 }
 
 /** Units sold of each product since the artist last typed its stock number. */
@@ -59,9 +60,9 @@ export function publicShop(site, orders, { endpoint }) {
   if (!shop) return null;
   const sold = soldSince(shop.products, orders);
   return {
-    currency: shop.currency, endpoint,
+    ...(shop.mode === "links" && { mode: "links" }), currency: shop.currency, endpoint,
     delivery: shop.delivery,
-    products: shop.products.map(p => { const left = leftOf(p, sold); return { id: p.id, name: p.name, price: p.price, desc: p.desc, options: p.options, photos: p.photos, left: left === Infinity ? null : left, soldOut: left === 0 }; }),
+    products: shop.products.map(p => { const left = leftOf(p, sold); return { id: p.id, name: p.name, price: p.price, desc: p.desc, options: p.options, photos: p.photos, left: left === Infinity ? null : left, soldOut: left === 0, ...(shop.mode === "links" && { link: p.link }) }; }),
   };
 }
 
@@ -100,7 +101,7 @@ export function makeShop({ store, paystack, mail, env }) {
     async start(acc, live, body, { pageUrl }) {
       if (!acc || acc.status === "locked" || !acc.payout_subaccount) return { error: "This store isn't taking orders right now." };
       const shop = shopOf(live);
-      if (!shop || live.sections?.store === false || !shop.products.length) return { error: "This store isn't taking orders right now." };
+      if (!shop || shop.mode === "links" || live.sections?.store === false || !shop.products.length) return { error: "This store isn't taking orders right now." };
       if (!SHOP_CURRENCIES.includes(shop.currency)) return { error: "Orders in this currency aren't available yet." };
       const lines = Array.isArray(body.items) ? body.items.slice(0, 30) : [];
       if (!lines.length) return { error: "Your cart is empty." };

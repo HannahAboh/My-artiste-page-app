@@ -187,6 +187,15 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.ok((await a.me("/api/orders/answer", { method: "POST", body: { id: r.id, tracking: "GIG-1", note: "Delivered Friday" } })).ok);
   const b = await artist(w, { email: "other@example.com" });
   assert.equal((await b.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "pickup" } })).status, 400, "another artist can't touch this order");
+  // artists outside Nigeria: no Paystack, each product's Buy opens their own https link, in their own currency
+  const c = await artist(w, { email: "uk@example.com" });
+  const ld = { ...c.page().draft, sections: { ...c.page().draft.sections, store: true }, shop: { mode: "links", currency: "GBP", products: [
+    { id: "u1", name: "Hoodie", price: 40, options: ["M"], photos: [], link: "https://buy.stripe.com/abc" }, { id: "u2", name: "No link", price: 5, link: "javascript:alert(1)" }], delivery: [{ id: "d1", name: "UK delivery", price: 4 }] } };
+  await c.me("/api/page", { method: "PUT", body: { draft: ld } }); await c.me("/api/page/publish", { method: "POST" });
+  const uk = await (await c.call(`/p/${c.acc.slug}`)).text();
+  assert.match(uk, /"mode":"links","currency":"GBP"[^]*"link":"https:\/\/buy\.stripe\.com\/abc"/, "the Buy button opens the artist's own link");
+  assert.doesNotMatch(uk, /No link|javascript:alert/, "a product without a safe link isn't shown");
+  assert.match((await c.j(`/api/order?slug=${c.acc.slug}`, { method: "POST", body: { items: [{ id: "u1", option: "M", qty: 1 }], delivery: "d1" } })).error, /isn't taking orders/, "no Paystack checkout for link stores");
   assert.deepEqual(w.T.errors, []);
   ok("merch checkout: the server sets the price, stock can't be oversold, a payment counts once, and tracking needs the buyer's email");
 }

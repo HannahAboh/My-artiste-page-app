@@ -979,7 +979,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
         <details class="card group fade" id="g-merch">
           <summary><span class="sum-t"><span class="item-t">Merch store</span><span id="sumMerch"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
           <div class="inner">
-            <p class="small">Fans pick a product on your page and pay with Paystack. The money goes to the account in Donations. You'll get an alert for every order so you can send it out.</p>
+            <p class="small" id="merchIntro">Fans pick a product on your page and pay with Paystack. The money goes to the account in Donations. You'll get an alert for every order so you can send it out.</p>
             <p class="note-line" id="merchNoPay" hidden><span id="merchNoPayWhat">Add your bank account</span> in <button class="link" type="button" data-nav="page:g-payouts">Donation/Payout</button> so you can get paid for orders.</p>
             <p class="note-line" id="merchOff" hidden>Your Store is switched off, so fans can't see it. Switch it on in <button class="link" type="button" data-nav="page:g-sections">Sections</button>.</p>
             <div class="field"><span class="lab">Prices in</span><div class="seg" id="merchCur"></div></div>
@@ -988,8 +988,8 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
             <div class="mx-list" id="merchList"></div>
             <button class="btn sm" type="button" id="merchAdd" style="justify-self:start">Add a product</button>
             <div class="mx-delbox" id="merchDelBox">
-              <div class="spread"><span class="label">Delivery</span><small class="opt req">Required</small></div>
-              <p class="small">How fans get their order. At checkout they choose one, and its price is added to their order. You send the order yourself.</p>
+              <div class="spread"><span class="label">Delivery</span><small class="opt req" id="merchDelReq">Required</small></div>
+              <p class="small" id="merchDelHint">How fans get their order. At checkout they choose one, and its price is added to their order. You send the order yourself.</p>
               <p class="note-line" id="merchDelNone" hidden><b>Add at least one delivery option</b> (or switch on pickup). Your Store shows on your page once fans have a way to get their order.</p>
               <div class="mx-dels" id="merchDel"></div>
               <button class="btn line sm" type="button" id="merchDelAdd" style="justify-self:start">Add a delivery option</button>
@@ -1708,6 +1708,12 @@ function toSite(d){
         options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
         stock: p.stock === "" || p.stock == null ? null : +p.stock, stockAt:p.stockAt || "", left: p.stock === "" || p.stock == null ? null : +p.stock, soldOut:!!p.soldOut })),
       delivery: shopDelivery(d) };
+    // artists outside Nigeria: the same product view on the page, and Buy opens their own Stripe or PayPal link
+    else o.shop = { mode:"links", currency:d.merchCurrency || "USD", endpoint:"",
+      products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
+        options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
+        link: mxLink(p, d), stock:null, left:null, soldOut:!!p.soldOut })).filter(p => p.link),
+      delivery: shopDelivery(d) };
   }
   if (d.bookEmail) o.contact = { sample:false, email:d.bookEmail, cards:[["Bookings", d.bookEmail]] };
   return o;
@@ -1857,6 +1863,8 @@ function feeBox(p){
 }
 
 /* ---------- merch store ---------- */
+// the payment link a product's Buy button opens (artists outside Nigeria): its own link, or PayPal.me with the price
+const mxLink = (p, d) => /^https:\/\//.test(p.link || "") ? p.link : d.linkPaypal && p.price ? d.linkPaypal.replace(/\/?$/, "/" + p.price + (d.merchCurrency || "USD")) : "";
 // delivery options for the whole store (fans pick one at checkout), plus free pickup
 const shopDelivery = d => [...(d.delivery || []).filter(x => String(x.name || "").trim()).map(x => ({ id:x.id, name:String(x.name).trim(), price:+x.price || 0 })),
   ...(d.pickup ? [{ id:"pickup", name:`Pick up from ${String(d.name || "me").split(" ")[0]}`, price:0, pickup:true, note:d.pickWhere || "" }] : [])];
@@ -1866,8 +1874,13 @@ function renderDelivery(){
     <label class="amt"><span>${sym(d.merchCurrency).trim()}</span><input type="text" inputmode="numeric" data-dl="price" value="${x.price || ""}" placeholder="0" aria-label="Delivery price"></label>
     <button class="x" type="button" data-dl-del aria-label="Remove this delivery option">&times;</button></div>`).join("");
   $("#merchPick").checked = !!d.pickup; $("#merchPickWhere").hidden = !d.pickup; $("#f-pickWhere").value = d.pickWhere || "";
-  $("#merchDelNone").hidden = shopDelivery(d).length > 0 || !d.merch.length;
-  $("#merchDelBox").hidden = !usesPaystack();
+  const ps = usesPaystack();
+  $("#merchDelNone").hidden = !ps || shopDelivery(d).length > 0 || !d.merch.length;
+  $("#merchDelReq").textContent = ps ? "Required" : "Optional"; $("#merchDelReq").classList.toggle("req", ps);
+  $("#merchDelHint").textContent = ps ? "How fans get their order. At checkout they choose one, and its price is added to their order. You send the order yourself."
+    : "Shown to fans on each product, so they know the cost before they pay. Your payment link collects the money, so add the delivery price to it (Stripe can ask for the address and add shipping for you).";
+  $("#merchIntro").textContent = ps ? "Fans pick a product on your page and pay with Paystack. The money goes to the account in Donations. You'll get an alert for every order so you can send it out."
+    : "Fans pick a product on your page and tap Buy now, which opens your own Stripe or PayPal payment page. They pay you directly, in your currency, and you send the order out.";
 }
 $("#merchDel").addEventListener("input", e => { const row = e.target.closest(".mx-del"), x = row && D().delivery.find(y => y.id === row.dataset.id); if (!x) return;
   if (e.target.dataset.dl === "price"){ e.target.value = e.target.value.replace(/\D/g, ""); x.price = +e.target.value || 0; } else x.name = e.target.value;
@@ -1912,7 +1925,7 @@ function renderMerch(){
         <div class="two"><div class="field"><label>Price <small class="opt req">Required</small></label><label class="amt"><span>${sym(d.merchCurrency).trim()}</span><input type="text" inputmode="numeric" data-mx="price" value="${p.price || ""}" placeholder="0"></label></div>
           <div class="field"><label>How many in stock <small class="opt">Optional</small></label><input type="text" inputmode="numeric" data-mx="stock" value="${p.stock ?? ""}" placeholder="Leave empty if no limit"></div></div>
         <div class="fee-box" data-mx-feebox>${feeBox(p)}</div>
-        ${usesPaystack() ? "" : `<div class="field"><label>Payment link for this product <small class="opt">Optional</small></label><input type="url" data-mx="link" value="${esc(p.link || "")}" placeholder="https://buy.stripe.com/..."><span class="hint">${d.linkPaypal ? "Leave empty and fans pay this price through your PayPal.me." : "Make a Stripe payment link for this price, or add a PayPal.me link in Donations."}</span></div>`}
+        ${usesPaystack() ? "" : `<div class="field"><label>Payment link for this product <small class="opt${d.linkPaypal ? "" : " req"}">${d.linkPaypal ? "Optional" : "Required"}</small></label><input type="url" data-mx="link" value="${esc(p.link || "")}" placeholder="https://buy.stripe.com/..."><span class="hint">${d.linkPaypal ? "Leave empty and Buy now opens your PayPal.me for this price. Or paste a Stripe payment link." : "Fans tap Buy now and this opens. In Stripe, make a Payment Link at this price and switch on \"Collect customers' addresses\". Or add your PayPal.me in Donations."}</span>${p.link && !/^https:\/\//.test(p.link) ? `<span class="hint" style="color:#b3271f">The link must start with https://</span>` : ""}</div>`}
         <div class="sw-list"><div class="sw"><div class="t"><b>This item comes in sizes</b><span><i class="opt-in">Optional.</i> For T-shirts, hoodies or colours. Leave off for things like key holders, posters or CDs.</span></div><label class="toggle"><input type="checkbox" data-mx-flag="hasSizes" ${mxSized(p) ? "checked" : ""} aria-label="This item comes in sizes"><span></span></label></div></div>
         ${mxSized(p) ? `<div class="field"><label>Sizes or options <small class="opt req">Required</small></label><input type="text" data-mx="options" value="${esc(p.options)}" placeholder="For example, S, M, L, XL"><span class="hint">Separate them with commas.</span></div>` : ""}
         <div class="field"><label>Description <small class="opt">Optional</small></label><textarea rows="3" data-mx="desc" maxlength="300" placeholder="Material, what's included, delivery time...">${esc(p.desc)}</textarea></div>
@@ -2048,7 +2061,7 @@ const ABROAD_CUR = { US:"USD", GB:"GBP", CA:"CAD", EU:"EUR", OTHER:"USD" };
 const CUR = { NGN:["Naira","₦"], GHS:["Cedis","GH₵"], KES:["Shillings","KSh "], ZAR:["Rand","R"], XOF:["CFA francs","CFA "], USD:["Dollars","$"], GBP:["Pounds","£"], EUR:["Euros","€"], CAD:["Canadian $","CA$"] };
 const AMT_DEFAULT = { NGN:[2000, 5000, 10000, 20000], GHS:[20, 50, 100, 200], KES:[200, 500, 1000, 2000], ZAR:[50, 100, 200, 500], XOF:[1000, 2000, 5000, 10000], USD:[5, 10, 25, 50], GBP:[5, 10, 25, 50], EUR:[5, 10, 25, 50], CAD:[5, 10, 25, 50] };
 const usesPaystack = () => !!PAY_COUNTRIES[D().payCountry || "NG"];
-const curOptions = () => { const c = D().payCountry || "NG"; return PAY_COUNTRIES[c] ? [PAY_COUNTRIES[c].cur, "USD"] : [...new Set([ABROAD_CUR[c] || "USD", "USD", "GBP", "EUR"])].slice(0, 3); };
+const curOptions = () => { const c = D().payCountry || "NG"; return PAY_COUNTRIES[c] ? [PAY_COUNTRIES[c].cur, "USD"] : [...new Set([ABROAD_CUR[c] || "USD", "USD", "GBP", "EUR", "CAD"])]; };
 const sym = c => (CUR[c] || ["", c + " "])[1];
 const moneyIn = (c, n) => sym(c) + Number(n || 0).toLocaleString("en-US");
 const payLinks = d => [["stripe", d.linkStripe], ["paypal", d.linkPaypal], ["cashapp", d.linkCashapp], ["kofi", d.linkKofi]].filter(([, u]) => (u || "").trim());

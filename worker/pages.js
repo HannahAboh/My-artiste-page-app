@@ -61,7 +61,7 @@ export function checkDraft(input, { slug }) {
 }
 
 /** The live settings as fans get them: the page's own address, and the mailing list saving to our database. */
-export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false, orders = [] }) {
+export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false, orders = [], fx = null }) {
   const site = structuredClone(live);
   // Artists with a connected bank take donations of any amount through our checkout (see payouts.js)
   if (site.support && typeof site.support === "object") {
@@ -76,8 +76,12 @@ export function publicSite(live, { slug, pageUrl, donations = false, merchChecko
   delete site.dash; // the dashboard's own notes stay private
   // The Store: artists with a connected bank sell through our checkout (shop.js) once they have products and a way
   // to deliver them. Otherwise it only shows for artists using their own pay links on every product.
-  const shop = merchCheckout && site.shop ? publicShop(site, orders, { endpoint: "/api/order" }) : null;
-  if (shop && shop.products.length && shop.delivery.length) site.shop = shop;
+  // Artists outside Nigeria sell with their own Stripe or PayPal link on each product (mode "links"): fans see the
+  // same product view, and Buy opens the artist's link. They pay the artist directly, in the artist's own currency.
+  const links = site.shop?.mode === "links";
+  const shop = site.shop && (links || merchCheckout) ? publicShop(site, orders, { endpoint: links ? "" : "/api/order" }) : null;
+  if (shop && links && shop.products.length) site.shop = shop;
+  else if (shop && shop.products.length && shop.delivery.length) site.shop = { ...shop, ...(fx && shop.currency === "NGN" && { fx }) };
   else {
     delete site.shop;
     if (site.sections && Array.isArray(site.merch) && site.merch.some(m => !m.href || m.href === "#")) site.sections.store = false;

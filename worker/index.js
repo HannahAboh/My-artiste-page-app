@@ -121,15 +121,35 @@ const isOwnHost = (host, env) => {
 
 // Merch checkout is on for artists with a connected bank (MERCH_CHECKOUT = "off" switches it off for everyone).
 // What's left in stock comes from paid orders, so the orders are only read when a product has a stock number.
-async function shopOpts(env, store, acc, site) {
+// Exchange rates for the "about £X" fans abroad see beside naira prices: naira for one unit of each currency.
+// Cloudflare keeps the answer for a day. If FX_URL ever fails, only dollars are shown, at USD_RATE.
+const FX_SHOWN = ["USD", "GBP", "EUR", "CAD", "AUD", "GHS", "KES", "ZAR"];
+let fx = { at: 0, rates: null };
+async function fxRates(env, fetcher) {
+  const fallback = Number(env.USD_RATE) > 0 ? { USD: Number(env.USD_RATE) } : null;
+  if (!env.FX_URL) return fallback;
+  if (fx.rates && Date.now() - fx.at < 6 * 3600e3) return fx.rates;
+  try {
+    const r = await fetcher(env.FX_URL, { cf: { cacheTtl: 86400, cacheEverything: true } });
+    const all = (await r.json())?.rates || {}, ngn = Number(all.NGN);
+    if (ngn > 100 && ngn < 100000) {
+      const rates = Object.fromEntries(FX_SHOWN.filter(c => Number(all[c]) > 0).map(c => [c, Math.round((ngn / Number(all[c])) * 100) / 100]));
+      fx = { at: Date.now(), rates }; return rates;
+    }
+  } catch (e) { console.error("exchange rates failed", e.message); }
+  return fallback;
+}
+
+async function shopOpts(env, store, acc, site, fetcher = fetch) {
   const merchCheckout = !!acc.payout_subaccount && String(env.MERCH_CHECKOUT || "").toLowerCase() !== "off";
   const counted = merchCheckout && site?.sections?.store !== false && (site?.shop?.products || []).some(p => p && p.stock !== null && p.stock !== undefined && p.stock !== "");
   let orders = [];
   if (counted) try { orders = await store.listOrders(acc.id, { paidOnly: true }); } catch (e) { console.error("orders for stock failed", e.message); }
-  return { merchCheckout, orders };
+  const fx = merchCheckout && site?.shop && String(site.shop.currency || "NGN").toUpperCase() === "NGN" ? await fxRates(env, fetcher) : null;
+  return { merchCheckout, orders, fx };
 }
 
-async function servePage(env, store, acc, target, url) {
+async function servePage(env, store, acc, target, url, fetcher = fetch) {
   const asset = p => (env.ASSETS ? env.ASSETS.fetch(new Request(new URL(p, url.origin))) : null);
   const status = (r, code) => r && new Response(r.body, { status: code, headers: r.headers });
   if (!acc) return status(await asset("/404"), 404) || new Response("Page not found", { status: 404 });
@@ -141,7 +161,7 @@ async function servePage(env, store, acc, target, url) {
     const home = url.pathname.slice(0, url.pathname.length - target.rest.length) || "/";
     return Response.redirect(new URL(home, url.origin).toString(), 302);
   }
-  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.live)) });
+  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.live, fetcher)) });
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=30" } });
 }
 
@@ -375,7 +395,7 @@ export async function handle(request, env, fetcher = fetch) {
       }
       if (is("GET", "/api/page/preview")) {
         if (!page?.draft || !env.PAGE_TEMPLATE) return new Response("Nothing to preview yet.", { status: 404 });
-        return new Response(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.draft)) }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+        return new Response(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.draft, fetcher)) }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
       }
     }
 
@@ -528,7 +548,7 @@ export async function handle(request, env, fetcher = fetch) {
       acc = await store.findAccountByDomain(url.hostname.toLowerCase());
       if (acc) target = { slug: acc.slug, rest: url.pathname };
     }
-    if (target && request.method === "GET") return servePage(env, store, acc, target, url);
+    if (target && request.method === "GET") return servePage(env, store, acc, target, url, fetcher);
   } catch (e) {
     console.error(path, e.stack || e.message);
     return json({ error: "Something went wrong on our side. Please try again in a minute." }, 500);

@@ -1804,6 +1804,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
 (() => {
   const P = SITE.merchProtection; if (!P || P.on === false || !document.getElementById("store")) return;
   const API = SITE.shop?.endpoint || "";
+  if (SITE.shop?.mode === "links"){ document.getElementById("protect").innerHTML = `<p class="small"><span>Sold and shipped by ${esc(SITE.name || "the artist")}. You pay them directly, and PayPal and card payments come with their own buyer protection.</span></p>`; return; }
   const name = SITE.name || "the artist", days = P.reportAfterDays || 14, SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
   document.getElementById("protect").innerHTML = `<p class="small">${SHIELD}<span>Sold and shipped by ${esc(name)}. Every order is covered by buyer protection.</span></p><button type="button" class="link-btn" id="trkOpen">Track an order</button>`;
   const box = document.getElementById("trk"), body = document.getElementById("trkBody");
@@ -1895,16 +1896,33 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   if (!S || !Array.isArray(S.products) || !sec) return;
   const items = S.products.filter(p => p && p.id && p.name);
   const cur = String(S.currency || "NGN").toUpperCase(), name = SITE.name || "the artist";
-  const money = n => cur === "NGN" ? "₦" + Math.round(n).toLocaleString("en-NG") : (cur === "USD" ? "$" : cur + " ") + (Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const money = n => { if (cur === "NGN") return "₦" + Math.round(n).toLocaleString("en-NG");
+    try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: cur, minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n).replace(/^US\$/, "$"); } catch (e) { return cur + " " + n; } };
   const icon = p => /cd|vinyl|album|record/i.test(p.name) ? ICONS.vinyl : /poster|print|photo|flyer/i.test(p.name) ? ICONS.poster : ICONS.tee;
   const byId = id => items.find(p => p.id === id);
   const left = p => p.soldOut ? 0 : (p.left == null || p.left === "" ? Infinity : Math.max(0, +p.left || 0));
   const SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
+  // links mode (artists outside Nigeria): Buy opens the artist's own Stripe or PayPal link, no cart
+  const LINKS = S.mode === "links";
+  // fans outside Nigeria see a rough price in their own currency beside naira ("about £8"), from the browser's region
+  const fanCur = (() => {
+    if (cur !== "NGN" || !S.fx) return "";
+    let tz = "", reg = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+    reg = ((navigator.languages && navigator.languages[0]) || navigator.language || "").split("-")[1]?.toUpperCase() || "";
+    if (tz === "Africa/Lagos" || reg === "NG") return "";
+    const EUR = ["DE","FR","ES","IT","NL","BE","IE","PT","AT","FI","GR","LU","SK","SI","EE","LV","LT","MT","CY","HR"];
+    const byReg = { GB:"GBP", US:"USD", CA:"CAD", AU:"AUD", GH:"GHS", KE:"KES", ZA:"ZAR" };
+    let c = byReg[reg] || (EUR.includes(reg) ? "EUR" : "");
+    if (!c) c = /^Europe\/London/.test(tz) ? "GBP" : /^Europe\//.test(tz) ? "EUR" : /^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax)/.test(tz) ? "CAD" : /^Australia\//.test(tz) ? "AUD" : tz === "Africa/Accra" ? "GHS" : tz === "Africa/Nairobi" ? "KES" : tz === "Africa/Johannesburg" ? "ZAR" : "USD";
+    return S.fx[c] ? c : S.fx.USD ? "USD" : "";
+  })();
+  const about = n => { if (!fanCur) return ""; const v = n / S.fx[fanCur];
+    try { return "about " + new Intl.NumberFormat(undefined, { style: "currency", currency: fanCur, maximumFractionDigits: v < 20 ? 2 : 0 }).format(v); } catch (e) { return ""; } };
   const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
   // the product cards
   $('#merch').innerHTML = items.map(p => { const n = left(p);
-    return `<button type="button" class="product" data-p="${esc(p.id)}" aria-label="${esc(p.name)}, ${money(p.price)}"><div class="box" style="position:relative;overflow:hidden">${p.photos?.[0] ? `<img src="${esc(p.photos[0])}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : icon(p)}${!n ? '<span class="sold-tag">Sold out</span>' : n <= 5 ? `<span class="left-tag">Only ${n} left</span>` : ""}</div><div><span class="item-t" style="font-size:20px">${esc(p.name)}</span><span class="small">${money(p.price)}</span></div></button>`; }).join("");
+    return `<button type="button" class="product" data-p="${esc(p.id)}" aria-label="${esc(p.name)}, ${money(p.price)}"><div class="box" style="position:relative;overflow:hidden">${p.photos?.[0] ? `<img src="${esc(p.photos[0])}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : icon(p)}${!n ? '<span class="sold-tag">Sold out</span>' : n <= 5 ? `<span class="left-tag">Only ${n} left</span>` : ""}</div><div><span class="item-t" style="font-size:20px">${esc(p.name)}</span><span class="small">${money(p.price)}${about(p.price) ? ` · ${about(p.price)}` : ""}</span></div></button>`; }).join("");
   const shopAll = sec.querySelector('[data-href="store"]'); if (shopAll && (!SITE.store || SITE.store === "#")) shopAll.parentElement.remove();
 
   // the cart is kept on this phone or computer, so it's still there if the fan leaves and comes back
@@ -1920,26 +1938,29 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const pickup = () => !!delivery.find(d => d.id === del)?.pickup;
 
   const box = document.getElementById("shp"), card = document.getElementById("shpCard"), fab = document.getElementById("shpBag");
-  function drawFab(){ const n = count(); fab.hidden = !n || !box.hidden; document.getElementById("shpN").textContent = n; }
+  function drawFab(){ const n = LINKS ? 0 : count(); fab.hidden = !n || !box.hidden; document.getElementById("shpN").textContent = n; }
   let view = "", cur1 = null, opt = "", qty = 1, lastFocus = null;
   const show = v => { view = v; draw(); if (box.hidden){ lastFocus = document.activeElement; box.hidden = false; document.body.style.overflow = "hidden"; } drawFab(); card.scrollTop = 0; setTimeout(() => card.querySelector(".shp-x")?.focus({ preventScroll: true }), 30); };
   const close = () => { box.hidden = true; document.body.style.overflow = ""; drawFab(); lastFocus?.focus?.({ preventScroll: true }); };
   const X = `<button class="shp-x" type="button" data-x aria-label="Close">&times;</button>`;
   const thumb = p => p.photos?.[0] ? `<img class="shp-th" src="${esc(p.photos[0])}" alt="">` : `<span class="shp-th">${icon(p)}</span>`;
-  const sumBox = () => `<div class="shp-sum"><div><span>Items</span><span>${money(sub())}</span></div>${del ? `<div><span>${esc(delivery.find(d => d.id === del).name)}</span><span>${fee() ? money(fee()) : "Free"}</span></div>` : ""}<div class="tot"><span>Total</span><span>${money(sub() + fee())}</span></div></div>`;
+  const sumBox = () => `<div class="shp-sum"><div><span>Items</span><span>${money(sub())}</span></div>${del ? `<div><span>${esc(delivery.find(d => d.id === del).name)}</span><span>${fee() ? money(fee()) : "Free"}</span></div>` : ""}<div class="tot"><span>Total</span><span>${money(sub() + fee())}</span></div>${about(sub() + fee()) ? `<div class="small"><span>In your money</span><span>${about(sub() + fee())}</span></div>` : ""}</div>`;
 
   function draw(){
     if (view === "product"){
       const p = cur1, n = left(p), opts = (p.options || []).filter(Boolean), pics = p.photos?.length ? p.photos : [""];
       card.className = "shp-card wide";
       card.innerHTML = `${X}<div class="shp-pv"><div class="shp-gal"><div class="shp-rail" id="shpRail">${pics.map((u, i) => u ? `<img src="${esc(u)}" alt="${esc(p.name)}, photo ${i + 1}">` : `<div>${icon(p)}</div>`).join("")}</div>${pics.length > 1 ? `<div class="shp-dots">${pics.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}</div>
-        <div class="shp-in"><h2 class="shp-h">${esc(p.name)}</h2><div class="shp-price">${money(p.price)}</div>${p.desc ? `<p class="shp-desc">${esc(p.desc)}</p>` : ""}
+        <div class="shp-in"><h2 class="shp-h">${esc(p.name)}</h2><div class="shp-price">${money(p.price)}${about(p.price) ? ` <span class="small" style="font-weight:500">${about(p.price)}</span>` : ""}</div>${p.desc ? `<p class="shp-desc">${esc(p.desc)}</p>` : ""}
         ${opts.length ? `<div style="display:grid;gap:10px"><span class="shp-lab">Choose ${/^(xs|s|m|l|xl|xxl|\d+)$/i.test(opts[0]) ? "a size" : "one"}</span><div class="shp-opts">${opts.map(o => `<button type="button" data-opt="${esc(o)}" aria-pressed="${o === opt}">${esc(o)}</button>`).join("")}</div></div>` : ""}
-        ${n ? `<div style="display:grid;gap:10px"><span class="shp-lab">How many</span><div class="shp-row"><div class="shp-qty"><button type="button" data-q="-1" aria-label="One less"${qty <= 1 ? " disabled" : ""}>−</button><b>${qty}</b><button type="button" data-q="1" aria-label="One more"${qty >= Math.min(n, 20) ? " disabled" : ""}>+</button></div>${n <= 5 ? `<span class="small">Only ${n} left</span>` : ""}</div></div>` : ""}
+        ${n && !LINKS ? `<div style="display:grid;gap:10px"><span class="shp-lab">How many</span><div class="shp-row"><div class="shp-qty"><button type="button" data-q="-1" aria-label="One less"${qty <= 1 ? " disabled" : ""}>−</button><b>${qty}</b><button type="button" data-q="1" aria-label="One more"${qty >= Math.min(n, 20) ? " disabled" : ""}>+</button></div>${n <= 5 ? `<span class="small">Only ${n} left</span>` : ""}</div></div>` : ""}
         <p class="shp-err" id="shpErr"></p>
-        <button class="btn dark full" type="button" data-add${n ? "" : " disabled"}>${n ? "Add to cart" : "Sold out"}</button>
-        ${count() ? `<button class="btn line full" type="button" data-go="cart">See your cart (${count()})</button>` : ""}
-        <p class="shp-note">${SHIELD}<span>Sold and shipped by ${esc(name)}. Covered by buyer protection: if it never arrives, you get your money back.</span></p></div></div>`;
+        ${LINKS ? (n ? `${delivery.length ? `<div style="display:grid;gap:8px"><span class="shp-lab">Delivery</span><div class="shp-sum">${delivery.map(d => `<div><span>${esc(d.name)}${d.note ? ` <small class="small">${esc(d.note)}</small>` : ""}</span><span>${d.price ? money(d.price) : "Free"}</span></div>`).join("")}</div></div>` : ""}
+          <a class="btn dark full" data-buy href="${esc(p.link)}" target="_blank" rel="noopener">Buy now</a>` : `<button class="btn dark full" type="button" disabled>Sold out</button>`)
+        : `<button class="btn dark full" type="button" data-add${n ? "" : " disabled"}>${n ? "Add to cart" : "Sold out"}</button>`}
+        ${!LINKS && count() ? `<button class="btn line full" type="button" data-go="cart">See your cart (${count()})</button>` : ""}
+        ${LINKS ? `<p class="shp-note">${LOCK}<span>You pay ${esc(name)} directly with ${/paypal\./i.test(p.link) ? "PayPal" : /stripe\./i.test(p.link) ? "Stripe (card, Apple Pay or Google Pay)" : "their secure payment page"}, in ${esc(cur)}.${opts.length ? " Add your size in the note when you pay." : ""} Sold and shipped by ${esc(name)}.</span></p>`
+          : `<p class="shp-note">${SHIELD}<span>Sold and shipped by ${esc(name)}. Covered by buyer protection: if it never arrives, you get your money back.</span></p>`}</div></div>`;
       const rail = card.querySelector("#shpRail"), dots = [...card.querySelectorAll(".shp-dots i")];
       if (rail && dots.length) rail.addEventListener("scroll", () => { const i = Math.round(rail.scrollLeft / rail.clientWidth); dots.forEach((d, k) => d.classList.toggle("on", k === i)); }, { passive: true });
       return;
@@ -1969,7 +1990,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
           <p class="shp-err" id="shpErr"></p>
           ${S.endpoint ? "" : `<p class="shp-sample"><b>Sample:</b> on a live page this button opens Paystack to pay. Here it only shows what the fan sees after paying.</p>`}
           <button class="btn dark full" type="submit">Pay ${money(sub() + fee())}</button>
-          <p class="shp-note">${LOCK}<span>You pay securely with Paystack (card, bank transfer or USSD). The money goes to ${esc(name)}.</span></p>
+          <p class="shp-note">${LOCK}<span>You pay securely with Paystack (card, bank transfer or USSD). The money goes to ${esc(name)}.${fanCur ? ` Cards from abroad work: you pay in naira and your bank changes it into ${esc(fanCur)}.` : ""}</span></p>
         </form></div>`;
       return;
     }
@@ -1992,7 +2013,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   box.addEventListener("click", e => {
     if (e.target === box || e.target.closest("[data-x]")) return close();
     const t = e.target.closest("button"); if (!t) return;
-    if (t.dataset.opt !== undefined){ opt = t.dataset.opt; card.querySelectorAll("[data-opt]").forEach(b => b.setAttribute("aria-pressed", b.dataset.opt === opt)); err(""); return; }
+    if (t.dataset.opt !== undefined){ opt = t.dataset.opt; card.querySelectorAll("[data-opt]").forEach(b => b.setAttribute("aria-pressed", b.dataset.opt === opt)); err(""); const bb = card.querySelector("[data-buy]"); if (bb) bb.textContent = `Buy size ${opt}`; return; }
     if (t.dataset.q){ qty = Math.max(1, Math.min(qty + +t.dataset.q, Math.min(left(cur1), 20))); const y = card.scrollTop; draw(); card.scrollTop = y; return; }
     if (t.hasAttribute("data-add")){
       const p = cur1; if ((p.options || []).filter(Boolean).length && !opt) return err("Please choose " + (/^(xs|s|m|l|xl|xxl|\d+)$/i.test(p.options[0]) ? "a size." : "an option."));
@@ -2008,6 +2029,9 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     if (t.dataset.go){ show(t.dataset.go); return; }
     if (t.hasAttribute("data-track")){ close(); window.openTrack?.(paid?.id, paid?.email); }
   });
+  // links mode: make sure a size was picked before leaving for the payment page
+  box.addEventListener("click", e => { const a = e.target.closest("[data-buy]"); if (!a) return;
+    if ((cur1.options || []).filter(Boolean).length && !opt){ e.preventDefault(); err("Please choose a size first, then add it in the note when you pay."); } }, true);
   box.addEventListener("change", e => { if (e.target.name === "shpDel"){ del = e.target.value; const y = card.scrollTop; draw(); card.scrollTop = y; } });
   addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) close(); });
   box.addEventListener("submit", async e => {
