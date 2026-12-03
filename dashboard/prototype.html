@@ -436,9 +436,10 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .mx-add{width:84px;height:84px;border-radius:12px;border:1px dashed var(--soft);display:grid;place-items:center;align-content:center;gap:4px;color:var(--soft);cursor:pointer;font:700 8.5px/1.2 var(--f);letter-spacing:.12em;text-transform:uppercase;text-align:center}
 .mx-add svg{width:20px;height:20px}
 .mx-rm{justify-self:start;color:var(--bad)}
-.mx-head .ev-st{flex:none}
-.mx-head .x,.dl-x{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid var(--line);background:none;color:var(--soft);cursor:pointer;display:grid;place-items:center}
-.mx-head .x svg,.dl-x svg{width:16px;height:16px}
+.mx-head .sum-t{gap:3px}.mx-head .sum-t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mx-head .ev-st{justify-self:start;font-size:9px;padding:4px 8px;margin-top:2px}
+.dl-x{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid var(--line);background:none;color:var(--soft);cursor:pointer;display:grid;place-items:center}
+.dl-x svg{width:16px;height:16px}
+.mx-trash{justify-self:end;display:inline-flex;align-items:center;gap:6px;color:var(--bad);border-color:rgba(179,39,31,.35);margin-bottom:-6px}.mx-trash svg{width:15px;height:15px}
 .mx-sure{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 14px 12px;padding:12px 14px;border-radius:12px;background:#fbe9e4;color:var(--ink);font-size:13.5px}
 .mx-sure span{flex:1 1 180px}
 .mx-sure .btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
@@ -446,7 +447,7 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .mx-del .mx-sure{margin:0;padding:0;background:none}
 .mx-del.bad input[data-dl=name]{border-color:var(--bad)}
 .mx-delbox .ev-save .hint{flex:1 1 200px}
-@media (max-width:560px){.mx-head .ev-st{display:none}.mx.open .mx-head .ev-st{display:inline-block}}
+
 
 .side-rail .sr-it,.side-rail .sr-brand,.side-rail .sr-label{flex:none}
 .soc-grid{display:grid;gap:14px}
@@ -1460,6 +1461,7 @@ $("#vidAdd").addEventListener("click", () => {
    and On sale / Few left / Sold out; free = can take registrations: name + email). Tour: the tour dates as before. */
 const evToday = () => new Date().toLocaleDateString("en-CA");
 const evDay = x => x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"long", year:"numeric" }) + (x.date < evToday() ? " · passed, so it's hidden on your page" : "") : "Pick a date";
+const TRASH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
 const X_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
 const TICKETS = (x, id) => `<div class="field"><label for="${id}">Tickets</label><select id="${id}" data-sf="status">${["", "Few left", "Sold out"].map(o => `<option value="${o}" ${o === x.status ? "selected" : ""}>${o || "On sale"}</option>`).join("")}</select></div>`;
 /** Saves an event poster. Here it stays in the page; the live dashboard sends it to photo storage instead. */
@@ -1980,11 +1982,11 @@ function renderMerch(){
   $("#merchList").innerHTML = d.merch.map(p => { const need = mxNeed(p, d), t = mxTried.has(p.id); return `
     <div class="mx lay${p.on ? "" : " off"}${MX_OPEN === p.id ? " open" : ""}" data-id="${p.id}">
       <div class="mx-head"><button class="grip" type="button" aria-label="Move ${esc(p.name || "product")}. Drag, or use the up and down arrow keys.">${GRIP}</button>
-        <button class="mx-open" type="button" data-mx-open>${mxThumb(p)}<span class="sum-t"><span class="item-t">${esc(p.name) || "New product"}</span><span data-mx-sum>${mxSummary(p)}</span></span></button>
-        ${MX_PILL(p)}<button class="x" type="button" data-mx-del aria-label="Delete ${esc(p.name || "this product")}">${X_ICON}</button>
+        <button class="mx-open" type="button" data-mx-open>${mxThumb(p)}<span class="sum-t"><span class="item-t">${esc(p.name) || "New product"}</span><span data-mx-sum>${mxSummary(p)}</span>${MX_PILL(p)}</span></button>
         <button class="plus" type="button" data-mx-open aria-label="Edit ${esc(p.name || "product")}">${MX_PLUS}</button></div>
       ${MX_SURE === p.id ? `<div class="mx-sure"><span>Delete <b>${esc(p.name) || "this product"}</b>?${p.saved ? " It comes off your page when you publish." : ""}</span><button class="btn sm bad" type="button" data-mx-yes>Delete</button><button class="btn line sm" type="button" data-mx-no>Keep it</button></div>` : ""}
       <div class="mx-body"${MX_OPEN === p.id ? "" : " hidden"}><div class="inner">
+        ${MX_SURE === p.id ? "" : `<button class="btn line sm mx-trash" type="button" data-mx-del>${TRASH_ICON}Delete product</button>`}
         <div class="field"><span class="lab">Photos <small class="opt">Optional</small></span>
           <div class="mx-photos">${(p.photos || []).map((src, i) => `<span class="mx-ph"><img src="${src}" alt="Photo ${i + 1}"><button type="button" data-mx-delphoto="${i}" aria-label="Remove photo ${i + 1}">&times;</button>${i === 0 ? '<small>Cover</small>' : ''}</span>`).join("")}
             ${(p.photos || []).length < MX_MAX_PHOTOS ? `<label class="mx-add"><input type="file" accept="image/*" multiple hidden data-mx-file><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span>Add photos</span></label>` : ""}</div>
