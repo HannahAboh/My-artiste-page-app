@@ -77,3 +77,14 @@ Every artist then lives at `name.yourdomain.com`, and the old `/p/name` links ke
 ### Changing prices later
 
 Prices are in `wrangler.toml` (ask Claude). They are the price **before** Paystack's fee; the fee is added on top at checkout. Dollar prices switch on when Paystack approves USD: Claude changes `PLAN_CURRENCIES` to `NGN,USD`.
+
+---
+
+### Merch checkout (added 3 Dec 2026): one SQL step
+
+Fans' orders are kept in a new `orders` table. Once, after this change is merged:
+
+1. Open Supabase, your project, then **SQL Editor** on the left, then **New query**.
+2. In GitHub open `supabase/schema.sql`, tap **Copy raw file**, paste it into Supabase and tap **Run**. You should see "Success". (Running the whole file again is safe: it only adds what's missing.)
+
+Nothing else to set up: orders use the same Paystack webhook as donations, and the money goes to each artist's own bank like donations do. To switch checkout off for everyone in an emergency, add a variable `MERCH_CHECKOUT` with the value `off` in Cloudflare (**Settings → Variables and Secrets**).

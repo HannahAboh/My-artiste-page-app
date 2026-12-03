@@ -116,9 +116,6 @@ if (D().origPhoto === undefined) D().origPhoto = LV.base?.bio?.photo || "";
 renderPhoto = function(){ $("#photoThumb").src = D().photo || D().origPhoto || ORIGINAL_THUMB; $("#photoReset").hidden = !D().photo || D().photo === D().origPhoto; };
 $("#photoReset").addEventListener("click", () => { D().photo = D().origPhoto || ""; renderPhoto(); changed(); });
 
-// Merch checkout is the next piece to switch on: until then the Store stays hidden from fans
-$("#merchList").insertAdjacentHTML("beforebegin", `<p class="note-line" id="merchSoon"><b>Coming next:</b> fans buying merch straight from your page. Add your products now; your Store shows on your page as soon as it's switched on.</p>`);
-
 // Their real web address
 const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }
@@ -341,3 +338,55 @@ async function matchPhoto(first){
 // New artists (their page was just built from Spotify, nothing edited yet) start on their photo's colours
 matchPhoto(!LV.base?.dash && (!D().theme || D().theme === "classic"));
 { const _p = renderPhoto; renderPhoto = function(){ _p(); matchPhoto(false); }; }
+
+/* ---------- Merch orders (3 Dec): real orders from fans, "Mark as sent", proof and "sorted" saved on the server ---------- */
+{
+  const day = t => (t ? String(t).slice(0, 10) : "");
+  const net = new Map(LV.earnings.filter(e => e.kind === "order").map(e => [e.reference, e.net / 100]));
+  HIST.order.length = 0;
+  Object.keys(SHIP_SAMPLE).forEach(k => delete SHIP_SAMPLE[k]);
+  const addOrder = o => {
+    const r = { id: o.id, who: o.name || "A fan", email: o.email || "", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", qty: 1, amt: o.total / 100, net: net.get(o.reference),
+      addr: o.delivery?.pickup ? `Picks it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
+    if (o.note) r.addr += ` · Note: "${o.note}"`;
+    const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
+    SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
+    if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }
+    const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
+    if (Date.now() - new Date(o.paidAt).getTime() > days * 864e5) PAID_OUT.add(o.id);
+    HIST.order.push(r);
+  };
+  LV.orders.forEach(addOrder);
+  // "Mark as sent": saved on the order, and the fan is emailed the details the first time
+  onLive("#shipSave", async () => {
+    const v = id => $(id).value.trim(), r = HIST.order.find(x => x.id === shipId); if (!r) return;
+    if (shipHow === "rider" && (!v("#shipRider") || !v("#shipPhone"))){ $("#shipErr").hidden = false; return; }
+    const was = shipOf(r), btn = $("#shipSave"); btn.disabled = true;
+    try {
+      const res = await LV.api("/api/orders/ship", { method: "POST", body: { id: r.id, method: shipHow, courier: v("#shipCourier"), tracking: v("#shipTrack"), riderName: v("#shipRider"), riderPhone: v("#shipPhone"), note: v("#shipNote") } });
+      SHIP_SAMPLE[r.id] = { ...(SHIP_SAMPLE[r.id] || {}), ship: res.order.ship }; r.status = "Sent";
+      closeShip(); renderEarn(); renderBadges();
+      toast(was ? "Delivery details updated." : `Marked as sent. ${String(r.who).split(" ")[0]} has been emailed the details.`);
+    } catch (x) { toast(x.message || "That didn't save. Please try again."); }
+    btn.disabled = false;
+  });
+  onLive("[data-sorted]", async b => {
+    try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
+    catch (x) { toast(x.message); }
+  });
+  onLive("[data-pf-send]", async b => {
+    const f = b.closest(".proof-form"), tr = f.querySelector('[data-pf="track"]').value.trim(), file = f.querySelector('[data-pf="photo"]').files[0], note = f.querySelector('[data-pf="note"]').value.trim();
+    if (!tr && !file){ f.querySelector(".proof-err").hidden = false; return; }
+    b.disabled = true;
+    try {
+      let photo = "";
+      if (file) { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
+      await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.pfSend, tracking: tr, photo, note } });
+      const d = D(); d.proof = d.proof || {}; d.proof[b.dataset.pfSend] = { at: new Date().toISOString().slice(0, 10), what: [tr ? `Tracking number ${tr}` : "", photo ? "a photo" : "", note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) };
+      renderEarn(); toast("Proof sent. We'll look at both sides and decide within 2 working days.");
+    } catch (x) { toast(x.message || "That didn't send. Please try again."); b.disabled = false; }
+  });
+}
+

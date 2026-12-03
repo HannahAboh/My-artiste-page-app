@@ -812,6 +812,93 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 .otrk details{border-top:1px solid var(--line);padding-top:12px}
 .otrk summary{cursor:pointer;font-weight:600;font-size:14px}
 .otrk details ol{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.55;display:grid;gap:4px}
+
+/* merch checkout: product view, bag, details, paid (classes start with shp- so they never clash with other parts) */
+.product{cursor:pointer;background:none;border:0;padding:0;color:inherit;font:inherit}
+.product .left-tag{position:absolute;left:10px;bottom:10px;background:rgba(255,255,255,.88);color:var(--ink);font:700 9px/1 var(--f-sans);letter-spacing:.14em;text-transform:uppercase;padding:6px 9px;border-radius:99px}
+.product .box{position:relative}
+.product .box img{transition:transform .5s cubic-bezier(.2,.7,.3,1)}
+.product:hover .box img{transform:scale(1.04)}
+.shp{position:fixed;inset:0;z-index:320;display:grid;place-items:center;padding:16px;background:rgba(20,15,12,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.shp[hidden]{display:none}
+.shp-card{position:relative;width:min(100%,520px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;background:var(--paper);color:var(--ink);border-radius:var(--r-lg,22px);box-shadow:0 30px 80px -30px rgba(0,0,0,.55);animation:shpIn .28s cubic-bezier(.2,.7,.3,1)}
+.shp-card.wide{width:min(100%,900px)}
+@keyframes shpIn{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
+.shp-x{position:absolute;right:12px;top:12px;z-index:3;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.85);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:22px;line-height:1;cursor:pointer;color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.shp-back{background:none;border:0;padding:6px 0;font:700 10.5px/1 var(--f-sans);letter-spacing:.2em;text-transform:uppercase;color:var(--soft);cursor:pointer;justify-self:start}
+.shp-in{display:grid;gap:16px;padding:26px 24px 24px}
+.shp-h{font:800 26px/1.08 var(--f-serif);letter-spacing:-.03em;margin-right:44px}
+.shp-pv{display:grid;grid-template-columns:1fr}
+.shp-card.wide .shp-pv{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+.shp-gal{position:relative;background:var(--card)}
+.shp-rail{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;aspect-ratio:1}
+.shp-rail::-webkit-scrollbar{display:none}
+.shp-rail>*{flex:0 0 100%;scroll-snap-align:center;width:100%;height:100%;object-fit:cover;display:grid;place-items:center}
+.shp-rail svg{width:52%;height:auto}
+.shp-dots{position:absolute;left:0;right:0;bottom:12px;display:flex;justify-content:center;gap:6px}
+.shp-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.shp-dots i.on{background:#fff;width:18px;border-radius:99px}
+.shp-card.wide .shp-gal{border-radius:var(--r-lg,22px) 0 0 var(--r-lg,22px);overflow:hidden}
+.shp-card:not(.wide) .shp-gal{border-radius:var(--r-lg,22px) var(--r-lg,22px) 0 0;overflow:hidden}
+.shp-price{font:700 19px/1.2 var(--f-sans);letter-spacing:-.01em}
+.shp-desc{font-size:14px;line-height:1.6;color:var(--soft);white-space:pre-line}
+.shp-lab{font:700 10px/1 var(--f-sans);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+.shp-opts{display:flex;flex-wrap:wrap;gap:8px}
+.shp-opts button{min-width:48px;height:42px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px/1 var(--f-sans);cursor:pointer}
+.shp-opts button[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.shp-qty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:99px;background:var(--card);height:42px}
+.shp-qty button{width:42px;height:40px;border:0;background:none;font:500 20px/1 var(--f-sans);color:var(--ink);cursor:pointer}
+.shp-qty button:disabled{opacity:.3;cursor:default}
+.shp-qty b{min-width:26px;text-align:center;font:700 15px/1 var(--f-sans)}
+.shp-qty.sm{height:34px}.shp-qty.sm button{width:32px;height:32px;font-size:17px}.shp-qty.sm b{min-width:20px;font-size:13px}
+.shp-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.shp .btn{justify-content:center;height:50px;font-size:11px}
+.shp .btn.full{width:100%}
+.shp .btn:disabled{opacity:.45;cursor:default}
+.shp-note{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:var(--soft)}
+.shp-note svg{width:15px;height:15px;flex:none;margin-top:1px}
+.shp-err{color:#b3271f;font-size:13px;margin:0}
+.shp-err:empty{display:none}
+.shp-items{display:grid;gap:10px}
+.shp-item{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:10px;border-radius:var(--r-md,16px);background:var(--card)}
+.shp-th{width:64px;height:64px;border-radius:calc(var(--r-md,16px)*.7);object-fit:cover;background:#ece4d8;display:grid;place-items:center;overflow:hidden}
+.shp-th svg{width:70%;height:auto}
+.shp-item b{display:block;font:700 14.5px/1.25 var(--f-sans)}
+.shp-item small{display:block;font-size:12.5px;color:var(--soft);margin-top:2px}
+.shp-item .shp-rm{background:none;border:0;padding:4px 0 0;font-size:12px;color:var(--soft);text-decoration:underline;cursor:pointer}
+.shp-item .shp-end{display:grid;justify-items:end;gap:6px}
+.shp-del{display:grid;gap:8px}
+.shp-del label{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r-md,16px);background:var(--card);cursor:pointer;font-size:14px}
+.shp-del label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.shp-del input{accent-color:var(--ink);width:18px;height:18px;margin:0}
+.shp-del small{display:block;color:var(--soft);font-size:12px}
+.shp-sum{display:grid;gap:6px;padding:14px 16px;border-radius:var(--r-md,16px);background:var(--card);font-size:14px}
+.shp-sum div{display:flex;justify-content:space-between;gap:12px}
+.shp-sum .tot{border-top:1px solid var(--line);padding-top:10px;margin-top:4px;font:800 17px/1.2 var(--f-sans)}
+.shp-f{display:grid;gap:12px}
+.shp-f label{display:grid;gap:6px;font:700 10px/1 var(--f-sans);letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+.shp-f label i{font-style:normal;font-weight:500;letter-spacing:.06em;text-transform:none;font-size:11px}
+.shp-f input,.shp-f textarea{font:400 16px/1.4 var(--f-sans);color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;width:100%;letter-spacing:0;text-transform:none;-webkit-appearance:none;appearance:none}
+.shp-f input:focus,.shp-f textarea:focus{outline:none;border-color:var(--ink)}
+.shp-f .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.shp-done{display:grid;justify-items:center;text-align:center;gap:12px}
+.shp-tick{width:64px;height:64px;border-radius:50%;background:#1d7a45;color:#fff;display:grid;place-items:center}
+.shp-tick svg{width:30px;height:30px}
+.shp-no{font:800 22px/1 var(--f-sans);letter-spacing:.04em;padding:12px 18px;border-radius:12px;background:var(--card);border:1px dashed var(--line)}
+.shp-sample{font-size:12.5px;line-height:1.45;padding:10px 12px;border-radius:12px;background:#fff4d6;color:#6b4e00;border:1px dashed #e2c46a}
+.shp-bag{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:310;display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 20px 0 18px;border-radius:99px;border:0;background:var(--ink);color:var(--paper);font:700 11px/1 var(--f-sans);letter-spacing:.2em;text-transform:uppercase;cursor:pointer;box-shadow:0 14px 30px -10px rgba(0,0,0,.45);animation:shpIn .3s cubic-bezier(.2,.7,.3,1)}
+.shp-bag[hidden]{display:none}
+.shp-bag svg{width:18px;height:18px}
+.shp-bag b{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:99px;background:var(--paper);color:var(--ink);font-size:12px;letter-spacing:0}
+@media (max-width:640px){
+  .shp{padding:0;place-items:end stretch}
+  .shp-card,.shp-card.wide{width:100%;max-height:94dvh;border-radius:var(--r-lg,22px) var(--r-lg,22px) 0 0;animation:shpUp .32s cubic-bezier(.2,.7,.3,1)}
+  .shp-card.wide .shp-pv{grid-template-columns:1fr}
+  .shp-card.wide .shp-gal{border-radius:var(--r-lg,22px) var(--r-lg,22px) 0 0}
+  .shp-in{padding:22px 18px calc(20px + env(safe-area-inset-bottom,0px))}
+  .shp-f .two{grid-template-columns:1fr}
+}
+@keyframes shpUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 </style>
 
 </head>
@@ -991,6 +1078,9 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
     <div id="trkBody"></div>
   </div>
 </div>
+
+<div class="shp" id="shp" role="dialog" aria-modal="true" aria-label="Store" hidden><div class="shp-card" id="shpCard"></div></div>
+<button class="shp-bag" id="shpBag" type="button" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 8V7a5 5 0 0 1 10 0v1h2.1a1 1 0 0 1 1 .9l1 11A2 2 0 0 1 19.1 22H4.9a2 2 0 0 1-2-2.1l1-11a1 1 0 0 1 1-.9Zm2 0h6V7a3 3 0 0 0-6 0Z" fill-rule="evenodd"/></svg><span>Cart</span><b id="shpN">0</b></button>
 
 <div class="lib" id="lib" aria-label="Links"><div class="lib-in" id="libIn"></div></div>
 
@@ -1480,7 +1570,7 @@ const ICONS = {
   poster:'<svg viewBox="0 0 100 100"><rect x="25" y="10" width="50" height="76" fill="#2a211b"/><circle cx="50" cy="40" r="14" fill="#c98b4f" opacity=".85"/><path d="M33 74c5-3 10-3 17 0" stroke="#e6dccd" stroke-width="1" fill="none"/><path d="M60 72c2 3 6 3 8 0" stroke="#e6dccd" stroke-width="1" fill="none"/></svg>',
 };
 // each product can have a photo (p.photo) and be marked sold out (p.soldOut), set in the dashboard
-$('#merch').innerHTML = SITE.merch.map((p, i) => { const x = { ...(SITE.merchFull?.[i] || {}), ...p };
+if (!SITE.shop) $('#merch').innerHTML = (SITE.merch || []).map((p, i) => { const x = { ...(SITE.merchFull?.[i] || {}), ...p };
   return `<a class="product" href="${esc(x.href)}"${out(x.href)}><div class="box"${x.photo ? ' style="position:relative;overflow:hidden"' : ""}>${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : ICONS[x.icon] || ICONS.tee}${x.soldOut ? '<span class="sold-tag">Sold out</span>' : ""}</div><div><span class="item-t" style="font-size:20px">${esc(x.name)}</span><span class="small">${esc(x.price)}</span></div></a>`; }).join("");
 
 
@@ -1713,6 +1803,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
 // on the server; with "sample": true any order number shows a sample order.
 (() => {
   const P = SITE.merchProtection; if (!P || P.on === false || !document.getElementById("store")) return;
+  const API = SITE.shop?.endpoint || "";
   const name = SITE.name || "the artist", days = P.reportAfterDays || 14, SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
   document.getElementById("protect").innerHTML = `<p class="small">${SHIELD}<span>Sold and shipped by ${esc(name)}. Every order is covered by buyer protection.</span></p><button type="button" class="link-btn" id="trkOpen">Track an order</button>`;
   const box = document.getElementById("trk"), body = document.getElementById("trkBody");
@@ -1741,7 +1832,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     const nowIx = steps.findIndex(x => !x[2]);
     body.innerHTML = `<div class="otrk-item"><b>${esc(o.item)}</b><span class="small">Order ${esc(o.id)} · sold by ${esc(name)}</span></div>
       <ol class="otrk-steps">${steps.map(([t, d, done], i) => `<li class="${done ? "done" : i === nowIx ? "now" : ""}"><b>${t}</b><span class="small">${d}</span></li>`).join("")}</ol>
-      ${state === "reported" ? `<p class="otrk-note"><b>Thanks, we've got your report.</b> We've asked ${esc(name)} for their side too, and we'll decide within 2 working days. If ${esc(name)} can't show it was delivered as ordered, you get your money back.</p>`
+      ${state === "reported" ? `<p class="otrk-note"><b>Thanks, we've got your report.</b>${o.photosByEmail ? ` We've emailed you: reply to that email with your photos.` : ""} We've asked ${esc(name)} for their side too, and we'll decide within 2 working days. If ${esc(name)} can't show it was delivered as ordered, you get your money back.</p>`
       : state === "report" ? `<label><span>What's wrong? <span class="otrk-req">Required</span></span><select id="trkWhy"><option value="">Choose one</option>${o.courierDelivered ? "" : "<option>It never arrived</option>"}<option>It arrived damaged</option><option>I got the wrong item</option><option>Something else</option></select></label>
         <label><span>Tell us what happened <span class="otrk-req">Required</span></span><textarea id="trkMsg" rows="3" placeholder="For example: the box was open and the shirt was torn"></textarea></label>
         <label id="trkPhWrap" hidden><span>Photos <span class="otrk-req">Required</span></span><input id="trkPhotos" type="file" accept="image/*" multiple><span class="small">Show the item and the package.</span></label>
@@ -1764,20 +1855,209 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     const id = e.target.id;
     if (id === "trkFind"){ const no = body.querySelector("#trkNo").value.trim(), em = body.querySelector("#trkEmail").value.trim();
       if (!no || !em){ body.querySelector("#trkErr").hidden = false; return; }
-      if (!P.sample){ body.querySelector("#trkErr").hidden = false; body.querySelector("#trkErr").textContent = "We couldn't find that order. Check the number in your email."; return; }
-      order = { ...(P.sampleOrder || {}), id: no.toUpperCase(), email: em }; state = "order"; draw(); }
-    if (id === "trkGot"){ order.got = true; state = "order"; draw(); }
+      const e2 = body.querySelector("#trkErr");
+      if (API){ e2.hidden = false; e2.textContent = "Looking for your order…";
+        fetch(`${API}/track?slug=${encodeURIComponent(SITE.slug || "")}&id=${encodeURIComponent(no.toUpperCase())}&email=${encodeURIComponent(em)}`).then(r => r.json().then(j => [r.ok, j]))
+          .then(([ok, j]) => { if (!ok || !j.order) throw new Error(j.error); order = { ...j.order, email: em }; state = "order"; draw(); })
+          .catch(x => { e2.textContent = x.message || "We couldn't find that order. Check the number in your email."; });
+        return; }
+      const so = window.__sampleOrder && window.__sampleOrder.id === no.toUpperCase() ? { item: window.__sampleOrder.items, amount: window.__sampleOrder.amount, paid: today } : null;
+      if (!P.sample && !so){ e2.hidden = false; e2.textContent = "We couldn't find that order. Check the number in your email."; return; }
+      order = { ...(so || P.sampleOrder || {}), id: no.toUpperCase(), email: em }; state = "order"; draw(); }
+    if (id === "trkGot"){ order.got = true; state = "order"; draw();
+      if (API) fetch(`${API}/got?slug=${encodeURIComponent(SITE.slug || "")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: order.id, email: order.email }) }).catch(() => {}); }
     if (id === "trkReport"){ state = "report"; draw(); }
     if (id === "trkBack"){ state = "order"; draw(); }
     if (id === "trkSend"){ const why = body.querySelector("#trkWhy").value, msg = body.querySelector("#trkMsg").value.trim(), err = body.querySelector("#trkRErr");
       const needPh = /damaged|wrong/i.test(why), nPh = body.querySelector("#trkPhotos").files.length;
       const bad = !why ? "Choose what's wrong." : msg.length < 10 ? "Tell us a little more about what happened." : needPh && !nPh ? "Add at least one photo of the item." : "";
       if (bad){ err.hidden = false; err.textContent = bad; return; }
+      if (API){ const sb = body.querySelector("#trkSend"); sb.disabled = true; err.hidden = false; err.textContent = "Sending…";
+        fetch(`${API}/report?slug=${encodeURIComponent(SITE.slug || "")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: order.id, email: order.email, why, message: msg, photos: nPh }) })
+          .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error); state = "reported"; order.photosByEmail = nPh > 0; draw(); }))
+          .catch(x => { err.textContent = x.message || "Your report didn't send. Please try again."; sb.disabled = false; });
+        return; }
       const to = [P.supportEmail, SITE.contact?.email].filter(x => x && /@/.test(x) && !/example\.com$/.test(x)).join(",");
       if (to) location.href = `mailto:${to}?subject=${encodeURIComponent(`Order problem: ${order.id} (${name})`)}&body=${encodeURIComponent(`${why}\n\n${msg}${nPh ? `\n\n(${nPh} photo${nPh > 1 ? "s" : ""} added. Please attach them to this email.)` : ""}\n\n---\nOrder: ${order.id}\nItem: ${order.item}\nPaid: ${order.paid}\nBuyer email: ${order.email}`)}`;
       state = "reported"; draw(); }
   });
-  if (location.hash === "#track" || new URLSearchParams(location.search).get("order")) open();
+  // the shop's receipt has a "Track this order" button that opens this panel with the order filled in
+  window.openTrack = (no, em) => { open(); if (no) body.querySelector("#trkNo").value = no; if (em) body.querySelector("#trkEmail").value = em; };
+  const qs = new URLSearchParams(location.search);
+  if (location.hash === "#track" || (qs.get("order") && !qs.get("reference") && !qs.get("trxref"))) window.openTrack(qs.get("order"), qs.get("email"));
+})();
+
+// Merch checkout (SITE.shop): fans open a product, pick a size, add it to their cart, choose delivery and pay
+// with Paystack. The money goes straight to the artist's bank (the server sets SITE.shop.endpoint). Without an
+// endpoint (the dashboard preview and samples) everything works the same, except paying only shows a sample receipt.
+(() => {
+  const S = SITE.shop, sec = document.getElementById("store");
+  if (!S || !Array.isArray(S.products) || !sec) return;
+  const items = S.products.filter(p => p && p.id && p.name);
+  const cur = String(S.currency || "NGN").toUpperCase(), name = SITE.name || "the artist";
+  const money = n => cur === "NGN" ? "₦" + Math.round(n).toLocaleString("en-NG") : (cur === "USD" ? "$" : cur + " ") + (Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  const icon = p => /cd|vinyl|album|record/i.test(p.name) ? ICONS.vinyl : /poster|print|photo|flyer/i.test(p.name) ? ICONS.poster : ICONS.tee;
+  const byId = id => items.find(p => p.id === id);
+  const left = p => p.soldOut ? 0 : (p.left == null || p.left === "" ? Infinity : Math.max(0, +p.left || 0));
+  const SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
+  const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+
+  // the product cards
+  $('#merch').innerHTML = items.map(p => { const n = left(p);
+    return `<button type="button" class="product" data-p="${esc(p.id)}" aria-label="${esc(p.name)}, ${money(p.price)}"><div class="box" style="position:relative;overflow:hidden">${p.photos?.[0] ? `<img src="${esc(p.photos[0])}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">` : icon(p)}${!n ? '<span class="sold-tag">Sold out</span>' : n <= 5 ? `<span class="left-tag">Only ${n} left</span>` : ""}</div><div><span class="item-t" style="font-size:20px">${esc(p.name)}</span><span class="small">${money(p.price)}</span></div></button>`; }).join("");
+  const shopAll = sec.querySelector('[data-href="store"]'); if (shopAll && (!SITE.store || SITE.store === "#")) shopAll.parentElement.remove();
+
+  // the cart is kept on this phone or computer, so it's still there if the fan leaves and comes back
+  const KEY = "cart:" + (SITE.slug || name);
+  let cart = []; try { cart = JSON.parse(localStorage.getItem(KEY) || "[]").filter(c => byId(c.p)); } catch (e) {}
+  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(cart)); } catch (e) {} drawFab(); };
+  const count = () => cart.reduce((t, c) => t + c.q, 0);
+  const sub = () => cart.reduce((t, c) => t + (byId(c.p)?.price || 0) * c.q, 0);
+  const delivery = (S.delivery || []).filter(d => d && d.id && d.name);
+  let del = delivery.length === 1 ? delivery[0].id : "", who = {};
+  try { who = JSON.parse(localStorage.getItem("cartWho") || "{}"); } catch (e) {}
+  const fee = () => delivery.find(d => d.id === del)?.price || 0;
+  const pickup = () => !!delivery.find(d => d.id === del)?.pickup;
+
+  const box = document.getElementById("shp"), card = document.getElementById("shpCard"), fab = document.getElementById("shpBag");
+  function drawFab(){ const n = count(); fab.hidden = !n || !box.hidden; document.getElementById("shpN").textContent = n; }
+  let view = "", cur1 = null, opt = "", qty = 1, lastFocus = null;
+  const show = v => { view = v; draw(); if (box.hidden){ lastFocus = document.activeElement; box.hidden = false; document.body.style.overflow = "hidden"; } drawFab(); card.scrollTop = 0; setTimeout(() => card.querySelector(".shp-x")?.focus({ preventScroll: true }), 30); };
+  const close = () => { box.hidden = true; document.body.style.overflow = ""; drawFab(); lastFocus?.focus?.({ preventScroll: true }); };
+  const X = `<button class="shp-x" type="button" data-x aria-label="Close">&times;</button>`;
+  const thumb = p => p.photos?.[0] ? `<img class="shp-th" src="${esc(p.photos[0])}" alt="">` : `<span class="shp-th">${icon(p)}</span>`;
+  const sumBox = () => `<div class="shp-sum"><div><span>Items</span><span>${money(sub())}</span></div>${del ? `<div><span>${esc(delivery.find(d => d.id === del).name)}</span><span>${fee() ? money(fee()) : "Free"}</span></div>` : ""}<div class="tot"><span>Total</span><span>${money(sub() + fee())}</span></div></div>`;
+
+  function draw(){
+    if (view === "product"){
+      const p = cur1, n = left(p), opts = (p.options || []).filter(Boolean), pics = p.photos?.length ? p.photos : [""];
+      card.className = "shp-card wide";
+      card.innerHTML = `${X}<div class="shp-pv"><div class="shp-gal"><div class="shp-rail" id="shpRail">${pics.map((u, i) => u ? `<img src="${esc(u)}" alt="${esc(p.name)}, photo ${i + 1}">` : `<div>${icon(p)}</div>`).join("")}</div>${pics.length > 1 ? `<div class="shp-dots">${pics.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div>` : ""}</div>
+        <div class="shp-in"><h2 class="shp-h">${esc(p.name)}</h2><div class="shp-price">${money(p.price)}</div>${p.desc ? `<p class="shp-desc">${esc(p.desc)}</p>` : ""}
+        ${opts.length ? `<div style="display:grid;gap:10px"><span class="shp-lab">Choose ${/^(xs|s|m|l|xl|xxl|\d+)$/i.test(opts[0]) ? "a size" : "one"}</span><div class="shp-opts">${opts.map(o => `<button type="button" data-opt="${esc(o)}" aria-pressed="${o === opt}">${esc(o)}</button>`).join("")}</div></div>` : ""}
+        ${n ? `<div style="display:grid;gap:10px"><span class="shp-lab">How many</span><div class="shp-row"><div class="shp-qty"><button type="button" data-q="-1" aria-label="One less"${qty <= 1 ? " disabled" : ""}>−</button><b>${qty}</b><button type="button" data-q="1" aria-label="One more"${qty >= Math.min(n, 20) ? " disabled" : ""}>+</button></div>${n <= 5 ? `<span class="small">Only ${n} left</span>` : ""}</div></div>` : ""}
+        <p class="shp-err" id="shpErr"></p>
+        <button class="btn dark full" type="button" data-add${n ? "" : " disabled"}>${n ? "Add to cart" : "Sold out"}</button>
+        ${count() ? `<button class="btn line full" type="button" data-go="cart">See your cart (${count()})</button>` : ""}
+        <p class="shp-note">${SHIELD}<span>Sold and shipped by ${esc(name)}. Covered by buyer protection: if it never arrives, you get your money back.</span></p></div></div>`;
+      const rail = card.querySelector("#shpRail"), dots = [...card.querySelectorAll(".shp-dots i")];
+      if (rail && dots.length) rail.addEventListener("scroll", () => { const i = Math.round(rail.scrollLeft / rail.clientWidth); dots.forEach((d, k) => d.classList.toggle("on", k === i)); }, { passive: true });
+      return;
+    }
+    card.className = "shp-card";
+    if (view === "cart"){
+      if (!cart.length){ card.innerHTML = `${X}<div class="shp-in"><h2 class="shp-h">Your cart</h2><p class="small">Your cart is empty.</p><button class="btn dark full" type="button" data-x>Keep shopping</button></div>`; return; }
+      card.innerHTML = `${X}<div class="shp-in"><h2 class="shp-h">Your cart</h2>
+        <div class="shp-items">${cart.map((c, i) => { const p = byId(c.p), n = left(p); return `<div class="shp-item">${thumb(p)}<div><b>${esc(p.name)}</b><small>${c.o ? esc(c.o) + " · " : ""}${money(p.price)}</small><button type="button" class="shp-rm" data-rm="${i}">Remove</button></div>
+          <div class="shp-end"><div class="shp-qty sm"><button type="button" data-cq="${i}" data-d="-1" aria-label="One less"${c.q <= 1 ? " disabled" : ""}>−</button><b>${c.q}</b><button type="button" data-cq="${i}" data-d="1" aria-label="One more"${c.q >= Math.min(n, 20) ? " disabled" : ""}>+</button></div><b>${money(p.price * c.q)}</b></div></div>`; }).join("")}</div>
+        ${delivery.length ? `<div style="display:grid;gap:10px"><span class="shp-lab">Delivery</span><div class="shp-del">${delivery.map(d => `<label><input type="radio" name="shpDel" value="${esc(d.id)}"${d.id === del ? " checked" : ""}><span>${esc(d.name)}${d.note ? `<small>${esc(d.note)}</small>` : ""}</span><b>${d.price ? money(d.price) : "Free"}</b></label>`).join("")}</div></div>` : ""}
+        ${sumBox()}<p class="shp-err" id="shpErr"></p>
+        <button class="btn dark full" type="button" data-go="details">Checkout</button>
+        <button class="btn line full" type="button" data-x>Keep shopping</button></div>`;
+      return;
+    }
+    if (view === "details"){
+      const pk = pickup();
+      card.innerHTML = `${X}<div class="shp-in"><button class="shp-back" type="button" data-go="cart">‹ Back to cart</button><h2 class="shp-h">${pk ? "Your details" : "Where should it go?"}</h2>
+        <form class="shp-f" id="shpForm" novalidate>
+          <label>Full name<input name="name" autocomplete="name" value="${esc(who.name || "")}" required></label>
+          <div class="two"><label>Email <i>for your receipt</i><input name="email" type="email" inputmode="email" autocomplete="email" value="${esc(who.email || "")}" required></label>
+          <label>Phone <i>for the delivery</i><input name="phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(who.phone || "")}" required></label></div>
+          ${pk ? "" : `<label>Delivery address<textarea name="address" rows="3" autocomplete="street-address" placeholder="House number, street, area, city, state" required>${esc(who.address || "")}</textarea></label>`}
+          <label>Note for ${esc(name.split(" ")[0])} <i>optional</i><input name="note" maxlength="300" placeholder="${pk ? "For example: I'll pick it up on Saturday" : "For example: call when you're at the gate"}"></label>
+          ${sumBox()}
+          <p class="shp-err" id="shpErr"></p>
+          ${S.endpoint ? "" : `<p class="shp-sample"><b>Sample:</b> on a live page this button opens Paystack to pay. Here it only shows what the fan sees after paying.</p>`}
+          <button class="btn dark full" type="submit">Pay ${money(sub() + fee())}</button>
+          <p class="shp-note">${LOCK}<span>You pay securely with Paystack (card, bank transfer or USSD). The money goes to ${esc(name)}.</span></p>
+        </form></div>`;
+      return;
+    }
+    if (view === "paid"){
+      const o = paid || {};
+      card.innerHTML = `${X}<div class="shp-in"><div class="shp-done">${o.waiting ? `<h2 class="shp-h" style="margin:0">Checking your payment…</h2><p class="small">This takes a few seconds.</p>`
+        : o.failed ? `<h2 class="shp-h" style="margin:0">Payment not finished</h2><p class="small">Your payment didn't go through, so nothing was charged. Your cart is still here.</p><button class="btn dark full" type="button" data-go="cart">Back to your cart</button>`
+        : `<span class="shp-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
+        <h2 class="shp-h" style="margin:0">Thank you!</h2><p class="small">Your order number</p><span class="shp-no">${esc(o.id)}</span>
+        ${o.later ? `<p style="font-size:14px;line-height:1.55">Paystack is still confirming your payment. As soon as it does, we'll email your receipt and ${esc(name)} gets your order. You don't need to pay again.</p>` : `<p style="font-size:14px;line-height:1.55">${esc(name)} has your order and will send it soon. We've emailed your receipt${o.email ? ` to <b>${esc(o.email)}</b>` : ""}, and you'll get another email when it's on its way.</p>`}
+        ${o.sample ? `<p class="shp-sample"><b>Sample:</b> no money was taken. On a live page the fan pays with Paystack first.</p>` : ""}
+        <button class="btn dark full" type="button" data-track>Track this order</button><button class="btn line full" type="button" data-x>Done</button>`}</div></div>`;
+    }
+  }
+  let paid = null;
+  const err = t => { const e = card.querySelector("#shpErr"); if (e) e.textContent = t; };
+
+  sec.addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; e.preventDefault(); cur1 = byId(b.dataset.p); opt = ""; qty = 1; show("product"); });
+  fab.addEventListener("click", () => show("cart"));
+  box.addEventListener("click", e => {
+    if (e.target === box || e.target.closest("[data-x]")) return close();
+    const t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.opt !== undefined){ opt = t.dataset.opt; card.querySelectorAll("[data-opt]").forEach(b => b.setAttribute("aria-pressed", b.dataset.opt === opt)); err(""); return; }
+    if (t.dataset.q){ qty = Math.max(1, Math.min(qty + +t.dataset.q, Math.min(left(cur1), 20))); const y = card.scrollTop; draw(); card.scrollTop = y; return; }
+    if (t.hasAttribute("data-add")){
+      const p = cur1; if ((p.options || []).filter(Boolean).length && !opt) return err("Please choose " + (/^(xs|s|m|l|xl|xxl|\d+)$/i.test(p.options[0]) ? "a size." : "an option."));
+      const have = cart.find(c => c.p === p.id && c.o === opt), already = cart.filter(c => c.p === p.id).reduce((a, c) => a + c.q, 0);
+      if (already + qty > left(p)) return err(`Sorry, only ${left(p)} left${already ? ` and ${already} ${already === 1 ? "is" : "are"} already in your cart` : ""}.`);
+      if (have) have.q += qty; else cart.push({ p: p.id, o: opt, q: qty });
+      keep(); show("cart"); return;
+    }
+    if (t.dataset.rm !== undefined){ cart.splice(+t.dataset.rm, 1); keep(); draw(); return; }
+    if (t.dataset.cq !== undefined){ const c = cart[+t.dataset.cq], p = byId(c.p), others = cart.filter(x => x !== c && x.p === c.p).reduce((a, x) => a + x.q, 0);
+      c.q = Math.max(1, Math.min(c.q + +t.dataset.d, Math.min(left(p) - others, 20))); keep(); const y = card.scrollTop; draw(); card.scrollTop = y; return; }
+    if (t.dataset.go === "details" && delivery.length && !del) return err("Please choose how you'd like to get it.");
+    if (t.dataset.go){ show(t.dataset.go); return; }
+    if (t.hasAttribute("data-track")){ close(); window.openTrack?.(paid?.id, paid?.email); }
+  });
+  box.addEventListener("change", e => { if (e.target.name === "shpDel"){ del = e.target.value; const y = card.scrollTop; draw(); card.scrollTop = y; } });
+  addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) close(); });
+  box.addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = e.target, v = k => (f[k]?.value || "").trim();
+    who = { name: v("name"), email: v("email"), phone: v("phone"), address: v("address") || who.address || "" };
+    try { localStorage.setItem("cartWho", JSON.stringify(who)); } catch (x) {}
+    if (!who.name) return err("Please add your name.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(who.email)) return err("Please check your email address.");
+    if (v("phone").replace(/\D/g, "").length < 7) return err("Please add a phone number, so the delivery can reach you.");
+    if (!pickup() && v("address").length < 8) return err("Please add your full delivery address.");
+    const btn = f.querySelector('button[type="submit"]'); btn.disabled = true;
+    const order = { items: cart.map(c => ({ id: c.p, option: c.o, qty: c.q })), delivery: del, name: who.name, email: who.email, phone: v("phone"), address: pickup() ? "" : v("address"), note: v("note"), total: sub() + fee() };
+    if (!S.endpoint){
+      const id = "MAP-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      paid = { id, email: who.email, sample: true, items: cart.map(c => `${byId(c.p).name}${c.o ? ` (${c.o})` : ""}${c.q > 1 ? ` ×${c.q}` : ""}`).join(", "), amount: money(order.total) };
+      window.__sampleOrder = paid;
+      // inside the dashboard's preview: the sample order shows up in the dashboard's Earnings too
+      if (window.parent !== window) try { parent.postMessage({ type: "map-sample-order", id, name: who.name, email: who.email, items: paid.items, total: order.total, address: order.address, pickup: pickup() }, "*"); } catch (x) {}
+      cart = []; keep(); show("paid"); return;
+    }
+    btn.textContent = "Opening Paystack…";
+    try {
+      const r = await fetch(`${S.endpoint}?slug=${encodeURIComponent(SITE.slug || "")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(order) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.url) throw new Error(j.error || "");
+      location.href = j.url;
+    } catch (x) { err(x.message || "Sorry, that didn't go through. Please try again."); btn.disabled = false; btn.textContent = `Pay ${money(sub() + fee())}`; }
+  });
+
+  // back from Paystack: ?order=MAP-XXXX&reference=... shows the receipt once the payment is confirmed
+  const q = new URLSearchParams(location.search), ref = q.get("reference") || q.get("trxref");
+  if (S.endpoint && ref && q.get("order")){
+    paid = { waiting: true }; show("paid");
+    let tries = 0;
+    const check = async () => {
+      try {
+        const r = await fetch(`${S.endpoint}/status?slug=${encodeURIComponent(SITE.slug || "")}&reference=${encodeURIComponent(ref)}`);
+        const j = await r.json().catch(() => ({}));
+        if (j.status === "paid"){ paid = { id: j.id, email: j.email }; cart = []; keep(); }
+        else if (j.status === "failed"){ paid = { failed: true }; }
+        else if (++tries > 10){ paid = { id: j.id || q.get("order"), email: j.email, later: true }; }
+        else return setTimeout(check, 2000);
+      } catch (x) { if (++tries <= 10) return setTimeout(check, 2000); paid = { id: q.get("order"), later: true }; }
+      draw();
+    };
+    check();
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
+  drawFab();
 })();
 
 // WhatsApp / Telegram beside the mailing list

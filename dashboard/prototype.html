@@ -403,6 +403,13 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .amt input{padding-left:32px;font-variant-numeric:tabular-nums}
 
 /* ---- v11: merch store ---- */
+.mx-delbox{display:grid;gap:10px;padding-top:6px;border-top:1px solid var(--line);margin-top:4px}
+.mx-dels{display:grid;gap:8px}
+.mx-del{display:grid;grid-template-columns:minmax(0,1fr) 128px 40px;gap:8px;align-items:center}
+.mx-del input{min-width:0}
+.mx-del .amt{margin:0}
+.mx-del .x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--soft);font-size:20px;line-height:1;cursor:pointer}
+@media (max-width:560px){.mx-del{grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"n n" "p x";padding-bottom:8px;border-bottom:1px solid var(--line)}.mx-del>input{grid-area:n}.mx-del .amt{grid-area:p}.mx-del .x{grid-area:x}}
 .note-line{font-size:13px;padding:12px 14px;border-radius:12px;background:rgba(184,148,102,.14);color:var(--ink)}
 .note-line .link{font-size:inherit}
 .mx-list{display:grid;gap:10px}
@@ -980,6 +987,15 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
             <div class="spread"><span class="label">Your products</span><span class="small">Drag the dots to change the order</span></div>
             <div class="mx-list" id="merchList"></div>
             <button class="btn sm" type="button" id="merchAdd" style="justify-self:start">Add a product</button>
+            <div class="mx-delbox" id="merchDelBox">
+              <div class="spread"><span class="label">Delivery</span><small class="opt req">Required</small></div>
+              <p class="small">How fans get their order. At checkout they choose one, and its price is added to their order. You send the order yourself.</p>
+              <p class="note-line" id="merchDelNone" hidden><b>Add at least one delivery option</b> (or switch on pickup). Your Store shows on your page once fans have a way to get their order.</p>
+              <div class="mx-dels" id="merchDel"></div>
+              <button class="btn line sm" type="button" id="merchDelAdd" style="justify-self:start">Add a delivery option</button>
+              <div class="sw-list"><div class="sw"><div class="t"><b>Fans can pick it up from me</b><span>Free. Fans don't pay for delivery and don't give an address.</span></div><label class="toggle"><input type="checkbox" id="merchPick" aria-label="Fans can pick it up from me"><span></span></label></div></div>
+              <div class="field" id="merchPickWhere" hidden><label>Where they pick it up <small class="opt">Optional</small></label><input type="text" id="f-pickWhere" maxlength="80" placeholder="For example, Lekki, Lagos (you'll arrange the exact place with them)"></div>
+            </div>
             <div class="protect-note" id="merchProtect"></div>
           </div>
         </details>
@@ -1241,7 +1257,9 @@ const START = {
   theme:"classic", custom:{ background:"#f2ece4", text:"#1f3550", main:"#1f3550", accent:"#e4674f" },
   corners:16, flyingNote:true, doodles:false,
   payCountry:"NG", linkStripe:"", linkPaypal:"", linkCashapp:"", linkKofi:"", payBank:"", payNumber:"", payName:"", showBank:false, supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supIntro:"Love the music? Help me keep making it.", supEdited:false,
-  merchCurrency:"NGN", merchEdited:false, merch:[
+  merchCurrency:"NGN", merchEdited:false,
+  delivery:[ { id:"d1", name:"Delivery in Lagos", price:3000 }, { id:"d2", name:"Delivery elsewhere in Nigeria", price:5000 } ], pickup:false, pickWhere:"",
+  merch:[
     { id:"m1", name:"Reach for the Stars tee", price:15000, desc:"", options:"S, M, L, XL", stock:"", soldOut:false, on:true, photos:[] },
     { id:"m2", name:"Signed poster", price:8000, desc:"", options:"", stock:"20", soldOut:false, on:true, photos:[] },
     { id:"m3", name:"Limited edition CD", price:6000, desc:"", options:"", stock:"", soldOut:false, on:true, photos:[] },
@@ -1278,7 +1296,7 @@ const TODAY = new Date("2026-11-27T12:00:00");
 const FIRST_RUN = true;
 const FIRST_RUN_US = false;
 if (FIRST_RUN){
-  Object.assign(START, { short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], tourName:"", tourFlyer:"", merch:[],
+  Object.assign(START, { short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], tourName:"", tourFlyer:"", merch:[], delivery:[], pickup:false, pickWhere:"",
     sections:{ videos:false, listen:true, release:false, tour:false, store:false, support:false, mailingList:true, booking:true } });
   FANS.length = 0;
   if (FIRST_RUN_US) Object.assign(START, { payCountry:"US", supCurrency:"USD", supAmounts:[5, 10, 25, 50], merchCurrency:"USD" });
@@ -1684,6 +1702,12 @@ function toSite(d){
     o.merchSample = false;
     o.merch = shown.map(p => ({ name:p.name || "New product", price:p.price ? mxMoney(p.price) : "", href:usesPaystack() ? "#" : (p.link || (d.linkPaypal && p.price ? d.linkPaypal.replace(/\/?$/, "/" + p.price + d.merchCurrency) : "#")), icon:/cd|vinyl|album/i.test(p.name) ? "vinyl" : /poster|print/i.test(p.name) ? "poster" : "tee" }));
     o.merchFull = shown.map(p => ({ photo:p.photos?.[0] || "", soldOut:!!p.soldOut }));
+    // checkout on the page (Paystack artists): full products, what's left in stock, and the delivery options
+    if (usesPaystack()) o.shop = { currency:d.merchCurrency || "NGN", endpoint:"",
+      products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
+        options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
+        stock: p.stock === "" || p.stock == null ? null : +p.stock, stockAt:p.stockAt || "", left: p.stock === "" || p.stock == null ? null : +p.stock, soldOut:!!p.soldOut })),
+      delivery: shopDelivery(d) };
   }
   if (d.bookEmail) o.contact = { sample:false, email:d.bookEmail, cards:[["Bookings", d.bookEmail]] };
   return o;
@@ -1833,6 +1857,25 @@ function feeBox(p){
 }
 
 /* ---------- merch store ---------- */
+// delivery options for the whole store (fans pick one at checkout), plus free pickup
+const shopDelivery = d => [...(d.delivery || []).filter(x => String(x.name || "").trim()).map(x => ({ id:x.id, name:String(x.name).trim(), price:+x.price || 0 })),
+  ...(d.pickup ? [{ id:"pickup", name:`Pick up from ${String(d.name || "me").split(" ")[0]}`, price:0, pickup:true, note:d.pickWhere || "" }] : [])];
+function renderDelivery(){
+  const d = D(); if (!d.delivery) d.delivery = [];
+  $("#merchDel").innerHTML = d.delivery.map(x => `<div class="mx-del" data-id="${x.id}"><input type="text" data-dl="name" value="${esc(x.name || "")}" maxlength="50" placeholder="For example, Delivery in Lagos" aria-label="Delivery option name">
+    <label class="amt"><span>${sym(d.merchCurrency).trim()}</span><input type="text" inputmode="numeric" data-dl="price" value="${x.price || ""}" placeholder="0" aria-label="Delivery price"></label>
+    <button class="x" type="button" data-dl-del aria-label="Remove this delivery option">&times;</button></div>`).join("");
+  $("#merchPick").checked = !!d.pickup; $("#merchPickWhere").hidden = !d.pickup; $("#f-pickWhere").value = d.pickWhere || "";
+  $("#merchDelNone").hidden = shopDelivery(d).length > 0 || !d.merch.length;
+  $("#merchDelBox").hidden = !usesPaystack();
+}
+$("#merchDel").addEventListener("input", e => { const row = e.target.closest(".mx-del"), x = row && D().delivery.find(y => y.id === row.dataset.id); if (!x) return;
+  if (e.target.dataset.dl === "price"){ e.target.value = e.target.value.replace(/\D/g, ""); x.price = +e.target.value || 0; } else x.name = e.target.value;
+  $("#merchDelNone").hidden = shopDelivery(D()).length > 0; mxChanged(); });
+$("#merchDel").addEventListener("click", e => { if (!e.target.closest("[data-dl-del]")) return; const id = e.target.closest(".mx-del").dataset.id; D().delivery = D().delivery.filter(y => y.id !== id); renderDelivery(); mxChanged(); });
+$("#merchDelAdd").addEventListener("click", () => { const x = { id:"d" + Date.now().toString(36), name:"", price:0 }; D().delivery = [...(D().delivery || []), x]; renderDelivery(); mxChanged(); $(`.mx-del[data-id="${x.id}"] input`)?.focus(); });
+$("#merchPick").addEventListener("change", e => { D().pickup = e.target.checked; renderDelivery(); mxChanged(); });
+$("#f-pickWhere").addEventListener("input", e => { D().pickWhere = e.target.value; mxChanged(); });
 const MX_MAX_PHOTOS = 5;
 let MX_OPEN = "";
 const mxMoney = n => moneyIn(D().merchCurrency, n);
@@ -1881,6 +1924,7 @@ function renderMerch(){
       </div></div>
     </div>`).join("") || `<p class="small" style="padding:6px 2px">No products yet. Tap Add a product to start.</p>`;
   $("#sumMerch").textContent = `${d.merch.filter(p => p.on).length} of ${d.merch.length} showing`;
+  renderDelivery();
 }
 const mxFind = el => { const row = el.closest(".mx"); return row && D().merch.find(p => p.id === row.dataset.id); };
 function mxChanged(){ D().merchEdited = true; changed(); }
@@ -1901,9 +1945,13 @@ $("#merchList").addEventListener("input", e => {
   const p = mxFind(e.target), k = e.target.dataset.mx; if (!p || !k) return;
   if (k === "price" || k === "stock") e.target.value = e.target.value.replace(/\D/g, "");
   p[k] = k === "price" ? (+e.target.value || 0) : e.target.value;
+  if (k === "stock") p.stockAt = new Date().toISOString();
   const row = e.target.closest(".mx");
   row.querySelector("[data-mx-sum]").textContent = mxSummary(p);
   if (k === "name") row.querySelector(".mx-head .item-t").textContent = p.name || "New product";
+  // naming the first product switches the Store on, once (switching it off again sticks)
+  if (k === "name" && p.name.trim()){ const d = D(); d.autoOn = d.autoOn || {};
+    if (!d.sections.store && !d.autoOn.store){ d.autoOn.store = true; d.sections = { ...d.sections, store:true }; renderSwitches(); toast("Store is now switched on, so fans will see it once you publish."); } }
   if (k === "price") p.feeAdded = false;
   if (k === "price") row.querySelector("[data-mx-feebox]").innerHTML = feeBox(p);
   mxChanged();
@@ -2560,6 +2608,10 @@ if (/NGN/.test(D()?.supCurrency || "NGN")){
 }
 
 /* ---------- first-time artist: empty screens and setup steps ---------- */
+// the preview's sample checkout: a fan "paying" there adds a sample order here, so the whole journey can be tried (prototype only)
+if (!window.LIVE) addEventListener("message", e => { const o = e.data; if (!o || o.type !== "map-sample-order" || HIST.order.some(r => r.id === o.id)) return;
+  HIST.order.unshift({ id:o.id, who:o.name, email:o.email, item:o.items, opt:o.pickup ? "Pickup" : "", qty:1, amt:o.total, addr:o.pickup ? "Picks it up from you" : o.address, when:new Date().toISOString().slice(0, 16), status:"To send" });
+  renderEarn(); renderBadges(); toast("A sample order came in. Open Earnings to send it."); });
 if (FIRST_RUN){
   HIST.money.length = 0; HIST.order.length = 0; HIST.booking.length = 0; ACT_SAMPLE.length = 0;
   $(".tour").remove();

@@ -3,6 +3,7 @@
 
 import { render, PRESETS } from "./render.js";
 import { starterSite } from "./starter.js";
+import { publicShop } from "./shop.js";
 
 export const MAX_SETTINGS_BYTES = 300000; // about 300 KB of text: far more than any page needs; photos are stored separately
 const SECTION_KEYS = ["videos", "listen", "release", "tour", "store", "support", "mailingList", "booking"];
@@ -60,7 +61,7 @@ export function checkDraft(input, { slug }) {
 }
 
 /** The live settings as fans get them: the page's own address, and the mailing list saving to our database. */
-export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false }) {
+export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false, orders = [] }) {
   const site = structuredClone(live);
   // Artists with a connected bank take donations of any amount through our checkout (see payouts.js)
   if (site.support && typeof site.support === "object") {
@@ -73,8 +74,14 @@ export function publicSite(live, { slug, pageUrl, donations = false, merchChecko
   site.contact = { ...(site.contact || {}), endpoint: `/api/booking?slug=${encodeURIComponent(slug)}` };
   site.registerEndpoint = `/api/events/register?slug=${encodeURIComponent(slug)}`;
   delete site.dash; // the dashboard's own notes stay private
-  // The Store only shows once merch checkout is on (MERCH_CHECKOUT), or for artists using their own pay links
-  if (!merchCheckout && site.sections && Array.isArray(site.merch) && site.merch.some(m => !m.href || m.href === "#")) site.sections.store = false;
+  // The Store: artists with a connected bank sell through our checkout (shop.js) once they have products and a way
+  // to deliver them. Otherwise it only shows for artists using their own pay links on every product.
+  const shop = merchCheckout && site.shop ? publicShop(site, orders, { endpoint: "/api/order" }) : null;
+  if (shop && shop.products.length && shop.delivery.length) site.shop = shop;
+  else {
+    delete site.shop;
+    if (site.sections && Array.isArray(site.merch) && site.merch.some(m => !m.href || m.href === "#")) site.sections.store = false;
+  }
   return site;
 }
 

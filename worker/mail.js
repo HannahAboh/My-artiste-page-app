@@ -79,6 +79,43 @@ export function makeMail(env, fetcher = fetch) {
       heading: "New donation", button: "See your earnings", url: dashboardUrl, footer: "Paystack pays it into your bank on your payout schedule. " + help,
       lines: [hi(name), `${fan || "A fan"} just sent you ${amount}. Nice!`],
     }),
+    // --- merch orders (shop.js) ---
+    // to the fan: their receipt, with the order number they need to track it
+    orderReceipt: (to, { name, artist, id, items, total, delivery, trackUrl }) => send(to, `Your order from ${artist}: ${id}`, {
+      heading: "Thanks for your order", button: "Track your order", url: trackUrl,
+      footer: `Sold and shipped by ${artist}. Every order is covered by buyer protection: if it never arrives, you get your money back. Keep this email.`,
+      lines: [hi(name), `${artist} has your order and will send it soon. We'll email you when it's on its way.`, `Order number: ${id}`, `Items: ${items}`, delivery, `Paid: ${total}`],
+    }),
+    // to the artist: a fan paid for merch, send it out
+    newOrder: (to, { name, id, items, total, fan, phone, address, note, dashboardUrl }) => send(to, `New order: ${items}`, {
+      heading: "New merch order", button: "Open your orders", url: dashboardUrl,
+      footer: "Paystack pays it into your bank on your payout schedule. When you send it, tap Mark as sent in Earnings so your fan gets the details.",
+      lines: [hi(name), `${fan} just paid ${total} for: ${items}.`, `Order ${id}`, `Send to: ${address}`, `Phone: ${phone}`, ...(note ? [`Their note: "${note}"`] : [])],
+    }),
+    // to the fan: the artist marked it as sent
+    orderSent: (to, { name, artist, id, items, how, pickup, trackUrl }) => send(to, pickup ? `Your order from ${artist} is ready` : `Your order from ${artist} is on its way`, {
+      heading: pickup ? "Ready for you" : "On its way", button: "Track your order", url: trackUrl,
+      footer: "When it arrives, open the tracking page and tap \"I got it\". Something wrong? Report it there and we'll step in.",
+      lines: [hi(name), `${artist} sent your order ${id} (${items}) ${how}.`],
+    }),
+    // to our support inbox: a fan reported a problem with an order, or the artist sent proof (reply goes to them)
+    orderProblem: (to, { why, msg, details, replyTo }) => send(to, `Order problem: ${why}`, {
+      heading: "Order problem", footer: "Reply to this email to answer them directly. Decide within 2 working days.",
+      lines: [why, `"${msg}"`, ...details],
+    }, replyTo),
+    // to the artist: a fan reported a problem
+    orderProblemArtist: (to, { name, fan, id, why, msg, dashboardUrl }) => send(to, `${fan} reported a problem with order ${id}`, {
+      heading: "Problem reported", button: "Reply with proof", url: dashboardUrl,
+      footer: "Send your proof within 7 days, like a tracking number or your rider's photo at the door. You can also just sort it out with your fan.",
+      lines: [hi(name), `${fan} says: ${why}.`, `"${msg}"`],
+    }),
+    // to the fan: we got their report
+    reportReceived: (to, { name, id, artist, photos, replyTo }) => send(to, `We've got your report about order ${id}`, {
+      heading: "We're on it", footer: help,
+      lines: [hi(name), `Thanks for telling us. We've asked ${artist} for their side, and we'll decide within 2 working days.`,
+        ...(photos ? ["Please reply to this email with your photos of the item and the package."] : []),
+        `If ${artist} can't show it was delivered as ordered, you get your money back.`],
+    }, replyTo),
     // to our support inbox: a message from the dashboard's Help screen (reply goes straight to the artist)
     support: (to, { artist, email, page, topic, message }) => send(to, `Help: ${topic || "Question"} (${artist || email})`, {
       heading: topic || "Help request", footer: "Reply to this email to answer the artist directly.",

@@ -88,6 +88,22 @@ export function makeStore(env, fetcher = fetch) {
     async listEarnings(accountId) {
       return call(`/rest/v1/earnings?account_id=eq.${encodeURIComponent(accountId)}&order=paid_at.desc&limit=5000`);
     },
+    // --- merch orders (see shop.js) ---
+    async addOrder(row) {
+      return one(await call("/rest/v1/orders", { method: "POST", body: row, headers: { Prefer: "return=representation" } }));
+    },
+    async findOrder(filter) {
+      if (Object.values(filter).some(v => v == null || v === "")) return null;
+      return one(await call(`/rest/v1/orders?${where(filter)}&limit=1`));
+    },
+    /** onlyIf: change it only while the order still has that status (so a payment is counted once). Returns the order, or null. */
+    async updateOrder(id, patch, { onlyIf } = {}) {
+      const rows = await call(`/rest/v1/orders?id=eq.${encodeURIComponent(id)}${onlyIf ? `&status=eq.${encodeURIComponent(onlyIf)}` : ""}`, { method: "PATCH", body: patch, headers: { Prefer: "return=representation" } });
+      return one(rows);
+    },
+    async listOrders(accountId, { paidOnly = false } = {}) {
+      return call(`/rest/v1/orders?account_id=eq.${encodeURIComponent(accountId)}${paidOnly ? "&status=eq.paid" : ""}&order=created_at.desc&limit=5000`);
+    },
     // --- booking requests from the artist's page ---
     async addBooking(row) {
       return one(await call("/rest/v1/bookings", { method: "POST", body: row, headers: { Prefer: "return=representation" } }));

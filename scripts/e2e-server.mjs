@@ -32,7 +32,7 @@ const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly 
 
 export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const origin = `http://localhost:${port}`;
-  const T = { accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
+  const T = { orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
   const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|neq|gte)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : String(row[k]) >= m[2]; });
@@ -71,7 +71,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     }
     // --- tables ---
     const table = p.split("/").pop();
-    const rows = { accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings }[table];
+    const rows = { orders: T.orders, accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings }[table];
     const conflict = url.searchParams.get("on_conflict"), prefer = hdr("Prefer") || "";
     if (table === "pages") {
       if (m === "GET") return res([...T.pages.values()].filter(r => match(r, f)));
@@ -119,7 +119,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (p === "/plan" && m === "GET") return ok(T.plans);
     if (p === "/plan" && m === "POST") { const pl = { ...body, plan_code: "PLN_" + body.interval + "_" + body.currency }; T.plans.push(pl); return ok(pl); }
     if (p === "/transaction/initialize") {
-      const reference = "ref" + ++txn;
+      const reference = body.reference || "ref" + ++txn;
       T.tx.set(reference, { ...body, reference, status: "pending" });
       return ok({ authorization_url: `${origin}/__paystack?reference=${reference}`, reference });
     }
@@ -205,7 +205,7 @@ export async function start(port = 8790) {
       if (url.pathname === "/__paystack" && req.method === "POST") {
         const ref = url.searchParams.get("reference");
         const t = await w.pay(ref);
-        r = Response.redirect(`${t.callback_url}?trxref=${ref}&reference=${ref}`, 302);
+        r = Response.redirect(`${t.callback_url}${t.callback_url.includes("?") ? "&" : "?"}trxref=${ref}&reference=${ref}`, 302);
       } else r = await w.serve(new Request(w.origin + req.url, { method: req.method, headers: req.headers, body: ["GET", "HEAD"].includes(req.method) ? undefined : body }));
     } catch (e) { w.T.errors.push(e.stack); r = new Response("harness error " + e.message, { status: 500 }); }
     res.writeHead(r.status, Object.fromEntries(r.headers));
