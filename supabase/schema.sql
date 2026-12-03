@@ -168,3 +168,36 @@ alter table public.bookings enable row level security;
 drop policy if exists "artists read their own bookings" on public.bookings;
 create policy "artists read their own bookings" on public.bookings
   for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+
+-- ---------------------------------------------------------------------------------------------
+-- Merch orders (added 3 Dec 2026, see worker/shop.js). A fan's whole cart is one order. It is saved as
+-- 'pending' when Paystack opens and becomes 'paid' once Paystack confirms it; the money goes straight
+-- to the artist's Paystack subaccount. Amounts are in kobo (or cents).
+create table if not exists public.orders (
+  id            text primary key,              -- MAP-XXXXXX, the number the fan sees
+  reference     text not null unique,          -- the Paystack reference
+  account_id    uuid not null references public.accounts (id) on delete cascade,
+  status        text not null default 'pending' check (status in ('pending', 'paid', 'failed')),
+  items         jsonb not null,                -- [{ id, name, option, qty, price }]
+  delivery      jsonb,                         -- { id, name, price, pickup }
+  subtotal      bigint not null,
+  delivery_fee  bigint not null default 0,
+  total         bigint not null,
+  currency      text not null,
+  fan_name      text,
+  fan_email     text,
+  fan_phone     text,
+  address       text,
+  note          text,
+  paid_at       timestamptz,
+  ship          jsonb,                         -- how the artist sent it (courier, rider or pickup)
+  sent_at       timestamptz,
+  got_at        timestamptz,                   -- the fan tapped "I got it"
+  report        jsonb,                         -- a problem the fan reported, and the artist's proof
+  created_at    timestamptz not null default now()
+);
+create index if not exists orders_account_idx on public.orders (account_id, created_at desc);
+alter table public.orders enable row level security;
+drop policy if exists "artists read their own orders" on public.orders;
+create policy "artists read their own orders" on public.orders
+  for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));

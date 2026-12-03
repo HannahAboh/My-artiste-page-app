@@ -7,12 +7,13 @@ if (me.locked) location.replace("/account");
 else if (!me.onboarded) location.replace("/start");
 else {
   const safe = p => p.catch(() => null);
-  const [page, fans, earn, book, conf] = await Promise.all([
+  const [page, fans, earn, book, conf, ords] = await Promise.all([
     api("/api/page", { signedIn: true }),
     safe(api("/api/fans", { signedIn: true })),
     safe(api("/api/earnings", { signedIn: true })),
     safe(api("/api/bookings", { signedIn: true })),
     safe(config()),
+    safe(api("/api/orders", { signedIn: true })),
   ]);
   if (!page.draft) { location.replace("/start"); throw new Error("no page yet"); }
   const banks = await safe(api("/api/payout/banks", { signedIn: true }));
@@ -55,7 +56,7 @@ else {
   window.LIVE = {
     me, slug: page.slug, pageUrl: page.pageUrl, payout: p, merge,
     base: page.draft,
-    fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [],
+    fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
     plans: pc ? {
       monthly: ["Monthly", `${money(pc.monthly)} a month`, renews ? `· renews ${renews}` : ""],

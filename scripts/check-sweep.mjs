@@ -133,5 +133,72 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   ok("donations go to the artist's own Paystack subaccount, land in Earnings once, and PayPal shows beside them");
 }
 
+// --- merch checkout (3 Dec): the server decides the price, stock can't be oversold, a payment counts once ---
+{
+  const w = makeWorld();
+  const a = await artist(w);
+  const shopOf = (extra = {}) => ({ currency: "NGN", endpoint: "", products: [
+    { id: "t1", name: "Tee", price: 15000, options: ["S", "M"], photos: [], stock: 3, stockAt: "" },
+    { id: "p1", name: "Poster", price: 8000, options: [], photos: [], stock: null }], delivery: [{ id: "d1", name: "Lagos", price: 3000 }, { id: "pickup", name: "Pick up", price: 0, pickup: true }], ...extra });
+  const publish = async shop => { const draft = { ...a.page().draft, sections: { ...a.page().draft.sections, store: true }, shop };
+    await a.me("/api/page", { method: "PUT", body: { draft } }); await a.me("/api/page/publish", { method: "POST" }); };
+  const html = async () => (await (await a.call(`/p/${a.acc.slug}`)).text());
+  const order = (b = {}) => a.j(`/api/order?slug=${a.acc.slug}`, { method: "POST", body: { items: [{ id: "t1", option: "M", qty: 2 }], delivery: "d1", name: "Fan", email: "fan@example.com", phone: "08031234567", address: "12 Admiralty Way, Lagos", ...b } });
+  await publish(shopOf());
+  assert.doesNotMatch(await html(), /"shop":/, "no bank connected yet: no checkout on the page");
+  assert.equal((await order()).status, 400, "no bank connected: orders are refused");
+  await a.me("/api/payout", { method: "POST", body: { bankCode: "058", bankName: "GTBank", accountNumber: "0123456789", schedule: "daily" } });
+  assert.match(await html(), /"shop":\{[^]*"endpoint":"\/api\/order"/, "with a bank, the page gets the checkout");
+  await publish(shopOf({ delivery: [] }));
+  assert.doesNotMatch(await html(), /"shop":/, "no delivery options: the Store stays hidden");
+  await publish(shopOf());
+  assert.match((await order({ items: [{ id: "t1", qty: 1 }] })).error, /choose a size/);
+  assert.match((await order({ items: [{ id: "t1", option: "M", qty: 4 }] })).error, /only 3 Tee left/);
+  assert.match((await order({ address: "" })).error, /delivery address/);
+  assert.ok((await order({ delivery: "pickup", address: "" })).url, "pickup needs no address");
+  const r = await order({ total: 1, items: [{ id: "t1", option: "M", qty: 2, price: 1 }, { id: "p1", qty: 1, price: 1 }] });
+  const tx = w.T.tx.get(r.reference);
+  assert.equal(tx.amount, (15000 * 2 + 8000 + 3000) * 100, "the price comes from the artist's settings, not from the fan's browser");
+  assert.equal(tx.subaccount, "ACCT_x"); assert.equal(tx.bearer, "subaccount");
+  assert.equal((await a.j(`/api/order/status?slug=${a.acc.slug}&reference=${r.reference}`)).status, "pending");
+  await w.pay(r.reference); await w.pay(r.reference); // Paystack can send the same news twice
+  assert.equal(w.T.earnings.filter(e => e.reference === r.reference).length, 1, "a payment counts once");
+  assert.equal(w.T.mail.filter(m => m.subject.includes(r.id) && m.to === "fan@example.com").length, 1, "one receipt");
+  assert.equal((await a.j(`/api/order/status?slug=${a.acc.slug}&reference=${r.reference}`)).status, "paid");
+  assert.match((await order({ items: [{ id: "t1", option: "S", qty: 2 }] })).error, /only 1 Tee left/, "stock counts paid orders");
+  assert.match(await html(), /"id":"t1"[^}]*"left":1/, "the page shows what's left");
+  // a payment for the wrong amount isn't counted
+  const r2 = await order({ items: [{ id: "p1", qty: 1 }] }); w.T.tx.get(r2.reference).amount = 100; await w.pay(r2.reference);
+  assert.equal(w.T.orders.find(o => o.id === r2.id).status, "pending", "a wrong amount doesn't mark the order paid");
+  // tracking needs the email it was paid with
+  assert.equal((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&email=someone@example.com`)).status, 404);
+  const t = await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id.toLowerCase()}&email=FAN@example.com`);
+  assert.match(t.order.item, /Tee \(M\) ×2, Poster/); assert.equal(t.order.address, undefined, "tracking never shows the address");
+  // the artist's side: only their own orders, mark as sent, a report and proof
+  const list = await a.me("/api/orders"); assert.equal(list.orders.length, 1);
+  assert.match((await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "rider" } })).error, /rider's name/);
+  await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "rider", riderName: "Tunde", riderPhone: "0803" } });
+  assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /on its way/.test(m.subject) && /Tunde/.test(m.text)));
+  assert.match((await a.j(`/api/order/report?slug=${a.acc.slug}`, { method: "POST", body: { id: r.id, email: "fan@example.com", why: "It arrived damaged", message: "short" } })).error, /a little more/);
+  await a.j(`/api/order/report?slug=${a.acc.slug}`, { method: "POST", body: { id: r.id, email: "fan@example.com", why: "It arrived damaged", message: "The shirt was torn at the collar", photos: 2 } });
+  assert.ok(w.T.mail.some(m => /Order problem/.test(m.subject) && m.reply_to === "fan@example.com"), "support gets the report, and can reply to the fan");
+  assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /reply to this email with your photos/i.test(m.text)));
+  assert.match((await a.me("/api/orders/answer", { method: "POST", body: { id: r.id } })).error, /tracking number or a photo/);
+  assert.ok((await a.me("/api/orders/answer", { method: "POST", body: { id: r.id, tracking: "GIG-1", note: "Delivered Friday" } })).ok);
+  const b = await artist(w, { email: "other@example.com" });
+  assert.equal((await b.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "pickup" } })).status, 400, "another artist can't touch this order");
+  // artists outside Nigeria: no Paystack, each product's Buy opens their own https link, in their own currency
+  const c = await artist(w, { email: "uk@example.com" });
+  const ld = { ...c.page().draft, sections: { ...c.page().draft.sections, store: true }, shop: { mode: "links", currency: "GBP", products: [
+    { id: "u1", name: "Hoodie", price: 40, options: ["M"], photos: [], link: "https://buy.stripe.com/abc" }, { id: "u2", name: "No link", price: 5, link: "javascript:alert(1)" }], delivery: [{ id: "d1", name: "UK delivery", price: 4 }] } };
+  await c.me("/api/page", { method: "PUT", body: { draft: ld } }); await c.me("/api/page/publish", { method: "POST" });
+  const uk = await (await c.call(`/p/${c.acc.slug}`)).text();
+  assert.match(uk, /"mode":"links","currency":"GBP"[^]*"link":"https:\/\/buy\.stripe\.com\/abc"/, "the Buy button opens the artist's own link");
+  assert.doesNotMatch(uk, /No link|javascript:alert/, "a product without a safe link isn't shown");
+  assert.match((await c.j(`/api/order?slug=${c.acc.slug}`, { method: "POST", body: { items: [{ id: "u1", option: "M", qty: 1 }], delivery: "d1" } })).error, /isn't taking orders/, "no Paystack checkout for link stores");
+  assert.deepEqual(w.T.errors, []);
+  ok("merch checkout: the server sets the price, stock can't be oversold, a payment counts once, and tracking needs the buyer's email");
+}
+
 console.error = quiet;
 console.log(`\nAll ${n} sweep checks passed.`);

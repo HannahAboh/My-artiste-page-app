@@ -42,6 +42,7 @@ import { makeMail } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
 import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
 import { makePayouts, payoutSummary } from "./payouts.js";
+import { makeShop, trackView } from "./shop.js";
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
 
 const json = (data, status = 200, extra = {}) =>
@@ -118,7 +119,37 @@ const isOwnHost = (host, env) => {
   return h === root || h === `www.${root}` || h.endsWith(".workers.dev") || h === "localhost" || h === new URL(env.SITE_URL || "http://localhost").hostname;
 };
 
-async function servePage(env, store, acc, target, url) {
+// Merch checkout is on for artists with a connected bank (MERCH_CHECKOUT = "off" switches it off for everyone).
+// What's left in stock comes from paid orders, so the orders are only read when a product has a stock number.
+// Exchange rates for the "about £X" fans abroad see beside naira prices: naira for one unit of each currency.
+// Cloudflare keeps the answer for a day. If FX_URL ever fails, only dollars are shown, at USD_RATE.
+const FX_SHOWN = ["USD", "GBP", "EUR", "CAD", "AUD", "GHS", "KES", "ZAR"];
+let fx = { at: 0, rates: null };
+async function fxRates(env, fetcher) {
+  const fallback = Number(env.USD_RATE) > 0 ? { USD: Number(env.USD_RATE) } : null;
+  if (!env.FX_URL) return fallback;
+  if (fx.rates && Date.now() - fx.at < 6 * 3600e3) return fx.rates;
+  try {
+    const r = await fetcher(env.FX_URL, { cf: { cacheTtl: 86400, cacheEverything: true } });
+    const all = (await r.json())?.rates || {}, ngn = Number(all.NGN);
+    if (ngn > 100 && ngn < 100000) {
+      const rates = Object.fromEntries(FX_SHOWN.filter(c => Number(all[c]) > 0).map(c => [c, Math.round((ngn / Number(all[c])) * 100) / 100]));
+      fx = { at: Date.now(), rates }; return rates;
+    }
+  } catch (e) { console.error("exchange rates failed", e.message); }
+  return fallback;
+}
+
+async function shopOpts(env, store, acc, site, fetcher = fetch) {
+  const merchCheckout = !!acc.payout_subaccount && String(env.MERCH_CHECKOUT || "").toLowerCase() !== "off";
+  const counted = merchCheckout && site?.sections?.store !== false && (site?.shop?.products || []).some(p => p && p.stock !== null && p.stock !== undefined && p.stock !== "");
+  let orders = [];
+  if (counted) try { orders = await store.listOrders(acc.id, { paidOnly: true }); } catch (e) { console.error("orders for stock failed", e.message); }
+  const fx = merchCheckout && site?.shop && String(site.shop.currency || "NGN").toUpperCase() === "NGN" ? await fxRates(env, fetcher) : null;
+  return { merchCheckout, orders, fx };
+}
+
+async function servePage(env, store, acc, target, url, fetcher = fetch) {
   const asset = p => (env.ASSETS ? env.ASSETS.fetch(new Request(new URL(p, url.origin))) : null);
   const status = (r, code) => r && new Response(r.body, { status: code, headers: r.headers });
   if (!acc) return status(await asset("/404"), 404) || new Response("Page not found", { status: 404 });
@@ -130,7 +161,7 @@ async function servePage(env, store, acc, target, url) {
     const home = url.pathname.slice(0, url.pathname.length - target.rest.length) || "/";
     return Response.redirect(new URL(home, url.origin).toString(), 302);
   }
-  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount });
+  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.live, fetcher)) });
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=30" } });
 }
 
@@ -181,6 +212,10 @@ export async function handle(request, env, fetcher = fetch) {
           try { await mail.donation(a.email, { name: a.artist_name || a.full_name, amount, fan: evt.data.metadata.fan_name, dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("donation email failed", e.message); }
         }
         return json({ ok: true, ...t });
+      }
+      if (evt?.event === "charge.success" && evt.data?.metadata?.kind === "order") {
+        const r = await makeShop({ store, paystack, mail, env }).paid(evt.data);
+        return json({ ok: true, ...(r.ignored && { ignored: r.ignored }), ...(r.duplicate && { duplicate: true }) });
       }
       const r = await billing.handleEvent(evt);
       // A 500 tells Paystack to send the same news again a little later.
@@ -360,7 +395,7 @@ export async function handle(request, env, fetcher = fetch) {
       }
       if (is("GET", "/api/page/preview")) {
         if (!page?.draft || !env.PAGE_TEMPLATE) return new Response("Nothing to preview yet.", { status: 404 });
-        return new Response(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+        return new Response(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.draft, fetcher)) }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
       }
     }
 
@@ -405,6 +440,34 @@ export async function handle(request, env, fetcher = fetch) {
       const back = `${pageUrlFor(acc?.slug || "", env, url.origin)}?thanks=1#support`;
       const r = await makePayouts({ store, paystack, env }).startTip(acc, { ...b, returnUrl: back });
       return json(r, r.error ? 400 : 200);
+    }
+    // --- merch orders: fans (by the artist's web name) ---
+    if (path === "/api/order" || path.startsWith("/api/order/")) {
+      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      if (!acc || acc.status === "locked") return json({ error: "This store isn't taking orders right now." }, 404);
+      const shop = makeShop({ store, paystack, mail, env }), pageUrl = pageUrlFor(acc.slug, env, url.origin);
+      if (is("POST", "/api/order")) {
+        if (String(env.MERCH_CHECKOUT || "").toLowerCase() === "off") return json({ error: "This store isn't taking orders right now." }, 404);
+        const page = await store.getPage(acc.id);
+        const r = await shop.start(acc, page?.live, await readJson(request), { pageUrl });
+        return json(r, r.error ? 400 : 200);
+      }
+      if (is("GET", "/api/order/status")) return json(await shop.status(acc, url.searchParams.get("reference")));
+      if (is("GET", "/api/order/track")) {
+        const o = await shop.find(acc, url.searchParams.get("id"), url.searchParams.get("email"));
+        return o ? json({ order: trackView(o) }) : json({ error: "We couldn't find that order. Check the number and the email you paid with." }, 404);
+      }
+      if (is("POST", "/api/order/got")) { const b = await readJson(request); const r = await shop.got(acc, b.id, b.email); return json(r, r.error ? 404 : 200); }
+      if (is("POST", "/api/order/report")) { const r = await shop.report(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+    }
+    // --- merch orders: the signed-in artist ---
+    if (path === "/api/orders" || path.startsWith("/api/orders/")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      const shop = makeShop({ store, paystack, mail, env });
+      if (is("GET", "/api/orders")) return json({ orders: await shop.list(acc) });
+      if (is("POST", "/api/orders/ship")) { const r = await shop.ship(acc, await readJson(request), { pageUrl: pageUrlFor(acc.slug, env, url.origin) }); return json(r, r.error ? 400 : 200); }
+      if (is("POST", "/api/orders/answer")) { const r = await shop.answer(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
     }
     if (is("GET", "/api/earnings")) {
       const { user, acc } = await signedIn(request, store);
@@ -485,7 +548,7 @@ export async function handle(request, env, fetcher = fetch) {
       acc = await store.findAccountByDomain(url.hostname.toLowerCase());
       if (acc) target = { slug: acc.slug, rest: url.pathname };
     }
-    if (target && request.method === "GET") return servePage(env, store, acc, target, url);
+    if (target && request.method === "GET") return servePage(env, store, acc, target, url, fetcher);
   } catch (e) {
     console.error(path, e.stack || e.message);
     return json({ error: "Something went wrong on our side. Please try again in a minute." }, 500);

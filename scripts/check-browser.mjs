@@ -134,6 +134,68 @@ try {
     assert.ok(w.T.mail.some(m => m.reply_to === email && /Help/.test(m.subject)));
     clean("in Settings and Help");
     ok(`${label}: changing the password and sending a Help message really work`);
+
+    // 6. merch: the artist adds a product and a delivery option; a fan fills a cart and pays; the artist sends it; the fan tracks it
+    await go("page:g-merch");
+    assert.equal(await page.locator("#merchList .mx").count(), 0, "a new artist starts with no products");
+    assert.equal(await page.locator("#merchDel .mx-del").count(), 0, "and no delivery options");
+    assert.ok(!(await page.isChecked("#merchPick")), "and pickup off");
+    await page.click("#merchAdd");
+    await page.fill('#merchList [data-mx="name"]', "Tour tee"); await page.fill('#merchList [data-mx="price"]', "15000"); await page.fill('#merchList [data-mx="stock"]', "2");
+    await page.click('#merchList .toggle:has([data-mx-flag=hasSizes])'); await page.fill('#merchList [data-mx="options"]', "S, M, L");
+    await page.setInputFiles("#merchList [data-mx-file]", PNG); await page.waitForFunction(() => document.querySelector("#merchList .mx-ph img"));
+    assert.match(await page.textContent("#merchList .mx-head"), /Not saved yet/, "a new product isn't on the page until it's saved");
+    // a product added by mistake comes off with its X straight away (it's still blank)
+    await page.click("#merchAdd"); assert.equal(await page.locator("#merchList .mx").count(), 2);
+    await page.click("#merchList .mx:nth-child(2) .mx-trash"); assert.equal(await page.locator("#merchList .mx").count(), 1, "the blank product is removed");
+    await page.click("#merchList .mx-open");
+    // saving checks the Required boxes
+    await page.fill('#merchList [data-mx="price"]', ""); await page.click("#merchList [data-mx-save]");
+    assert.ok(await page.isVisible("#merchList .field.bad"), "saving without a price marks the box in red");
+    await page.fill('#merchList [data-mx="price"]', "15000"); await page.click("#merchList [data-mx-save]");
+    assert.match(await page.textContent("#merchList .mx-head"), /On your page/, "saved");
+    // a named product asks before it's deleted
+    await page.click("#merchList .mx-trash"); assert.ok(await page.isVisible("#merchList .mx-sure"));
+    await page.click("#merchList [data-mx-no]"); assert.equal(await page.locator("#merchList .mx").count(), 1, "Keep it keeps the product");
+    assert.ok(!(await page.isHidden("#merchDelNone")), "the artist is told to add a delivery option");
+    await page.click("#merchDelAdd"); await page.fill(".mx-del [data-dl=name]", "Delivery in Lagos"); await page.fill(".mx-del [data-dl=price]", "3000");
+    assert.match(await page.textContent("#merchDelPill"), /Not saved yet/);
+    await page.click("#merchDelSave"); assert.match(await page.textContent("#merchDelPill"), /On your page/, "delivery saved");
+    await page.waitForTimeout(1500);
+    await page.locator("[data-publish]:visible").first().click();
+    await page.waitForFunction(() => /Published/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 8000 });
+    assert.equal(w.T.pages.get(acc.id).live.sections.store, true, "naming a product switches the Store on");
+    await fan.goto(`${w.origin}/p/${acc.slug}`);
+    await fan.click('#merch [data-p]'); await fan.click("[data-add]");
+    assert.match(await fan.textContent("#shpErr"), /choose a size/, "a size must be chosen");
+    await fan.click('[data-opt="M"]'); await fan.click('[data-q="1"]'); await fan.click("[data-add]");
+    assert.match(await fan.textContent("#shpCard"), /Your cart[\s\S]*Tour tee[\s\S]*M ·[\s\S]*₦30,000[\s\S]*Delivery in Lagos[\s\S]*Total₦33,000/, "the cart adds the delivery fee");
+    await fan.click('[data-go="details"]');
+    await fan.fill("#shpForm [name=name]", "Ada Fan"); await fan.fill("#shpForm [name=email]", "buyer@example.com"); await fan.fill("#shpForm [name=phone]", "08031234567");
+    await fan.fill("#shpForm [name=address]", "12 Admiralty Way, Lekki, Lagos");
+    await fan.click('#shpForm button[type=submit]'); await fan.waitForURL(/__paystack/);
+    assert.match(await fan.textContent("body"), /buyer@example.com pays NGN 33000/, "Paystack is asked for the server's total");
+    await fan.click("#pay"); await fan.waitForFunction(() => /MAP-/.test(document.querySelector(".shp-no")?.textContent || ""), null, { timeout: 10000 });
+    const order = w.T.orders.find(o => o.account_id === acc.id);
+    assert.equal(order.status, "paid"); assert.equal(order.total, 3300000);
+    assert.equal(w.T.tx.get(order.reference).subaccount, "ACCT_x", "the money goes to the artist's own Paystack subaccount");
+    assert.ok(w.T.earnings.some(e => e.reference === order.reference && e.kind === "order"), "the order reaches Earnings");
+    assert.ok(w.T.mail.some(m => m.to === "buyer@example.com" && m.subject.includes(order.id)), "the fan gets a receipt");
+    assert.ok(w.T.mail.some(m => /New order/.test(m.subject)), "the artist is told about the order");
+    await fan.goto(`${w.origin}/p/${acc.slug}`);
+    assert.match(await fan.textContent("#merch"), /Sold out/, "stock goes down: 2 in stock, 2 sold");
+    await page.reload(); await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
+    await go("earnings:"); await page.click(`[data-ship="${order.id}"]`); await page.click('#shipHow [data-v="courier"]'); await page.fill("#shipCourier", "GIG"); await page.fill("#shipTrack", "GIG-123");
+    await page.click("#shipSave"); await page.waitForFunction(() => /Marked as sent/.test(document.querySelector("#toast").textContent));
+    assert.equal(order.ship.tracking, "GIG-123"); assert.ok(order.sent_at);
+    assert.ok(w.T.mail.some(m => m.to === "buyer@example.com" && /on its way/.test(m.subject)), "the fan is told it's on its way");
+    await fan.goto(`${w.origin}/p/${acc.slug}?order=${order.id}`);
+    await fan.fill("#trkEmail", "buyer@example.com"); await fan.click("#trkFind");
+    await fan.waitForFunction(() => /GIG-123/.test(document.querySelector("#trkBody").textContent));
+    await fan.click("#trkGot"); await fan.waitForTimeout(400);
+    assert.ok(order.got_at, "\"I got it\" is saved");
+    clean("buying merch");
+    ok(`${label}: an artist sells merch; a fan fills a cart, pays, gets a receipt and tracks the order`);
     await ctx.close();
   }
   assert.deepEqual(w.T.errors, [], "the pretend services were asked something they don't know");

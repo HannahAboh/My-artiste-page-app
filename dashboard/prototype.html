@@ -403,6 +403,13 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .amt input{padding-left:32px;font-variant-numeric:tabular-nums}
 
 /* ---- v11: merch store ---- */
+.mx-delbox{display:grid;gap:10px;padding-top:6px;border-top:1px solid var(--line);margin-top:4px}
+.mx-dels{display:grid;gap:8px}
+.mx-del{display:grid;grid-template-columns:minmax(0,1fr) 128px 40px;gap:8px;align-items:center}
+.mx-del input{min-width:0}
+.mx-del .amt{margin:0}
+.mx-del .x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--soft);cursor:pointer;display:grid;place-items:center}.mx-del .x svg{width:16px;height:16px}
+@media (max-width:560px){.mx-del{grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"n n" "p x";padding-bottom:8px;border-bottom:1px solid var(--line)}.mx-del>input{grid-area:n}.mx-del .amt{grid-area:p}.mx-del .x{grid-area:x}}
 .note-line{font-size:13px;padding:12px 14px;border-radius:12px;background:rgba(184,148,102,.14);color:var(--ink)}
 .note-line .link{font-size:inherit}
 .mx-list{display:grid;gap:10px}
@@ -418,8 +425,8 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .mx-none{display:grid;place-items:center;background:var(--card);color:var(--soft);border:1px solid var(--line)}
 .mx-none svg{width:22px;height:22px}
 .mx .plus{background:none;cursor:pointer}
-.mx:not(.open) .plus{transform:none;background:none;color:var(--soft);border-color:var(--line)}
-.mx.open .plus{transform:rotate(45deg);background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.group .mx:not(.open) .plus{transform:none;background:none;color:var(--soft);border-color:var(--line)}
+.group .mx.open .plus{transform:rotate(45deg);background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .mx-body .inner{display:grid;gap:16px;border-top:1px solid var(--line);margin:0 16px;padding:18px 0 20px}
 .mx-photos{display:flex;flex-wrap:wrap;gap:10px}
 .mx-ph{position:relative;width:84px;height:84px}
@@ -428,7 +435,19 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .mx-ph small{position:absolute;left:6px;bottom:6px;background:rgba(30,24,20,.78);color:var(--cream);font:700 8px/1 var(--f);letter-spacing:.14em;text-transform:uppercase;padding:4px 6px;border-radius:99px}
 .mx-add{width:84px;height:84px;border-radius:12px;border:1px dashed var(--soft);display:grid;place-items:center;align-content:center;gap:4px;color:var(--soft);cursor:pointer;font:700 8.5px/1.2 var(--f);letter-spacing:.12em;text-transform:uppercase;text-align:center}
 .mx-add svg{width:20px;height:20px}
-.mx-del{justify-self:start;color:var(--bad)}
+.mx-rm{justify-self:start;color:var(--bad)}
+.mx-head .sum-t{gap:3px}.mx-head .sum-t>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mx-head .ev-st{justify-self:start;font-size:9px;padding:4px 8px;margin-top:2px}
+.dl-x{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid var(--line);background:none;color:var(--soft);cursor:pointer;display:grid;place-items:center}
+.dl-x svg{width:16px;height:16px}
+.mx-trash{justify-self:end;display:inline-flex;align-items:center;gap:6px;color:var(--bad);border-color:rgba(179,39,31,.35);margin-bottom:-6px}.mx-trash svg{width:15px;height:15px}
+.mx-sure{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 14px 12px;padding:12px 14px;border-radius:12px;background:#fbe9e4;color:var(--ink);font-size:13.5px}
+.mx-sure span{flex:1 1 180px}
+.mx-sure .btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.mx-del.sure{grid-template-columns:1fr;background:#fbe9e4;border-radius:12px;padding:10px 12px}
+.mx-del .mx-sure{margin:0;padding:0;background:none}
+.mx-del.bad input[data-dl=name]{border-color:var(--bad)}
+.mx-delbox .ev-save .hint{flex:1 1 200px}
+
 
 .side-rail .sr-it,.side-rail .sr-brand,.side-rail .sr-label{flex:none}
 .soc-grid{display:grid;gap:14px}
@@ -972,14 +991,24 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
         <details class="card group fade" id="g-merch">
           <summary><span class="sum-t"><span class="item-t">Merch store</span><span id="sumMerch"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
           <div class="inner">
-            <p class="small">Fans pick a product on your page and pay with Paystack. The money goes to the account in Donations. You'll get an alert for every order so you can send it out.</p>
+            <p class="small" id="merchIntro">Fans pick a product on your page and pay with Paystack. The money goes to the account in Donations. You'll get an alert for every order so you can send it out.</p>
             <p class="note-line" id="merchNoPay" hidden><span id="merchNoPayWhat">Add your bank account</span> in <button class="link" type="button" data-nav="page:g-payouts">Donation/Payout</button> so you can get paid for orders.</p>
             <p class="note-line" id="merchOff" hidden>Your Store is switched off, so fans can't see it. Switch it on in <button class="link" type="button" data-nav="page:g-sections">Sections</button>.</p>
-            <div class="field"><span class="lab">Prices in</span><div class="seg" id="merchCur"></div></div>
+            <div class="field"><label for="merchCur">Prices in</label><select id="merchCur"></select><span class="hint" id="merchCurHint"></span></div>
             <p class="note-line" id="merchTip"><b>Tip:</b> Paystack keeps a small fee from each sale: 1.5% + ₦100 for Nigerian cards (no ₦100 under ₦2,500, and never more than ₦2,000), or 3.9% + ₦100 for cards from abroad. Add it to your price so you don't lose profit.</p>
             <div class="spread"><span class="label">Your products</span><span class="small">Drag the dots to change the order</span></div>
             <div class="mx-list" id="merchList"></div>
             <button class="btn sm" type="button" id="merchAdd" style="justify-self:start">Add a product</button>
+            <div class="mx-delbox" id="merchDelBox">
+              <div class="spread"><span class="label">Delivery</span><small class="opt req" id="merchDelReq">Required</small></div>
+              <p class="small" id="merchDelHint">How fans get their order. At checkout they choose one, and its price is added to their order. You send the order yourself.</p>
+              <p class="note-line" id="merchDelNone" hidden><b>Add at least one delivery option</b> (or switch on pickup). Your Store shows on your page once fans have a way to get their order.</p>
+              <div class="mx-dels" id="merchDel"></div>
+              <button class="btn line sm" type="button" id="merchDelAdd" style="justify-self:start">Add a delivery option</button>
+              <div class="sw-list"><div class="sw"><div class="t"><b>Fans can pick it up from me</b><span>Free. Fans don't pay for delivery and don't give an address.</span></div><label class="toggle"><input type="checkbox" id="merchPick" aria-label="Fans can pick it up from me"><span></span></label></div></div>
+              <div class="field" id="merchPickWhere" hidden><label>Where they pick it up <small class="opt">Optional</small></label><input type="text" id="f-pickWhere" maxlength="80" placeholder="For example, Lekki, Lagos (you'll arrange the exact place with them)"></div>
+              <div class="ev-save"><button class="btn sm" type="button" id="merchDelSave">Save delivery</button><span id="merchDelPill"></span><span class="hint" id="merchDelSaveHint"></span></div>
+            </div>
             <div class="protect-note" id="merchProtect"></div>
           </div>
         </details>
@@ -1241,7 +1270,9 @@ const START = {
   theme:"classic", custom:{ background:"#f2ece4", text:"#1f3550", main:"#1f3550", accent:"#e4674f" },
   corners:16, flyingNote:true, doodles:false,
   payCountry:"NG", linkStripe:"", linkPaypal:"", linkCashapp:"", linkKofi:"", payBank:"", payNumber:"", payName:"", showBank:false, supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supIntro:"Love the music? Help me keep making it.", supEdited:false,
-  merchCurrency:"NGN", merchEdited:false, merch:[
+  merchCurrency:"NGN", merchEdited:false,
+  delivery:[ { id:"d1", name:"Delivery in Lagos", price:3000 }, { id:"d2", name:"Delivery elsewhere in Nigeria", price:5000 } ], pickup:false, pickWhere:"",
+  merch:[
     { id:"m1", name:"Reach for the Stars tee", price:15000, desc:"", options:"S, M, L, XL", stock:"", soldOut:false, on:true, photos:[] },
     { id:"m2", name:"Signed poster", price:8000, desc:"", options:"", stock:"20", soldOut:false, on:true, photos:[] },
     { id:"m3", name:"Limited edition CD", price:6000, desc:"", options:"", stock:"", soldOut:false, on:true, photos:[] },
@@ -1278,7 +1309,7 @@ const TODAY = new Date("2026-11-27T12:00:00");
 const FIRST_RUN = true;
 const FIRST_RUN_US = false;
 if (FIRST_RUN){
-  Object.assign(START, { short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], tourName:"", tourFlyer:"", merch:[],
+  Object.assign(START, { short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], tourName:"", tourFlyer:"", merch:[], delivery:[], pickup:false, pickWhere:"",
     sections:{ videos:false, listen:true, release:false, tour:false, store:false, support:false, mailingList:true, booking:true } });
   FANS.length = 0;
   if (FIRST_RUN_US) Object.assign(START, { payCountry:"US", supCurrency:"USD", supAmounts:[5, 10, 25, 50], merchCurrency:"USD" });
@@ -1430,6 +1461,7 @@ $("#vidAdd").addEventListener("click", () => {
    and On sale / Few left / Sold out; free = can take registrations: name + email). Tour: the tour dates as before. */
 const evToday = () => new Date().toLocaleDateString("en-CA");
 const evDay = x => x.date ? new Date(x.date + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"long", year:"numeric" }) + (x.date < evToday() ? " · passed, so it's hidden on your page" : "") : "Pick a date";
+const TRASH_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>`;
 const X_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
 const TICKETS = (x, id) => `<div class="field"><label for="${id}">Tickets</label><select id="${id}" data-sf="status">${["", "Few left", "Sold out"].map(o => `<option value="${o}" ${o === x.status ? "selected" : ""}>${o || "On sale"}</option>`).join("")}</select></div>`;
 /** Saves an event poster. Here it stays in the page; the live dashboard sends it to photo storage instead. */
@@ -1680,10 +1712,22 @@ function toSite(d){
       bank: ps && shown ? { bank:d.payBank, name:d.payName, number:d.payNumber } : { bank:"", name:"", number:"" } };
   }
   if (d.merchEdited){
-    const shown = d.merch.filter(p => p.on);
+    const shown = mxLive(d);
     o.merchSample = false;
     o.merch = shown.map(p => ({ name:p.name || "New product", price:p.price ? mxMoney(p.price) : "", href:usesPaystack() ? "#" : (p.link || (d.linkPaypal && p.price ? d.linkPaypal.replace(/\/?$/, "/" + p.price + d.merchCurrency) : "#")), icon:/cd|vinyl|album/i.test(p.name) ? "vinyl" : /poster|print/i.test(p.name) ? "poster" : "tee" }));
     o.merchFull = shown.map(p => ({ photo:p.photos?.[0] || "", soldOut:!!p.soldOut }));
+    // checkout on the page (Paystack artists): full products, what's left in stock, and the delivery options
+    if (usesPaystack()) o.shop = { currency:d.merchCurrency || "NGN", endpoint:"",
+      products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
+        options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
+        stock: p.stock === "" || p.stock == null ? null : +p.stock, stockAt:p.stockAt || "", left: p.stock === "" || p.stock == null ? null : +p.stock, soldOut:!!p.soldOut })),
+      delivery: shopDelivery(d) };
+    // artists outside Nigeria: the same product view on the page, and Buy opens their own Stripe or PayPal link
+    else o.shop = { mode:"links", currency:d.merchCurrency || "USD", endpoint:"",
+      products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
+        options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
+        link: mxLink(p, d), stock:null, left:null, soldOut:!!p.soldOut })).filter(p => p.link),
+      delivery: shopDelivery(d) };
   }
   if (d.bookEmail) o.contact = { sample:false, email:d.bookEmail, cards:[["Bookings", d.bookEmail]] };
   return o;
@@ -1833,6 +1877,61 @@ function feeBox(p){
 }
 
 /* ---------- merch store ---------- */
+// the payment link a product's Buy button opens (artists outside Nigeria): its own link, or PayPal.me with the price
+const mxLink = (p, d) => /^https:\/\//.test(p.link || "") ? p.link : d.linkPaypal && p.price ? d.linkPaypal.replace(/\/?$/, "/" + p.price + (d.merchCurrency || "USD")) : "";
+// Delivery options work like Tours: nothing changes on the page until they tap Save delivery.
+// The page always uses the last saved copy (older pages that never had a Save use what's there).
+const delSnap = d => ({ delivery:(d.delivery || []).map(x => ({ id:x.id, name:String(x.name || "").trim(), price:+x.price || 0 })), pickup:!!d.pickup, pickWhere:String(d.pickWhere || "").trim() });
+const delLive = d => d.deliverySaved === undefined ? delSnap(d) : d.deliverySaved || { delivery:[], pickup:false, pickWhere:"" };
+const delEmpty = s => !s.delivery.length && !s.pickup;
+function delNeed(d){ const m = {}; (d.delivery || []).forEach(x => { if (!String(x.name || "").trim()) m[x.id] = "Name this option, or remove it"; }); return m; }
+const delState = d => !d.deliverySaved ? (delEmpty(delSnap(d)) ? "none" : "new") : same(delSnap(d), d.deliverySaved) ? "saved" : "changed";
+let delTried = false, DL_SURE = "";
+// delivery options for the whole store (fans pick one at checkout), plus free pickup
+const shopDelivery = d => { const s = delLive(d); return [...s.delivery.filter(x => x.name).map(x => ({ id:x.id, name:x.name, price:x.price })),
+  ...(s.pickup ? [{ id:"pickup", name:`Pick up from ${String(d.name || "me").split(" ")[0]}`, price:0, pickup:true, note:s.pickWhere || "" }] : [])]; };
+function delStatus(){
+  const d = D(), st = delState(d);
+  $("#merchDelPill").innerHTML = st === "none" ? "" : ST_PILL(st);
+  $("#merchDelSaveHint").textContent = st === "saved" ? "Saved. Fans see these options once you publish."
+    : st === "changed" ? "Your page still uses the last saved options. Save to update them."
+    : st === "none" && !d.deliverySaved ? "Add an option or switch on pickup, then save."
+    : "Name each option, then save. Fans only see them after you save.";
+  $("#merchDelNone").hidden = !usesPaystack() || shopDelivery(d).length > 0 || !d.merch.length;
+}
+function renderDelivery(){
+  const d = D(); if (!d.delivery) d.delivery = [];
+  if (d.deliverySaved === undefined) d.deliverySaved = Object.keys(delNeed(d)).length || delEmpty(delSnap(d)) ? null : delSnap(d);
+  const need = delNeed(d);
+  $("#merchDel").innerHTML = d.delivery.map(x => DL_SURE === x.id
+    ? `<div class="mx-del sure" data-id="${x.id}"><div class="mx-sure"><span>Remove <b>${esc(x.name)}</b>?</span><button class="btn sm bad" type="button" data-dl-yes>Remove</button><button class="btn line sm" type="button" data-dl-no>Keep it</button></div></div>`
+    : `<div class="mx-del${delTried && need[x.id] ? " bad" : ""}" data-id="${x.id}"><input type="text" data-dl="name" value="${esc(x.name || "")}" maxlength="50" placeholder="For example, Delivery in Lagos" aria-label="Delivery option name">
+    <label class="amt"><span>${sym(d.merchCurrency).trim()}</span><input type="text" inputmode="numeric" data-dl="price" value="${x.price || ""}" placeholder="0" aria-label="Delivery price"></label>
+    <button class="x" type="button" data-dl-del aria-label="Remove this delivery option">${X_ICON}</button>${delTried && need[x.id] ? `<span class="err" style="grid-column:1/-1">${need[x.id]}</span>` : ""}</div>`).join("");
+  $("#merchPick").checked = !!d.pickup; $("#merchPickWhere").hidden = !d.pickup; $("#f-pickWhere").value = d.pickWhere || "";
+  const ps = usesPaystack();
+  $("#merchDelReq").textContent = ps ? "Required" : "Optional"; $("#merchDelReq").classList.toggle("req", ps);
+  $("#merchDelHint").textContent = ps ? "How fans get their order. At checkout they choose one, and its price is added to their order. You send the order yourself."
+    : "Shown to fans on each product, so they know the cost before they pay. Your payment link collects the money, so add the delivery price to it (Stripe can ask for the address and add shipping for you).";
+  $("#merchIntro").textContent = ps ? "Fans pick a product on your page and pay with Paystack. The money goes to the account in Donations. You'll get an alert for every order so you can send it out."
+    : "Fans pick a product on your page and tap Buy now, which opens your own Stripe or PayPal payment page. They pay you directly, in your currency, and you send the order out.";
+  delStatus();
+}
+$("#merchDel").addEventListener("input", e => { const row = e.target.closest(".mx-del"), x = row && D().delivery.find(y => y.id === row.dataset.id); if (!x) return;
+  if (e.target.dataset.dl === "price"){ e.target.value = e.target.value.replace(/\D/g, ""); x.price = +e.target.value || 0; } else { x.name = e.target.value; if (x.name.trim()){ row.classList.remove("bad"); row.querySelector(".err")?.remove(); } }
+  delStatus(); mxChanged(); });
+$("#merchDel").addEventListener("click", e => { const row = e.target.closest(".mx-del"); if (!row) return; const id = row.dataset.id, x = D().delivery.find(y => y.id === id);
+  if (e.target.closest("[data-dl-no]")){ DL_SURE = ""; renderDelivery(); return; }
+  const yes = e.target.closest("[data-dl-yes]");
+  if (e.target.closest("[data-dl-del]") && x && String(x.name || "").trim() && !yes){ DL_SURE = id; renderDelivery(); return; }
+  if (!yes && !e.target.closest("[data-dl-del]")) return;
+  DL_SURE = ""; D().delivery = D().delivery.filter(y => y.id !== id); renderDelivery(); mxChanged(); toast("Delivery option removed. Tap Save delivery to update your page."); });
+$("#merchDelAdd").addEventListener("click", () => { const x = { id:"d" + Date.now().toString(36), name:"", price:0 }; D().delivery = [...(D().delivery || []), x]; renderDelivery(); mxChanged(); $(`.mx-del[data-id="${x.id}"] input`)?.focus(); });
+$("#merchPick").addEventListener("change", e => { D().pickup = e.target.checked; renderDelivery(); mxChanged(); });
+$("#f-pickWhere").addEventListener("input", e => { D().pickWhere = e.target.value; delStatus(); mxChanged(); });
+$("#merchDelSave").addEventListener("click", () => { const d = D();
+  if (Object.keys(delNeed(d)).length){ delTried = true; renderDelivery(); toast("Name each delivery option (or remove it), then save."); $("#merchDel .mx-del.bad input")?.focus(); return; }
+  delTried = false; d.deliverySaved = delSnap(d); renderDelivery(); mxChanged(); toast("Delivery saved. Publish to put it on your page."); });
 const MX_MAX_PHOTOS = 5;
 let MX_OPEN = "";
 const mxMoney = n => moneyIn(D().merchCurrency, n);
@@ -1845,9 +1944,38 @@ function mxSummary(p){
   return bits.join(" · ");
 }
 function mxThumb(p){ return p.photos?.[0] ? `<img class="mx-th" src="${p.photos[0]}" alt="">` : `<span class="mx-th mx-none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span>`; }
+// Products work like Events: fill in the Required boxes and tap Save product. Nothing shows on the page until it's saved,
+// and the page keeps showing the last saved copy while they edit.
+function mxNeed(p, d = D()){ const m = {};
+  if (!(p.name || "").trim()) m.name = "Add the product's name";
+  if (!(+p.price > 0)) m.price = "Add the price";
+  if (mxSized(p) && !String(p.options || "").split(",").some(x => x.trim())) m.options = "Add the sizes, or switch sizes off";
+  if (!usesPaystack()){ if (p.link && !/^https:\/\//.test(p.link)) m.link = "The link must start with https://"; else if (!p.link && !d.linkPaypal) m.link = "Add the link fans pay with"; }
+  return m; }
+const mxSnap = p => ({ id:p.id, name:(p.name || "").trim(), price:+p.price || 0, desc:(p.desc || "").trim(), hasSizes:mxSized(p), options:mxSized(p) ? String(p.options || "").trim() : "",
+  photos:[...(p.photos || [])], stock:p.stock ?? "", stockAt:p.stockAt || "", link:(p.link || "").trim(), soldOut:!!p.soldOut, on:!!p.on });
+// what the page shows: each product's last saved copy (older products that never had a Save show if they're complete)
+const mxLive = d => d.merch.map(p => p.saved === undefined ? (Object.keys(mxNeed(p, d)).length ? null : p) : p.saved).filter(p => p && p.on);
+const mxState = p => !p.saved ? "new" : same(mxSnap(p), p.saved) ? "saved" : "changed";
+const MX_PILL = p => { const st = mxState(p); return st === "saved" && !p.on ? `<i class="ev-st">Hidden</i>` : ST_PILL(st); };
+const MX_HINT = p => { const st = mxState(p);
+  return st === "saved" ? (p.on ? "Saved. This product shows on your page once you publish." : "Saved, but hidden. Switch on Show on my page and save to show it.")
+    : st === "changed" ? "Your page still shows the last saved version. Save to update it."
+    : "Fill in the Required boxes, then save. It only shows on your page after you save."; };
+const mxTried = new Set(); let MX_SURE = "";
+const mxBlank = p => !p.saved && !(p.name || "").trim() && !(+p.price > 0) && !(p.photos || []).length && !(p.desc || "").trim();
+function mxStatus(p){ const row = document.querySelector(`.mx[data-id="${p.id}"]`); if (!row) return;
+  row.querySelector(".mx-head .ev-st").outerHTML = MX_PILL(p); const h = row.querySelector(".ev-save .hint"); if (h) h.textContent = MX_HINT(p);
+  $("#sumMerch").textContent = `${mxLive(D()).length} of ${D().merch.length} showing`; }
+function mxDelete(p){ D().merch = D().merch.filter(x => x !== p); mxTried.delete(p.id); MX_SURE = ""; if (MX_OPEN === p.id) MX_OPEN = ""; renderMerch(); mxChanged(); }
 function renderMerch(){
   const d = D();
-  segHTML($("#merchCur"), d.merchCurrency);
+  const mo = merchCurOptions(); if (!mo.includes(d.merchCurrency)) d.merchCurrency = mo[0];
+  $("#merchCur").innerHTML = mo.map(c => `<option value="${c}"${c === d.merchCurrency ? " selected" : ""}>${CUR[c][0]} (${CUR[c][1].trim()})</option>`).join(""); $("#merchCur").disabled = mo.length < 2;
+  $("#merchCurHint").innerHTML = (usesPaystack()
+    ? `Paystack takes card payments for your store in ${CUR[mo[0]][0].toLowerCase()}. Fans abroad still pay by card, and your page shows them about how much it is in their own money.`
+    : "Pick the money your fans pay in. Use the same currency in your Stripe or PayPal payment links.")
+    + ` The choices follow your country, which you can change in <button class="link" type="button" data-nav-x="page:g-payouts">Donation/Payout</button>.`;
   $("#merchTip").innerHTML = !usesPaystack()
     ? "<b>Tip:</b> Stripe and PayPal keep a small fee from each sale, usually about 3% plus a few cents. Add it to your price so you don't lose profit."
     : d.payCountry === "NG" || !d.payCountry
@@ -1855,32 +1983,37 @@ function renderMerch(){
     : "<b>Tip:</b> Paystack keeps a small fee from each sale, usually under 4%. Add it to your price so you don't lose profit.";
   $("#merchOff").hidden = d.sections.store !== false;
   renderPaySummary();
-  $("#merchList").innerHTML = d.merch.map(p => `
+  d.merch.forEach(p => { if (p.saved === undefined) p.saved = Object.keys(mxNeed(p, d)).length ? null : mxSnap(p); });
+  $("#merchList").innerHTML = d.merch.map(p => { const need = mxNeed(p, d), t = mxTried.has(p.id); return `
     <div class="mx lay${p.on ? "" : " off"}${MX_OPEN === p.id ? " open" : ""}" data-id="${p.id}">
       <div class="mx-head"><button class="grip" type="button" aria-label="Move ${esc(p.name || "product")}. Drag, or use the up and down arrow keys.">${GRIP}</button>
-        <button class="mx-open" type="button" data-mx-open>${mxThumb(p)}<span class="sum-t"><span class="item-t">${esc(p.name) || "New product"}</span><span data-mx-sum>${mxSummary(p)}</span></span></button>
+        <button class="mx-open" type="button" data-mx-open>${mxThumb(p)}<span class="sum-t"><span class="item-t">${esc(p.name) || "New product"}</span><span data-mx-sum>${mxSummary(p)}</span>${MX_PILL(p)}</span></button>
         <button class="plus" type="button" data-mx-open aria-label="Edit ${esc(p.name || "product")}">${MX_PLUS}</button></div>
+      ${MX_SURE === p.id ? `<div class="mx-sure"><span>Delete <b>${esc(p.name) || "this product"}</b>?${p.saved ? " It comes off your page when you publish." : ""}</span><button class="btn sm bad" type="button" data-mx-yes>Delete</button><button class="btn line sm" type="button" data-mx-no>Keep it</button></div>` : ""}
       <div class="mx-body"${MX_OPEN === p.id ? "" : " hidden"}><div class="inner">
+        ${MX_SURE === p.id ? "" : `<button class="btn line sm mx-trash" type="button" data-mx-del>${TRASH_ICON}Delete product</button>`}
         <div class="field"><span class="lab">Photos <small class="opt">Optional</small></span>
           <div class="mx-photos">${(p.photos || []).map((src, i) => `<span class="mx-ph"><img src="${src}" alt="Photo ${i + 1}"><button type="button" data-mx-delphoto="${i}" aria-label="Remove photo ${i + 1}">&times;</button>${i === 0 ? '<small>Cover</small>' : ''}</span>`).join("")}
             ${(p.photos || []).length < MX_MAX_PHOTOS ? `<label class="mx-add"><input type="file" accept="image/*" multiple hidden data-mx-file><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span>Add photos</span></label>` : ""}</div>
           <span class="hint">Up to ${MX_MAX_PHOTOS} photos. The first one is the cover fans see. Products with a photo sell better.</span></div>
-        <div class="field"><label>Product name <small class="opt req">Required</small></label><input type="text" data-mx="name" value="${esc(p.name)}" maxlength="60" placeholder="For example, Tour tee"></div>
-        <div class="two"><div class="field"><label>Price <small class="opt req">Required</small></label><label class="amt"><span>${sym(d.merchCurrency).trim()}</span><input type="text" inputmode="numeric" data-mx="price" value="${p.price || ""}" placeholder="0"></label></div>
+        <div class="field${BAD(need, "name", t)}"><label>Product name <small class="opt req">Required</small></label><input type="text" data-mx="name" value="${esc(p.name)}" maxlength="60" placeholder="For example, Tour tee">${ERR(need, "name", t)}</div>
+        <div class="two"><div class="field${BAD(need, "price", t)}"><label>Price <small class="opt req">Required</small></label><label class="amt"><span>${sym(d.merchCurrency).trim()}</span><input type="text" inputmode="numeric" data-mx="price" value="${p.price || ""}" placeholder="0"></label>${ERR(need, "price", t)}</div>
           <div class="field"><label>How many in stock <small class="opt">Optional</small></label><input type="text" inputmode="numeric" data-mx="stock" value="${p.stock ?? ""}" placeholder="Leave empty if no limit"></div></div>
         <div class="fee-box" data-mx-feebox>${feeBox(p)}</div>
-        ${usesPaystack() ? "" : `<div class="field"><label>Payment link for this product <small class="opt">Optional</small></label><input type="url" data-mx="link" value="${esc(p.link || "")}" placeholder="https://buy.stripe.com/..."><span class="hint">${d.linkPaypal ? "Leave empty and fans pay this price through your PayPal.me." : "Make a Stripe payment link for this price, or add a PayPal.me link in Donations."}</span></div>`}
+        ${usesPaystack() ? "" : `<div class="field${BAD(need, "link", t)}"><label>Payment link for this product <small class="opt${d.linkPaypal ? "" : " req"}">${d.linkPaypal ? "Optional" : "Required"}</small></label><input type="url" data-mx="link" value="${esc(p.link || "")}" placeholder="https://buy.stripe.com/..."><span class="hint">${d.linkPaypal ? "Leave empty and Buy now opens your PayPal.me for this price. Or paste a Stripe payment link." : "Fans tap Buy now and this opens. In Stripe, make a Payment Link at this price and switch on \"Collect customers' addresses\". Or add your PayPal.me in Donations."}</span>${ERR(need, "link", t) || (p.link && !/^https:\/\//.test(p.link) ? `<span class="hint" style="color:#b3271f">The link must start with https://</span>` : "")}</div>`}
         <div class="sw-list"><div class="sw"><div class="t"><b>This item comes in sizes</b><span><i class="opt-in">Optional.</i> For T-shirts, hoodies or colours. Leave off for things like key holders, posters or CDs.</span></div><label class="toggle"><input type="checkbox" data-mx-flag="hasSizes" ${mxSized(p) ? "checked" : ""} aria-label="This item comes in sizes"><span></span></label></div></div>
-        ${mxSized(p) ? `<div class="field"><label>Sizes or options <small class="opt req">Required</small></label><input type="text" data-mx="options" value="${esc(p.options)}" placeholder="For example, S, M, L, XL"><span class="hint">Separate them with commas.</span></div>` : ""}
+        ${mxSized(p) ? `<div class="field${BAD(need, "options", t)}"><label>Sizes or options <small class="opt req">Required</small></label><input type="text" data-mx="options" value="${esc(p.options)}" placeholder="For example, S, M, L, XL">${ERR(need, "options", t) || `<span class="hint">Separate them with commas.</span>`}</div>` : ""}
         <div class="field"><label>Description <small class="opt">Optional</small></label><textarea rows="3" data-mx="desc" maxlength="300" placeholder="Material, what's included, delivery time...">${esc(p.desc)}</textarea></div>
         <div class="sw-list">
           <div class="sw"><div class="t"><b>Sold out</b><span>Fans can still see it, but can't buy it</span></div><label class="toggle"><input type="checkbox" data-mx-flag="soldOut" ${p.soldOut ? "checked" : ""} aria-label="Sold out"><span></span></label></div>
           <div class="sw"><div class="t"><b>Show on my page</b><span>Switch off to hide it without deleting</span></div><label class="toggle"><input type="checkbox" data-mx-flag="on" ${p.on ? "checked" : ""} aria-label="Show on my page"><span></span></label></div>
         </div>
-        <button class="link small mx-del" type="button" data-mx-del>Delete this product</button>
+        <div class="ev-save"><button class="btn sm" type="button" data-mx-save>Save product</button><span class="hint">${MX_HINT(p)}</span></div>
+        <button class="link small mx-rm" type="button" data-mx-del>Delete this product</button>
       </div></div>
-    </div>`).join("") || `<p class="small" style="padding:6px 2px">No products yet. Tap Add a product to start.</p>`;
-  $("#sumMerch").textContent = `${d.merch.filter(p => p.on).length} of ${d.merch.length} showing`;
+    </div>`; }).join("") || `<p class="small" style="padding:6px 2px">No products yet. Tap Add a product to start.</p>`;
+  $("#sumMerch").textContent = `${mxLive(d).length} of ${d.merch.length} showing`;
+  renderDelivery();
 }
 const mxFind = el => { const row = el.closest(".mx"); return row && D().merch.find(p => p.id === row.dataset.id); };
 function mxChanged(){ D().merchEdited = true; changed(); }
@@ -1889,30 +2022,40 @@ $("#merchList").addEventListener("click", e => {
   if (e.target.closest("[data-mx-open]")){ MX_OPEN = MX_OPEN === p.id ? "" : p.id; renderMerch(); return; }
   const gb = e.target.closest("[data-mx-gross]");
   if (gb){ const row = gb.closest(".mx"); p.price = +gb.dataset.mxGross; p.feeAdded = true; row.querySelector('[data-mx="price"]').value = p.price;
-    row.querySelector("[data-mx-feebox]").innerHTML = feeBox(p); row.querySelector("[data-mx-sum]").textContent = mxSummary(p); mxChanged(); toast(`Price set to ${naira(p.price)}.`); return; }
+    row.querySelector("[data-mx-feebox]").innerHTML = feeBox(p); row.querySelector("[data-mx-sum]").textContent = mxSummary(p); mxStatus(p); mxChanged(); toast(`Price set to ${naira(p.price)}.`); return; }
   const dp = e.target.closest("[data-mx-delphoto]");
   if (dp){ p.photos.splice(+dp.dataset.mxDelphoto, 1); renderMerch(); mxChanged(); return; }
+  // delete: a blank product added by mistake goes straight away; anything else asks first
   if (e.target.closest("[data-mx-del]")){
-    if (!e.target.dataset.sure){ e.target.dataset.sure = "1"; e.target.textContent = "Tap again to delete"; return; }
-    D().merch = D().merch.filter(x => x !== p); MX_OPEN = ""; renderMerch(); mxChanged(); toast("Product deleted.");
-  }
+    if (mxBlank(p)){ mxDelete(p); toast("Product removed."); return; }
+    MX_SURE = p.id; renderMerch(); document.querySelector(`.mx[data-id="${p.id}"] [data-mx-yes]`)?.focus({ preventScroll:true }); return; }
+  if (e.target.closest("[data-mx-no]")){ MX_SURE = ""; renderMerch(); return; }
+  if (e.target.closest("[data-mx-yes]")){ mxDelete(p); toast(p.saved ? "Product deleted. Publish to take it off your page." : "Product deleted."); return; }
+  if (e.target.closest("[data-mx-save]")){
+    if (Object.keys(mxNeed(p)).length){ mxTried.add(p.id); renderMerch(); toast("Fill in the boxes marked in red, then save."); document.querySelector(`.mx[data-id="${p.id}"] .field.bad input`)?.focus(); return; }
+    mxTried.delete(p.id); p.saved = mxSnap(p); renderMerch(); mxChanged(); toast(p.on ? "Product saved. Publish to put it on your page." : "Product saved. It stays hidden until you switch on Show on my page."); return; }
 });
 $("#merchList").addEventListener("input", e => {
   const p = mxFind(e.target), k = e.target.dataset.mx; if (!p || !k) return;
   if (k === "price" || k === "stock") e.target.value = e.target.value.replace(/\D/g, "");
   p[k] = k === "price" ? (+e.target.value || 0) : e.target.value;
+  if (k === "stock") p.stockAt = new Date().toISOString();
   const row = e.target.closest(".mx");
   row.querySelector("[data-mx-sum]").textContent = mxSummary(p);
   if (k === "name") row.querySelector(".mx-head .item-t").textContent = p.name || "New product";
+  // naming the first product switches the Store on, once (switching it off again sticks)
+  if (k === "name" && p.name.trim()){ const d = D(); d.autoOn = d.autoOn || {};
+    if (!d.sections.store && !d.autoOn.store){ d.autoOn.store = true; d.sections = { ...d.sections, store:true }; renderSwitches(); toast("Store is now switched on, so fans will see it once you publish."); } }
   if (k === "price") p.feeAdded = false;
   if (k === "price") row.querySelector("[data-mx-feebox]").innerHTML = feeBox(p);
+  clearBad(e.target); mxStatus(p);
   mxChanged();
 });
 $("#merchList").addEventListener("change", e => {
   const p = mxFind(e.target); if (!p) return;
   const f = e.target.dataset.mxFlag;
   if (f === "hasSizes"){ p.hasSizes = e.target.checked; renderMerch(); mxChanged(); return; }
-  if (f){ p[f] = e.target.checked; e.target.closest(".mx").classList.toggle("off", !p.on); e.target.closest(".mx").querySelector("[data-mx-sum]").textContent = mxSummary(p); mxChanged(); $("#sumMerch").textContent = `${D().merch.filter(x => x.on).length} of ${D().merch.length} showing`; return; }
+  if (f){ p[f] = e.target.checked; e.target.closest(".mx").classList.toggle("off", !p.on); e.target.closest(".mx").querySelector("[data-mx-sum]").textContent = mxSummary(p); mxStatus(p); mxChanged(); return; }
   if (e.target.matches("[data-mx-file]")){
     const files = [...e.target.files].filter(f => /^image\//.test(f.type)).slice(0, MX_MAX_PHOTOS - p.photos.length);
     if (!files.length){ toast("Choose a JPG or PNG photo."); return; }
@@ -1935,7 +2078,7 @@ $("#merchAdd").addEventListener("click", () => {
   D().merch.push(p); MX_OPEN = p.id; renderMerch(); mxChanged();
   setTimeout(() => { const row = document.querySelector(`.mx[data-id="${p.id}"]`); row?.scrollIntoView({ behavior:"smooth", block:"start" }); row?.querySelector('[data-mx="name"]')?.focus({ preventScroll:true }); }, 60);
 });
-$("#merchCur").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === D().merchCurrency) return; D().merchCurrency = b.dataset.v; renderMerch(); mxChanged(); });
+$("#merchCur").addEventListener("change", e => { if (e.target.value === D().merchCurrency) return; D().merchCurrency = e.target.value; renderMerch(); mxChanged(); });
 
 // drag to reorder products (same feel as Sections)
 (() => {
@@ -1997,10 +2140,17 @@ const PAY_COUNTRIES = {
   CI:{ cur:"XOF", acct:0, banks:["Ecobank Côte d'Ivoire","NSIA Banque","SGCI","Société Ivoirienne de Banque","Orange Money","MTN Mobile Money","Wave"] },
 };
 const ABROAD_CUR = { US:"USD", GB:"GBP", CA:"CAD", EU:"EUR", OTHER:"USD" };
-const CUR = { NGN:["Naira","₦"], GHS:["Cedis","GH₵"], KES:["Shillings","KSh "], ZAR:["Rand","R"], XOF:["CFA francs","CFA "], USD:["Dollars","$"], GBP:["Pounds","£"], EUR:["Euros","€"], CAD:["Canadian $","CA$"] };
+const CUR = { NGN:["Naira","₦"], GHS:["Cedis","GH₵"], KES:["Shillings","KSh "], ZAR:["Rand","R"], XOF:["CFA francs","CFA "], USD:["Dollars","$"], GBP:["Pounds","£"], EUR:["Euros","€"], CAD:["Canadian $","CA$"], AUD:["Australian $","A$"] };
 const AMT_DEFAULT = { NGN:[2000, 5000, 10000, 20000], GHS:[20, 50, 100, 200], KES:[200, 500, 1000, 2000], ZAR:[50, 100, 200, 500], XOF:[1000, 2000, 5000, 10000], USD:[5, 10, 25, 50], GBP:[5, 10, 25, 50], EUR:[5, 10, 25, 50], CAD:[5, 10, 25, 50] };
 const usesPaystack = () => !!PAY_COUNTRIES[D().payCountry || "NG"];
-const curOptions = () => { const c = D().payCountry || "NG"; return PAY_COUNTRIES[c] ? [PAY_COUNTRIES[c].cur, "USD"] : [...new Set([ABROAD_CUR[c] || "USD", "USD", "GBP", "EUR"])].slice(0, 3); };
+// merch: Paystack artists sell in their own currency through the store's checkout. Dollars join for Nigerian artists
+// once Paystack approves them (add "USD" here and to SHOP_CURRENCIES in worker/shop.js together).
+// Artists elsewhere sell through their own Stripe or PayPal links, in any of these.
+const SHOP_NG_EXTRA = [];
+const merchCurOptions = () => { const c = D().payCountry || "NG";
+  return PAY_COUNTRIES[c] ? [...new Set([PAY_COUNTRIES[c].cur, ...(c === "NG" ? SHOP_NG_EXTRA : [])])]
+    : [...new Set([ABROAD_CUR[c] || "USD", "USD", "GBP", "EUR", "CAD", "AUD"])]; };
+const curOptions = () => { const c = D().payCountry || "NG"; return PAY_COUNTRIES[c] ? [PAY_COUNTRIES[c].cur, "USD"] : [...new Set([ABROAD_CUR[c] || "USD", "USD", "GBP", "EUR", "CAD"])]; };
 const sym = c => (CUR[c] || ["", c + " "])[1];
 const moneyIn = (c, n) => sym(c) + Number(n || 0).toLocaleString("en-US");
 const payLinks = d => [["stripe", d.linkStripe], ["paypal", d.linkPaypal], ["cashapp", d.linkCashapp], ["kofi", d.linkKofi]].filter(([, u]) => (u || "").trim());
@@ -2025,7 +2175,7 @@ function renderPaySummary(){
   const d = D(), n = (d.payNumber || "").replace(/\D/g, ""), L = payLinks(d);
   $("#sumPay").textContent = usesPaystack() ? (d.payName ? `${d.payBank} · ****${n.slice(-4)}` : "No payout account yet")
     : (L.length ? `${L.length} payment link${L.length > 1 ? "s" : ""}` : "No payment links yet");
-  if ($("#merchNoPay")){ $("#merchNoPay").hidden = payReady(); $("#merchNoPayWhat").textContent = usesPaystack() ? "Add your bank account" : "Add a Stripe or PayPal link"; }
+  if ($("#merchNoPay")){ $("#merchNoPay").hidden = payReady() || (!usesPaystack() && D().merch.length > 0 && D().merch.every(p => /^https:\/\//.test(p.link || ""))); $("#merchNoPayWhat").textContent = usesPaystack() ? "Add your bank account" : "Add a Stripe or PayPal link"; }
 }
 let verifyT = 0;
 function renderPay(){
@@ -2073,7 +2223,8 @@ $("#f-country").addEventListener("change", e => {
   const d = D(); d.payCountry = e.target.value; d.supEdited = true; d.merchEdited = true;
   const o = curOptions();
   if (!o.includes(d.supCurrency)){ d.supCurrency = o[0]; d.supAmounts = [...AMT_DEFAULT[o[0]]]; }
-  if (!o.includes(d.merchCurrency)){ d.merchCurrency = o[0]; if (d.merch.some(p => p.price)) toast(`Your merch prices are now in ${CUR[o[0]][0].toLowerCase()}. Check them in Merch.`); }
+  const mo = merchCurOptions();
+  if (!mo.includes(d.merchCurrency)){ d.merchCurrency = mo[0]; if (d.merch.some(p => p.price)) toast(`Your merch prices are now in ${CUR[mo[0]][0].toLowerCase()}. Check them in Merch.`); }
   d.payName = ""; d.payBank = ""; d.payNumber = ""; $("#f-acct").value = "";
   renderPay(); renderMerch(); changed();
 });
@@ -2560,6 +2711,10 @@ if (/NGN/.test(D()?.supCurrency || "NGN")){
 }
 
 /* ---------- first-time artist: empty screens and setup steps ---------- */
+// the preview's sample checkout: a fan "paying" there adds a sample order here, so the whole journey can be tried (prototype only)
+if (!window.LIVE) addEventListener("message", e => { const o = e.data; if (!o || o.type !== "map-sample-order" || HIST.order.some(r => r.id === o.id)) return;
+  HIST.order.unshift({ id:o.id, who:o.name, email:o.email, item:o.items, opt:o.pickup ? "Pickup" : "", qty:1, amt:o.total, addr:o.pickup ? "Picks it up from you" : o.address, when:new Date().toISOString().slice(0, 16), status:"To send" });
+  renderEarn(); renderBadges(); toast("A sample order came in. Open Earnings to send it."); });
 if (FIRST_RUN){
   HIST.money.length = 0; HIST.order.length = 0; HIST.booking.length = 0; ACT_SAMPLE.length = 0;
   $(".tour").remove();
