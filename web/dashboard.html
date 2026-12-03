@@ -414,7 +414,7 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .mx-del{display:grid;grid-template-columns:minmax(0,1fr) 128px 40px;gap:8px;align-items:center}
 .mx-del input{min-width:0}
 .mx-del .amt{margin:0}
-.mx-del .x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--soft);font-size:20px;line-height:1;cursor:pointer}
+.mx-del .x{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--soft);cursor:pointer;display:grid;place-items:center}.mx-del .x svg{width:16px;height:16px}
 @media (max-width:560px){.mx-del{grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"n n" "p x";padding-bottom:8px;border-bottom:1px solid var(--line)}.mx-del>input{grid-area:n}.mx-del .amt{grid-area:p}.mx-del .x{grid-area:x}}
 .note-line{font-size:13px;padding:12px 14px;border-radius:12px;background:rgba(184,148,102,.14);color:var(--ink)}
 .note-line .link{font-size:inherit}
@@ -441,7 +441,18 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .mx-ph small{position:absolute;left:6px;bottom:6px;background:rgba(30,24,20,.78);color:var(--cream);font:700 8px/1 var(--f);letter-spacing:.14em;text-transform:uppercase;padding:4px 6px;border-radius:99px}
 .mx-add{width:84px;height:84px;border-radius:12px;border:1px dashed var(--soft);display:grid;place-items:center;align-content:center;gap:4px;color:var(--soft);cursor:pointer;font:700 8.5px/1.2 var(--f);letter-spacing:.12em;text-transform:uppercase;text-align:center}
 .mx-add svg{width:20px;height:20px}
-.mx-del{justify-self:start;color:var(--bad)}
+.mx-rm{justify-self:start;color:var(--bad)}
+.mx-head .ev-st{flex:none}
+.mx-head .x,.dl-x{width:40px;height:40px;flex:none;border-radius:50%;border:1px solid var(--line);background:none;color:var(--soft);cursor:pointer;display:grid;place-items:center}
+.mx-head .x svg,.dl-x svg{width:16px;height:16px}
+.mx-sure{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 14px 12px;padding:12px 14px;border-radius:12px;background:#fbe9e4;color:var(--ink);font-size:13.5px}
+.mx-sure span{flex:1 1 180px}
+.mx-sure .btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.mx-del.sure{grid-template-columns:1fr;background:#fbe9e4;border-radius:12px;padding:10px 12px}
+.mx-del .mx-sure{margin:0;padding:0;background:none}
+.mx-del.bad input[data-dl=name]{border-color:var(--bad)}
+.mx-delbox .ev-save .hint{flex:1 1 200px}
+@media (max-width:560px){.mx-head .ev-st{display:none}.mx.open .mx-head .ev-st{display:inline-block}}
 
 .side-rail .sr-it,.side-rail .sr-brand,.side-rail .sr-label{flex:none}
 .soc-grid{display:grid;gap:14px}
@@ -1001,6 +1012,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
               <button class="btn line sm" type="button" id="merchDelAdd" style="justify-self:start">Add a delivery option</button>
               <div class="sw-list"><div class="sw"><div class="t"><b>Fans can pick it up from me</b><span>Free. Fans don't pay for delivery and don't give an address.</span></div><label class="toggle"><input type="checkbox" id="merchPick" aria-label="Fans can pick it up from me"><span></span></label></div></div>
               <div class="field" id="merchPickWhere" hidden><label>Where they pick it up <small class="opt">Optional</small></label><input type="text" id="f-pickWhere" maxlength="80" placeholder="For example, Lekki, Lagos (you'll arrange the exact place with them)"></div>
+              <div class="ev-save"><button class="btn sm" type="button" id="merchDelSave">Save delivery</button><span id="merchDelPill"></span><span class="hint" id="merchDelSaveHint"></span></div>
             </div>
             <div class="protect-note" id="merchProtect"></div>
           </div>
@@ -1799,7 +1811,7 @@ function toSite(d){
       bank: ps && shown ? { bank:d.payBank, name:d.payName, number:d.payNumber } : { bank:"", name:"", number:"" } };
   }
   if (d.merchEdited){
-    const shown = d.merch.filter(p => p.on);
+    const shown = mxLive(d);
     o.merchSample = false;
     o.merch = shown.map(p => ({ name:p.name || "New product", price:p.price ? mxMoney(p.price) : "", href:usesPaystack() ? "#" : (p.link || (d.linkPaypal && p.price ? d.linkPaypal.replace(/\/?$/, "/" + p.price + d.merchCurrency) : "#")), icon:/cd|vinyl|album/i.test(p.name) ? "vinyl" : /poster|print/i.test(p.name) ? "poster" : "tee" }));
     o.merchFull = shown.map(p => ({ photo:p.photos?.[0] || "", soldOut:!!p.soldOut }));
@@ -1966,30 +1978,59 @@ function feeBox(p){
 /* ---------- merch store ---------- */
 // the payment link a product's Buy button opens (artists outside Nigeria): its own link, or PayPal.me with the price
 const mxLink = (p, d) => /^https:\/\//.test(p.link || "") ? p.link : d.linkPaypal && p.price ? d.linkPaypal.replace(/\/?$/, "/" + p.price + (d.merchCurrency || "USD")) : "";
+// Delivery options work like Tours: nothing changes on the page until they tap Save delivery.
+// The page always uses the last saved copy (older pages that never had a Save use what's there).
+const delSnap = d => ({ delivery:(d.delivery || []).map(x => ({ id:x.id, name:String(x.name || "").trim(), price:+x.price || 0 })), pickup:!!d.pickup, pickWhere:String(d.pickWhere || "").trim() });
+const delLive = d => d.deliverySaved === undefined ? delSnap(d) : d.deliverySaved || { delivery:[], pickup:false, pickWhere:"" };
+const delEmpty = s => !s.delivery.length && !s.pickup;
+function delNeed(d){ const m = {}; (d.delivery || []).forEach(x => { if (!String(x.name || "").trim()) m[x.id] = "Name this option, or remove it"; }); return m; }
+const delState = d => !d.deliverySaved ? (delEmpty(delSnap(d)) ? "none" : "new") : same(delSnap(d), d.deliverySaved) ? "saved" : "changed";
+let delTried = false, DL_SURE = "";
 // delivery options for the whole store (fans pick one at checkout), plus free pickup
-const shopDelivery = d => [...(d.delivery || []).filter(x => String(x.name || "").trim()).map(x => ({ id:x.id, name:String(x.name).trim(), price:+x.price || 0 })),
-  ...(d.pickup ? [{ id:"pickup", name:`Pick up from ${String(d.name || "me").split(" ")[0]}`, price:0, pickup:true, note:d.pickWhere || "" }] : [])];
+const shopDelivery = d => { const s = delLive(d); return [...s.delivery.filter(x => x.name).map(x => ({ id:x.id, name:x.name, price:x.price })),
+  ...(s.pickup ? [{ id:"pickup", name:`Pick up from ${String(d.name || "me").split(" ")[0]}`, price:0, pickup:true, note:s.pickWhere || "" }] : [])]; };
+function delStatus(){
+  const d = D(), st = delState(d);
+  $("#merchDelPill").innerHTML = st === "none" ? "" : ST_PILL(st);
+  $("#merchDelSaveHint").textContent = st === "saved" ? "Saved. Fans see these options once you publish."
+    : st === "changed" ? "Your page still uses the last saved options. Save to update them."
+    : st === "none" && !d.deliverySaved ? "Add an option or switch on pickup, then save."
+    : "Name each option, then save. Fans only see them after you save.";
+  $("#merchDelNone").hidden = !usesPaystack() || shopDelivery(d).length > 0 || !d.merch.length;
+}
 function renderDelivery(){
   const d = D(); if (!d.delivery) d.delivery = [];
-  $("#merchDel").innerHTML = d.delivery.map(x => `<div class="mx-del" data-id="${x.id}"><input type="text" data-dl="name" value="${esc(x.name || "")}" maxlength="50" placeholder="For example, Delivery in Lagos" aria-label="Delivery option name">
+  if (d.deliverySaved === undefined) d.deliverySaved = Object.keys(delNeed(d)).length || delEmpty(delSnap(d)) ? null : delSnap(d);
+  const need = delNeed(d);
+  $("#merchDel").innerHTML = d.delivery.map(x => DL_SURE === x.id
+    ? `<div class="mx-del sure" data-id="${x.id}"><div class="mx-sure"><span>Remove <b>${esc(x.name)}</b>?</span><button class="btn sm bad" type="button" data-dl-yes>Remove</button><button class="btn line sm" type="button" data-dl-no>Keep it</button></div></div>`
+    : `<div class="mx-del${delTried && need[x.id] ? " bad" : ""}" data-id="${x.id}"><input type="text" data-dl="name" value="${esc(x.name || "")}" maxlength="50" placeholder="For example, Delivery in Lagos" aria-label="Delivery option name">
     <label class="amt"><span>${sym(d.merchCurrency).trim()}</span><input type="text" inputmode="numeric" data-dl="price" value="${x.price || ""}" placeholder="0" aria-label="Delivery price"></label>
-    <button class="x" type="button" data-dl-del aria-label="Remove this delivery option">&times;</button></div>`).join("");
+    <button class="x" type="button" data-dl-del aria-label="Remove this delivery option">${X_ICON}</button>${delTried && need[x.id] ? `<span class="err" style="grid-column:1/-1">${need[x.id]}</span>` : ""}</div>`).join("");
   $("#merchPick").checked = !!d.pickup; $("#merchPickWhere").hidden = !d.pickup; $("#f-pickWhere").value = d.pickWhere || "";
   const ps = usesPaystack();
-  $("#merchDelNone").hidden = !ps || shopDelivery(d).length > 0 || !d.merch.length;
   $("#merchDelReq").textContent = ps ? "Required" : "Optional"; $("#merchDelReq").classList.toggle("req", ps);
   $("#merchDelHint").textContent = ps ? "How fans get their order. At checkout they choose one, and its price is added to their order. You send the order yourself."
     : "Shown to fans on each product, so they know the cost before they pay. Your payment link collects the money, so add the delivery price to it (Stripe can ask for the address and add shipping for you).";
   $("#merchIntro").textContent = ps ? "Fans pick a product on your page and pay with Paystack. The money goes to the account in Donations. You'll get an alert for every order so you can send it out."
     : "Fans pick a product on your page and tap Buy now, which opens your own Stripe or PayPal payment page. They pay you directly, in your currency, and you send the order out.";
+  delStatus();
 }
 $("#merchDel").addEventListener("input", e => { const row = e.target.closest(".mx-del"), x = row && D().delivery.find(y => y.id === row.dataset.id); if (!x) return;
-  if (e.target.dataset.dl === "price"){ e.target.value = e.target.value.replace(/\D/g, ""); x.price = +e.target.value || 0; } else x.name = e.target.value;
-  $("#merchDelNone").hidden = shopDelivery(D()).length > 0; mxChanged(); });
-$("#merchDel").addEventListener("click", e => { if (!e.target.closest("[data-dl-del]")) return; const id = e.target.closest(".mx-del").dataset.id; D().delivery = D().delivery.filter(y => y.id !== id); renderDelivery(); mxChanged(); });
+  if (e.target.dataset.dl === "price"){ e.target.value = e.target.value.replace(/\D/g, ""); x.price = +e.target.value || 0; } else { x.name = e.target.value; if (x.name.trim()){ row.classList.remove("bad"); row.querySelector(".err")?.remove(); } }
+  delStatus(); mxChanged(); });
+$("#merchDel").addEventListener("click", e => { const row = e.target.closest(".mx-del"); if (!row) return; const id = row.dataset.id, x = D().delivery.find(y => y.id === id);
+  if (e.target.closest("[data-dl-no]")){ DL_SURE = ""; renderDelivery(); return; }
+  const yes = e.target.closest("[data-dl-yes]");
+  if (e.target.closest("[data-dl-del]") && x && String(x.name || "").trim() && !yes){ DL_SURE = id; renderDelivery(); return; }
+  if (!yes && !e.target.closest("[data-dl-del]")) return;
+  DL_SURE = ""; D().delivery = D().delivery.filter(y => y.id !== id); renderDelivery(); mxChanged(); toast("Delivery option removed. Tap Save delivery to update your page."); });
 $("#merchDelAdd").addEventListener("click", () => { const x = { id:"d" + Date.now().toString(36), name:"", price:0 }; D().delivery = [...(D().delivery || []), x]; renderDelivery(); mxChanged(); $(`.mx-del[data-id="${x.id}"] input`)?.focus(); });
 $("#merchPick").addEventListener("change", e => { D().pickup = e.target.checked; renderDelivery(); mxChanged(); });
-$("#f-pickWhere").addEventListener("input", e => { D().pickWhere = e.target.value; mxChanged(); });
+$("#f-pickWhere").addEventListener("input", e => { D().pickWhere = e.target.value; delStatus(); mxChanged(); });
+$("#merchDelSave").addEventListener("click", () => { const d = D();
+  if (Object.keys(delNeed(d)).length){ delTried = true; renderDelivery(); toast("Name each delivery option (or remove it), then save."); $("#merchDel .mx-del.bad input")?.focus(); return; }
+  delTried = false; d.deliverySaved = delSnap(d); renderDelivery(); mxChanged(); toast("Delivery saved. Publish to put it on your page."); });
 const MX_MAX_PHOTOS = 5;
 let MX_OPEN = "";
 const mxMoney = n => moneyIn(D().merchCurrency, n);
@@ -2002,6 +2043,30 @@ function mxSummary(p){
   return bits.join(" · ");
 }
 function mxThumb(p){ return p.photos?.[0] ? `<img class="mx-th" src="${p.photos[0]}" alt="">` : `<span class="mx-th mx-none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span>`; }
+// Products work like Events: fill in the Required boxes and tap Save product. Nothing shows on the page until it's saved,
+// and the page keeps showing the last saved copy while they edit.
+function mxNeed(p, d = D()){ const m = {};
+  if (!(p.name || "").trim()) m.name = "Add the product's name";
+  if (!(+p.price > 0)) m.price = "Add the price";
+  if (mxSized(p) && !String(p.options || "").split(",").some(x => x.trim())) m.options = "Add the sizes, or switch sizes off";
+  if (!usesPaystack()){ if (p.link && !/^https:\/\//.test(p.link)) m.link = "The link must start with https://"; else if (!p.link && !d.linkPaypal) m.link = "Add the link fans pay with"; }
+  return m; }
+const mxSnap = p => ({ id:p.id, name:(p.name || "").trim(), price:+p.price || 0, desc:(p.desc || "").trim(), hasSizes:mxSized(p), options:mxSized(p) ? String(p.options || "").trim() : "",
+  photos:[...(p.photos || [])], stock:p.stock ?? "", stockAt:p.stockAt || "", link:(p.link || "").trim(), soldOut:!!p.soldOut, on:!!p.on });
+// what the page shows: each product's last saved copy (older products that never had a Save show if they're complete)
+const mxLive = d => d.merch.map(p => p.saved === undefined ? (Object.keys(mxNeed(p, d)).length ? null : p) : p.saved).filter(p => p && p.on);
+const mxState = p => !p.saved ? "new" : same(mxSnap(p), p.saved) ? "saved" : "changed";
+const MX_PILL = p => { const st = mxState(p); return st === "saved" && !p.on ? `<i class="ev-st">Hidden</i>` : ST_PILL(st); };
+const MX_HINT = p => { const st = mxState(p);
+  return st === "saved" ? (p.on ? "Saved. This product shows on your page once you publish." : "Saved, but hidden. Switch on Show on my page and save to show it.")
+    : st === "changed" ? "Your page still shows the last saved version. Save to update it."
+    : "Fill in the Required boxes, then save. It only shows on your page after you save."; };
+const mxTried = new Set(); let MX_SURE = "";
+const mxBlank = p => !p.saved && !(p.name || "").trim() && !(+p.price > 0) && !(p.photos || []).length && !(p.desc || "").trim();
+function mxStatus(p){ const row = document.querySelector(`.mx[data-id="${p.id}"]`); if (!row) return;
+  row.querySelector(".mx-head .ev-st").outerHTML = MX_PILL(p); const h = row.querySelector(".ev-save .hint"); if (h) h.textContent = MX_HINT(p);
+  $("#sumMerch").textContent = `${mxLive(D()).length} of ${D().merch.length} showing`; }
+function mxDelete(p){ D().merch = D().merch.filter(x => x !== p); mxTried.delete(p.id); MX_SURE = ""; if (MX_OPEN === p.id) MX_OPEN = ""; renderMerch(); mxChanged(); }
 function renderMerch(){
   const d = D();
   segHTML($("#merchCur"), d.merchCurrency);
@@ -2012,32 +2077,36 @@ function renderMerch(){
     : "<b>Tip:</b> Paystack keeps a small fee from each sale, usually under 4%. Add it to your price so you don't lose profit.";
   $("#merchOff").hidden = d.sections.store !== false;
   renderPaySummary();
-  $("#merchList").innerHTML = d.merch.map(p => `
+  d.merch.forEach(p => { if (p.saved === undefined) p.saved = Object.keys(mxNeed(p, d)).length ? null : mxSnap(p); });
+  $("#merchList").innerHTML = d.merch.map(p => { const need = mxNeed(p, d), t = mxTried.has(p.id); return `
     <div class="mx lay${p.on ? "" : " off"}${MX_OPEN === p.id ? " open" : ""}" data-id="${p.id}">
       <div class="mx-head"><button class="grip" type="button" aria-label="Move ${esc(p.name || "product")}. Drag, or use the up and down arrow keys.">${GRIP}</button>
         <button class="mx-open" type="button" data-mx-open>${mxThumb(p)}<span class="sum-t"><span class="item-t">${esc(p.name) || "New product"}</span><span data-mx-sum>${mxSummary(p)}</span></span></button>
+        ${MX_PILL(p)}<button class="x" type="button" data-mx-del aria-label="Delete ${esc(p.name || "this product")}">${X_ICON}</button>
         <button class="plus" type="button" data-mx-open aria-label="Edit ${esc(p.name || "product")}">${MX_PLUS}</button></div>
+      ${MX_SURE === p.id ? `<div class="mx-sure"><span>Delete <b>${esc(p.name) || "this product"}</b>?${p.saved ? " It comes off your page when you publish." : ""}</span><button class="btn sm bad" type="button" data-mx-yes>Delete</button><button class="btn line sm" type="button" data-mx-no>Keep it</button></div>` : ""}
       <div class="mx-body"${MX_OPEN === p.id ? "" : " hidden"}><div class="inner">
         <div class="field"><span class="lab">Photos <small class="opt">Optional</small></span>
           <div class="mx-photos">${(p.photos || []).map((src, i) => `<span class="mx-ph"><img src="${src}" alt="Photo ${i + 1}"><button type="button" data-mx-delphoto="${i}" aria-label="Remove photo ${i + 1}">&times;</button>${i === 0 ? '<small>Cover</small>' : ''}</span>`).join("")}
             ${(p.photos || []).length < MX_MAX_PHOTOS ? `<label class="mx-add"><input type="file" accept="image/*" multiple hidden data-mx-file><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg><span>Add photos</span></label>` : ""}</div>
           <span class="hint">Up to ${MX_MAX_PHOTOS} photos. The first one is the cover fans see. Products with a photo sell better.</span></div>
-        <div class="field"><label>Product name <small class="opt req">Required</small></label><input type="text" data-mx="name" value="${esc(p.name)}" maxlength="60" placeholder="For example, Tour tee"></div>
-        <div class="two"><div class="field"><label>Price <small class="opt req">Required</small></label><label class="amt"><span>${sym(d.merchCurrency).trim()}</span><input type="text" inputmode="numeric" data-mx="price" value="${p.price || ""}" placeholder="0"></label></div>
+        <div class="field${BAD(need, "name", t)}"><label>Product name <small class="opt req">Required</small></label><input type="text" data-mx="name" value="${esc(p.name)}" maxlength="60" placeholder="For example, Tour tee">${ERR(need, "name", t)}</div>
+        <div class="two"><div class="field${BAD(need, "price", t)}"><label>Price <small class="opt req">Required</small></label><label class="amt"><span>${sym(d.merchCurrency).trim()}</span><input type="text" inputmode="numeric" data-mx="price" value="${p.price || ""}" placeholder="0"></label>${ERR(need, "price", t)}</div>
           <div class="field"><label>How many in stock <small class="opt">Optional</small></label><input type="text" inputmode="numeric" data-mx="stock" value="${p.stock ?? ""}" placeholder="Leave empty if no limit"></div></div>
         <div class="fee-box" data-mx-feebox>${feeBox(p)}</div>
-        ${usesPaystack() ? "" : `<div class="field"><label>Payment link for this product <small class="opt${d.linkPaypal ? "" : " req"}">${d.linkPaypal ? "Optional" : "Required"}</small></label><input type="url" data-mx="link" value="${esc(p.link || "")}" placeholder="https://buy.stripe.com/..."><span class="hint">${d.linkPaypal ? "Leave empty and Buy now opens your PayPal.me for this price. Or paste a Stripe payment link." : "Fans tap Buy now and this opens. In Stripe, make a Payment Link at this price and switch on \"Collect customers' addresses\". Or add your PayPal.me in Donations."}</span>${p.link && !/^https:\/\//.test(p.link) ? `<span class="hint" style="color:#b3271f">The link must start with https://</span>` : ""}</div>`}
+        ${usesPaystack() ? "" : `<div class="field${BAD(need, "link", t)}"><label>Payment link for this product <small class="opt${d.linkPaypal ? "" : " req"}">${d.linkPaypal ? "Optional" : "Required"}</small></label><input type="url" data-mx="link" value="${esc(p.link || "")}" placeholder="https://buy.stripe.com/..."><span class="hint">${d.linkPaypal ? "Leave empty and Buy now opens your PayPal.me for this price. Or paste a Stripe payment link." : "Fans tap Buy now and this opens. In Stripe, make a Payment Link at this price and switch on \"Collect customers' addresses\". Or add your PayPal.me in Donations."}</span>${ERR(need, "link", t) || (p.link && !/^https:\/\//.test(p.link) ? `<span class="hint" style="color:#b3271f">The link must start with https://</span>` : "")}</div>`}
         <div class="sw-list"><div class="sw"><div class="t"><b>This item comes in sizes</b><span><i class="opt-in">Optional.</i> For T-shirts, hoodies or colours. Leave off for things like key holders, posters or CDs.</span></div><label class="toggle"><input type="checkbox" data-mx-flag="hasSizes" ${mxSized(p) ? "checked" : ""} aria-label="This item comes in sizes"><span></span></label></div></div>
-        ${mxSized(p) ? `<div class="field"><label>Sizes or options <small class="opt req">Required</small></label><input type="text" data-mx="options" value="${esc(p.options)}" placeholder="For example, S, M, L, XL"><span class="hint">Separate them with commas.</span></div>` : ""}
+        ${mxSized(p) ? `<div class="field${BAD(need, "options", t)}"><label>Sizes or options <small class="opt req">Required</small></label><input type="text" data-mx="options" value="${esc(p.options)}" placeholder="For example, S, M, L, XL">${ERR(need, "options", t) || `<span class="hint">Separate them with commas.</span>`}</div>` : ""}
         <div class="field"><label>Description <small class="opt">Optional</small></label><textarea rows="3" data-mx="desc" maxlength="300" placeholder="Material, what's included, delivery time...">${esc(p.desc)}</textarea></div>
         <div class="sw-list">
           <div class="sw"><div class="t"><b>Sold out</b><span>Fans can still see it, but can't buy it</span></div><label class="toggle"><input type="checkbox" data-mx-flag="soldOut" ${p.soldOut ? "checked" : ""} aria-label="Sold out"><span></span></label></div>
           <div class="sw"><div class="t"><b>Show on my page</b><span>Switch off to hide it without deleting</span></div><label class="toggle"><input type="checkbox" data-mx-flag="on" ${p.on ? "checked" : ""} aria-label="Show on my page"><span></span></label></div>
         </div>
-        <button class="link small mx-del" type="button" data-mx-del>Delete this product</button>
+        <div class="ev-save"><button class="btn sm" type="button" data-mx-save>Save product</button><span class="hint">${MX_HINT(p)}</span></div>
+        <button class="link small mx-rm" type="button" data-mx-del>Delete this product</button>
       </div></div>
-    </div>`).join("") || `<p class="small" style="padding:6px 2px">No products yet. Tap Add a product to start.</p>`;
-  $("#sumMerch").textContent = `${d.merch.filter(p => p.on).length} of ${d.merch.length} showing`;
+    </div>`; }).join("") || `<p class="small" style="padding:6px 2px">No products yet. Tap Add a product to start.</p>`;
+  $("#sumMerch").textContent = `${mxLive(d).length} of ${d.merch.length} showing`;
   renderDelivery();
 }
 const mxFind = el => { const row = el.closest(".mx"); return row && D().merch.find(p => p.id === row.dataset.id); };
@@ -2047,13 +2116,18 @@ $("#merchList").addEventListener("click", e => {
   if (e.target.closest("[data-mx-open]")){ MX_OPEN = MX_OPEN === p.id ? "" : p.id; renderMerch(); return; }
   const gb = e.target.closest("[data-mx-gross]");
   if (gb){ const row = gb.closest(".mx"); p.price = +gb.dataset.mxGross; p.feeAdded = true; row.querySelector('[data-mx="price"]').value = p.price;
-    row.querySelector("[data-mx-feebox]").innerHTML = feeBox(p); row.querySelector("[data-mx-sum]").textContent = mxSummary(p); mxChanged(); toast(`Price set to ${naira(p.price)}.`); return; }
+    row.querySelector("[data-mx-feebox]").innerHTML = feeBox(p); row.querySelector("[data-mx-sum]").textContent = mxSummary(p); mxStatus(p); mxChanged(); toast(`Price set to ${naira(p.price)}.`); return; }
   const dp = e.target.closest("[data-mx-delphoto]");
   if (dp){ p.photos.splice(+dp.dataset.mxDelphoto, 1); renderMerch(); mxChanged(); return; }
+  // delete: a blank product added by mistake goes straight away; anything else asks first
   if (e.target.closest("[data-mx-del]")){
-    if (!e.target.dataset.sure){ e.target.dataset.sure = "1"; e.target.textContent = "Tap again to delete"; return; }
-    D().merch = D().merch.filter(x => x !== p); MX_OPEN = ""; renderMerch(); mxChanged(); toast("Product deleted.");
-  }
+    if (mxBlank(p)){ mxDelete(p); toast("Product removed."); return; }
+    MX_SURE = p.id; renderMerch(); document.querySelector(`.mx[data-id="${p.id}"] [data-mx-yes]`)?.focus({ preventScroll:true }); return; }
+  if (e.target.closest("[data-mx-no]")){ MX_SURE = ""; renderMerch(); return; }
+  if (e.target.closest("[data-mx-yes]")){ mxDelete(p); toast(p.saved ? "Product deleted. Publish to take it off your page." : "Product deleted."); return; }
+  if (e.target.closest("[data-mx-save]")){
+    if (Object.keys(mxNeed(p)).length){ mxTried.add(p.id); renderMerch(); toast("Fill in the boxes marked in red, then save."); document.querySelector(`.mx[data-id="${p.id}"] .field.bad input`)?.focus(); return; }
+    mxTried.delete(p.id); p.saved = mxSnap(p); renderMerch(); mxChanged(); toast(p.on ? "Product saved. Publish to put it on your page." : "Product saved. It stays hidden until you switch on Show on my page."); return; }
 });
 $("#merchList").addEventListener("input", e => {
   const p = mxFind(e.target), k = e.target.dataset.mx; if (!p || !k) return;
@@ -2068,13 +2142,14 @@ $("#merchList").addEventListener("input", e => {
     if (!d.sections.store && !d.autoOn.store){ d.autoOn.store = true; d.sections = { ...d.sections, store:true }; renderSwitches(); toast("Store is now switched on, so fans will see it once you publish."); } }
   if (k === "price") p.feeAdded = false;
   if (k === "price") row.querySelector("[data-mx-feebox]").innerHTML = feeBox(p);
+  clearBad(e.target); mxStatus(p);
   mxChanged();
 });
 $("#merchList").addEventListener("change", e => {
   const p = mxFind(e.target); if (!p) return;
   const f = e.target.dataset.mxFlag;
   if (f === "hasSizes"){ p.hasSizes = e.target.checked; renderMerch(); mxChanged(); return; }
-  if (f){ p[f] = e.target.checked; e.target.closest(".mx").classList.toggle("off", !p.on); e.target.closest(".mx").querySelector("[data-mx-sum]").textContent = mxSummary(p); mxChanged(); $("#sumMerch").textContent = `${D().merch.filter(x => x.on).length} of ${D().merch.length} showing`; return; }
+  if (f){ p[f] = e.target.checked; e.target.closest(".mx").classList.toggle("off", !p.on); e.target.closest(".mx").querySelector("[data-mx-sum]").textContent = mxSummary(p); mxStatus(p); mxChanged(); return; }
   if (e.target.matches("[data-mx-file]")){
     const files = [...e.target.files].filter(f => /^image\//.test(f.type)).slice(0, MX_MAX_PHOTOS - p.photos.length);
     if (!files.length){ toast("Choose a JPG or PNG photo."); return; }

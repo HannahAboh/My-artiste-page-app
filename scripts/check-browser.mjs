@@ -140,8 +140,23 @@ try {
     await page.fill('#merchList [data-mx="name"]', "Tour tee"); await page.fill('#merchList [data-mx="price"]', "15000"); await page.fill('#merchList [data-mx="stock"]', "2");
     await page.click('#merchList .toggle:has([data-mx-flag=hasSizes])'); await page.fill('#merchList [data-mx="options"]', "S, M, L");
     await page.setInputFiles("#merchList [data-mx-file]", PNG); await page.waitForFunction(() => document.querySelector("#merchList .mx-ph img"));
+    assert.match(await page.textContent("#merchList .mx-head"), /Not saved yet/, "a new product isn't on the page until it's saved");
+    // a product added by mistake comes off with its X straight away (it's still blank)
+    await page.click("#merchAdd"); assert.equal(await page.locator("#merchList .mx").count(), 2);
+    await page.click("#merchList .mx:nth-child(2) .mx-head [data-mx-del]"); assert.equal(await page.locator("#merchList .mx").count(), 1, "the blank product is removed");
+    await page.click("#merchList .mx-open");
+    // saving checks the Required boxes
+    await page.fill('#merchList [data-mx="price"]', ""); await page.click("#merchList [data-mx-save]");
+    assert.ok(await page.isVisible("#merchList .field.bad"), "saving without a price marks the box in red");
+    await page.fill('#merchList [data-mx="price"]', "15000"); await page.click("#merchList [data-mx-save]");
+    assert.match(await page.textContent("#merchList .mx-head"), /On your page/, "saved");
+    // a named product asks before it's deleted
+    await page.click("#merchList .mx-head [data-mx-del]"); assert.ok(await page.isVisible("#merchList .mx-sure"));
+    await page.click("#merchList [data-mx-no]"); assert.equal(await page.locator("#merchList .mx").count(), 1, "Keep it keeps the product");
     assert.ok(!(await page.isHidden("#merchDelNone")), "the artist is told to add a delivery option");
     await page.click("#merchDelAdd"); await page.fill(".mx-del [data-dl=name]", "Delivery in Lagos"); await page.fill(".mx-del [data-dl=price]", "3000");
+    assert.match(await page.textContent("#merchDelPill"), /Not saved yet/);
+    await page.click("#merchDelSave"); assert.match(await page.textContent("#merchDelPill"), /On your page/, "delivery saved");
     await page.waitForTimeout(1500);
     await page.locator("[data-publish]:visible").first().click();
     await page.waitForFunction(() => /Published/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 8000 });
