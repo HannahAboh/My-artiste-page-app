@@ -994,7 +994,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
             <p class="small" id="merchIntro">Fans pick a product on your page and pay with Paystack. The money goes to the account in Donations. You'll get an alert for every order so you can send it out.</p>
             <p class="note-line" id="merchNoPay" hidden><span id="merchNoPayWhat">Add your bank account</span> in <button class="link" type="button" data-nav="page:g-payouts">Donation/Payout</button> so you can get paid for orders.</p>
             <p class="note-line" id="merchOff" hidden>Your Store is switched off, so fans can't see it. Switch it on in <button class="link" type="button" data-nav="page:g-sections">Sections</button>.</p>
-            <div class="field"><span class="lab">Prices in</span><div class="seg" id="merchCur"></div></div>
+            <div class="field"><label for="merchCur">Prices in</label><select id="merchCur"></select><span class="hint" id="merchCurHint"></span></div>
             <p class="note-line" id="merchTip"><b>Tip:</b> Paystack keeps a small fee from each sale: 1.5% + ₦100 for Nigerian cards (no ₦100 under ₦2,500, and never more than ₦2,000), or 3.9% + ₦100 for cards from abroad. Add it to your price so you don't lose profit.</p>
             <div class="spread"><span class="label">Your products</span><span class="small">Drag the dots to change the order</span></div>
             <div class="mx-list" id="merchList"></div>
@@ -1970,7 +1970,11 @@ function mxStatus(p){ const row = document.querySelector(`.mx[data-id="${p.id}"]
 function mxDelete(p){ D().merch = D().merch.filter(x => x !== p); mxTried.delete(p.id); MX_SURE = ""; if (MX_OPEN === p.id) MX_OPEN = ""; renderMerch(); mxChanged(); }
 function renderMerch(){
   const d = D();
-  segHTML($("#merchCur"), d.merchCurrency);
+  const mo = merchCurOptions(); if (!mo.includes(d.merchCurrency)) d.merchCurrency = mo[0];
+  $("#merchCur").innerHTML = mo.map(c => `<option value="${c}"${c === d.merchCurrency ? " selected" : ""}>${CUR[c][0]} (${CUR[c][1].trim()})</option>`).join(""); $("#merchCur").disabled = mo.length < 2;
+  $("#merchCurHint").textContent = usesPaystack()
+    ? `Paystack takes card payments for your store in ${CUR[mo[0]][0].toLowerCase()}. Fans abroad still pay by card, and your page shows them about how much it is in their own money.`
+    : "Pick the money your fans pay in. Use the same currency in your Stripe or PayPal payment links.";
   $("#merchTip").innerHTML = !usesPaystack()
     ? "<b>Tip:</b> Stripe and PayPal keep a small fee from each sale, usually about 3% plus a few cents. Add it to your price so you don't lose profit."
     : d.payCountry === "NG" || !d.payCountry
@@ -2073,7 +2077,7 @@ $("#merchAdd").addEventListener("click", () => {
   D().merch.push(p); MX_OPEN = p.id; renderMerch(); mxChanged();
   setTimeout(() => { const row = document.querySelector(`.mx[data-id="${p.id}"]`); row?.scrollIntoView({ behavior:"smooth", block:"start" }); row?.querySelector('[data-mx="name"]')?.focus({ preventScroll:true }); }, 60);
 });
-$("#merchCur").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === D().merchCurrency) return; D().merchCurrency = b.dataset.v; renderMerch(); mxChanged(); });
+$("#merchCur").addEventListener("change", e => { if (e.target.value === D().merchCurrency) return; D().merchCurrency = e.target.value; renderMerch(); mxChanged(); });
 
 // drag to reorder products (same feel as Sections)
 (() => {
@@ -2135,9 +2139,16 @@ const PAY_COUNTRIES = {
   CI:{ cur:"XOF", acct:0, banks:["Ecobank Côte d'Ivoire","NSIA Banque","SGCI","Société Ivoirienne de Banque","Orange Money","MTN Mobile Money","Wave"] },
 };
 const ABROAD_CUR = { US:"USD", GB:"GBP", CA:"CAD", EU:"EUR", OTHER:"USD" };
-const CUR = { NGN:["Naira","₦"], GHS:["Cedis","GH₵"], KES:["Shillings","KSh "], ZAR:["Rand","R"], XOF:["CFA francs","CFA "], USD:["Dollars","$"], GBP:["Pounds","£"], EUR:["Euros","€"], CAD:["Canadian $","CA$"] };
+const CUR = { NGN:["Naira","₦"], GHS:["Cedis","GH₵"], KES:["Shillings","KSh "], ZAR:["Rand","R"], XOF:["CFA francs","CFA "], USD:["Dollars","$"], GBP:["Pounds","£"], EUR:["Euros","€"], CAD:["Canadian $","CA$"], AUD:["Australian $","A$"] };
 const AMT_DEFAULT = { NGN:[2000, 5000, 10000, 20000], GHS:[20, 50, 100, 200], KES:[200, 500, 1000, 2000], ZAR:[50, 100, 200, 500], XOF:[1000, 2000, 5000, 10000], USD:[5, 10, 25, 50], GBP:[5, 10, 25, 50], EUR:[5, 10, 25, 50], CAD:[5, 10, 25, 50] };
 const usesPaystack = () => !!PAY_COUNTRIES[D().payCountry || "NG"];
+// merch: Paystack artists sell in their own currency through the store's checkout. Dollars join for Nigerian artists
+// once Paystack approves them (add "USD" here and to SHOP_CURRENCIES in worker/shop.js together).
+// Artists elsewhere sell through their own Stripe or PayPal links, in any of these.
+const SHOP_NG_EXTRA = [];
+const merchCurOptions = () => { const c = D().payCountry || "NG";
+  return PAY_COUNTRIES[c] ? [...new Set([PAY_COUNTRIES[c].cur, ...(c === "NG" ? SHOP_NG_EXTRA : [])])]
+    : [...new Set([ABROAD_CUR[c] || "USD", "USD", "GBP", "EUR", "CAD", "AUD"])]; };
 const curOptions = () => { const c = D().payCountry || "NG"; return PAY_COUNTRIES[c] ? [PAY_COUNTRIES[c].cur, "USD"] : [...new Set([ABROAD_CUR[c] || "USD", "USD", "GBP", "EUR", "CAD"])]; };
 const sym = c => (CUR[c] || ["", c + " "])[1];
 const moneyIn = (c, n) => sym(c) + Number(n || 0).toLocaleString("en-US");
@@ -2211,7 +2222,8 @@ $("#f-country").addEventListener("change", e => {
   const d = D(); d.payCountry = e.target.value; d.supEdited = true; d.merchEdited = true;
   const o = curOptions();
   if (!o.includes(d.supCurrency)){ d.supCurrency = o[0]; d.supAmounts = [...AMT_DEFAULT[o[0]]]; }
-  if (!o.includes(d.merchCurrency)){ d.merchCurrency = o[0]; if (d.merch.some(p => p.price)) toast(`Your merch prices are now in ${CUR[o[0]][0].toLowerCase()}. Check them in Merch.`); }
+  const mo = merchCurOptions();
+  if (!mo.includes(d.merchCurrency)){ d.merchCurrency = mo[0]; if (d.merch.some(p => p.price)) toast(`Your merch prices are now in ${CUR[mo[0]][0].toLowerCase()}. Check them in Merch.`); }
   d.payName = ""; d.payBank = ""; d.payNumber = ""; $("#f-acct").value = "";
   renderPay(); renderMerch(); changed();
 });
