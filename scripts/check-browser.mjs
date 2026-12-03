@@ -136,7 +136,11 @@ try {
     ok(`${label}: changing the password and sending a Help message really work`);
 
     // 6. merch: the artist adds a product and a delivery option; a fan fills a cart and pays; the artist sends it; the fan tracks it
-    await go("page:g-merch"); await page.click("#merchAdd");
+    await go("page:g-merch");
+    assert.equal(await page.locator("#merchList .mx").count(), 0, "a new artist starts with no products");
+    assert.equal(await page.locator("#merchDel .mx-del").count(), 0, "and no delivery options");
+    assert.ok(!(await page.isChecked("#merchPick")), "and pickup off");
+    await page.click("#merchAdd");
     await page.fill('#merchList [data-mx="name"]', "Tour tee"); await page.fill('#merchList [data-mx="price"]', "15000"); await page.fill('#merchList [data-mx="stock"]', "2");
     await page.click('#merchList .toggle:has([data-mx-flag=hasSizes])'); await page.fill('#merchList [data-mx="options"]', "S, M, L");
     await page.setInputFiles("#merchList [data-mx-file]", PNG); await page.waitForFunction(() => document.querySelector("#merchList .mx-ph img"));
