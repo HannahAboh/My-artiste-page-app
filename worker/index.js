@@ -48,6 +48,14 @@ import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } fro
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra } });
 
+/** CORS headers for /api/tip when the request comes from an outside artist page listed in TIP_ORIGINS, else null. */
+export function tipCors(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = String(env.TIP_ORIGINS || "").split(/[\s,]+/).map(o => o.replace(/\/+$/, "")).filter(Boolean);
+  if (!origin || !allowed.includes(origin)) return null;
+  return { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400", "Vary": "Origin" };
+}
+
 export function services(env, fetcher = fetch) {
   const store = makeStore(env, fetcher);
   const paystack = makePaystack(env, fetcher);
@@ -434,12 +442,19 @@ export async function handle(request, env, fetcher = fetch) {
       if (is("GET", "/api/payout")) return json(payoutSummary(acc));
       if (is("POST", "/api/payout")) { const r = await payouts.save(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
     }
+    // Donations can also start from an artist's page hosted elsewhere (Hannah's Netlify page), listed in TIP_ORIGINS.
+    // Those pages get CORS headers, and the fan comes back to that page after paying.
+    if (path === "/api/tip" && request.method === "OPTIONS") {
+      const cors = tipCors(request, env);
+      return new Response(null, { status: cors ? 204 : 403, headers: cors || {} });
+    }
     if (is("POST", "/api/tip")) {
       const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
       const b = await readJson(request);
-      const back = `${pageUrlFor(acc?.slug || "", env, url.origin)}?thanks=1#support`;
+      const cors = tipCors(request, env);
+      const back = cors ? `${cors["Access-Control-Allow-Origin"]}/?thanks=1#support` : `${pageUrlFor(acc?.slug || "", env, url.origin)}?thanks=1#support`;
       const r = await makePayouts({ store, paystack, env }).startTip(acc, { ...b, returnUrl: back });
-      return json(r, r.error ? 400 : 200);
+      return json(r, r.error ? 400 : 200, cors || {});
     }
     // --- merch orders: fans (by the artist's web name) ---
     if (path === "/api/order" || path.startsWith("/api/order/")) {

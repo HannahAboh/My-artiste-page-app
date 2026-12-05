@@ -43,6 +43,8 @@ PRICE_USD_YEARLY = "5000"       # $50.00 a year (+ about $2.03 fee)
 ROOT_DOMAIN = ""          # set to your domain (for example myartistepage.com) once it's bought; pages then live at name.yourdomain
 SUPPORT_EMAIL = "hannah.abo5@gmail.com"   # Help messages and domain requests from the dashboard go here
 GRACE_DAYS = "7"         # days a page stays live after a failed renewal
+# Artist pages hosted outside this app that may start donations here (Hannah's old Netlify page). Space-separated.
+TIP_ORIGINS = "https://hannahaboh.netlify.app"
 # Merch: fans outside Nigeria see an estimate in their own currency ("about £8") beside naira prices. Today's rates
 # come from FX_URL (free, no key, checked at most once a day); if that ever fails, only dollars show, at USD_RATE.
 FX_URL = "https://open.er-api.com/v6/latest/USD"

@@ -295,7 +295,8 @@
       30000,
       50000
     ],
-    "naira": "https://paystack.shop/pay/zlnaeeam2n",
+    "checkout": "https://my-artiste-page-app.hannah-aboh5.workers.dev/api/tip?slug=hannah-aboh",
+    "naira": "",
     "nairaLabel": "Paystack",
     "international": "",
     "intlLabel": "Paystack",
