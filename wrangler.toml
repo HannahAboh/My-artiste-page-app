@@ -47,3 +47,26 @@ GRACE_DAYS = "7"         # days a page stays live after a failed renewal
 # come from FX_URL (free, no key, checked at most once a day); if that ever fails, only dollars show, at USD_RATE.
 FX_URL = "https://open.er-api.com/v6/latest/USD"
 USD_RATE = "1500"
+
+# Previews: every branch / pull request gets its own test link, so changes can be tried before they go live.
+# Cloudflare needs this block for previews (they don't copy the live settings). Keep [previews.vars] in step with [vars].
+# Secret keys for previews go in Cloudflare: Settings > Variables and Secrets, switched to "Previews" (not "Production").
+# Cron jobs never run on previews.
+[previews]
+
+[[previews.r2_buckets]]
+binding = "PHOTOS"
+bucket_name = "artist-photos"
+
+[previews.vars]
+BRAND_NAME = "My Artiste Page"
+PLAN_CURRENCIES = "NGN"
+PRICE_NGN_MONTHLY = "700000"
+PRICE_NGN_YEARLY = "7000000"
+PRICE_USD_MONTHLY = "500"
+PRICE_USD_YEARLY = "5000"
+ROOT_DOMAIN = ""
+SUPPORT_EMAIL = "hannah.abo5@gmail.com"
+GRACE_DAYS = "7"
+FX_URL = "https://open.er-api.com/v6/latest/USD"
+USD_RATE = "1500"
