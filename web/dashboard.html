@@ -1271,6 +1271,10 @@ else {
   ]);
   if (!page.draft) { location.replace("/start"); throw new Error("no page yet"); }
   const banks = await safe(api("/api/payout/banks", { signedIn: true }));
+  // their own domain; coming back from paying for one on Paystack, check the payment straight away
+  const q = new URLSearchParams(location.search), back = q.get("domain"), ref = q.get("reference") || q.get("trxref");
+  const domain = await safe(back && ref ? api("/api/domains/confirm", { signedIn: true, method: "POST", body: { reference: ref } }) : api("/api/domains", { signedIn: true }));
+  if (back) history.replaceState(null, "", location.pathname);
 
   const merge = function m(t, s) { for (const k in s) { const v = s[k]; if (v && typeof v === "object" && !Array.isArray(v) && t[k] && typeof t[k] === "object" && !Array.isArray(t[k])) m(t[k], v); else t[k] = v; } return t; };
   const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -1312,6 +1316,7 @@ else {
     base: page.draft,
     fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
+    domain, domainReturn: !!back,
     plans: pc ? {
       monthly: ["Monthly", `${money(pc.monthly)} a month`, renews ? `· renews ${renews}` : ""],
       yearly: ["Yearly", `${money(pc.yearly)} a year`, renews ? `· renews ${renews}` : ""],
@@ -2417,7 +2422,7 @@ const ACT_SAMPLE = [
 ];
 let actFilter = "all";
 const actSeen = () => { const d = D(); d.actSeen = d.actSeen || ["a9"]; return d.actSeen; };
-const actNew = kind => ACT_SAMPLE.filter(a => (!kind || a.kind === kind) && !actSeen().includes(a.id));
+let actNew = kind => ACT_SAMPLE.filter(a => (!kind || a.kind === kind) && !actSeen().includes(a.id));
 const actMoney = n => moneyIn(D().supCurrency || "NGN", n);
 function actLine(a){
   if (a.kind === "money") return [`${esc(a.who)} sent you <b>${actMoney(a.amt)}</b>`, a.note || "Donation"];
@@ -2969,18 +2974,21 @@ if (LV.banks.length) PAY_COUNTRIES.NG.banks = LV.banks.map(b => b.name);
 const bankCode = name => (LV.banks.find(b => b.name === name) || {}).code;
 if (LV.plans) Object.assign(PLANS, LV.plans);
 
-// Real fans, donations and booking requests instead of samples
-FANS.length = 0;
-LV.fans.forEach(f => { const w = String(f.joined || "").slice(0, 16); FANS.push([f.email, f.email, "Your page", w.slice(0, 10), w]); });
-HIST.money.length = 0;
-LV.earnings.filter(e => e.kind === "donation").forEach(e => {
-  HIST.money.push({ id: e.reference, who: e.fan || "A fan", email: e.fan && e.fan.includes("@") ? e.fan : "", amt: e.amount / 100, net: e.net / 100, note: "", when: String(e.paidAt).slice(0, 16), status: "Received" });
-  // paid into the bank after the next payout day (daily: next working day, weekly: Friday)
-  const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
-  if (Date.now() - new Date(e.paidAt).getTime() > days * 864e5) PAID_OUT.add(e.reference);
-});
-HIST.booking.length = 0;
-LV.bookings.filter(b => b.kind !== "Registration").forEach(b => HIST.booking.push({ id: "bk" + b.id, bid: b.id, who: b.name, email: b.email, event: b.kind, date: b.date || "", place: b.venue || "", budget: "", msg: b.message, when: String(b.when).slice(0, 16), status: b.status }));
+// Real fans, donations and booking requests instead of samples (filled again when new ones arrive, see Alerts below)
+function fillLists(){
+  FANS.length = 0;
+  LV.fans.forEach(f => { const w = String(f.joined || "").slice(0, 16); FANS.push([f.email, f.email, "Your page", w.slice(0, 10), w]); });
+  HIST.money.length = 0;
+  LV.earnings.filter(e => e.kind === "donation").forEach(e => {
+    HIST.money.push({ id: e.reference, who: e.fan || "A fan", email: e.fan && e.fan.includes("@") ? e.fan : "", amt: e.amount / 100, net: e.net / 100, note: "", when: String(e.paidAt).slice(0, 16), status: "Received" });
+    // paid into the bank after the next payout day (daily: next working day, weekly: Friday)
+    const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
+    if (Date.now() - new Date(e.paidAt).getTime() > days * 864e5) PAID_OUT.add(e.reference);
+  });
+  HIST.booking.length = 0;
+  LV.bookings.filter(b => b.kind !== "Registration").forEach(b => HIST.booking.push({ id: "bk" + b.id, bid: b.id, who: b.name, email: b.email, event: b.kind, date: b.date || "", place: b.venue || "", budget: "", msg: b.message, when: String(b.when).slice(0, 16), status: b.status }));
+}
+fillLists();
 // Tours/Events: posters go to photo storage; registrations from fans come from the server (saved with bookings, kind "Registration")
 saveFlyer = c => LV.upload(c);
 eventRegs = id => LV.bookings.filter(b => b.kind === "Registration" && b.venue === id).map(b => ({ name: b.name, email: b.email, when: String(b.when || "").slice(0, 16).replace("T", " ") }));
@@ -3067,12 +3075,6 @@ document.addEventListener("click", e => {
   const r = HIST.booking.find(x => x.id === db.dataset.histDone); if (!r) return;
   LV.api("/api/bookings/status", { method: "POST", body: { id: r.bid, status: "Replied" } }).catch(() => {});
 });
-// Buying a domain from the dashboard isn't switched on yet
-document.addEventListener("click", e => {
-  if (!e.target.closest("#dmPay")) return;
-  e.stopPropagation(); e.preventDefault();
-  toast("Buying a domain here is coming soon. For now, use \"Use one I own\" or ask us by email.");
-}, true);
 
 // The bio photo: "Use the original photo" goes back to the one from Spotify, not the sample
 if (D().origPhoto === undefined) D().origPhoto = LV.base?.bio?.photo || "";
@@ -3173,12 +3175,6 @@ const openManage = async () => {
 };
 onLive('#st-plan [data-toast*="change your card"]', () => openManage());
 onLive('#st-plan [data-toast*="receipts"]', () => toast("Paystack emails you a receipt after every payment. Search your inbox for \"Paystack\"."));
-onLive("#stCancel", () => {
-  if (LV.me.endsAtPeriodEnd || LV.me.status !== "active") { location.href = LV.me.payUrl; return; }
-  $("#stCancelled").hidden = false;
-  $("#stCancelled").textContent = "On the next page (Paystack), tap Cancel subscription. Your page stays live until the end of the time you've paid for.";
-  setTimeout(openManage, 1500);
-});
 onLive('[data-toast*="deletes your page"]', () => {
   goTo("help:"); $("#f-hpMsg").value = "Please delete my page and account.";
   toast("Send this message and we'll delete everything within 2 working days.");
@@ -3199,23 +3195,6 @@ onLive('[data-toast*="pulls your newest releases"]', async b => {
   b.disabled = false;
 });
 
-// Your own domain: not automatic yet (it needs the main domain bought first), so we take the request and do it by hand.
-{
-  const pane = $('.dm-pane[data-dm="new"]');
-  // the prototype's pretend search stays in the page (its code still reads it) but hidden
-  if (pane) [...pane.children].forEach(el => { el.hidden = true; el.style.display = "none"; });
-  if (pane) pane.insertAdjacentHTML("afterbegin", `<p class="small">Buying a domain here is coming soon (about ₦12,000 a year for .com.ng, or $25 for .com, renewed separately from your plan). Want one now? Type the name you'd like and we'll check it and email you.</p>
-    <div class="dm-search"><input id="dmWant" type="text" autocomplete="off" placeholder="${esc((D().name || "yourname").toLowerCase().replace(/[^a-z0-9]+/g, ""))}.com" aria-label="Domain you'd like"><button class="btn sm" type="button" id="dmAsk">Ask for it</button></div><p class="note-line" id="dmAsked" hidden></p>`);
-  const hint = $('.dm-pane[data-dm="own"] .hint'); if (hint) hint.textContent = "Type the domain you own. Connecting it isn't automatic yet: we'll email you the steps for your domain company, usually within 2 working days.";
-  const ask = async (want, own) => {
-    const v = String(want || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v)) { toast("Type a domain like hannahaboh.com"); return null; }
-    await askSupport(own ? "Connect my own domain" : "Buy a domain for me", own ? `Please connect my domain ${v} to my page.` : `I'd like the domain ${v} for my page. Please check it and tell me the price.`);
-    return v;
-  };
-  onLive("#dmAsk", async () => { try { const v = await ask($("#dmWant").value, false); if (v) { $("#dmAsked").hidden = false; $("#dmAsked").textContent = `Thanks. We'll check ${v} and email you, usually within a day. Nothing is charged until you say yes.`; } } catch (x) { toast(x.message); } });
-  onLive("#stDomainBtn", async () => { try { const v = await ask($("#f-domain").value, true); if (v) { D().customDomain = v; saveOnly(); $("#stSteps").hidden = false; $("#stSteps").innerHTML = `<p class="small">Thanks. We've got your request to connect <b>${esc(v)}</b>. We'll email you the two settings to add at your domain company, usually within 2 working days. Your free address keeps working the whole time.</p>`; } } catch (x) { toast(x.message); } });
-}
 
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
 if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.schedule || "daily") : "weekly";
@@ -3239,7 +3218,6 @@ if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.s
   if (LV.plans) $$("#stPlanSeg button").forEach(b => { const p = LV.plans[b.dataset.v]; if (p) b.textContent = `${p[0]} ${p[1].replace(/ a (month|year)$/, "")}`; });
   $$("#stPlanSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === LV.me.plan));
   $("#stPwState").textContent = "Set. Forgot it? Tap \"Forgot your password?\" on the sign-in page.";
-  $("#stCancel").textContent = LV.me.endsAtPeriodEnd ? "Restart my plan" : "Cancel my plan";
 }; renderSettings(); }
 
 /* ---------- Colours from the artist's own photo (Joshua, 2 Dec) ----------
@@ -3302,12 +3280,11 @@ async function matchPhoto(first){
 matchPhoto(!LV.base?.dash && (!D().theme || D().theme === "classic"));
 { const _p = renderPhoto; renderPhoto = function(){ _p(); matchPhoto(false); }; }
 
+let fillOrders = () => {};
 /* ---------- Merch orders (3 Dec): real orders from fans, "Mark as sent", proof and "sorted" saved on the server ---------- */
 {
   const day = t => (t ? String(t).slice(0, 10) : "");
-  const net = new Map(LV.earnings.filter(e => e.kind === "order").map(e => [e.reference, e.net / 100]));
-  HIST.order.length = 0;
-  Object.keys(SHIP_SAMPLE).forEach(k => delete SHIP_SAMPLE[k]);
+  let net = new Map();
   const addOrder = o => {
     const r = { id: o.id, who: o.name || "A fan", email: o.email || "", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", qty: 1, amt: o.total / 100, net: net.get(o.reference),
       addr: o.delivery?.pickup ? `Picks it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
@@ -3319,7 +3296,13 @@ matchPhoto(!LV.base?.dash && (!D().theme || D().theme === "classic"));
     if (Date.now() - new Date(o.paidAt).getTime() > days * 864e5) PAID_OUT.add(o.id);
     HIST.order.push(r);
   };
-  LV.orders.forEach(addOrder);
+  fillOrders = () => {
+    net = new Map(LV.earnings.filter(e => e.kind === "order").map(e => [e.reference, e.net / 100]));
+    HIST.order.length = 0;
+    Object.keys(SHIP_SAMPLE).forEach(k => delete SHIP_SAMPLE[k]);
+    LV.orders.forEach(addOrder);
+  };
+  fillOrders();
   // "Mark as sent": saved on the order, and the fan is emailed the details the first time
   onLive("#shipSave", async () => {
     const v = id => $(id).value.trim(), r = HIST.order.find(x => x.id === shipId); if (!r) return;
@@ -3353,6 +3336,224 @@ matchPhoto(!LV.base?.dash && (!D().theme || D().theme === "classic"));
   });
 }
 
+
+/* ---------- Cancel my plan (5 Dec): right here in Settings, after asking first ---------- */
+{
+  const longDate = t => (t ? new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
+  const box = $("#stCancelled");
+  const setMe = me => { if (!me) return; LV.me = me; D().planCancelled = !!me.endsAtPeriodEnd; state.published.planCancelled = D().planCancelled; renderSettings(); };
+  const ask = () => {
+    const until = longDate(LV.me.paidUntil);
+    box.hidden = false;
+    box.innerHTML = `<span class="mx-sure" style="margin:4px 0 0"><span>Cancel your plan? You won't be charged again.${until ? ` Your page stays live until <b>${esc(until)}</b>, then fans see "coming back soon".` : ""} Your page and fans stay saved.</span><button class="btn sm bad" type="button" id="stCancelYes">Cancel my plan</button><button class="btn line sm" type="button" id="stCancelNo">Keep my plan</button></span>`;
+  };
+  onLive("#stCancel", async b => {
+    if (!LV.me.endsAtPeriodEnd) { ask(); return; }
+    // already cancelled: start it again (same date, same card) or pay again if it has run out
+    b.disabled = true;
+    try {
+      const r = await LV.api("/api/billing/restart", { method: "POST" });
+      if (r.url) { toast("Opening the payment page…"); location.href = r.url; return; }
+      setMe(r.me); box.hidden = false; box.textContent = "Your plan is back on. It renews as normal and nothing changes on your page.";
+      toast("Your plan is back on.");
+    } catch (x) { toast(x.message || "That didn't work. Please try again."); }
+    b.disabled = false;
+  });
+  onLive("#stCancelNo", () => { box.hidden = true; box.textContent = ""; });
+  onLive("#stCancelYes", async b => {
+    b.disabled = true; b.textContent = "Cancelling…";
+    try {
+      const r = await LV.api("/api/billing/cancel", { method: "POST" });
+      setMe(r.me);
+      const until = longDate(LV.me.paidUntil);
+      box.hidden = false; box.textContent = `Your plan is cancelled and you won't be charged again.${until ? ` Your page stays live until ${until}.` : ""} Changed your mind? Tap Restart my plan.`;
+      toast("Plan cancelled. We've emailed you to confirm.");
+    } catch (x) { b.disabled = false; b.textContent = "Cancel my plan"; toast(x.message || "That didn't work. Please try again."); }
+  });
+  { const _s = renderSettings; renderSettings = function(){ _s(); $("#stCancel").textContent = LV.me.endsAtPeriodEnd ? "Restart my plan" : "Cancel my plan"; }; renderSettings(); }
+}
+
+/* ---------- Alerts (5 Dec): the bell and red numbers, from real donations, orders, bookings, registrations and new fans ---------- */
+// Everything newer than the last time they looked is "new". A first visit counts the last 7 days as new.
+ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/>' };
+{
+  const ms = t => { const v = new Date(t).getTime(); return isNaN(v) ? 0 : v; };
+  const agoOf = t => {
+    const s = (Date.now() - ms(t)) / 1000;
+    if (s < 90) return "Just now";
+    if (s < 3600) return `${Math.round(s / 60)} min ago`;
+    if (s < 86400) { const h = Math.round(s / 3600); return `${h} hr${h === 1 ? "" : "s"} ago`; }
+    if (s < 2 * 86400) return "Yesterday";
+    if (s < 7 * 86400) return `${Math.floor(s / 86400)} days ago`;
+    return new Date(ms(t)).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  };
+  const evName = id => ((D().events || []).find(x => x.id === id) || {}).name || "your event";
+  if (D().actSeenAt === undefined) D().actSeenAt = new Date(Date.now() - 7 * 864e5).toISOString();
+  const buildAlerts = () => {
+    const A = [];
+    LV.earnings.filter(e => e.kind === "donation").forEach(e => A.push({ id: "m" + e.reference, kind: "money", who: e.fan || "A fan", amt: e.amount / 100, note: "", at: e.paidAt }));
+    LV.orders.forEach(o => {
+      A.push({ id: "o" + o.id, kind: "order", who: o.name || "A fan", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", amt: o.total / 100, at: o.paidAt });
+      if (o.gotAt) A.push({ id: "g" + o.id, kind: "order", got: true, who: o.name || "A fan", item: o.item, opt: "", amt: 0, at: o.gotAt });
+      if (o.report && !o.report.sorted) A.push({ id: "p" + o.id, kind: "problem", who: o.name || "A fan", item: o.item, note: o.report.why || "A problem", at: o.report.at || o.paidAt });
+    });
+    LV.bookings.forEach(b => b.kind === "Registration"
+      ? A.push({ id: "r" + b.id, kind: "reg", who: b.name, event: evName(b.venue), at: b.when })
+      : A.push({ id: "b" + b.id, kind: "booking", who: b.name, note: [b.kind, /^\d{4}-\d\d-\d\d$/.test(b.date || "") ? new Date(b.date + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "long" }) : b.date, b.venue].filter(Boolean).join(", "), at: b.when }));
+    LV.fans.forEach(f => A.push({ id: "f" + f.email, kind: "join", who: f.email, at: f.joined }));
+    A.sort((a, b) => ms(b.at) - ms(a.at));
+    ACT_SAMPLE.length = 0;
+    A.slice(0, 150).forEach(a => ACT_SAMPLE.push({ ...a, ago: agoOf(a.at) }));
+  };
+  actNew = kind => ACT_SAMPLE.filter(a => (!kind || a.kind === kind) && ms(a.at) > ms(D().actSeenAt) && !actSeen().includes(a.id));
+  markSeen = function(kind){
+    const d = D();
+    if (!kind) { d.actSeenAt = new Date().toISOString(); d.actSeen = []; }
+    else { const s = actSeen(); ACT_SAMPLE.forEach(a => { if (a.kind === kind && !s.includes(a.id)) s.push(a.id); }); d.actSeen = s.filter(id => { const a = ACT_SAMPLE.find(x => x.id === id); return a && ms(a.at) > ms(d.actSeenAt); }); }
+    saveOnly(); renderBadges();
+  };
+  { const _l = actLine; actLine = function(a){
+    if (a.kind === "reg") return [`<b>${esc(a.who)}</b> registered for ${esc(a.event)}`, "Free event"];
+    return _l(a);
+  }; }
+  // "Received this week": only the last 7 days, and only real money
+  { const _r = renderActivity; renderActivity = function(){ _r(); if (!D()) return;
+    ACT_SAMPLE.forEach(a => { a.ago = agoOf(a.at); });
+    const wk = Date.now() - 7 * 864e5, cur = D().supCurrency || "NGN";
+    const got = ACT_SAMPLE.filter(a => (a.kind === "money" || (a.kind === "order" && !a.got)) && ms(a.at) > wk).reduce((s, a) => s + a.amt, 0);
+    $("#actStats").innerHTML = `<div class="stat"><b>${moneyIn(cur, got)}</b><small>Received in the last 7 days</small></div><div class="stat"><b>${actNew().length}</b><small>New since you last looked</small></div>`;
+  }; }
+  buildAlerts(); renderBadges();
+
+  // New things arrive while the dashboard is open: check every 90 seconds (only while it's on screen)
+  let busy = false;
+  async function refresh(){
+    if (busy || document.hidden) return; busy = true;
+    try {
+      const before = new Set(ACT_SAMPLE.map(a => a.id));
+      const safe = p => p.catch(() => null);
+      const [fans, earn, book, ords] = await Promise.all([safe(LV.api("/api/fans")), safe(LV.api("/api/earnings")), safe(LV.api("/api/bookings")), safe(LV.api("/api/orders"))]);
+      if (fans) LV.fans = fans.fans || []; if (earn) LV.earnings = earn.earnings || []; if (book) LV.bookings = book.bookings || []; if (ords) LV.orders = ords.orders || [];
+      fillLists(); fillOrders(); buildAlerts(); renderBadges();
+      const fresh = ACT_SAMPLE.filter(a => !before.has(a.id) && actNew().includes(a));
+      if (fresh.length) {
+        const [t] = actLine(fresh[0]);
+        toast((fresh.length > 1 ? `${fresh.length} new alerts. ` : "New: ") + t.replace(/<[^>]+>/g, ""));
+        const on = $('.screen:not([hidden])')?.dataset.screen;
+        if (on === "activity") renderActivity();
+        if (on === "fans") renderFans();
+        if (on === "earnings" && !$("#shipDlg:not([hidden])") && !document.activeElement?.closest?.("#earnList")) renderEarn();
+      }
+    } catch (e) { /* offline for a moment: try again next time */ }
+    busy = false;
+  }
+  setInterval(refresh, 90000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+}
+
+/* ---------- Your own domain (5 Dec): search, pay and get it right here (worker/domains.js) ----------
+   Until Joshua switches buying on in Cloudflare, and for .com.ng names and domains they already own,
+   we take a request and do it by hand. */
+{
+  const DM = { on: !!LV.domain?.enabled, mine: LV.domain?.domain || null, results: [] };
+  const fmt = (cur, minor) => moneyIn(cur, Math.round(minor) / 100);
+  const longDate = t => (t ? new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
+  const ask = async (want, own) => {
+    const v = String(want || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v)) { toast("Type a domain like hannahaboh.com"); return null; }
+    await askSupport(own ? "Connect my own domain" : "Buy a domain for me", own ? `Please connect my domain ${v} to my page.` : `I'd like the domain ${v} for my page. Please check it and tell me the price.`);
+    return v;
+  };
+  // "Use one I own": still done by us by hand for now
+  const hint = $('.dm-pane[data-dm="own"] .hint'); if (hint) hint.textContent = "Type the domain you own. Connecting it isn't automatic yet: we'll email you the steps for your domain company, usually within 2 working days.";
+  onLive("#stDomainBtn", async () => { try { const v = await ask($("#f-domain").value, true); if (v) { D().customDomain = v; saveOnly(); $("#stSteps").hidden = false; $("#stSteps").innerHTML = `<p class="small">Thanks. We've got your request to connect <b>${esc(v)}</b>. We'll email you the two settings to add at your domain company, usually within 2 working days. Your free address keeps working the whole time.</p>`; } } catch (x) { toast(x.message); } });
+
+  const pane = $('.dm-pane[data-dm="new"]');
+  const intro = pane?.querySelector(":scope > p.small");
+  if (!DM.on) {
+    // not switched on yet: the search becomes "tell us the name you'd like"
+    if (pane) [...pane.children].forEach(el => { el.hidden = true; el.style.display = "none"; });
+    if (pane) pane.insertAdjacentHTML("afterbegin", `<p class="small">Buying a domain here is coming soon (about ₦38,000 a year for a .com, or ₦12,000 for .com.ng, paid separately from your plan). Want one now? Type the name you'd like and we'll check it and email you.</p>
+      <div class="dm-search"><input id="dmWant" type="text" autocomplete="off" placeholder="${esc((D().name || "yourname").toLowerCase().replace(/[^a-z0-9]+/g, ""))}.com" aria-label="Domain you'd like"><button class="btn sm" type="button" id="dmAsk">Ask for it</button></div><p class="note-line" id="dmAsked" hidden></p>`);
+    onLive("#dmAsk", async () => { try { const v = await ask($("#dmWant").value, false); if (v) { $("#dmAsked").hidden = false; $("#dmAsked").textContent = `Thanks. We'll check ${v} and email you, usually within a day. Nothing is charged until you say yes.`; } } catch (x) { toast(x.message); } });
+  } else {
+    if (intro) intro.textContent = "Search for a name. You pay once a year with Paystack, then we buy it and set it up for you. Nothing technical to do.";
+    dmSearch = async function(){
+      const q = $("#dmQ").value.trim(); $("#dmBuy").hidden = true;
+      if (!q) { $("#dmRes").innerHTML = `<p class="small">Type the name you want, for example your artist name.</p>`; return; }
+      $("#dmRes").innerHTML = `<p class="small">Checking…</p>`;
+      try {
+        const r = await LV.api(`/api/domains/search?q=${encodeURIComponent(q)}`);
+        DM.results = r.results || [];
+        $("#dmRes").innerHTML = DM.results.map(x => x.ask
+          ? `<div class="dm-row"><span><b>${esc(x.domain)}</b><small>About ${fmt(x.currency, x.price)} a year · we get this one for you by hand</small></span><button class="btn line sm" type="button" data-dm-ask="${esc(x.domain)}">Ask for it</button></div>`
+          : `<div class="dm-row${x.free ? "" : " taken"}"><span><b>${esc(x.domain)}</b><small>${x.free ? `${fmt(x.currency, x.price)} a year + ${fmt(x.currency, x.fee)} Paystack fee` : "Taken"}</small></span>${x.free ? `<button class="btn line sm" type="button" data-dm-pick="${esc(x.domain)}">Get it</button>` : ""}</div>`).join("")
+          || `<p class="small">Nothing found. Try another name.</p>`;
+      } catch (x) { $("#dmRes").innerHTML = `<p class="small">${esc(x.message || "The search didn't work. Please try again.")}</p>`; }
+    };
+    onLive("#dmGo", () => dmSearch());
+    onLive("[data-dm-ask]", async b => { try { const v = await ask(b.dataset.dmAsk, false); if (v) { b.replaceWith(Object.assign(document.createElement("small"), { textContent: "Asked. We'll email you." })); toast(`Thanks. We'll check ${v} and email you, usually within a day.`); } } catch (x) { toast(x.message); } });
+    onLive("[data-dm-pick]", b => {
+      const x = DM.results.find(r => r.domain === b.dataset.dmPick); if (!x) return;
+      dmPick = [x.domain];
+      $("#dmBuy").hidden = false;
+      $("#dmBuy").innerHTML = `<span class="lab">You're getting</span><b class="dm-name">${esc(x.domain)}</b>
+        <ul class="small"><li>${fmt(x.currency, x.price)} a year + ${fmt(x.currency, x.fee)} Paystack fee = <b>${fmt(x.currency, x.amount)}</b>. Billed separately from your page plan.</li><li>It renews by itself each year on the card you pay with. You can switch that off any time.</li><li>We set it up for you. Your free address keeps working too.</li></ul>
+        <div class="row"><button class="btn" type="button" id="dmPay">Pay ${fmt(x.currency, x.amount)}</button><button class="btn line" type="button" id="dmCancel">Cancel</button></div>
+        <span class="hint">Paid securely with Paystack. If we can't get the name for you, you get all your money back.</span>`;
+      $("#dmBuy").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    onLive("#dmPay", async b => {
+      b.disabled = true; b.textContent = "Opening Paystack…";
+      try { const r = await LV.api("/api/domains/buy", { method: "POST", body: { domain: dmPick[0] } }); await flush(); location.href = r.url; }
+      catch (x) { b.disabled = false; b.textContent = "Try again"; toast(x.message || "That didn't work. Please try again."); }
+    });
+  }
+
+  // What they have: the real status, renewal switch and "Pay now" if a renewal failed
+  const sync = () => {
+    const m = DM.mine, d = D();
+    const has = m && !["failed", "pending", "ended"].includes(m.status);
+    d.boughtDomain = has ? m.domain : ""; d.boughtLive = has && m.status === "live";
+    d.boughtPrice = has ? fmt(m.currency, m.amount) : ""; d.boughtAt = has ? String(m.paidAt || "").slice(0, 10) : "";
+  };
+  onLive("[data-dm-renew]", async b => {
+    const on = b.dataset.dmRenew === "on";
+    if (!on && !b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Tap again to switch off renewal"; return; }
+    b.disabled = true;
+    try { const r = await LV.api("/api/domains/renew", { method: "POST", body: { on } }); DM.mine = r.domain; sync(); renderDomain(); toast(on ? "Renewal is back on." : `Renewal switched off. ${DM.mine.domain} stops working after ${longDate(DM.mine.expiresAt)}.`); }
+    catch (x) { b.disabled = false; toast(x.message); }
+  });
+  onLive("[data-dm-paynow]", async b => { b.disabled = true; try { const r = await LV.api("/api/domains/pay-renewal", { method: "POST" }); location.href = r.url; } catch (x) { b.disabled = false; toast(x.message); } });
+  { const _rd = renderDomain; renderDomain = function(){ sync(); _rd();
+    const m = DM.mine; if (!m || !$("#dmLive")) return;
+    const el = $("#dmLive"), working = ["buying", "registering", "connecting"].includes(m.status);
+    if (m.status === "failed") { el.hidden = false; el.innerHTML = `<span class="lab">Your own domain</span><p class="small">We couldn't get <b>${esc(m.domain)}</b>, so we've refunded your payment in full. Search again below to pick another name.</p>`; return; }
+    if (!working && m.status !== "live") return;
+    el.hidden = false;
+    el.innerHTML = `<span class="lab">Your own domain</span><div class="st-now"><b>${esc(m.domain)}</b><span class="chip ok">${m.status === "live" ? "Live" : "Setting up"}</span></div>`
+      + (working ? `<span class="hint">Paid, thank you. We're buying it and pointing it at your page. This usually takes a few minutes; we'll email you when it's ready.</span>`
+        : `<span class="hint">Fans can visit <a href="https://${esc(m.domain)}" target="_blank" rel="noopener">${esc(m.domain)}</a>. Your free address still works too. ${m.renew ? `Renews on ${longDate(m.expiresAt)} for ${fmt(m.currency, m.amount)}.` : `Renewal is off, so it stops working after ${longDate(m.expiresAt)}.`}</span>`
+          + (m.renewFailed && m.renew ? `<p class="note-line">Your card was declined for next year's payment. <button class="link" type="button" data-dm-paynow>Pay now</button> to keep ${esc(m.domain)}.</p>` : "")
+          + `<div class="row"><button class="link small" type="button" data-dm-renew="${m.renew ? "off" : "on"}">${m.renew ? "Switch off yearly renewal" : "Switch renewal back on"}</button></div>`);
+    // a domain at a time: hide "Get a new domain" while they have one
+    const tabs = $("#dmTabs")?.closest(".field"); if (tabs) tabs.hidden = true;
+    $$(".dm-pane").forEach(p => { p.hidden = true; });
+  }; }
+  // while it's being set up, check every 20 seconds
+  let poll = 0;
+  const watch = () => {
+    clearTimeout(poll);
+    if (!DM.mine || !["buying", "registering", "connecting"].includes(DM.mine.status)) return;
+    poll = setTimeout(async () => { try { const r = await LV.api("/api/domains"); const was = DM.mine.status; DM.mine = r.domain; renderDomain(); renderBill(); renderDomainTip(); if (was !== "live" && DM.mine?.status === "live") toast(`${DM.mine.domain} is live!`); } catch (e) {} watch(); }, 20000);
+  };
+  // back from Paystack
+  if (LV.domainReturn) {
+    setTimeout(() => { go("settings", "st-domain"); $("#st-domain")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 300);
+    toast(DM.mine && DM.mine.status !== "failed" ? (DM.mine.status === "live" ? `${DM.mine.domain} is live!` : `Paid, thank you. We're setting up ${DM.mine.domain} now.`) : "We're checking your payment. This page updates by itself.");
+  }
+  sync(); renderDomain(); watch();
+}
 
 /* ---------- start ---------- */
 if (state.signedIn){ show("#login", false); show("#app", true); renderAll(); go("home"); queuePreview(true); }

@@ -121,6 +121,23 @@ export function makeMail(env, fetcher = fetch) {
       heading: topic || "Help request", footer: "Reply to this email to answer the artist directly.",
       lines: [`From ${artist || "an artist"} (${email})`, page ? `Page: ${page}` : "", message].filter(Boolean),
     }, email),
+    planCancelled: (to, { name, until, payUrl }) => send(to, "Your plan is cancelled", {
+      heading: "Plan cancelled", button: "Changed your mind? Restart", url: payUrl, footer: help,
+      lines: [hi(name), "You won't be charged again.", until ? `Your page stays live until ${new Date(until).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. After that fans see "coming back soon".` : "", "Your page, fans and settings stay saved, so you can come back any time."].filter(Boolean),
+    }),
+    // --- domains bought in the dashboard (domains.js) ---
+    domainLive: (to, { name, domain }) => send(to, `${domain} is yours`, {
+      heading: "Your domain is live", button: `Open ${domain}`, url: `https://${domain}`, footer: "Your free address keeps working too. If the link doesn't open yet, give it a few minutes. " + help,
+      lines: [hi(name), `${domain} now opens your page. Share it with your fans!`, "It renews once a year on its own. You can switch that off in Settings."],
+    }),
+    domainFailed: (to, { name, domain, refunded, dashboardUrl }) => send(to, `We couldn't get ${domain}`, {
+      heading: "Domain not bought", button: "Try another name", url: dashboardUrl, footer: help,
+      lines: [hi(name), `Sorry, we couldn't buy ${domain} for you.`, refunded ? "We've refunded your payment in full. Paystack usually returns it to your card within a few working days." : "We'll refund your payment in full within 2 working days."],
+    }),
+    domainRenewFailed: (to, { name, domain, expires, dashboardUrl }) => send(to, `Your payment for ${domain} didn't go through`, {
+      heading: "Domain renewal failed", button: "Pay now", url: dashboardUrl, footer: help,
+      lines: [hi(name), `We tried to renew ${domain} for another year but your card was declined.`, `It expires on ${expires}. Open Settings in your dashboard and tap Pay now to keep it.`],
+    }),
     cardExpiring: (to, { name, accountUrl }) => send(to, "Your card expires soon", {
       heading: "Card expiring soon", button: "Update your card", url: accountUrl, footer: help,
       lines: [hi(name), "The card on your plan expires before your next payment.", "Update it now so your page stays live without a break."],

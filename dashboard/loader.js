@@ -17,6 +17,10 @@ else {
   ]);
   if (!page.draft) { location.replace("/start"); throw new Error("no page yet"); }
   const banks = await safe(api("/api/payout/banks", { signedIn: true }));
+  // their own domain; coming back from paying for one on Paystack, check the payment straight away
+  const q = new URLSearchParams(location.search), back = q.get("domain"), ref = q.get("reference") || q.get("trxref");
+  const domain = await safe(back && ref ? api("/api/domains/confirm", { signedIn: true, method: "POST", body: { reference: ref } }) : api("/api/domains", { signedIn: true }));
+  if (back) history.replaceState(null, "", location.pathname);
 
   const merge = function m(t, s) { for (const k in s) { const v = s[k]; if (v && typeof v === "object" && !Array.isArray(v) && t[k] && typeof t[k] === "object" && !Array.isArray(t[k])) m(t[k], v); else t[k] = v; } return t; };
   const defined = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -58,6 +62,7 @@ else {
     base: page.draft,
     fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
+    domain, domainReturn: !!back,
     plans: pc ? {
       monthly: ["Monthly", `${money(pc.monthly)} a month`, renews ? `· renews ${renews}` : ""],
       yearly: ["Yearly", `${money(pc.yearly)} a year`, renews ? `· renews ${renews}` : ""],

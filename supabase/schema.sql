@@ -201,3 +201,34 @@ alter table public.orders enable row level security;
 drop policy if exists "artists read their own orders" on public.orders;
 create policy "artists read their own orders" on public.orders
   for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
+
+-- ---------------------------------------------------------------------------------------------
+-- Domains bought in the dashboard (added 5 Dec 2026, see worker/domains.js). The artist pays us on Paystack
+-- first; then we buy the name from Cloudflare Registrar and point it at their page. Amounts in kobo (or cents).
+create table if not exists public.domains (
+  id                  bigint generated always as identity primary key,
+  account_id          uuid not null references public.accounts (id) on delete cascade,
+  domain              text not null,
+  status              text not null default 'pending' check (status in ('pending', 'buying', 'registering', 'connecting', 'live', 'failed', 'ended')),
+  reference           text unique,          -- the first Paystack payment
+  price               bigint not null,      -- what we keep each year
+  amount              bigint not null,      -- price + Paystack's fee, what the artist pays
+  currency            text not null,
+  email               text,                 -- the email the card was charged under
+  authorization_code  text,                 -- Paystack's saved card, for next year's charge
+  paid_at             timestamptz,
+  expires_at          timestamptz,
+  renew               boolean not null default true,
+  renewed_until       timestamptz,
+  renew_failed_at     timestamptz,
+  renew_tries         int not null default 0,
+  last_renewal_ref    text,
+  zone_id             text,
+  error               text,
+  created_at          timestamptz not null default now(),
+  updated_at          timestamptz not null default now()
+);
+create index if not exists domains_account_idx on public.domains (account_id, created_at desc);
+create index if not exists domains_status_idx on public.domains (status);
+alter table public.domains enable row level security;
+-- no "read their own" rule: the card code stays server-side; the dashboard asks the server instead

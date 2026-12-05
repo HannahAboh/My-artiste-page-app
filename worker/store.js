@@ -104,6 +104,24 @@ export function makeStore(env, fetcher = fetch) {
     async listOrders(accountId, { paidOnly = false } = {}) {
       return call(`/rest/v1/orders?account_id=eq.${encodeURIComponent(accountId)}${paidOnly ? "&status=eq.paid" : ""}&order=created_at.desc&limit=5000`);
     },
+    // --- domains bought from the dashboard (domains.js) ---
+    async addDomain(row) {
+      return one(await call("/rest/v1/domains", { method: "POST", body: row, headers: { Prefer: "return=representation" } }));
+    },
+    async findDomain(filter) {
+      if (Object.values(filter).some(v => v == null || v === "")) return null;
+      return one(await call(`/rest/v1/domains?${where(filter)}&limit=1`));
+    },
+    /** onlyIf: change it only while it still has this status (so two payment notices can't both buy it). */
+    async updateDomain(id, patch, { onlyIf } = {}) {
+      return one(await call(`/rest/v1/domains?id=eq.${encodeURIComponent(id)}${onlyIf ? `&status=eq.${encodeURIComponent(onlyIf)}` : ""}`, { method: "PATCH", body: patch, headers: { Prefer: "return=representation" } }));
+    },
+    async listDomains(accountId) {
+      return call(`/rest/v1/domains?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=50`);
+    },
+    async domainsByStatus(list) {
+      return call(`/rest/v1/domains?status=in.(${list.map(encodeURIComponent).join(",")})&limit=1000`);
+    },
     // --- booking requests from the artist's page ---
     async addBooking(row) {
       return one(await call("/rest/v1/bookings", { method: "POST", body: row, headers: { Prefer: "return=representation" } }));

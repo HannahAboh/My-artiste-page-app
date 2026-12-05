@@ -252,6 +252,39 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     }
   }
 
+  /**
+   * Cancel from the dashboard (Settings > Plan). Paystack stops charging straight away; the page stays live
+   * until the time already paid for runs out, then the daily check pauses it.
+   */
+  async function cancelPlan(acc) {
+    if (acc.status !== "active") return { error: "Your plan isn't active, so there's nothing to cancel." };
+    if (acc.cancel_at_period_end) return { account: acc };
+    if (acc.subscription_code) {
+      try { await paystack.disableSubscription(acc.subscription_code, acc.subscription_token); }
+      catch (e) {
+        // already off at Paystack is fine; anything else and we must not say "cancelled"
+        if (!/not active|already|cancel/i.test(e.message)) { console.error("cancel failed", acc.email, e.message); return { error: "Paystack didn't answer. Please try again in a minute." }; }
+      }
+    }
+    const updated = await store.updateAccount(acc.id, { cancel_at_period_end: true });
+    try { await mail.planCancelled(acc.email, { name: acc.full_name, until: acc.paid_until, payUrl: renewUrl(acc), site }); } catch (e) { console.error("cancel email", e.message); }
+    return { account: updated };
+  }
+
+  /** Changed their mind before the plan ran out: Paystack starts charging again on the same date. */
+  async function restartPlan(acc) {
+    if (!acc.cancel_at_period_end) return { account: acc };
+    const stillPaid = acc.status === "active" && acc.paid_until && new Date(acc.paid_until) > now();
+    if (stillPaid && acc.subscription_code) {
+      try {
+        await paystack.enableSubscription(acc.subscription_code, acc.subscription_token);
+        return { account: await store.updateAccount(acc.id, { cancel_at_period_end: false }) };
+      } catch (e) { console.error("restart failed", acc.email, e.message); }
+    }
+    // the plan has run out (or Paystack won't restart it): pay again on the normal page
+    return { url: renewUrl(acc) };
+  }
+
   /** The welcome page asks this right after payment, so the artist doesn't wait for the webhook. */
   async function confirmReference(reference) {
     if (!/^[A-Za-z0-9._=-]{3,100}$/.test(String(reference || ""))) return { status: "unknown" };
@@ -294,7 +327,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return log;
   }
 
-  return { plans, startCheckout, handleEvent, confirmReference, dailyCheck, paymentConfirmed, renewUrl };
+  return { plans, startCheckout, handleEvent, confirmReference, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan };
 }
 
 /** What the artist's own pages and dashboard need to know about their account. */
