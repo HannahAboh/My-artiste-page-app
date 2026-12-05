@@ -15,6 +15,13 @@ catch {
 
 const SIDE = ["home:", "page:g-sections", "page:g-profile", "page:g-music", "page:g-videos", "page:g-release", "page:g-shows", "page:g-booking", "page:g-contact", "page:g-payouts", "page:g-merch", "earnings:", "look:", "fans:", "settings:", "help:"];
 let n = 0;
+/** Side menu: pages inside a group (Your page, Money) show once their main button is tapped. */
+async function navTo(page, nav) {
+  const it = page.locator(`.side-rail .sr-it[data-nav="${nav}"]`);
+  const grp = it.locator("xpath=ancestor::div[contains(@class,'sr-grp')]");
+  if (await grp.count() && !(await grp.evaluate(g => g.classList.contains("open")))) { await grp.locator(".sr-head").click(); await page.waitForTimeout(320); }
+  await it.click();
+}
 const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
 const quiet = console.error; console.error = () => {};
 const w = await start(8799);
@@ -50,14 +57,14 @@ try {
     ok(`${label}: sign up, pay, set a password and build the page from Spotify`);
 
     // 2. every side item opens, with no prototype leftovers
-    for (const nav of SIDE) { await page.click(`.sr-it[data-nav="${nav}"]`); await page.waitForTimeout(150); }
+    for (const nav of SIDE) { await navTo(page, nav); await page.waitForTimeout(150); }
     const body = await page.textContent("body");
     assert.doesNotMatch(body, /Prototype:|In the real version|pretend I tapped/, "no prototype-only text in the live dashboard");
     clean("opening the dashboard screens");
     ok(`${label}: all ${SIDE.length} dashboard screens open, with no prototype text`);
 
     // 3. fill in the sections Joshua hadn't tried yet, then publish
-    const go = nav => page.click(`.sr-it[data-nav="${nav}"]`);
+    const go = nav => navTo(page, nav);
     await go("page:g-release"); await page.fill("#f-rt", "New Dawn"); await page.fill("#f-rd", "2026-12-25");
     const PNG = { name: "poster.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNk+M/AwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==", "base64") };
     await go("page:g-shows"); await page.click("#tourAdd");

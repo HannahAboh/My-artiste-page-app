@@ -13,6 +13,13 @@ catch {
 }
 
 let n = 0;
+/** Side menu: pages inside a group (Your page, Money) show once their main button is tapped. */
+async function navTo(page, nav) {
+  const it = page.locator(`.side-rail .sr-it[data-nav="${nav}"]`);
+  const grp = it.locator("xpath=ancestor::div[contains(@class,'sr-grp')]");
+  if (await grp.count() && !(await grp.evaluate(g => g.classList.contains("open")))) { await grp.locator(".sr-head").click(); await page.waitForTimeout(320); }
+  await it.click();
+}
 const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
 const quiet = console.error; console.error = () => {};
 const SHOTS = process.env.SHOTS; if (SHOTS) await mkdir(SHOTS, { recursive: true });
@@ -39,7 +46,7 @@ try {
     const clean = what => assert.deepEqual(errors, [], `${name}: script errors ${what}`);
     const shot = async (f, sel) => { if (!SHOTS) return; await page.waitForTimeout(1300); if (sel) await page.locator(sel).first().evaluate(el => el.scrollIntoView({ block: "center" })); await page.waitForTimeout(400); await page.screenshot({ path: `${SHOTS}/${label}-${size}-${f}.png` }); };
     const ready = () => page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
-    const nav = v => page.click(`.sr-it[data-nav="${v}"]`);
+    const nav = v => navTo(page, v);
 
     // sign up, pay, set a password, build from Spotify
     await page.goto(w.origin + "/join?plan=monthly");
@@ -60,7 +67,7 @@ try {
     clean("signing up");
 
     // --- 1. Alerts: real things from fans show on the bell and the side items ---
-    await page.click('.sr-it[data-nav="page:g-shows"]'); await page.click("#eventAdd"); await page.fill("#en0", "Praise Night");
+    await navTo(page, "page:g-shows"); await page.click("#eventAdd"); await page.fill("#en0", "Praise Night");
     await page.waitForTimeout(1200); // saved as a draft
     await page.waitForTimeout(3000); t0 = Date.now() - 2500;
     const evId = (w.T.pages.get(acc.id).draft.dash.events || [])[0]?.id;
@@ -74,11 +81,19 @@ try {
     await page.reload(); await ready();
     assert.equal(await page.textContent("#bellCount"), "5", "donation, order, booking, registration and the new fan");
     const badge = async v => (await page.locator(`.side-rail .sr-it[data-nav="${v}"] .badge`).isVisible()) ? page.textContent(`.side-rail .sr-it[data-nav="${v}"] .badge`) : "";
-    assert.equal(await badge("earnings:"), "2", "money and orders on Earnings");
-    assert.equal(await badge("page:g-booking"), "1");
-    assert.equal(await badge("page:g-shows"), "1", "registrations on Tours/Events");
+    const head = async g => { const b = page.locator(`.sr-grp[data-grp="${g}"] .sr-head .badge`); return (await b.isVisible()) ? b.textContent() : ""; };
+    assert.equal(await head("page"), "2", "closed Your page adds up Bookings and Tours/Events");
+    assert.equal(await head("money"), "2", "closed Money shows the donation and the order");
     assert.equal(await badge("fans:"), "1");
     await shot("1-bell");
+    await page.click('.sr-grp[data-grp="money"] .sr-head'); await page.waitForTimeout(350);
+    assert.equal(await badge("earnings:"), "2", "money and orders on Earnings");
+    assert.equal(await head("money"), "", "an open group shows the numbers on its pages instead");
+    await page.click('.sr-grp[data-grp="page"] .sr-head'); await page.waitForTimeout(350);
+    assert.equal(await page.locator('.sr-grp[data-grp="money"]').evaluate(g => g.classList.contains("open")), false, "one group open at a time");
+    assert.equal(await badge("page:g-booking"), "1");
+    assert.equal(await badge("page:g-shows"), "1", "registrations on Tours/Events");
+    await shot("1b-menu-open");
     await page.click(".bell"); await page.waitForTimeout(500);
     const list = await page.textContent("#actList");
     for (const t of ["Tobi Adeyemi sent you ₦5,000", "New order: Tour tee", "Booking request from Lagos Jazz Café", "Chiamaka Eze registered for Praise Night", "kunle@example.com"]) assert.ok(list.replace(/\s+/g, " ").includes(t), `alerts list shows "${t}"`);
