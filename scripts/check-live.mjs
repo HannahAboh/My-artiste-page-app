@@ -229,6 +229,21 @@ import { world, ACC } from "./test-world.mjs";
   await w.call("/api/page/publish", { method: "POST" });
   assert.match(await (await w.call("/p/hannah-aboh", { token: "" })).text(), /"checkout":"\/api\/tip\?slug=hannah-aboh"/);
   ok("donations: artist connects a bank (Paystack subaccount), fans give any amount, it lands in Earnings once");
+
+  // Hannah's old Netlify page starts donations here too (TIP_ORIGINS), and the fan comes back to that page
+  w.env.TIP_ORIGINS = "https://hannahaboh.netlify.app";
+  const fromSite = (origin, method = "POST") => handle(new Request("https://x.test/api/tip?slug=hannah-aboh", { method, headers: { Origin: origin, "Content-Type": "application/json" }, body: method === "POST" ? JSON.stringify({ amount: 15000, email: "fan@example.com" }) : undefined }), w.env, w.fetcher);
+  const pre = await fromSite("https://hannahaboh.netlify.app", "OPTIONS");
+  assert.equal(pre.status, 204);
+  assert.equal(pre.headers.get("Access-Control-Allow-Origin"), "https://hannahaboh.netlify.app");
+  const fromNetlify = await fromSite("https://hannahaboh.netlify.app");
+  assert.equal(fromNetlify.headers.get("Access-Control-Allow-Origin"), "https://hannahaboh.netlify.app");
+  const init2 = w.paystackCalls.filter(c => c.path === "/transaction/initialize").pop().body;
+  assert.equal(init2.amount, 1500000, "₦15,000 button charges exactly ₦15,000");
+  assert.equal(init2.callback_url, "https://hannahaboh.netlify.app/?thanks=1#support");
+  assert.equal((await fromSite("https://evil.example", "OPTIONS")).status, 403, "other sites can't start donations");
+  assert.equal((await fromSite("https://evil.example")).headers.get("Access-Control-Allow-Origin"), null);
+  ok("donations from Hannah's Netlify page: exact amount, back to her page, other sites refused");
 }
 
 

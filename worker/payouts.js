@@ -4,7 +4,7 @@
 // and Paystack pays it into their bank daily or weekly (the artist chooses). Paystack's fee comes out of
 // the donation (bearer: subaccount), so nothing is taken from or owed by us.
 //
-// Fans pick any amount: the preset buttons or "Other amount". No payment links per amount.
+// Fans pick any amount: the preset buttons or "Custom amount". No payment links per amount.
 
 const MIN = { NGN: 10000 };         // ₦100 smallest donation (in kobo)
 const MAX = { NGN: 500000000 };     // ₦5,000,000 largest

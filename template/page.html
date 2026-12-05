@@ -622,8 +622,8 @@ html.no-doodles body::before,html.linkmode body::before{display:none}
 .sup{max-width:640px;margin:0 auto;display:grid;gap:18px;justify-items:center;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:var(--r-lg);padding:34px 24px}
 .amts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .amts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}@media (max-width:480px){.amts{width:100%;max-width:300px}.amts button{flex:0 0 calc(50% - 4px);min-width:0;padding:0 8px}}
-.amts button{height:44px;min-width:92px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px/1 var(--f-sans);cursor:pointer;font-variant-numeric:lining-nums}
-/* Donations straight through Paystack: any amount, including "Other amount" */
+.amts button{height:44px;min-width:92px;padding:0 16px;white-space:nowrap;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 15px/1 var(--f-sans);cursor:pointer;font-variant-numeric:lining-nums}
+/* Donations straight through Paystack: any amount, including "Custom amount" */
 .sup-pay{display:grid;gap:10px;width:100%;max-width:360px;margin:4px auto 0}
 #supBtns:has(.sup-pay){width:100%;max-width:300px;margin-inline:auto}
 .sup-pay input{height:48px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 20px;font:500 16px/1 var(--f-sans);width:100%;box-sizing:border-box}
@@ -1735,28 +1735,35 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   };
   $('#supIntro').textContent = S.intro || "";
   let amt = S.amounts?.[1] ?? S.amounts?.[0];
+  // A payment link only charges the amount the fan picked when the link itself carries it (PayPal.me, Cash App).
+  // Other links (a Paystack payment page, Stripe, Ko-fi) charge whatever is set on that page, so their buttons
+  // never name an amount, and the amount buttons only show when at least one link can carry the amount.
+  const carries = k => amt && withAmt(k, L[k]) !== L[k];
   const draw = () => {
-    $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${a === amt}">${money(a)}</button>`).join("");
+    const anyAmt = PAY.some(([k]) => carries(k));
+    $('#supAmts').innerHTML = anyAmt ? (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${a === amt}">${money(a)}</button>`).join("") : "";
     let html = usd
-      ? (S.international ? `<a class="btn dark" href="${esc(S.international)}"${out(S.international)}>Support with ${amt ? money(amt) : esc(S.intlLabel || "PayPal")}</a>` : "")
+      ? (S.international ? `<a class="btn dark" href="${esc(S.international)}"${out(S.international)}>Support with ${esc(S.intlLabel || "PayPal")}</a>` : "")
         + (S.naira ? `<a class="btn line" href="${esc(S.naira)}"${out(S.naira)}>In Nigeria? Pay in naira</a>` : "")
-      : (S.naira ? `<a class="btn dark" href="${esc(S.naira)}"${out(S.naira)}>Support with ${amt ? money(amt) : "naira"}</a>` : "")
+      : (S.naira ? `<a class="btn dark" href="${esc(S.naira)}"${out(S.naira)}>Support with ${esc(S.nairaLabel || "Paystack")}</a>` : "")
         + (S.international ? `<a class="btn line" href="${esc(S.international)}"${out(S.international)}>Outside Nigeria? ${esc(S.intlLabel || "Pay online")}</a>` : "");
     const before = html;
     PAY.forEach(([k, how], i) => {
       const u = withAmt(k, L[k]);
       html += !before && i === 0
-        ? `<a class="btn dark" href="${esc(u)}"${out(u)}>Pay ${amt ? money(amt) + " " : ""}${how}</a>`
+        ? `<a class="btn dark" href="${esc(u)}"${out(u)}>Pay ${carries(k) ? money(amt) + " " : ""}${how}</a>`
         : `<a class="btn line" href="${esc(u)}"${out(u)}>${before && S.naira ? "From abroad? Pay " : "Pay "}${how}</a>`;
     });
     $('#supBtns').innerHTML = html;
   };
   // Live system: artists with a connected bank take donations of ANY amount through Paystack
-  // (SITE.support.checkout is set by the server). Fans pick an amount or type their own.
-  if (S.checkout && cur === "NGN") {
+  // (SITE.support.checkout is set by the server). Fans pick an amount or type their own ("Custom amount"),
+  // and Paystack charges exactly that. In the dashboard preview (naira "#") the same form shows, without paying.
+  const preview = !S.checkout && S.naira === "#" && cur === "NGN";
+  if ((S.checkout || preview) && cur === "NGN") {
     let other = false;
     $('#supBtns').innerHTML = `<form class="sup-pay" id="supPay" novalidate>
-      <input id="supOther" type="number" inputmode="numeric" min="100" step="1" placeholder="Amount in naira" aria-label="Your amount in naira" hidden>
+      <input id="supOther" type="number" inputmode="numeric" min="100" step="1" placeholder="Type your amount in naira" aria-label="Your amount in naira" hidden>
       <input id="supEmail" type="email" inputmode="email" autocomplete="email" placeholder="Your email, for the receipt" aria-label="Your email" required>
       <button class="btn dark" type="submit" id="supGo"></button>
       <p class="sup-msg" id="supMsg" role="status"></p></form>`;
@@ -1764,7 +1771,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     const label = () => { const a = other ? Math.round(+oth.value || 0) : amt; go.textContent = a ? `Support with ${money(a)}` : "Support"; };
     const drawAmts = () => {
       $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${!other && a === amt}">${money(a)}</button>`).join("")
-        + `<button type="button" data-a="other" aria-pressed="${other}">Other amount</button>`;
+        + `<button type="button" data-a="other" aria-pressed="${other}">Custom amount</button>`;
       oth.hidden = !other; label();
     };
     drawAmts();
@@ -1776,6 +1783,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const a = other ? Math.round(+oth.value || 0) : amt, em = $('#supEmail').value.trim();
       if (!a || a < 100) { msgEl.textContent = "Please choose an amount (₦100 or more)."; return; }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msgEl.textContent = "Please add your email for the receipt."; return; }
+      if (preview) { msgEl.textContent = `Preview: fans would now pay exactly ${money(a)} on Paystack.`; return; }
       go.disabled = true; msgEl.textContent = "Opening Paystack…";
       try {
         const r = await fetch(S.checkout, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ amount: a, currency: cur, email: em }) });
@@ -1794,6 +1802,11 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const bk = S.bank;
   if (bk?.number) $('#supBank').innerHTML = `<span class="label">Or send a bank transfer</span><span class="small">${esc(bk.bank)} · ${esc(bk.name)}</span><div class="mail"><code>${esc(bk.number)}</code><button class="copy" type="button" data-copy="${esc(bk.number)}">Copy</button></div>`;
   else $('#supBank').remove();
+  // Nothing a fan can pay with yet (no bank connected, no links): hide Support instead of showing dead buttons
+  if (!S.sample && !$('#supBtns').innerHTML.trim() && !bk?.number) {
+    document.getElementById("support").remove();
+    document.querySelectorAll('.sn-links a[href="#support"]').forEach(a => a.remove());
+  }
 })();
 
 
