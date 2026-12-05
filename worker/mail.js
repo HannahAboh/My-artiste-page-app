@@ -33,7 +33,7 @@ export function makeMail(env, fetcher = fetch) {
   return {
     welcome: (to, { name, link }) => send(to, `Welcome to ${brand}: set your password`, {
       heading: "You're in", button: "Set your password", url: link, footer: "This link works once and expires in 24 hours. " + help,
-      lines: [hi(name), "Your payment went through and your account is ready.", "Set a password, then paste your Spotify link and we'll start building your page."],
+      lines: [hi(name), "Your payment went through and your account is ready.", "If you closed the page before getting in, tap the button to set a password and finish building your page."],
     }),
     reset: (to, { name, link }) => send(to, `${brand}: set a new password`, {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",

@@ -51,23 +51,31 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
       T.links.set(hash, { user: user.id, used: false });
       return res({ id: user.id, hashed_token: hash });
     }
+    // admin: look up a login, or change its settings
+    if (p.startsWith("/auth/v1/admin/users/")) {
+      const user = T.users.find(x => x.id === decodeURIComponent(p.split("/").pop()));
+      if (!user) return res({ msg: "User not found" }, 404);
+      if (m === "PUT") { if (body.password) user.password = body.password; if (body.user_metadata) user.meta = { ...user.meta, ...body.user_metadata }; }
+      return res({ id: user.id, email: user.email, last_sign_in_at: user.signedInAt || null, user_metadata: user.meta || {} });
+    }
     if (p === "/auth/v1/verify") {
       const l = T.links.get(body.token_hash);
       if (!l || l.used) return res({ msg: "Token has expired or is invalid" }, 403);
       l.used = true;
-      const user = T.users.find(x => x.id === l.user);
+      const user = T.users.find(x => x.id === l.user); user.signedInAt = new Date().toISOString();
       return res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 });
     }
     if (p === "/auth/v1/token") {
       if (url.searchParams.get("grant_type") === "refresh_token") { const user = T.users.find(x => "r-" + x.token === body.refresh_token); return user ? res({ access_token: user.token, refresh_token: body.refresh_token, expires_in: 3600 }) : res({ msg: "Invalid Refresh Token" }, 400); }
       const user = T.users.find(x => x.email === String(body.email).toLowerCase() && x.password && x.password === body.password);
+      if (user) user.signedInAt = new Date().toISOString();
       return user ? res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 }) : res({ error_description: "Invalid login credentials" }, 400);
     }
     if (p === "/auth/v1/user") {
       const user = tokenUser(hdr("Authorization"));
       if (!user) return res({ msg: "invalid JWT" }, 401);
-      if (m === "PUT") { if (String(body.password || "").length < 6) return res({ msg: "Password should be at least 6 characters." }, 422); user.password = body.password; }
-      return res({ id: user.id, email: user.email });
+      if (m === "PUT") { if (String(body.password || "").length < 6) return res({ msg: "Password should be at least 6 characters." }, 422); user.password = body.password; if (body.data) user.meta = { ...user.meta, ...body.data }; }
+      return res({ id: user.id, email: user.email, user_metadata: user.meta || {} });
     }
     // --- tables ---
     const table = p.split("/").pop();

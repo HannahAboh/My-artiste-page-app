@@ -2838,6 +2838,7 @@ if (FIRST_RUN){
   const anySocial = d => ["instagram", "tiktok", "threads", "facebook", "xlink", "linkedin", "youtube"].some(k => (d[k] || "").trim());
   const STEPS = [
     ["spotify", "Your page is built from Spotify", "Your name, photo and songs are already in", () => true, "page:g-music"],
+    ["password", "Set up your password", "So you can sign in on any phone or laptop", d => !!d.hasPassword, "settings:pw"],
     ["bio", "Write a short bio", "Two or three lines about you", d => (d.short || "").trim().length > 0, "page:g-profile"],
     ["social", "Add your social links", "Instagram, TikTok, YouTube and more", anySocial, "page:g-contact", true],
     ["money", usesPaystack() ? "Add your bank so fans can pay you" : "Add a payment link so fans can pay you", usesPaystack() ? "For donations and merch" : "PayPal, Stripe, Cash App or Ko-fi", d => !!d.payName || [d.linkStripe, d.linkPaypal, d.linkCashapp, d.linkKofi].some(x => (x || "").trim()), "page:g-payouts"],
@@ -3143,14 +3144,24 @@ const goTo = nav => document.querySelector(`.sr-it[data-nav="${nav}"]`)?.click()
 const askSupport = (topic, message) => LV.api("/api/support", { method: "POST", body: { topic, message } });
 
 // Settings > password: really changes it (it used to only say "Password saved")
-D().hasPassword = true;
+// Artists who signed in from the "Payment successful" screen have no password yet: it's on their to-do list.
+D().hasPassword = !LV.me.needsPassword;
+onLive('[data-nav-x="settings:pw"]', () => {
+  goTo("settings:");
+  $("#stPwBtn").click();
+  setTimeout(() => { $("#stPwForm").scrollIntoView({ block: "center", behavior: "smooth" }); $("#f-pw1").focus(); }, 150);
+});
 onLive("#stPwSave", async () => {
   const a = $("#f-pw1").value, b = $("#f-pw2").value, err = $("#stPwErr");
   err.hidden = false;
   if (a.length < 8){ err.textContent = "Use at least 8 characters."; return; }
   if (a !== b){ err.textContent = "The two passwords don't match."; return; }
   err.textContent = "Saving…";
-  try { await LV.changePassword(a); err.hidden = true; $("#f-pw1").value = $("#f-pw2").value = ""; $("#stPwForm").hidden = true; toast("Password changed. Use the new one next time you sign in."); }
+  try {
+    await LV.changePassword(a); err.hidden = true; $("#f-pw1").value = $("#f-pw2").value = ""; $("#stPwForm").hidden = true;
+    const first = !D().hasPassword; D().hasPassword = true; LV.me.needsPassword = false; renderSettings();
+    toast(first ? "Password saved. Sign in with your email and this password next time." : "Password changed. Use the new one next time you sign in.");
+  }
   catch (x) { err.textContent = x.message || "That didn't save. Please try again."; }
 });
 // Settings > email: we change it for them (the login and the account must change together)
@@ -3217,7 +3228,7 @@ if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.s
 { const _s = renderSettings; renderSettings = function(){ _s();
   if (LV.plans) $$("#stPlanSeg button").forEach(b => { const p = LV.plans[b.dataset.v]; if (p) b.textContent = `${p[0]} ${p[1].replace(/ a (month|year)$/, "")}`; });
   $$("#stPlanSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === LV.me.plan));
-  $("#stPwState").textContent = "Set. Forgot it? Tap \"Forgot your password?\" on the sign-in page.";
+  $("#stPwState").textContent = D().hasPassword ? "Set. Forgot it? Tap \"Forgot your password?\" on the sign-in page." : "Not set yet. Choose one so you can sign in on any phone or laptop.";
 }; renderSettings(); }
 
 /* ---------- Colours from the artist's own photo (Joshua, 2 Dec) ----------

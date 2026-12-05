@@ -31,23 +31,30 @@ try {
     page.on("dialog", d => { errors.push("a pop-up dialog appeared: " + d.message()); d.dismiss(); });
     const clean = what => { assert.deepEqual(errors, [], `${label}: script errors ${what}`); };
 
-    // 1. sales page -> join -> Paystack -> welcome -> email link -> password -> Spotify link -> dashboard
+    // 1. sales page -> join (email) -> Paystack -> "Payment successful": paste Spotify link -> dashboard (Joshua, 5 Dec)
     await page.goto(w.origin + "/");
     await page.goto(w.origin + "/join?plan=monthly");
     await page.waitForFunction(() => document.querySelector("#fee") && !document.querySelector("#fee").hidden);
     assert.match(await page.textContent("#fee"), /₦7,000 \+ ₦209 Paystack fee/, "prices show with the ₦ sign");
-    await page.fill("[name=fullName]", "Ada Okafor"); await page.fill("[name=email]", email);
+    await page.fill("[name=email]", email);
     await page.click("#go"); await page.waitForURL(/__paystack/);
     await page.click("#pay"); await page.waitForURL(/welcome/);
-    await page.waitForFunction(() => /Check your/.test(document.querySelector("#t").textContent));
-    const link = w.T.mail.filter(m => m.to === email).at(-1).text.match(/https?:\/\/\S+set-password\S+/)[0];
-    await page.goto(link); await page.fill("[name=pw]", "password123"); await page.fill("[name=pw2]", "password123");
-    await page.click("#go"); await page.waitForURL(/start/);
+    await page.waitForSelector("#spForm:not([hidden])");
     await page.fill("[name=spotify]", "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf?si=x");
     await page.click("#go"); await page.waitForURL(/dashboard/);
     await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
+    // "Set up your password" is on the to-do list; tapping it opens Settings with the password boxes ready
+    await page.click('.sr-it[data-nav="home:"]').catch(() => {});
+    const pwStep = page.locator('.setup-it[data-nav-x="settings:pw"]');
+    await pwStep.waitFor(); assert.doesNotMatch(await pwStep.getAttribute("class"), /\bok\b/, "the password step isn't ticked yet");
+    await pwStep.click(); await page.waitForSelector("#stPwForm:not([hidden])");
+    await page.fill("#f-pw1", "password123"); await page.fill("#f-pw2", "password123"); await page.click("#stPwSave");
+    await page.waitForFunction(() => document.querySelector("#stPwForm").hidden);
+    assert.equal(w.T.users.find(u => u.email === email).password, "password123", "the password is really saved");
+    await page.click('.sr-it[data-nav="home:"]');
+    await page.waitForFunction(() => document.querySelector('.setup-it[data-nav-x="settings:pw"]')?.classList.contains("ok"));
     clean("during sign-up");
-    ok(`${label}: sign up, pay, set a password and build the page from Spotify`);
+    ok(`${label}: pay, paste the Spotify link on the success screen, land in the dashboard, and set the password from the to-do list`);
 
     // 2. every side item opens, with no prototype leftovers
     for (const nav of SIDE) { await page.click(`.sr-it[data-nav="${nav}"]`); await page.waitForTimeout(150); }

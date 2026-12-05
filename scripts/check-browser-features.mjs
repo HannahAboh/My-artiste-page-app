@@ -41,12 +41,12 @@ try {
     const ready = () => page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
     const nav = v => page.click(`.sr-it[data-nav="${v}"]`);
 
-    // sign up, pay, set a password, build from Spotify
+    // sign up and pay, then close the "Payment successful" screen and use the backup email: password, then Spotify link
     await page.goto(w.origin + "/join?plan=monthly");
     await page.waitForFunction(() => document.querySelector("#fee") && !document.querySelector("#fee").hidden);
-    await page.fill("[name=fullName]", name); await page.fill("[name=email]", email);
+    await page.fill("[name=email]", email);
     await page.click("#go"); await page.waitForURL(/__paystack/); await page.click("#pay"); await page.waitForURL(/welcome/);
-    await page.waitForFunction(() => /Check your/.test(document.querySelector("#t").textContent));
+    await page.waitForSelector("#spForm:not([hidden])");
     const setPw = w.T.mail.filter(m => m.to === email).at(-1).text.match(/https?:\/\/\S+set-password\S+/)[0];
     await page.goto(setPw); await page.fill("[name=pw]", "password123"); await page.fill("[name=pw2]", "password123");
     await page.click("#go"); await page.waitForURL(/start/);

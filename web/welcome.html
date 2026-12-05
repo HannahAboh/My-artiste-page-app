@@ -16,29 +16,88 @@
 <div class="shapes" aria-hidden="true"><i></i><i></i><i></i></div>
 <header class="top"><div class="wrap"><a class="brand" href="/"><b><svg viewBox="0 0 24 24"><path d="M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z"/></svg></b>My Artiste Page</a><nav><a class="btn line small" href="/login">Sign in</a></nav></div></header>
 <main class="solo">
-<div class="card glass reveal" style="text-align:center">
+<div class="card glass reveal" style="text-align:center" id="box">
   <div class="label" id="kicker">Step 2 of 3</div>
   <h1 class="title" id="t">Checking<br>payment</h1>
   <p id="p">This only takes a moment.</p>
   <div id="more" hidden></div>
 </div>
+<!-- Right after paying for a new page: paste the Spotify link here and go straight to the dashboard (Joshua, 5 Dec) -->
+<form class="card glass reveal" id="spForm" novalidate hidden>
+  <div class="label">Payment successful · Step 2 of 3</div>
+  <h1 class="title">Now paste your<br>Spotify link</h1>
+  <p>We'll build your page from it: your name, photo and music. Podcasters, paste your show link.</p>
+  <div class="form">
+    <label class="field"><span>Your Spotify link</span><input name="spotify" inputmode="url" autocomplete="off" placeholder="open.spotify.com/artist/..."><small>In the Spotify app, open your artist profile, tap <b>&middot;&middot;&middot;</b>, then <b>Share</b> &rarr; <b>Copy link to artist</b>.</small><small id="kind" hidden></small></label>
+    <label class="field" id="nameField" hidden><span>Artist or podcast name</span><input name="artistName" maxlength="80" placeholder="Ada"></label>
+    <div class="msg" id="msg" role="alert" hidden></div>
+    <button class="btn wide" id="go">Build my page</button>
+  </div>
+  <p class="alt"><a href="#" id="skip">I'm not on Spotify yet</a></p>
+</form>
 </main>
 <script type="module">
-import { $, api, reveals } from "/assets/app.js";
+import { $, api, busy, showMsg, signInWithLink, config, reveals } from "/assets/app.js";
 reveals();
 const ref = new URLSearchParams(location.search).get("reference") || new URLSearchParams(location.search).get("trxref");
 const set = (t, p, more) => { $("#t").innerHTML = t; $("#p").innerHTML = p; if (more) { $("#more").innerHTML = more; $("#more").hidden = false; } };
+const esc = s => String(s || "").replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
+const f = $("#spForm"), msg = $("#msg");
 let tries = 0;
 async function check() {
   if (!ref) return set("Nothing<br>to check", "We couldn't find a payment here.", '<a class="btn" href="/#pricing">See plans</a>');
   try {
     const r = await api(`/api/confirm?reference=${encodeURIComponent(ref)}`);
-    if (r.status === "paid") return set("Check your<br>email", `Payment received, thank you. We've sent a link to <b>${r.email.replace(/[<>&]/g, "")}</b> to set your password.`, '<p class="muted" style="font-size:14px">Not there after a few minutes? Look in spam, or <a href="/login?forgot=1">send it again</a>.</p>');
+    if (r.status === "paid" && r.startHere) { $("#box").hidden = true; f.hidden = false; f.classList.add("in"); return; }
+    if (r.status === "paid") return set("Payment<br>received", `Thank you. Sign in with <b>${esc(r.email)}</b> to see your dashboard.`, '<a class="btn" href="/login">Sign in</a><p class="muted" style="font-size:14px;margin-top:16px">New here? We\'ve emailed you a link to get in. Not there? Look in spam, or <a href="/login?forgot=1">send it again</a>.</p>');
     if (r.status === "failed") return set("Payment<br>didn't go through", "Your card wasn't charged. Please try again, or use another card.", '<a class="btn" href="/join">Try again</a>');
   } catch {}
   if (++tries < 10) return setTimeout(check, 2500);
-  set("Almost<br>there", "Your payment is still being confirmed. As soon as it is, we'll email you a link to set your password. You can close this page.");
+  set("Almost<br>there", "Your payment is still being confirmed. As soon as it is, we'll email you a link to get in. You can close this page.");
 }
+
+const KINDS = { artist: "\u2713 Artist profile link. Perfect.", show: "\u2713 Podcast link. Perfect.",
+  track: "That's a song link. That works too: we'll build the page for the main artist on the song.",
+  album: "That's an album link. That works too: we'll build the page for the main artist on it.",
+  episode: "That's an episode link. That works too: we'll use the whole podcast." };
+const linkKind = v => (v.match(/spotify\.com\/(?:intl-[\w-]+\/)?(artist|show|track|album|episode)\//i) || v.match(/^spotify:(artist|show|track|album|episode):/i) || [])[1];
+f.spotify.addEventListener("input", () => {
+  const v = f.spotify.value.trim(), k = linkKind(v), text = k ? KINDS[k.toLowerCase()] : v ? "That doesn't look like a Spotify link. It should start with open.spotify.com/artist/" : "";
+  $("#kind").textContent = text; $("#kind").hidden = !text;
+});
+
+let signedIn = false;
+async function finish(body) {
+  const btn = $("#go"); busy(btn, true); showMsg(msg, "");
+  try {
+    // sign in with the one-time link our server makes for this payment, then build the page
+    if (!signedIn) { const c = await api("/api/claim", { method: "POST", body: { reference: ref } }); await signInWithLink(c.type, c.tokenHash); signedIn = true; }
+    await api("/api/onboarding", { method: "POST", body, signedIn: true });
+    location.href = (await config()).dashboardUrl || "/account";
+  } catch (err) {
+    busy(btn, false); showMsg(msg, err.message);
+    if (err.data?.signIn) msg.insertAdjacentHTML("beforeend", ' <a href="/login">Sign in</a>');
+  }
+}
+f.addEventListener("submit", e => {
+  e.preventDefault();
+  const v = f.spotify.value.trim();
+  if ($("#nameField").hidden) {
+    if (!v) return showMsg(msg, "Paste your Spotify link first, or tap \"I'm not on Spotify yet\"."), f.spotify.focus();
+    if (!linkKind(v)) return showMsg(msg, "That doesn't look like a Spotify link. It should start with open.spotify.com/artist/"), f.spotify.focus();
+    return finish({ spotifyUrl: v });
+  }
+  if (!f.artistName.value.trim()) return showMsg(msg, "Please add your artist or podcast name."), f.artistName.focus();
+  finish({ skip: true, artistName: f.artistName.value.trim() });
+});
+$("#skip").addEventListener("click", e => {
+  e.preventDefault();
+  const blank = $("#nameField").hidden;
+  $("#nameField").hidden = !blank; f.spotify.closest(".field").hidden = blank;
+  $("#skip").textContent = blank ? "I have a Spotify link" : "I'm not on Spotify yet";
+  $("#go").textContent = blank ? "Start with a blank page" : "Build my page";
+  showMsg(msg, "");
+});
 check();
 </script>
 </body>
