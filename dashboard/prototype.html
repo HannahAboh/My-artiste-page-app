@@ -533,6 +533,26 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
 @media (min-width:1040px){.side-rail .sr-it{padding-block:8px}}
 @media (max-width:640px){#earnStats{grid-template-columns:repeat(2,minmax(0,1fr)) !important}#earnStats .stat:first-child{grid-column:1/-1}#earnStats .stat b{font-size:clamp(22px,7vw,30px)}}
 
+/* ---- grouped side menu (Joshua, 5 Dec): a few main buttons; tapping one opens its pages underneath ---- */
+.sr-grp{display:grid;gap:2px;flex:none}
+.sr-sub{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .28s cubic-bezier(.22,.7,.25,1),visibility 0s linear .28s}
+.sr-grp.open .sr-sub{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .28s cubic-bezier(.22,.7,.25,1)}
+.sr-sub-in{min-height:0;overflow:hidden;display:grid;gap:2px}
+.sr-chev{margin-left:auto;width:7px;height:7px;flex:none;border-right:1.8px solid var(--soft);border-bottom:1.8px solid var(--soft);transform:translateY(-2px) rotate(45deg);transition:transform .25s}
+.sr-grp.open .sr-chev{transform:translateY(1px) rotate(-135deg)}
+.sr-head.has-here{background:var(--card)}
+@media (min-width:1040px){
+  .sr-sub-in{margin-left:19px;padding-left:10px;border-left:1px solid var(--line)}
+  .sr-sub .sr-it{font-size:13.5px;padding-block:7px}
+  body.rail .side-rail .sr-head .badge{right:30px;top:50%;transform:translateY(-50%)}
+}
+@media (max-width:1039px){
+  body.rail .sr-head .sr-chev{position:absolute;right:7px;top:9px;width:5px;height:5px;margin:0;border-width:1.5px}
+  body.rail .sr-sub-in{background:var(--card);border-radius:14px;padding:2px 0}
+  body.rail .sr-grp.open{background:rgba(42,33,27,.04);border-radius:14px}
+}
+@media (prefers-reduced-motion:reduce){.sr-sub,.sr-grp.open .sr-sub,.sr-chev{transition:none}}
+
 .earn-sched{padding:18px 22px}
 .earn-sched[hidden]{display:none}
 #earnStats .stat.bal b{color:var(--ink)}
@@ -710,7 +730,10 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
   <aside class="side-rail" aria-label="Dashboard">
     <div class="sr-brand"><span class="ball sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" stroke="#2a211b" stroke-width="2" fill="none"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg></span><span>My Artist Page</span></div>
     <button type="button" class="sr-it" data-nav="home:" title="Home"><small class="sr-cap">Home</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
-    <span class="label sr-label">Your page</span>
+    <!-- grouped (Joshua, 5 Dec): a main button opens a drop-down with its pages -->
+    <div class="sr-grp" data-grp="page">
+    <button type="button" class="sr-it sr-head" data-grp-btn="page" aria-expanded="false" aria-controls="srSub-page" title="Your page"><small class="sr-cap">Page</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2.2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Your page</span><i class="sr-chev" aria-hidden="true"></i></button>
+    <div class="sr-sub" id="srSub-page"><div class="sr-sub-in">
     <button type="button" class="sr-it" data-nav="page:g-sections" title="Sections"><small class="sr-cap">Sections</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="16" height="6.5" rx="1.8"/></svg><span>Sections</span></button>
     <button type="button" class="sr-it" data-nav="page:g-profile" title="Bio"><small class="sr-cap">Bio</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/></svg><span>Bio and photo</span></button>
     <button type="button" class="sr-it" data-nav="page:g-music" title="Music"><small class="sr-cap">Music</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Music links</span></button>
@@ -719,12 +742,17 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
     <button type="button" class="sr-it" data-nav="page:g-shows" title="Tours/Events"><small class="sr-cap">Events</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Tours/Events</span></button>
     <button type="button" class="sr-it" data-nav="page:g-booking" title="Bookings"><small class="sr-cap">Bookings</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>Bookings</span></button>
     <button type="button" class="sr-it" data-nav="page:g-contact" title="Socials"><small class="sr-cap">Socials</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.6"/><path d="M15.6 12v1.6a2.6 2.6 0 0 0 5.2 0V12a8.8 8.8 0 1 0-3.4 6.9"/></svg><span>Socials</span></button>
-    <span class="label sr-label">Money</span>
+    <button type="button" class="sr-it" data-nav="look:" title="Look"><small class="sr-cap">Look</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg><span>Look</span></button>
+    </div></div>
+    </div>
+    <div class="sr-grp" data-grp="money">
+    <button type="button" class="sr-it sr-head" data-grp-btn="money" aria-expanded="false" aria-controls="srSub-money" title="Money"><small class="sr-cap">Money</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h14.5a1.5 1.5 0 0 1 1.5 1.5v9.5a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M4 7.5 15.5 4v3.5"/><circle cx="16" cy="13.75" r="1.3"/></svg><span>Money</span><i class="sr-chev" aria-hidden="true"></i></button>
+    <div class="sr-sub" id="srSub-money"><div class="sr-sub-in">
     <button type="button" class="sr-it" data-nav="page:g-payouts" title="Donation/Payout"><small class="sr-cap sr-cap-long">Donations</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/></svg><span>Donation/Payout</span></button>
     <button type="button" class="sr-it" data-nav="page:g-merch" title="Merch"><small class="sr-cap">Merch</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 7.5h13l-1 12.5h-11z"/><path d="M9 7.5a3 3 0 0 1 6 0"/></svg><span>Merch store</span></button>
     <button type="button" class="sr-it" data-nav="earnings:" title="Earnings"><small class="sr-cap">Earnings</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h4"/></svg><span>Earnings</span></button>
-    <span class="label sr-label">Look and mailing list</span>
-    <button type="button" class="sr-it" data-nav="look:" title="Look"><small class="sr-cap">Look</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg><span>Look</span></button>
+    </div></div>
+    </div>
     <button type="button" class="sr-it" data-nav="fans:" title="Mailing list"><small class="sr-cap">Mailing</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.2A6 6 0 0 1 21 20"/></svg><span>Mailing list</span></button>
     <div class="sr-foot">
     <button type="button" class="sr-it" data-nav="settings:" title="Settings"><small class="sr-cap">Settings</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
@@ -2860,6 +2888,23 @@ document.addEventListener("click", e => {
   const d = D(); d.proof = d.proof || {}; d.proof[sd.dataset.pfSend] = { at:TODAY.toISOString().slice(0, 10), what };
   try { save(); } catch (er) {} renderEarn(); toast("Proof sent. We'll look at both sides and decide within 2 working days.");
 });
+
+/* ---------- grouped side menu (Joshua, 5 Dec): one group open at a time; the group of the page you're on opens by itself ---------- */
+function openGrp(g){ $$(".sr-grp").forEach(x => { const on = x.dataset.grp === g; x.classList.toggle("open", on); x.querySelector("[data-grp-btn]").setAttribute("aria-expanded", on); }); renderBadges(); }
+$$("[data-grp-btn]").forEach(b => b.addEventListener("click", () => { const g = b.closest(".sr-grp"); openGrp(g.classList.contains("open") ? "" : g.dataset.grp); }));
+{ const _go = go; go = function(tab, open){ _go(tab, open);
+  const here = $(".side-rail .sr-sub .sr-it.here"), g = here?.closest(".sr-grp");
+  $$(".sr-head").forEach(h => h.classList.toggle("has-here", !!g && h.closest(".sr-grp") === g));
+  if (g && !g.classList.contains("open")) openGrp(g.dataset.grp);
+}; }
+// a closed group shows the red numbers of its pages added together
+{ const _rb = renderBadges; renderBadges = function(){ _rb();
+  $$(".sr-grp").forEach(gr => {
+    const head = gr.querySelector(".sr-head"), n = [...gr.querySelectorAll(".sr-sub .badge:not([hidden])")].reduce((s, b) => s + (parseInt(b.textContent) || 0), 0);
+    let bd = head.querySelector(".badge"); if (!bd){ bd = document.createElement("b"); bd.className = "badge"; head.append(bd); }
+    bd.textContent = n > 9 ? "9+" : n; bd.hidden = !n || gr.classList.contains("open");
+  });
+}; }
 
 /* ---------- start ---------- */
 if (state.signedIn){ show("#login", false); show("#app", true); renderAll(); go("home"); queuePreview(true); }
