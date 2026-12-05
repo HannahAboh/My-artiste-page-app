@@ -88,3 +88,24 @@ Fans' orders are kept in a new `orders` table. Once, after this change is merged
 2. In GitHub open `supabase/schema.sql`, tap **Copy raw file**, paste it into Supabase and tap **Run**. You should see "Success". (Running the whole file again is safe: it only adds what's missing.)
 
 Nothing else to set up: orders use the same Paystack webhook as donations, and the money goes to each artist's own bank like donations do. To switch checkout off for everyone in an emergency, add a variable `MERCH_CHECKOUT` with the value `off` in Cloudflare (**Settings → Variables and Secrets**).
+
+---
+
+### Alerts, Cancel my plan and buying domains (added 5 Dec 2026)
+
+**Alerts and Cancel my plan** need nothing from you. The bell counts real donations, orders, booking requests, event registrations and new fans, and checks for new ones every 90 seconds while the dashboard is open. **Settings → Cancel my plan** asks first, then tells Paystack to stop charging. The page stays live until the paid time runs out, and the artist gets an email. **Restart my plan** turns it back on.
+
+**Buying a domain** stays switched off (artists see "Ask for it", which emails support) until you do the steps below. Do them after you've bought `myartist.page`, one at a time:
+
+1. **Run the SQL again** (it adds a `domains` table): Supabase → **SQL Editor** → **New query** → paste `supabase/schema.sql` → **Run**.
+2. **Get Cloudflare ready to buy names.** In Cloudflare: **Domain Registration → Register Domains**, accept the agreement if asked. Then **Manage Account → Billing**: make sure a card is saved as the default payment method. Then **Domain Registration → Manage Domains → Default contact** (or the address book): add your name, email, phone and address. Every name we buy for an artist uses this contact, so you own them on their behalf.
+3. **Make a key for the app.** Top right, your profile → **My Profile → API Tokens → Create Token → Create Custom Token**. Name it `artist domains`. Add three permissions: **Account · Registrar · Edit**, **Account · Workers Scripts · Edit**, **Zone · Zone · Edit** (all zones). Tap **Continue to summary → Create Token** and copy it.
+4. **Give it to the app.** **Workers & Pages → my-artiste-page-app → Settings → Variables and Secrets → Add**:
+   - `CF_API_TOKEN` = the token (type **Secret**)
+   - `CF_ACCOUNT_ID` = your account id (it's on the right of **Workers & Pages → Overview**, "Account ID")
+   - `DOMAIN_SANDBOX` = `on` for the first try (Cloudflare's pretend registrar: nothing is charged)
+   Then tap **Deploy**.
+5. **Try it** with your own artist account: Settings → Get a new domain → search → Get it → pay. With `DOMAIN_SANDBOX` on, tell Claude what happened before you switch it off.
+6. **Switch it on for real**: delete `DOMAIN_SANDBOX` (or set it to `off`), then **Deploy**.
+
+How it works: the artist pays us first (₦38,000 a year for .com/.net, Paystack's fee on top). Only then does the app buy the name from Cloudflare (about $10.50 on your Cloudflare card), point it at the artist's page and email them. If the name is gone by then, Paystack refunds the artist in full. 30 days before the year is up, the app charges the same card again, and Cloudflare renews the name by itself. If the artist's card fails three times or they switch renewal off, support gets an email asking you to switch off **Auto-renew** for that name in **Domain Registration → Manage Domains** (Cloudflare can't do that from the app yet). Names that would cost us more than $15 are never offered. `.com.ng` isn't sold by Cloudflare, so those stay "Ask for it". To stop domain sales in an emergency, add `DOMAINS` = `off`.

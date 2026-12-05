@@ -19,6 +19,10 @@ export function makePaystack(env, fetcher = fetch) {
     initialize: body => call("POST", "/transaction/initialize", body),
     verify: ref => call("GET", `/transaction/verify/${encodeURIComponent(ref)}`),
     disableSubscription: (code, token) => call("POST", "/subscription/disable", { code, token }),
+    enableSubscription: (code, token) => call("POST", "/subscription/enable", { code, token }),
+    // domains: a full refund if buying fails, and next year's charge on the card they paid with
+    refund: reference => call("POST", "/refund", { transaction: reference }),
+    chargeAuthorization: body => call("POST", "/transaction/charge_authorization", body),
     // --- artist payouts (subaccounts): fans pay through our Paystack account, Paystack pays the artist directly ---
     banks: (country = "nigeria") => call("GET", `/bank?country=${encodeURIComponent(country)}&perPage=100`),
     resolveAccount: (number, bankCode) => call("GET", `/bank/resolve?account_number=${encodeURIComponent(number)}&bank_code=${encodeURIComponent(bankCode)}`),

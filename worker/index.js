@@ -29,6 +29,13 @@
 //   GET  /api/earnings            the artist's donations, with totals (?format=csv for a spreadsheet)
 //   POST /api/page/spotify        fetch the artist's newest releases from Spotify into the draft ("Update songs from Spotify")
 //   POST /api/support             a message from the dashboard's Help screen, emailed to our support inbox
+//   POST /api/billing/cancel      cancel the plan from the dashboard (the page stays live until the paid time runs out)
+//   POST /api/billing/restart     undo a cancel before it runs out (or get a link to pay again)
+//   GET  /api/domains             the artist's own domain bought from us, and whether buying is switched on
+//   GET  /api/domains/search?q=   free names and our yearly price
+//   POST /api/domains/buy         open Paystack for a domain; it's bought once the payment is confirmed
+//   POST /api/domains/confirm     back from Paystack: check the payment and start buying
+//   POST /api/domains/renew       switch yearly renewal on or off;  POST /api/domains/pay-renewal pays after a failed renewal
 //
 // And the artist pages themselves: name.ROOT_DOMAIN (once the domain is set up), a connected custom
 // domain, or /p/name on any address until then. Photos are served from /media/.
@@ -43,6 +50,7 @@ import { makeSpotify, parseSpotifyLink } from "./spotify.js";
 import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
 import { makePayouts, payoutSummary } from "./payouts.js";
 import { makeShop, trackView } from "./shop.js";
+import { makeDomains, DOMAIN_KIND } from "./domains.js";
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
 
 const json = (data, status = 200, extra = {}) =>
@@ -60,7 +68,7 @@ export function services(env, fetcher = fetch) {
   const store = makeStore(env, fetcher);
   const paystack = makePaystack(env, fetcher);
   const mail = makeMail(env, fetcher);
-  return { store, paystack, mail, billing: makeBilling({ store, paystack, mail, env }) };
+  return { store, paystack, mail, billing: makeBilling({ store, paystack, mail, env }), domains: makeDomains({ store, paystack, mail, env, fetcher }) };
 }
 
 async function readJson(request) {
@@ -169,14 +177,14 @@ async function servePage(env, store, acc, target, url, fetcher = fetch) {
     const home = url.pathname.slice(0, url.pathname.length - target.rest.length) || "/";
     return Response.redirect(new URL(home, url.origin).toString(), 302);
   }
-  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.live, fetcher)) });
+  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.live, fetcher)) });
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=30" } });
 }
 
 export async function handle(request, env, fetcher = fetch) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "");
-  const { store, paystack, mail, billing } = services(env, fetcher);
+  const { store, paystack, mail, billing, domains } = services(env, fetcher);
   const site = String(env.SITE_URL || url.origin).replace(/\/$/, "");
   const is = (m, p) => request.method === m && path === p;
 
@@ -224,6 +232,15 @@ export async function handle(request, env, fetcher = fetch) {
       if (evt?.event === "charge.success" && evt.data?.metadata?.kind === "order") {
         const r = await makeShop({ store, paystack, mail, env }).paid(evt.data);
         return json({ ok: true, ...(r.ignored && { ignored: r.ignored }), ...(r.duplicate && { duplicate: true }) });
+      }
+      if (evt?.event === "charge.success" && evt.data?.metadata?.kind === DOMAIN_KIND) {
+        const r = await domains.paid(evt.data);
+        return json({ ok: true, ...(r.ignored && { ignored: r.ignored }), ...(r.duplicate && { duplicate: true }) });
+      }
+      if (evt?.event === "charge.success" && evt.data?.metadata?.kind === "domain-renewal") {
+        // yearly renewals we charge ourselves are handled when we charge; this is a "Pay now" after a failed one
+        const r = evt.data.metadata.row ? await domains.renewalPaid(evt.data) : { ignored: "renewal handled when charged" };
+        return json({ ok: true, ...(r.ignored && { ignored: r.ignored }) });
       }
       const r = await billing.handleEvent(evt);
       // A 500 tells Paystack to send the same news again a little later.
@@ -546,6 +563,30 @@ export async function handle(request, env, fetcher = fetch) {
       return json({ url: await paystack.manageLink(acc.subscription_code) });
     }
 
+    if (is("POST", "/api/billing/cancel") || is("POST", "/api/billing/restart")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      const r = path.endsWith("cancel") ? await billing.cancelPlan(acc) : await billing.restartPlan(acc);
+      if (r.error) return json({ error: r.error }, 400);
+      return json({ ...(r.account && { me: accountSummary(r.account, env) }), ...(r.url && { url: r.url }) });
+    }
+
+    if (path === "/api/domains" || path.startsWith("/api/domains/")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user || !acc) return json({ error: "Please sign in." }, 401);
+      const body = request.method === "POST" ? await readJson(request) : {};
+      const off = () => json({ error: "Buying a domain here isn't switched on yet. Tap Ask for it and we'll do it for you." }, 400);
+      const send = r => json(r, r.error ? 400 : 200);
+      if (is("GET", "/api/domains")) return json(await domains.status(acc));
+      if (is("POST", "/api/domains/confirm")) return json(await domains.confirm(acc, body.reference));
+      if (!domains.settings.on) return off();
+      if (acc.status === "locked") return json({ error: "Your plan is paused. Renew it first, then you can get a domain." }, 402);
+      if (is("GET", "/api/domains/search")) return send(await domains.search(acc, url.searchParams.get("q")));
+      if (is("POST", "/api/domains/buy")) return send(await domains.checkout(acc, body.domain));
+      if (is("POST", "/api/domains/renew")) return send(await domains.setRenew(acc, body.on === true));
+      if (is("POST", "/api/domains/pay-renewal")) return send(await domains.renewCheckout(acc));
+    }
+
     if (is("GET", "/api/site-status")) {
       const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
       if (!acc) return json({ live: false, reason: "not found" }, 404);
@@ -559,8 +600,8 @@ export async function handle(request, env, fetcher = fetch) {
     // An artist's page: name.ROOT_DOMAIN, /p/name, or a custom domain they connected
     let target = slugFromRequest(url, env);
     let acc = target && (await store.findAccount({ slug: target.slug }));
-    if (!target && env.ROOT_DOMAIN && !isOwnHost(url.hostname, env)) {
-      acc = await store.findAccountByDomain(url.hostname.toLowerCase());
+    if (!target && !isOwnHost(url.hostname, env)) {
+      acc = await store.findAccountByDomain(url.hostname.toLowerCase().replace(/^www\./, ""));
       if (acc) target = { slug: acc.slug, rest: url.pathname };
     }
     if (target && request.method === "GET") return servePage(env, store, acc, target, url, fetcher);
@@ -576,6 +617,9 @@ export default {
   fetch: (request, env) => handle(request, env),
   async scheduled(_event, env, ctx) {
     // also keeps Supabase's free plan awake (it pauses after a week with no use)
-    ctx.waitUntil(services(env).billing.dailyCheck().then(log => console.log("daily check", log)));
+    const s = services(env);
+    ctx.waitUntil(s.billing.dailyCheck().then(log => console.log("daily check", log)));
+    // domains: finish set-ups and collect yearly renewals (does nothing until buying domains is set up)
+    if (s.domains.settings.on) ctx.waitUntil(s.domains.dailyCheck().then(log => console.log("domains", log)).catch(e => console.error("domains daily", e.message)));
   },
 };

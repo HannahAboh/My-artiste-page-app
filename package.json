@@ -5,8 +5,8 @@
   "description": "One page design, many artists: builds each artist's website from their settings file.",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/check.mjs && node scripts/check-billing.mjs && node scripts/check-live.mjs && node scripts/check-sweep.mjs",
-    "test:browser": "node scripts/check-browser.mjs",
+    "test": "node scripts/check.mjs && node scripts/check-billing.mjs && node scripts/check-live.mjs && node scripts/check-sweep.mjs && node scripts/check-features.mjs",
+    "test:browser": "node scripts/check-browser.mjs && node scripts/check-browser-features.mjs",
     "test:cutout": "node scripts/check-cutout.mjs",
     "try": "node scripts/e2e-server.mjs",
     "dev": "node scripts/dev.mjs",

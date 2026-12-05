@@ -32,10 +32,10 @@ const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly 
 
 export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const origin = `http://localhost:${port}`;
-  const T = { orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
+  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
-  const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|neq|gte)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : String(row[k]) >= m[2]; });
+  const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|neq|gte|in)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : m[1] === "in" ? m[2].replace(/^\(|\)$/g, "").split(",").includes(String(row[k])) : String(row[k]) >= m[2]; });
   const tokenUser = h => { const t = String(h || "").replace(/^Bearer\s+/i, ""); return T.users.find(u => u.token === t); };
 
   async function supabase(u, init = {}) {
@@ -71,7 +71,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     }
     // --- tables ---
     const table = p.split("/").pop();
-    const rows = { orders: T.orders, accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings }[table];
+    const rows = { domains: T.domains, orders: T.orders, accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings }[table];
     const conflict = url.searchParams.get("on_conflict"), prefer = hdr("Prefer") || "";
     if (table === "pages") {
       if (m === "GET") return res([...T.pages.values()].filter(r => match(r, f)));
@@ -82,7 +82,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
       if (m === "POST") {
         if (conflict) { const keys = conflict.split(","); if (rows.some(r => keys.every(k => r[k] === body[k]))) return res([], 201); }
         if (table === "accounts" && rows.some(r => r.email === body.email)) return res({ message: "duplicate key value violates unique constraint" }, 409);
-        const row = { ...(table === "accounts" && { id: randomUUID(), user_id: null, slug: null, onboarded: false, reminders_sent: 0, cancel_at_period_end: false }), ...(["fans", "bookings"].includes(table) && { id: rows.length + 1 }), created_at: new Date().toISOString(), ...body };
+        const row = { ...(table === "accounts" && { id: randomUUID(), user_id: null, slug: null, onboarded: false, reminders_sent: 0, cancel_at_period_end: false }), ...(["fans", "bookings", "domains"].includes(table) && { id: rows.length + 1 }), created_at: new Date().toISOString(), ...body };
         rows.push(row); return res(prefer.includes("return=representation") ? [row] : undefined, 201);
       }
       if (m === "PATCH") { const hit = rows.filter(r => match(r, f)); hit.forEach(r => Object.assign(r, body)); return res(prefer.includes("return=representation") ? hit : undefined); }
@@ -129,12 +129,38 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (p === "/subaccount" && m === "POST") return ok({ subaccount_code: "ACCT_x", settlement_bank: "Guaranty Trust Bank" });
     if (p.startsWith("/subaccount/") && m === "PUT") return ok({ subaccount_code: p.split("/").pop() });
     if (p.endsWith("/manage/link")) return ok({ link: `${origin}/__paystack-manage` });
-    if (p === "/subscription/disable") return ok({});
+    if (p === "/subscription/disable") { T.subs = (T.subs || []).concat({ off: body.code }); return ok({}); }
+    if (p === "/subscription/enable") { T.subs = (T.subs || []).concat({ on: body.code }); return ok({}); }
+    if (p === "/refund") { T.refunds = (T.refunds || []).concat(body.transaction); return ok({ status: "pending" }); }
+    if (p === "/transaction/charge_authorization") { T.charges = (T.charges || []).concat(body); return ok({ status: T.cardDeclined ? "failed" : "success", reference: body.reference }); }
     T.errors.push("pretend Paystack doesn't know " + m + " " + p);
     return res({ status: false, message: "unknown" }, 400);
   }
   const txData = t => ({ reference: t.reference, status: t.status, amount: t.amount, currency: t.currency || "NGN", paid_at: t.paid_at, fees: Math.round(t.amount * 0.015),
-    customer: { email: t.email, customer_code: "CUS_" + t.email }, metadata: t.metadata, plan: t.plan || null });
+    customer: { email: t.email, customer_code: "CUS_" + t.email }, metadata: t.metadata, plan: t.plan || null,
+    authorization: { authorization_code: "AUTH_" + t.reference, reusable: true } });
+
+  // --- pretend Cloudflare (Registrar + Workers custom domains). Names with "taken" in them are taken; .org costs us too much. ---
+  async function cloudflare(u, init = {}) {
+    const url = new URL(u), m = init.method || "GET", body = init.body ? JSON.parse(init.body) : null, p = url.pathname.replace("/client/v4", "");
+    T.cf.push({ m, p, body });
+    const ok = (r, s = 200) => res({ success: true, errors: [], result: r }, s);
+    if (p.endsWith("/registrar/domain-check")) return ok({ domains: body.domains.map(name => {
+      const tld = name.split(".").slice(1).join("."), taken = /taken/.test(name) || T.cfTaken.has(name) || T.domains.some(d => d.domain === name && d.status === "live");
+      return { name, registrable: !taken && tld !== "dev", ...(taken && { reason: "domain_unavailable" }), ...(tld === "dev" && { reason: "extension_not_supported_via_api" }),
+        pricing: { currency: "USD", registration_cost: tld === "org" ? "22.00" : "10.44", renewal_cost: tld === "org" ? "22.00" : "10.44" } }; }) });
+    if (p.endsWith("/registrar/registrations") && m === "POST") { (T.cfRegs ||= {})[body.domain_name] = 0; return ok({ domain_name: body.domain_name, state: "in_progress", completed: false }, 202); }
+    let mm;
+    if ((mm = p.match(/\/registrar\/registrations\/([^/]+)\/registration-status$/))) {
+      const d = decodeURIComponent(mm[1]); T.cfRegs[d]++;
+      return ok({ domain_name: d, state: T.cfRegs[d] > 1 ? "succeeded" : "in_progress", completed: T.cfRegs[d] > 1, context: { registration: { expires_at: new Date(Date.now() + 365 * 864e5).toISOString(), auto_renew: true } } });
+    }
+    if (p === "/zones" && m === "GET") return ok((T.zones || []).filter(z => z.name === url.searchParams.get("name")));
+    if (p === "/zones" && m === "POST") { const z = { id: "zone-" + body.name, name: body.name }; (T.zones ||= []).push(z); return ok(z); }
+    if (p.endsWith("/workers/domains") && m === "PUT") return ok({ hostname: body.hostname, service: body.service, zone_id: body.zone_id });
+    T.errors.push("pretend Cloudflare doesn't know " + m + " " + p);
+    return res({ success: false, errors: [{ message: "unknown" }] }, 400);
+  }
 
   async function resend(u, init) { const b = JSON.parse(init.body); T.mail.push({ to: b.to[0], subject: b.subject, text: b.text, reply_to: b.reply_to }); return res({ id: "m" + T.mail.length }); }
 
@@ -144,13 +170,15 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (url.host.endsWith("spotify.com")) return spotify(String(url), init);
     if (url.host === "api.paystack.co") return paystack(String(url), init);
     if (url.host === "api.resend.com") return resend(String(url), init);
+    if (url.host === "api.cloudflare.com") return cloudflare(String(url), init);
     if (url.host === "i.scdn.co") return new Response(PHOTO, { headers: { "Content-Type": "image/jpeg" } });
     T.errors.push("no network in tests: " + url);
     throw new Error("no network in tests: " + url);
   };
 
   const env = { SITE_URL: origin, SUPABASE_URL: origin, SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", PAYSTACK_SECRET_KEY: secret,
-    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", PAGE_TEMPLATE: TEMPLATE };
+    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", PAGE_TEMPLATE: TEMPLATE,
+    CF_API_TOKEN: "cf-token", CF_ACCOUNT_ID: "cf-account", WORKER_NAME: "my-artiste-page-app" };
   env.PHOTOS = {
     async put(k, b, o) { T.r2.set(k, { b: new Uint8Array(b), t: o.httpMetadata.contentType }); },
     async get(k) { const x = T.r2.get(k); return x && { body: x.b, httpMetadata: { contentType: x.t } }; },
