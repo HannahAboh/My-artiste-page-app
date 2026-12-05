@@ -33,6 +33,9 @@ export async function buildDashboard() {
     "const spId = v => (String(v).match(/open\\.spotify\\.com\\/(?:intl-[\\w-]+\\/)?(?:artist|show)\\/([A-Za-z0-9]{22})/) || [])[1];");
   // the Alerts list is filled from real data, so "what's new" is worked out by date (dashboard/patch.js)
   swap("const actNew = kind =>", "let actNew = kind =>");
+  // Joshua (5 Dec): artists sign in from the "Payment successful" screen, so choosing a password is a to-do item
+  swap('    ["spotify", "Your page is built from Spotify", "Your name, photo and songs are already in", () => true, "page:g-music"],\n',
+    '    ["spotify", "Your page is built from Spotify", "Your name, photo and songs are already in", () => true, "page:g-music"],\n    ["password", "Set up your password", "So you can sign in on any phone or laptop", d => !!d.hasPassword, "settings:pw"],\n');
   // prototype-only bits that must never show to real artists
   swap('\n      <button class="link small setup-reset" type="button" id="setupReset">Prototype: start over as a new artist</button>`;', "`;");
   swap(' <button class="link" type="button" id="stFakeConfirm">(Prototype: pretend I tapped it)</button>', "");

@@ -61,16 +61,22 @@ export async function setPasswordWithLink(type, tokenHash, password) {
     catch { throw new Error("This link has expired or was already used. Ask for a new one below."); }
     verified.set(tokenHash, s);
   }
-  await auth("user", { password }, s.access_token);
+  await auth("user", { password, data: { needs_password: false } }, s.access_token);
   return s;
 }
 const verified = new Map();
+
+/** Signs in with a one-time link made by our server (the "Payment successful" screen), without a password yet. */
+export async function signInWithLink(type, tokenHash) {
+  try { return save(await auth("verify", { type, token_hash: tokenHash })); }
+  catch { throw new Error("That didn't sign you in. Use the link in your email instead."); }
+}
 
 /** Changes the signed-in artist's password (dashboard Settings). */
 export async function changePassword(password) {
   const s = await session();
   if (!s) throw new Error("Please sign in again first.");
-  await auth("user", { password }, s.access_token);
+  await auth("user", { password, data: { needs_password: false } }, s.access_token);
 }
 
 export async function session() {

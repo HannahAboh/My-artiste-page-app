@@ -285,14 +285,20 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return { url: renewUrl(acc) };
   }
 
-  /** The welcome page asks this right after payment, so the artist doesn't wait for the webhook. */
-  async function confirmReference(reference) {
+  /** Back from Paystack (the welcome page asks right after payment, so the artist doesn't wait for the webhook): checks the payment with Paystack itself, and makes sure the account exists. */
+  async function checkPayment(reference) {
     if (!/^[A-Za-z0-9._=-]{3,100}$/.test(String(reference || ""))) return { status: "unknown" };
-    const tx = await paystack.verify(reference);
+    let tx;
+    try { tx = await paystack.verify(reference); }
+    catch (e) { if (e.status >= 500 || !e.status) throw e; return { status: "unknown" }; } // Paystack doesn't know this reference
     if (!tx || tx.status !== "success") return { status: tx?.status === "abandoned" || tx?.status === "failed" ? "failed" : "pending" };
     const r = await paymentConfirmed(tx);
-    if (r.ignored) return { status: "unknown" };
-    return { status: "paid", email: r.account.email };
+    if (r.ignored || !r.account) return { status: "unknown" };
+    return { status: "paid", account: r.account, tx };
+  }
+  async function confirmReference(reference) {
+    const r = await checkPayment(reference);
+    return r.status === "paid" ? { status: "paid", email: r.account.email } : { status: r.status };
   }
 
   /** Runs once a day: reminders, grace periods and locking. */
@@ -327,7 +333,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return log;
   }
 
-  return { plans, startCheckout, handleEvent, confirmReference, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan };
+  return { plans, startCheckout, handleEvent, confirmReference, checkPayment, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan };
 }
 
 /** What the artist's own pages and dashboard need to know about their account. */

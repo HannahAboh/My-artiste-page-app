@@ -12,7 +12,7 @@ export function makePaystack(env, fetcher = fetch) {
       body: body ? JSON.stringify(body) : undefined,
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.status === false) throw new Error(`Paystack ${path}: ${j.message || r.status}`);
+    if (!r.ok || j.status === false) { const e = new Error(`Paystack ${path}: ${j.message || r.status}`); e.status = r.ok ? 400 : r.status; throw e; }
     return j.data;
   }
   return {

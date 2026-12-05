@@ -175,14 +175,24 @@ const goTo = nav => document.querySelector(`.sr-it[data-nav="${nav}"]`)?.click()
 const askSupport = (topic, message) => LV.api("/api/support", { method: "POST", body: { topic, message } });
 
 // Settings > password: really changes it (it used to only say "Password saved")
-D().hasPassword = true;
+// Artists who signed in from the "Payment successful" screen have no password yet: it's on their to-do list.
+D().hasPassword = !LV.me.needsPassword;
+onLive('[data-nav-x="settings:pw"]', () => {
+  goTo("settings:");
+  $("#stPwBtn").click();
+  setTimeout(() => { $("#stPwForm").scrollIntoView({ block: "center", behavior: "smooth" }); $("#f-pw1").focus(); }, 150);
+});
 onLive("#stPwSave", async () => {
   const a = $("#f-pw1").value, b = $("#f-pw2").value, err = $("#stPwErr");
   err.hidden = false;
   if (a.length < 8){ err.textContent = "Use at least 8 characters."; return; }
   if (a !== b){ err.textContent = "The two passwords don't match."; return; }
   err.textContent = "Saving…";
-  try { await LV.changePassword(a); err.hidden = true; $("#f-pw1").value = $("#f-pw2").value = ""; $("#stPwForm").hidden = true; toast("Password changed. Use the new one next time you sign in."); }
+  try {
+    await LV.changePassword(a); err.hidden = true; $("#f-pw1").value = $("#f-pw2").value = ""; $("#stPwForm").hidden = true;
+    const first = !D().hasPassword; D().hasPassword = true; LV.me.needsPassword = false; renderSettings();
+    toast(first ? "Password saved. Sign in with your email and this password next time." : "Password changed. Use the new one next time you sign in.");
+  }
   catch (x) { err.textContent = x.message || "That didn't save. Please try again."; }
 });
 // Settings > email: we change it for them (the login and the account must change together)
@@ -249,7 +259,7 @@ if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.s
 { const _s = renderSettings; renderSettings = function(){ _s();
   if (LV.plans) $$("#stPlanSeg button").forEach(b => { const p = LV.plans[b.dataset.v]; if (p) b.textContent = `${p[0]} ${p[1].replace(/ a (month|year)$/, "")}`; });
   $$("#stPlanSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === LV.me.plan));
-  $("#stPwState").textContent = "Set. Forgot it? Tap \"Forgot your password?\" on the sign-in page.";
+  $("#stPwState").textContent = D().hasPassword ? "Set. Forgot it? Tap \"Forgot your password?\" on the sign-in page." : "Not set yet. Choose one so you can sign in on any phone or laptop.";
 }; renderSettings(); }
 
 /* ---------- Colours from the artist's own photo (Joshua, 2 Dec) ----------

@@ -28,13 +28,11 @@
       <label><input type="radio" name="plan" value="monthly" checked><span>Monthly<em data-price="monthly">$5 / month</em></span></label>
       <label><input type="radio" name="plan" value="yearly"><span>Yearly<em data-price="yearly">$50 / year</em></span></label>
     </div>
-    <label class="field"><span>Your name</span><input name="fullName" autocomplete="name" required maxlength="80" placeholder="Ada Okafor"></label>
-    <label class="field"><span>Artist or podcast name</span><input name="artistName" autocomplete="organization" maxlength="80" placeholder="Ada"></label>
-    <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><small>We'll send your login link here.</small></label>
+    <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><small>You'll sign in with this. Your receipt goes here too.</small></label>
     <div class="msg" id="msg" role="alert" hidden></div>
     <p class="fee" id="fee" hidden></p>
     <button class="btn wide" id="go">Continue to payment</button>
-    <p class="muted" style="font-size:13px;margin:0;text-align:center">You'll pay on Paystack's secure page. Renews automatically, cancel any time.</p>
+    <p class="muted" style="font-size:13px;margin:0;text-align:center">You'll pay on Paystack's secure page, then paste your Spotify link and you're in. Renews automatically, cancel any time.</p>
   </div>
   <p class="alt">Already have an account? <a href="/login">Sign in</a></p>
 </form>
@@ -71,11 +69,10 @@ f.addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("#go"), msg = $("#msg");
   showMsg(msg, "");
-  if (!f.fullName.value.trim() && !q.get("renew")) return showMsg(msg, "Please add your name."), f.fullName.focus();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return showMsg(msg, "Please check your email address."), f.email.focus();
   busy(btn, true);
   try {
-    const r = await api("/api/checkout", { method: "POST", body: { plan: f.plan.value, currency: f.currency.value || (c && c.currency), fullName: f.fullName.value, artistName: f.artistName.value, email: f.email.value } });
+    const r = await api("/api/checkout", { method: "POST", body: { plan: f.plan.value, currency: f.currency.value || (c && c.currency), email: f.email.value } });
     location.href = r.url;
   } catch (err) {
     busy(btn, false);
