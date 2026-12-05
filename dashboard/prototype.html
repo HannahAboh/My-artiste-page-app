@@ -944,7 +944,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
         </details>
 
         <details class="card group fade" id="g-payouts">
-          <summary><span class="sum-t"><span class="item-t">Donation/Payout</span><span id="sumPay"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+          <summary><span class="sum-t"><span class="item-t">Donation/Payout</span><span id="sumPay"></span><span id="payPill"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
           <div class="inner">
             <div class="pay-step">
               <span class="label">Where you live</span>
@@ -985,6 +985,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
               <div class="field"><span class="lab">Amount buttons</span><div class="amts-in" id="supAmts"></div><span class="hint">Fans tap one of these, or change the amount when they pay.</span><span class="fee-est" id="donFee"></span></div>
               <div class="field"><label for="f-supintro">Message above the buttons</label><input id="f-supintro" type="text" data-k="supIntro" maxlength="90"></div>
             </div>
+            <div class="ev-save" id="paySaveRow"><button class="btn sm" type="button" id="paySave">Save donations</button><span class="hint" id="payHint"></span></div>
           </div>
         </details>
 
@@ -1705,11 +1706,14 @@ function toSite(d){
       : { title:"", meta:`${d.name} · Official video`, note:"", video:{ href:u, img:"", tone:(i + 5) % 10 }, stream:[] });
   }
   if (d.supEdited){
+    // Donations work like Events and Merch: the page only uses what was last saved with "Save donations"
+    const sv = d.supSaved ? { ...d, ...d.supSaved } : { ...d, payName:"", showBank:false, linkStripe:"", linkPaypal:"", linkCashapp:"", linkKofi:"" };
+    { const d = sv;
     const shown = d.showBank && d.payName;
-    const ps = usesPaystack();
+    const ps = !!PAY_COUNTRIES[d.payCountry || "NG"];
     o.support = { sample:false, intro:d.supIntro || "", currency:d.supCurrency, amounts:(d.supAmounts || []).filter(n => +n > 0).map(Number), naira:ps ? "#" : "", international:"",
       links: ps ? { stripe:"", paypal:d.linkPaypal || "", cashapp:"", kofi:"" } : { stripe:d.linkStripe || "", paypal:d.linkPaypal || "", cashapp:d.linkCashapp || "", kofi:d.linkKofi || "" },
-      bank: ps && shown ? { bank:d.payBank, name:d.payName, number:d.payNumber } : { bank:"", name:"", number:"" } };
+      bank: ps && shown ? { bank:d.payBank, name:d.payName, number:d.payNumber } : { bank:"", name:"", number:"" } }; }
   }
   if (d.merchEdited){
     const shown = mxLive(d);
@@ -2229,6 +2233,49 @@ $("#f-country").addEventListener("change", e => {
   renderPay(); renderMerch(); changed();
 });
 $("#supCur").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === D().supCurrency) return; D().supEdited = true; D().supCurrency = b.dataset.v; D().supAmounts = [...AMT_DEFAULT[b.dataset.v]]; renderPay(); changed(); });
+
+// Donations has one "Save donations" button, like Events and Merch: nothing here reaches the page until it's saved.
+// The status label says Not saved yet / Changes not saved / On your page.
+const PAY_KEYS = ["payCountry","payBank","payNumber","payName","payoutSchedule","showBank","supCurrency","supAmounts","supIntro","linkStripe","linkPaypal","linkCashapp","linkKofi"];
+const paySnap = () => { const d = D(), o = {}; PAY_KEYS.forEach(k => { const v = d[k]; o[k] = Array.isArray(v) ? v.map(Number) : typeof v === "string" ? v.trim() : v ?? ""; }); return o; };
+const payState = () => !D().supSaved ? "new" : same(paySnap(), D().supSaved) ? "saved" : "changed";
+function payNeed(){
+  const d = D();
+  if (usesPaystack()){
+    const n = (d.payNumber || "").replace(/\D/g, "");
+    if (!d.payBank) return "Choose your bank first.";
+    if (!/^\*+\d{4}$/.test(d.payNumber || "") && n.length !== (PAY_COUNTRIES[d.payCountry || "NG"]?.acct || n.length)) return "Type your full account number.";
+    if (!d.payName) return "Wait for your account name to show, then save.";
+  } else if (!payLinks(d).length) return "Fill in at least one link, then save.";
+  if (!(d.supAmounts || []).some(a => +a > 0)) return "Add at least one amount.";
+  return "";
+}
+// the real dashboard connects the bank to Paystack here (see dashboard/patch.js); this copy just saves
+let paySaveServer = async () => {};
+let payTried = false, paySaving = false;
+function renderPaySave(){
+  const st = payState(), need = payNeed();
+  $("#payPill").innerHTML = ST_PILL(st);
+  const btn = $("#paySave"); btn.disabled = paySaving || st === "saved"; btn.textContent = paySaving ? "Saving..." : "Save donations";
+  const h = $("#payHint"); h.classList.toggle("err", payTried && !!need && st !== "saved");
+  h.textContent = payTried && need && st !== "saved" ? need
+    : st === "saved" ? "Saved. Support shows on your page once you publish."
+    : st === "changed" ? "Your page still uses the last saved details. Save to update them."
+    : "Fill in your details, then tap Save donations. Nothing shows on your page until you save.";
+}
+$("#paySave").addEventListener("click", async () => {
+  payTried = true;
+  if (payNeed()){ renderPaySave(); return; }
+  paySaving = true; renderPaySave();
+  try {
+    await paySaveServer(D());
+    const d = D(); d.supEdited = true; d.supSaved = paySnap(); payTried = false;
+    changed(); toast("Donations saved. Publish to show them on your page.");
+  } catch (e) { $("#payHint").textContent = e.message || "Couldn't save. Please try again."; $("#payHint").classList.add("err"); paySaving = false; return; }
+  paySaving = false; renderPaySave();
+});
+["input", "change", "click"].forEach(t => $("#g-payouts").addEventListener(t, () => setTimeout(renderPaySave, 0)));
+{ const _r = renderPay; renderPay = function(){ _r(); renderPaySave(); }; }
 
 /* ---------- settings and help ---------- */
 // Where "Report a problem" goes. Add a WhatsApp number (country code, digits only, e.g. "2348012345678") to show the WhatsApp button.

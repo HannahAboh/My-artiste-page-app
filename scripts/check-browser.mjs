@@ -83,6 +83,12 @@ try {
     await go("page:g-payouts"); await page.selectOption("#f-bank", "GTBank"); await page.fill("#f-acct", "0123456789");
     await page.waitForFunction(() => /HANNAH ABOH/.test(document.querySelector("#acctName")?.textContent || ""), null, { timeout: 8000 });
     await page.fill("#f-lpaypal2", "https://paypal.me/hannah");
+    // Donations has a Save button: nothing is connected to Paystack until it's tapped
+    assert.match(await page.textContent("#payPill"), /Not saved yet/);
+    assert.equal(w.T.accounts.find(a => a.email === email).payout_subaccount ?? null, null, "the bank isn't connected before Save");
+    await page.click("#paySave");
+    await page.waitForFunction(() => /On your page/.test(document.querySelector("#payPill").textContent), null, { timeout: 8000 });
+    assert.ok(w.T.accounts.find(a => a.email === email).payout_subaccount, "Save donations connects the bank");
     await page.waitForTimeout(1500);
     await page.locator("[data-publish]:visible").first().click();
     await page.waitForFunction(() => /Published/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 8000 });
