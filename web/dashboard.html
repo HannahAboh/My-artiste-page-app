@@ -950,7 +950,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
         </details>
 
         <details class="card group fade" id="g-payouts">
-          <summary><span class="sum-t"><span class="item-t">Donation/Payout</span><span id="sumPay"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+          <summary><span class="sum-t"><span class="item-t">Donation/Payout</span><span id="sumPay"></span><span id="payPill"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
           <div class="inner">
             <div class="pay-step">
               <span class="label">Where you live</span>
@@ -991,6 +991,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
               <div class="field"><span class="lab">Amount buttons</span><div class="amts-in" id="supAmts"></div><span class="hint">Fans tap one of these, or change the amount when they pay.</span><span class="fee-est" id="donFee"></span></div>
               <div class="field"><label for="f-supintro">Message above the buttons</label><input id="f-supintro" type="text" data-k="supIntro" maxlength="90"></div>
             </div>
+            <div class="ev-save" id="paySaveRow"><button class="btn sm" type="button" id="paySave">Save donations</button><span class="hint" id="payHint"></span></div>
           </div>
         </details>
 
@@ -1811,11 +1812,14 @@ function toSite(d){
       : { title:"", meta:`${d.name} · Official video`, note:"", video:{ href:u, img:"", tone:(i + 5) % 10 }, stream:[] });
   }
   if (d.supEdited){
+    // Donations work like Events and Merch: the page only uses what was last saved with "Save donations"
+    const sv = d.supSaved ? { ...d, ...d.supSaved } : { ...d, payName:"", showBank:false, linkStripe:"", linkPaypal:"", linkCashapp:"", linkKofi:"" };
+    { const d = sv;
     const shown = d.showBank && d.payName;
-    const ps = usesPaystack();
+    const ps = !!PAY_COUNTRIES[d.payCountry || "NG"];
     o.support = { sample:false, intro:d.supIntro || "", currency:d.supCurrency, amounts:(d.supAmounts || []).filter(n => +n > 0).map(Number), naira:ps ? "#" : "", international:"",
       links: ps ? { stripe:"", paypal:d.linkPaypal || "", cashapp:"", kofi:"" } : { stripe:d.linkStripe || "", paypal:d.linkPaypal || "", cashapp:d.linkCashapp || "", kofi:d.linkKofi || "" },
-      bank: ps && shown ? { bank:d.payBank, name:d.payName, number:d.payNumber } : { bank:"", name:"", number:"" } };
+      bank: ps && shown ? { bank:d.payBank, name:d.payName, number:d.payNumber } : { bank:"", name:"", number:"" } }; }
   }
   if (d.merchEdited){
     const shown = mxLive(d);
@@ -2335,6 +2339,49 @@ $("#f-country").addEventListener("change", e => {
   renderPay(); renderMerch(); changed();
 });
 $("#supCur").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === D().supCurrency) return; D().supEdited = true; D().supCurrency = b.dataset.v; D().supAmounts = [...AMT_DEFAULT[b.dataset.v]]; renderPay(); changed(); });
+
+// Donations has one "Save donations" button, like Events and Merch: nothing here reaches the page until it's saved.
+// The status label says Not saved yet / Changes not saved / On your page.
+const PAY_KEYS = ["payCountry","payBank","payNumber","payName","payoutSchedule","showBank","supCurrency","supAmounts","supIntro","linkStripe","linkPaypal","linkCashapp","linkKofi"];
+const paySnap = () => { const d = D(), o = {}; PAY_KEYS.forEach(k => { const v = d[k]; o[k] = Array.isArray(v) ? v.map(Number) : typeof v === "string" ? v.trim() : v ?? ""; }); return o; };
+const payState = () => !D().supSaved ? "new" : same(paySnap(), D().supSaved) ? "saved" : "changed";
+function payNeed(){
+  const d = D();
+  if (usesPaystack()){
+    const n = (d.payNumber || "").replace(/\D/g, "");
+    if (!d.payBank) return "Choose your bank first.";
+    if (!/^\*+\d{4}$/.test(d.payNumber || "") && n.length !== (PAY_COUNTRIES[d.payCountry || "NG"]?.acct || n.length)) return "Type your full account number.";
+    if (!d.payName) return "Wait for your account name to show, then save.";
+  } else if (!payLinks(d).length) return "Fill in at least one link, then save.";
+  if (!(d.supAmounts || []).some(a => +a > 0)) return "Add at least one amount.";
+  return "";
+}
+// the real dashboard connects the bank to Paystack here (see dashboard/patch.js); this copy just saves
+let paySaveServer = async () => {};
+let payTried = false, paySaving = false;
+function renderPaySave(){
+  const st = payState(), need = payNeed();
+  $("#payPill").innerHTML = ST_PILL(st);
+  const btn = $("#paySave"); btn.disabled = paySaving || st === "saved"; btn.textContent = paySaving ? "Saving..." : "Save donations";
+  const h = $("#payHint"); h.classList.toggle("err", payTried && !!need && st !== "saved");
+  h.textContent = payTried && need && st !== "saved" ? need
+    : st === "saved" ? "Saved. Support shows on your page once you publish."
+    : st === "changed" ? "Your page still uses the last saved details. Save to update them."
+    : "Fill in your details, then tap Save donations. Nothing shows on your page until you save.";
+}
+$("#paySave").addEventListener("click", async () => {
+  payTried = true;
+  if (payNeed()){ renderPaySave(); return; }
+  paySaving = true; renderPaySave();
+  try {
+    await paySaveServer(D());
+    const d = D(); d.supEdited = true; d.supSaved = paySnap(); payTried = false;
+    changed(); toast("Donations saved. Publish to show them on your page.");
+  } catch (e) { $("#payHint").textContent = e.message || "Couldn't save. Please try again."; $("#payHint").classList.add("err"); paySaving = false; return; }
+  paySaving = false; renderPaySave();
+});
+["input", "change", "click"].forEach(t => $("#g-payouts").addEventListener(t, () => setTimeout(renderPaySave, 0)));
+{ const _r = renderPay; renderPay = function(){ _r(); renderPaySave(); }; }
 
 /* ---------- settings and help ---------- */
 // Where "Report a problem" goes. Add a WhatsApp number (country code, digits only, e.g. "2348012345678") to show the WhatsApp button.
@@ -3003,13 +3050,16 @@ function liveSite(d){
   // bookings go to the booking email they typed; their login email is never shown on the page
   s.contact = d.bookEmail ? { sample: false, email: d.bookEmail, cards: [["Bookings", d.bookEmail]] } : { sample: false, email: "", cards: [] };
   const keep = { ...d }; delete keep.accountEmail;
-  if (keep.payNumber) keep.payNumber = "******" + String(keep.payNumber).slice(-4); // the full number stays with Paystack only
+  // the full account number stays with Paystack only
+  const mask = n => n ? "******" + String(n).slice(-4) : n;
+  if (keep.payNumber) keep.payNumber = mask(keep.payNumber);
+  if (keep.supSaved?.payNumber) keep.supSaved = { ...keep.supSaved, payNumber: mask(keep.supSaved.payNumber) };
   s.dash = keep;
   return s;
 }
 
 // Saving: every change is saved to the server as a draft (fans don't see it until Publish)
-let saveT = 0, saving = Promise.resolve(), lastSched = LV.payout.schedule;
+let saveT = 0, saving = Promise.resolve();
 window.LIVE_SAVE = () => { clearTimeout(saveT); saveT = setTimeout(flush, 900); };
 function flush(){
   clearTimeout(saveT);
@@ -3017,12 +3067,6 @@ function flush(){
   saving = saving.then(() => LV.api("/api/page", { method: "PUT", body: { draft } }))
     .then(() => { LV.base = draft; })
     .catch(e => toast(e.message || "Couldn't save your change. Check your connection."));
-  // Daily or weekly payouts are set on their Paystack account straight away
-  const sc = D().payoutSchedule;
-  if (LV.payout.connected && sc && sc !== lastSched) {
-    lastSched = sc;
-    LV.api("/api/payout", { method: "POST", body: { schedule: sc } }).then(p => { LV.payout = p; }).catch(e => toast(e.message));
-  }
   return saving;
 }
 addEventListener("beforeunload", () => { if (saveT) flush(); });
@@ -3052,7 +3096,7 @@ build = function(){
     .replaceAll("{{firstName}}", first).replaceAll("{{name}}", esc(s.name));
 };
 
-// The bank account: Paystack checks the name, then we set up their payouts
+// The bank account: Paystack checks the name as they type. Nothing is connected until they tap "Save donations".
 verifyAcct = function(){
   clearTimeout(verifyT);
   const d = D(), n = (d.payNumber || "").replace(/\D/g, "");
@@ -3062,11 +3106,23 @@ verifyAcct = function(){
   if (!code){ $("#acctName").innerHTML = `<span class="small">We can't check this bank right now. Please try again later.</span>`; return; }
   verifyT = setTimeout(async () => {
     try {
-      const p = await LV.api("/api/payout", { method: "POST", body: { bankCode: code, bankName: d.payBank, accountNumber: n, schedule: d.payoutSchedule || "daily" } });
-      LV.payout = p; lastSched = p.schedule; d.payName = p.accountName; renderPay(); changed(); queuePreview(true);
-      toast("Bank account confirmed. Donations will be paid here.");
+      const r = await LV.api("/api/payout/check", { method: "POST", body: { bankCode: code, accountNumber: n } });
+      if (D().payNumber.replace(/\D/g, "") !== n) return; // they kept typing
+      d.payName = r.accountName; renderPay();
     } catch (e) { $("#acctName").innerHTML = `<span class="small">${esc(e.message)}</span>`; }
   }, 700);
+};
+// "Save donations": connects the bank to Paystack (or only changes Daily/Weekly), then the page uses the saved details
+paySaveServer = async d => {
+  if (!usesPaystack()) return;
+  const n = (d.payNumber || "").replace(/\D/g, ""), sched = d.payoutSchedule || "daily";
+  const sameBank = LV.payout.connected && /^\*+\d{4}$/.test(d.payNumber || "");
+  if (sameBank && sched === LV.payout.schedule) return;
+  const p = sameBank
+    ? await LV.api("/api/payout", { method: "POST", body: { schedule: sched } })
+    : await LV.api("/api/payout", { method: "POST", body: { bankCode: bankCode(d.payBank), bankName: d.payBank, accountNumber: n, schedule: sched } });
+  LV.payout = p; d.payName = p.accountName || d.payName; d.payNumber = "******" + (p.last4 || n.slice(-4));
+  $("#f-acct").value = d.payNumber; queuePreview(true);
 };
 
 // Booking requests: "Mark as replied" is saved on the server too
@@ -3198,6 +3254,9 @@ onLive('[data-toast*="pulls your newest releases"]', async b => {
 
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
 if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.schedule || "daily") : "weekly";
+// Donations set up before the Save button existed count as saved (so their page keeps its Support buttons)
+if (!D().supSaved && !payNeed()) D().supSaved = paySnap();
+renderPaySave();
 
 // Filling in a section switches it on, like adding a tour date already did (it used to stay hidden from fans)
 {
@@ -3210,7 +3269,8 @@ if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.s
     toast(`${NAMES[k]} is now switched on, so fans will see it once you publish.`);
   };
   document.addEventListener("input", e => { for (const [sel, k] of Object.entries(AUTO)) if (e.target.matches(sel) && e.target.value.trim()) setTimeout(() => turnOn(k), 0); });
-  const _v = verifyAcct; verifyAcct = function(){ if (!D().payoutSchedule) D().payoutSchedule = "weekly"; const r = _v(); let n = 0; const w = () => { if (LV.payout.connected) turnOn("support"); else if (++n < 30) setTimeout(w, 500); }; setTimeout(w, 1500); return r; };
+  const _v = verifyAcct; verifyAcct = function(){ if (!D().payoutSchedule) D().payoutSchedule = "weekly"; return _v(); };
+  $("#paySave").addEventListener("click", () => { let n = 0; const w = () => { if (payState() === "saved") turnOn("support"); else if (++n < 30) setTimeout(w, 500); }; setTimeout(w, 300); });
 }
 
 // Settings: real plan prices on the switch, and no "Google" sign-in (there isn't one)

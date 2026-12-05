@@ -35,13 +35,16 @@ function liveSite(d){
   // bookings go to the booking email they typed; their login email is never shown on the page
   s.contact = d.bookEmail ? { sample: false, email: d.bookEmail, cards: [["Bookings", d.bookEmail]] } : { sample: false, email: "", cards: [] };
   const keep = { ...d }; delete keep.accountEmail;
-  if (keep.payNumber) keep.payNumber = "******" + String(keep.payNumber).slice(-4); // the full number stays with Paystack only
+  // the full account number stays with Paystack only
+  const mask = n => n ? "******" + String(n).slice(-4) : n;
+  if (keep.payNumber) keep.payNumber = mask(keep.payNumber);
+  if (keep.supSaved?.payNumber) keep.supSaved = { ...keep.supSaved, payNumber: mask(keep.supSaved.payNumber) };
   s.dash = keep;
   return s;
 }
 
 // Saving: every change is saved to the server as a draft (fans don't see it until Publish)
-let saveT = 0, saving = Promise.resolve(), lastSched = LV.payout.schedule;
+let saveT = 0, saving = Promise.resolve();
 window.LIVE_SAVE = () => { clearTimeout(saveT); saveT = setTimeout(flush, 900); };
 function flush(){
   clearTimeout(saveT);
@@ -49,12 +52,6 @@ function flush(){
   saving = saving.then(() => LV.api("/api/page", { method: "PUT", body: { draft } }))
     .then(() => { LV.base = draft; })
     .catch(e => toast(e.message || "Couldn't save your change. Check your connection."));
-  // Daily or weekly payouts are set on their Paystack account straight away
-  const sc = D().payoutSchedule;
-  if (LV.payout.connected && sc && sc !== lastSched) {
-    lastSched = sc;
-    LV.api("/api/payout", { method: "POST", body: { schedule: sc } }).then(p => { LV.payout = p; }).catch(e => toast(e.message));
-  }
   return saving;
 }
 addEventListener("beforeunload", () => { if (saveT) flush(); });
@@ -84,7 +81,7 @@ build = function(){
     .replaceAll("{{firstName}}", first).replaceAll("{{name}}", esc(s.name));
 };
 
-// The bank account: Paystack checks the name, then we set up their payouts
+// The bank account: Paystack checks the name as they type. Nothing is connected until they tap "Save donations".
 verifyAcct = function(){
   clearTimeout(verifyT);
   const d = D(), n = (d.payNumber || "").replace(/\D/g, "");
@@ -94,11 +91,23 @@ verifyAcct = function(){
   if (!code){ $("#acctName").innerHTML = `<span class="small">We can't check this bank right now. Please try again later.</span>`; return; }
   verifyT = setTimeout(async () => {
     try {
-      const p = await LV.api("/api/payout", { method: "POST", body: { bankCode: code, bankName: d.payBank, accountNumber: n, schedule: d.payoutSchedule || "daily" } });
-      LV.payout = p; lastSched = p.schedule; d.payName = p.accountName; renderPay(); changed(); queuePreview(true);
-      toast("Bank account confirmed. Donations will be paid here.");
+      const r = await LV.api("/api/payout/check", { method: "POST", body: { bankCode: code, accountNumber: n } });
+      if (D().payNumber.replace(/\D/g, "") !== n) return; // they kept typing
+      d.payName = r.accountName; renderPay();
     } catch (e) { $("#acctName").innerHTML = `<span class="small">${esc(e.message)}</span>`; }
   }, 700);
+};
+// "Save donations": connects the bank to Paystack (or only changes Daily/Weekly), then the page uses the saved details
+paySaveServer = async d => {
+  if (!usesPaystack()) return;
+  const n = (d.payNumber || "").replace(/\D/g, ""), sched = d.payoutSchedule || "daily";
+  const sameBank = LV.payout.connected && /^\*+\d{4}$/.test(d.payNumber || "");
+  if (sameBank && sched === LV.payout.schedule) return;
+  const p = sameBank
+    ? await LV.api("/api/payout", { method: "POST", body: { schedule: sched } })
+    : await LV.api("/api/payout", { method: "POST", body: { bankCode: bankCode(d.payBank), bankName: d.payBank, accountNumber: n, schedule: sched } });
+  LV.payout = p; d.payName = p.accountName || d.payName; d.payNumber = "******" + (p.last4 || n.slice(-4));
+  $("#f-acct").value = d.payNumber; queuePreview(true);
 };
 
 // Booking requests: "Mark as replied" is saved on the server too
@@ -230,6 +239,9 @@ onLive('[data-toast*="pulls your newest releases"]', async b => {
 
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
 if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.schedule || "daily") : "weekly";
+// Donations set up before the Save button existed count as saved (so their page keeps its Support buttons)
+if (!D().supSaved && !payNeed()) D().supSaved = paySnap();
+renderPaySave();
 
 // Filling in a section switches it on, like adding a tour date already did (it used to stay hidden from fans)
 {
@@ -242,7 +254,8 @@ if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.s
     toast(`${NAMES[k]} is now switched on, so fans will see it once you publish.`);
   };
   document.addEventListener("input", e => { for (const [sel, k] of Object.entries(AUTO)) if (e.target.matches(sel) && e.target.value.trim()) setTimeout(() => turnOn(k), 0); });
-  const _v = verifyAcct; verifyAcct = function(){ if (!D().payoutSchedule) D().payoutSchedule = "weekly"; const r = _v(); let n = 0; const w = () => { if (LV.payout.connected) turnOn("support"); else if (++n < 30) setTimeout(w, 500); }; setTimeout(w, 1500); return r; };
+  const _v = verifyAcct; verifyAcct = function(){ if (!D().payoutSchedule) D().payoutSchedule = "weekly"; return _v(); };
+  $("#paySave").addEventListener("click", () => { let n = 0; const w = () => { if (payState() === "saved") turnOn("support"); else if (++n < 30) setTimeout(w, 500); }; setTimeout(w, 300); });
 }
 
 // Settings: real plan prices on the switch, and no "Google" sign-in (there isn't one)
