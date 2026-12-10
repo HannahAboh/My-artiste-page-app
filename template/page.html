@@ -2572,7 +2572,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
   const setIcon = k => { if (k === shown) return; shown = k; icon.querySelectorAll('svg').forEach(g => g.classList.toggle('on', g.dataset.k === k)); };
   const READ = .38;                  // reading line: share of the screen height from the top
   const HOLD = .45;                  // part of the way to the next stop spent resting by the current one
-  let stops = [], last = -1, fabBox = null, cx = null, easing = false;
+  let stops = [], last = -1;
   const textBox = el => { const rv = el.querySelector(':scope > .rv'); if (rv) return rv.getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(el); const rs = r.getClientRects(); return rs.length ? rs[rs.length - 1] : el.getBoundingClientRect(); };
   // does the icon, placed after the text, run into the row's buttons on the same line?
   const hits = (x, y, half, box) => box && x + half > box.left && x - half < box.right && y > box.top && y < box.bottom;
@@ -2580,8 +2580,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     const vw = document.documentElement.clientWidth, half = (icon.offsetWidth || 64) / 2, gap = 14, edge = 10 + half;
     const list = [];
     const fab = document.getElementById('menuFab');
-    fabBox = null;
-    if (fab){ const r = fab.getBoundingClientRect(); fabBox = { left: r.left, bottom: r.bottom }; list.push({ k:'bio', fixed:true, x: r.left - gap - half, vy: r.top + r.height / 2 }); }
+    if (fab){ const r = fab.getBoundingClientRect(); list.push({ k:'bio', fixed:true, x: r.left - gap - half, vy: r.top + r.height / 2 }); }
     const add = (el, k, obstacle) => {
       if (!el || !el.offsetParent && getComputedStyle(el).position !== 'fixed') return;
       const t = textBox(el); let x = t.right + gap + half, y = t.top + t.height / 2;
@@ -2594,9 +2593,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
         if (lead - gap - half >= edge) x = lead - gap - half;
         else { x = Math.min(t.right - half, vw - edge); y = t.top - half - 6; }
       }
-      // second spot, left of the heading: used when the heading is up under the MENU button (Joshua, 10 Dec)
-      const xl = t.left - gap - half;
-      list.push({ k, fixed:false, x: Math.max(x, edge), xl: xl >= edge ? xl : null, docY: y + scrollY, el });
+      list.push({ k, fixed:false, x: Math.max(x, edge), docY: y + scrollY, el });
     };
     const ids = [...document.querySelectorAll('main > section[id]')].map(x => x.id).filter(id => id !== 'bio');
     ids.forEach(id => {
@@ -2613,11 +2610,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     for (let i = 1; i < list.length; i++) if (list[i].f <= list[i-1].f) list[i].f = list[i-1].f + 1;
     stops = list; update();
   }
-  // a heading that has scrolled up beside the MENU button: the icon sits on the heading's other side instead,
-  // so it never covers the button
-  const underFab = (x, y) => { if (!fabBox) return false; const half = (icon.offsetWidth || 64) / 2; return y - half < fabBox.bottom + 6 && x + half > fabBox.left - 8; };
-  const posOf = (st, sy) => { if (st.fixed) return { x: st.x, y: st.vy };
-    const y = st.docY - sy; return { x: st.xl != null && underFab(st.x, y) ? st.xl : st.x, y }; };
+  const posOf = (st, sy) => st.fixed ? { x: st.x, y: st.vy } : { x: st.x, y: st.docY - sy };
   const currentStop = () => { let i = 0; while (i < stops.length - 1 && scrollY >= stops[i+1].f - 1) i++; return i; };
   const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
   function update(){
@@ -2633,10 +2626,6 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     }
     const half = icon.offsetWidth / 2 || 32;
     y = Math.min(Math.max(y, half + 8), innerHeight - half - 8);
-    // switching sides glides across instead of jumping
-    if (cx === null || (!easing && Math.abs(x - cx) < 40)) cx = x;
-    else { easing = true; cx += (x - cx) * .2; if (Math.abs(x - cx) < 1){ cx = x; easing = false; } else if (!raf) raf = requestAnimationFrame(tick); }
-    x = cx;
     icon.style.transform = `translate(${x}px, ${y}px) rotate(${tilt}deg) scale(${sc})`;
     const moving = e > .02 && e < .98; icon.classList.toggle('flying', moving);
     const here = e >= .98 && b ? b : a; setIcon(here.k);
