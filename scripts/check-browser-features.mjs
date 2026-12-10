@@ -82,14 +82,15 @@ try {
     assert.equal(await page.textContent("#bellCount"), "5", "donation, order, booking, registration and the new fan");
     const badge = async v => (await page.locator(`.side-rail .sr-it[data-nav="${v}"] .badge`).isVisible()) ? page.textContent(`.side-rail .sr-it[data-nav="${v}"] .badge`) : "";
     const head = async g => { const b = page.locator(`.sr-grp[data-grp="${g}"] .sr-head .badge`); return (await b.isVisible()) ? b.textContent() : ""; };
-    assert.equal(await head("page"), "2", "closed Your page adds up Bookings and Tours/Events");
-    assert.equal(await head("money"), "2", "closed Money shows the donation and the order");
+    assert.equal(await head("events"), "2", "closed Events adds up Tours/Events and Bookings");
+    assert.equal(await head("money"), "2", "closed Get paid shows the donation and the order");
+    assert.equal(await head("profile"), "", "nothing new under Profile");
     assert.equal(await badge("fans:"), "1");
     await shot("1-bell");
     await page.click('.sr-grp[data-grp="money"] .sr-head'); await page.waitForTimeout(350);
     assert.equal(await badge("earnings:"), "2", "money and orders on Earnings");
     assert.equal(await head("money"), "", "an open group shows the numbers on its pages instead");
-    await page.click('.sr-grp[data-grp="page"] .sr-head'); await page.waitForTimeout(350);
+    await page.click('.sr-grp[data-grp="events"] .sr-head'); await page.waitForTimeout(350);
     assert.equal(await page.locator('.sr-grp[data-grp="money"]').evaluate(g => g.classList.contains("open")), false, "one group open at a time");
     assert.equal(await badge("page:g-booking"), "1");
     assert.equal(await badge("page:g-shows"), "1", "registrations on Tours/Events");
