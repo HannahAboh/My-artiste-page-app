@@ -540,6 +540,21 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
 @media (min-width:1040px){.side-rail .sr-it{padding-block:8px}}
 @media (max-width:640px){#earnStats{grid-template-columns:repeat(2,minmax(0,1fr)) !important}#earnStats .stat:first-child{grid-column:1/-1}#earnStats .stat b{font-size:clamp(22px,7vw,30px)}}
 
+/* ---- no sideways wobble (Joshua, 10 Dec: Videos and Colours shook when scrolled on a phone) ----
+   Grid and flex children are allowed to shrink to the screen, long links break instead of pushing the page wider,
+   and the main column never scrolls sideways. */
+.main,.main>*,.screen>*,.card>*,.inner>*,.item>*,.head>*,details>*{min-width:0}
+.item-head{flex-wrap:wrap}
+.item-head .tx{flex:1 1 140px}
+.item-head .tx span{overflow-wrap:anywhere}
+.main{overflow-x:clip}
+.colours>*,.rowlink>*{min-width:0}
+.rowlink small{white-space:normal;line-height:1.3}
+@media (max-width:359px){.colours{grid-template-columns:minmax(0,1fr) !important}}
+.seg{grid-template-columns:repeat(auto-fit,minmax(62px,1fr))}
+.seg button{min-width:0;padding:0 6px}
+.btn{max-width:100%}
+@media (max-width:359px){.btn{white-space:normal;text-align:center;height:auto;min-height:44px;padding-block:10px;line-height:1.3}.rowlink{flex-wrap:wrap}}
 /* ---- grouped side menu (Joshua, 5 + 10 Dec): a few main buttons; tapping one opens its pages underneath ---- */
 .sr-grp{display:grid;gap:2px;flex:none;border-radius:14px;transition:background-color .25s}
 .sr-sub{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .3s cubic-bezier(.22,.7,.25,1),visibility 0s linear .3s}
