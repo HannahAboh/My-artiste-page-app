@@ -534,25 +534,51 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
 @media (min-width:1040px){.side-rail .sr-it{padding-block:8px}}
 @media (max-width:640px){#earnStats{grid-template-columns:repeat(2,minmax(0,1fr)) !important}#earnStats .stat:first-child{grid-column:1/-1}#earnStats .stat b{font-size:clamp(22px,7vw,30px)}}
 
-/* ---- grouped side menu (Joshua, 5 Dec): a few main buttons; tapping one opens its pages underneath ---- */
-.sr-grp{display:grid;gap:2px;flex:none}
-.sr-sub{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .28s cubic-bezier(.22,.7,.25,1),visibility 0s linear .28s}
-.sr-grp.open .sr-sub{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .28s cubic-bezier(.22,.7,.25,1)}
+/* ---- grouped side menu (Joshua, 5 + 10 Dec): a few main buttons; tapping one opens its pages underneath ---- */
+.sr-grp{display:grid;gap:2px;flex:none;border-radius:14px;transition:background-color .25s}
+.sr-sub{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .3s cubic-bezier(.22,.7,.25,1),visibility 0s linear .3s}
+.sr-grp.open .sr-sub{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .3s cubic-bezier(.22,.7,.25,1)}
 .sr-sub-in{min-height:0;overflow:hidden;display:grid;gap:2px}
-.sr-chev{margin-left:auto;width:7px;height:7px;flex:none;border-right:1.8px solid var(--soft);border-bottom:1.8px solid var(--soft);transform:translateY(-2px) rotate(45deg);transition:transform .25s}
-.sr-grp.open .sr-chev{transform:translateY(1px) rotate(-135deg)}
-.sr-head.has-here{background:var(--card)}
+/* pages fade and drop in one after another when a group opens */
+.sr-sub .sr-it{opacity:0;transform:translateY(-4px);transition:opacity .18s,transform .18s,background-color .2s}
+.sr-grp.open .sr-sub .sr-it{opacity:1;transform:none;transition:opacity .25s .06s,transform .25s .06s,background-color .2s}
+.sr-grp.open .sr-sub .sr-it:nth-child(2){transition-delay:.1s,.1s,0s}
+.sr-grp.open .sr-sub .sr-it:nth-child(3){transition-delay:.14s,.14s,0s}
+/* the arrow: a soft round chip that turns over when the group opens */
+.sr-chev{margin-left:auto;width:22px;height:22px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--soft);transition:transform .3s cubic-bezier(.22,.7,.25,1),background-color .2s,color .2s}
+.sr-chev::before{content:"";width:6px;height:6px;border-right:1.8px solid currentColor;border-bottom:1.8px solid currentColor;border-radius:0 0 1.5px 0;transform:translateY(-1.5px) rotate(45deg)}
+.sr-grp.open .sr-chev{transform:rotate(180deg);background:var(--paper);color:var(--ink)}
+.sr-head[aria-expanded="true"]{color:var(--ink)}
+.sr-head[aria-expanded="true"] svg{color:var(--ink)}
+/* group that holds the page you are on: its icon turns gold, even when closed */
+.sr-head.has-here svg{color:var(--gold)}
+/* the page you are on, inside a group: soft highlight instead of the heavy black pill */
+.side-rail .sr-sub .sr-it.here{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(42,33,27,.06),0 0 0 1px rgba(42,33,27,.05)}
+.side-rail .sr-sub .sr-it.here svg{color:var(--gold)}
 @media (min-width:1040px){
-  .sr-sub-in{margin-left:19px;padding-left:10px;border-left:1px solid var(--line)}
-  .sr-sub .sr-it{font-size:13.5px;padding-block:7px}
-  body.rail .side-rail .sr-head .badge{right:30px;top:50%;transform:translateY(-50%)}
+  .sr-grp.open{background:var(--card);padding-bottom:6px}
+  .sr-grp.open .sr-head{background:none}
+  .sr-sub-in{margin-left:19px;padding-left:13px;margin-right:6px;background:linear-gradient(var(--line),var(--line)) 0 0/1.5px 100% no-repeat}
+  .sr-sub .sr-it{font-size:13.5px;font-weight:500;color:var(--soft);padding-block:8px;position:relative}
+  .sr-sub .sr-it svg{width:16px;height:16px}
+  .side-rail .sr-sub .sr-it.here{font-weight:700}
+  .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute;left:-13px;top:7px;bottom:7px;width:1.5px;border-radius:2px;background:var(--brass)}
+  @media (hover:hover){.sr-sub .sr-it:not(.here):hover{background:rgba(255,255,255,.6);color:var(--ink)}.sr-head:hover .sr-chev{background:var(--paper)}}
+  body.rail .side-rail .sr-head .badge{right:38px;top:50%;transform:translateY(-50%)}
 }
 @media (max-width:1039px){
-  body.rail .sr-head .sr-chev{position:absolute;right:7px;top:9px;width:5px;height:5px;margin:0;border-width:1.5px}
-  body.rail .sr-sub-in{background:var(--card);border-radius:14px;padding:2px 0}
-  body.rail .sr-grp.open{background:rgba(42,33,27,.04);border-radius:14px}
+  /* phone: the arrow sits next to the word, so it is clear the button opens */
+  body.rail .sr-head .sr-chev{display:none}
+  body.rail .sr-head .sr-cap::after{content:"";display:inline-block;width:4px;height:4px;margin-left:3px;border-right:1.4px solid currentColor;border-bottom:1.4px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .3s}
+  body.rail .sr-grp.open .sr-head .sr-cap::after{transform:translateY(1px) rotate(-135deg)}
+  body.rail .sr-grp.open{background:rgba(42,33,27,.06);padding-bottom:4px}
+  body.rail .sr-grp.open .sr-head{background:none}
+  body.rail .sr-grp.open .sr-head .sr-cap{color:var(--ink)}
+  body.rail .sr-sub-in{gap:3px;padding:0 3px}
+  body.rail .sr-sub .sr-it{min-height:52px}
+  body.rail .side-rail .sr-sub .sr-it.here .sr-cap{color:var(--ink)}
 }
-@media (prefers-reduced-motion:reduce){.sr-sub,.sr-grp.open .sr-sub,.sr-chev{transition:none}}
+@media (prefers-reduced-motion:reduce){.sr-grp,.sr-sub,.sr-grp.open .sr-sub,.sr-chev,.sr-sub .sr-it,.sr-grp.open .sr-sub .sr-it,body.rail .sr-head .sr-cap::after{transition:none}}
 
 .earn-sched{padding:18px 22px}
 .earn-sched[hidden]{display:none}
