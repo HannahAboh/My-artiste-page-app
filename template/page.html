@@ -2608,6 +2608,11 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
       if (list[i].f > cap) list[i].f = Math.max(0, cap);
     }
     for (let i = 1; i < list.length; i++) if (list[i].f <= list[i-1].f) list[i].f = list[i-1].f + 1;
+    // (Joshua, 10 Dec) a heading near the end of the page must be on the screen before the icon arrives at it
+    list.forEach(st => { if (!st.fixed) st.seen = st.docY - (innerHeight - half - 8); });
+    list.forEach(st => { if (st.seen != null && st.f < st.seen + 40) st.f = Math.min(maxS, st.seen + 40); });
+    for (let i = 1; i < list.length; i++) if (list[i].f <= list[i-1].f) list[i].f = list[i-1].f + 1;
+    for (let i = list.length - 1; i >= 0; i--){ const cap = i === list.length - 1 ? maxS : list[i+1].f - 1; if (list[i].f > cap) list[i].f = Math.max(0, cap); }
     stops = list; update();
   }
   const posOf = (st, sy) => st.fixed ? { x: st.x, y: st.vy } : { x: st.x, y: st.docY - sy };
@@ -2617,15 +2622,21 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     if (!stops.length) return;
     const sy = scrollY, i = currentStop(), a = stops[i], b = stops[i+1];
     const pa = posOf(a, sy); let x = pa.x, y = pa.y, e = 0, tilt = 0, sc = 1;
+    const half = icon.offsetWidth / 2 || 32;
     if (b && sy > a.f){
+      // (Joshua, 10 Dec) the icon stays with its heading and only sets off once the next heading is on the
+      // screen, so it never leaves a heading to hang in empty space
       const d = b.f - a.f, hold = Math.min(d * HOLD, innerHeight * .22);
-      const t = Math.max(0, Math.min(1, (sy - a.f - hold) / (d - hold)));
+      const seen = b.seen != null ? b.seen : a.f;
+      const go = Math.min(Math.max(a.f + hold, seen), b.f - 1);
+      const t = Math.max(0, Math.min(1, (sy - go) / (b.f - go)));
       e = ease(t); const pb = posOf(b, sy);
       x = pa.x + (pb.x - pa.x) * e; y = pa.y + (pb.y - pa.y) * e;
       if (!reduce){ tilt = Math.sin(Math.PI * e) * (pb.x >= pa.x ? 10 : -10); sc = 1 + .08 * Math.sin(Math.PI * e); }
     }
-    const half = icon.offsetWidth / 2 || 32;
-    y = Math.min(Math.max(y, half + 8), innerHeight - half - 8);
+    // resting beside the MENU button (the top of the page) it stays on screen; beside a heading it
+    // moves with that heading, even off the top of the screen, until the next heading appears
+    if (a.fixed && !(b && sy > a.f)) y = Math.min(Math.max(y, half + 8), innerHeight - half - 8);
     icon.style.transform = `translate(${x}px, ${y}px) rotate(${tilt}deg) scale(${sc})`;
     const moving = e > .02 && e < .98; icon.classList.toggle('flying', moving);
     const here = e >= .98 && b ? b : a; setIcon(here.k);
