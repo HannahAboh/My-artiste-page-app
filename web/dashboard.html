@@ -548,6 +548,9 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
 .item-head .tx{flex:1 1 140px}
 .item-head .tx span{overflow-wrap:anywhere}
 .main{overflow-x:clip}
+/* full-screen preview bar: Back, Open full size and Publish must all fit on a phone */
+.sheet .bar{flex-wrap:wrap;row-gap:8px}
+@media (max-width:480px){.sheet .bar{gap:8px;padding-inline:12px}.sheet .bar .btn{padding:0 12px;letter-spacing:.12em}}
 .colours>*,.rowlink>*{min-width:0}
 .rowlink small{white-space:normal;line-height:1.3}
 @media (max-width:359px){.colours{grid-template-columns:minmax(0,1fr) !important}}
@@ -3489,9 +3492,10 @@ function photoPalette(src){
         const ranked = bins.map((k, i) => ({ ...k, i, h: (Math.atan2(k.sy, k.sx) * 180 / Math.PI + 360) % 360, sat: k.n ? k.s / k.n : 0 })).filter(k => k.n > 8).sort((a, b) => b.w - a.w);
         if (!ranked.length) return res({ theme: { background:"#f2efea", text:"#1c1a18", main:"#1c1a18", accent:"#8a8178" }, tone: "#1c1b1a" }); // a black-and-white photo
         const top = ranked[0], h = Math.round(top.h), s = Math.round(Math.min(100, top.sat * 100));
-        // accent: the next strong colour that is clearly a different hue, else a lighter version of the main one
-        const far = ranked.find(k => k !== top && Math.min(Math.abs(k.h - top.h), 360 - Math.abs(k.h - top.h)) > 40 && k.w > top.w * .12);
-        const ah = Math.round(far ? far.h : top.h), as = Math.round(Math.min(100, (far ? far.sat : top.sat) * 100));
+        // accent (the floating music icon, dates, highlights): a lighter, warmer shade of the photo's main colour,
+        // so a brown theme gets a caramel icon. (Joshua, 10 Dec: a second colour picked from the photo, like a blue
+        // shirt, looked wrong next to brown buttons.)
+        const ah = h, as = Math.round(Math.min(100, top.sat * 100));
         res({
           theme: { background: hsl(h, Math.min(s, 40) * .6, 94), text: hsl(h, Math.min(s, 45), 12), main: hsl(h, Math.max(25, Math.min(s, 55)), 24), accent: hsl(ah, Math.max(35, Math.min(as, 70)), 52) },
           tone: hsl(h, Math.min(Math.max(s, 15), 40), 11),
@@ -3506,15 +3510,15 @@ PRESETS.photo = { name:"From your photo", ...(D().photoTheme || PRESETS.classic)
   if (d.theme === "photo" && d.photoTheme) o.theme = { ...d.photoTheme };
   if (d.bioTone) o.bio.tone = d.bioTone;
   return o; }; }
-let toned = D().tonedFrom;
+let toned = D().tonedFrom; const PHOTO_V = 2;
 async function matchPhoto(first){
   const d = D(), src = d.photo || d.origPhoto || "";
-  if (!src || src === toned) return;
+  if (!src || (src === toned && d.photoV === PHOTO_V)) return; // PHOTO_V: re-read photos coloured by an older version
   toned = src;
   const p = await photoPalette(src); if (!p) return;
-  d.tonedFrom = src; d.photoTheme = p.theme; d.bioTone = p.tone; PRESETS.photo = { name:"From your photo", ...p.theme };
+  d.tonedFrom = src; d.photoV = PHOTO_V; d.photoTheme = p.theme; d.bioTone = p.tone; PRESETS.photo = { name:"From your photo", ...p.theme };
   if (first || d.theme === "photo") { d.theme = "photo"; d.custom = { ...p.theme }; } // "Your own colours" starts from the photo too
-  renderThemes(); changed(); queuePreview(true);
+  renderThemes(); if (d.theme === "photo") { changed(); queuePreview(true); } else save();
 }
 // New artists (their page was just built from Spotify, nothing edited yet) start on their photo's colours
 matchPhoto(!LV.base?.dash && (!D().theme || D().theme === "classic"));
