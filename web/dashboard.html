@@ -197,6 +197,8 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .sw .t{flex:1;min-width:0;display:grid;gap:2px}
 .sw .t b{font:700 16px/1.25 var(--f);letter-spacing:-.01em}
 .sw .t span{font-size:12.5px;color:var(--soft)}
+.sw .t .sw-warn{color:var(--bad);font-size:12.5px;line-height:1.4}
+.sw .t .sw-warn .link{font-size:inherit}
 .toggle{position:relative;width:50px;height:30px;flex:none}
 .toggle input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}
 .toggle span{position:absolute;inset:0;border-radius:99px;background:#d9cfc1;transition:background .25s}
@@ -1423,7 +1425,7 @@ const TODAY = new Date();
 const FIRST_RUN = true;
 const FIRST_RUN_US = false;
 if (FIRST_RUN){
-  Object.assign(START, { short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], tourName:"", tourFlyer:"", merch:[], delivery:[], pickup:false, pickWhere:"",
+  Object.assign(START, { supEdited:true, short:"", artistPage:"", youtube:"", videos:[], relTitle:"", relDate:"", shows:[], events:[], tourName:"", tourFlyer:"", merch:[], delivery:[], pickup:false, pickWhere:"",
     sections:{ videos:false, listen:true, release:false, tour:false, store:false, support:false, mailingList:true, booking:true } });
   FANS.length = 0;
   if (FIRST_RUN_US) Object.assign(START, { payCountry:"US", supCurrency:"USD", supAmounts:[5, 10, 25, 50], merchCurrency:"USD" });
@@ -1552,7 +1554,19 @@ $("#photoReset").addEventListener("click", () => { D().photo = ""; renderPhoto()
 function renderPhoto(){ $("#photoThumb").src = D().photo || ORIGINAL_THUMB; $("#photoReset").hidden = !D().photo; }
 
 /* ---------- sections ---------- */
-$("#swList").addEventListener("change", e => { const k = e.target.dataset.sec; if (!k) return; D().sections = { ...D().sections, [k]: e.target.checked }; changed(); });
+$("#swList").addEventListener("change", e => { const k = e.target.dataset.sec; if (!k) return; D().sections = { ...D().sections, [k]: e.target.checked }; changed(); renderSupWarn();
+  if (k === "support" && e.target.checked && !supCanPay()) toast("Support me is on, but it shows on your page only after you save your payment details in Donations."); });
+// Support me only shows on the page when fans have a way to pay: a saved bank (Nigeria) or at least one saved payment link.
+// Until then the page hides it on purpose, so the Sections list says why and links to Donations.
+let supCanPay = () => {
+  const d = D(); if (!d.supEdited) return true;   // untouched sample page: the sample Support box shows
+  const s = d.supSaved; if (!s) return false;
+  return PAY_COUNTRIES[s.payCountry || "NG"] ? !!(s.payName || (s.linkPaypal || "").trim()) : [s.linkStripe, s.linkPaypal, s.linkCashapp, s.linkKofi].some(u => (u || "").trim());
+};
+function renderSupWarn(){
+  const w = $("#supWarn"); if (!w) return;
+  w.hidden = !(D().sections.support && !supCanPay());
+}
 
 /* ---------- videos ---------- */
 const ytId = u => (String(u).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/) || [])[1] || "";
@@ -1838,7 +1852,7 @@ function toSite(d){
     { const d = sv;
     const shown = d.showBank && d.payName;
     const ps = !!PAY_COUNTRIES[d.payCountry || "NG"];
-    o.support = { sample:false, intro:d.supIntro || "", currency:d.supCurrency, amounts:(d.supAmounts || []).filter(n => +n > 0).map(Number), naira:ps ? "#" : "", international:"",
+    o.support = { sample:false, intro:d.supIntro || "", currency:d.supCurrency, amounts:(d.supAmounts || []).filter(n => +n > 0).map(Number), naira:ps && d.payName ? "#" : "", checkout:"", international:"",
       links: ps ? { stripe:"", paypal:d.linkPaypal || "", cashapp:"", kofi:"" } : { stripe:d.linkStripe || "", paypal:d.linkPaypal || "", cashapp:d.linkCashapp || "", kofi:d.linkKofi || "" },
       bank: ps && shown ? { bank:d.payBank, name:d.payName, number:d.payNumber } : { bank:"", name:"", number:"" } }; }
   }
@@ -1913,8 +1927,9 @@ const GRIP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><c
 function renderSwitches(){
   D().order = fixOrder(D().order);
   const meta = { bio:["Bio", "Always first on your page"], ...Object.fromEntries(SECTIONS.map(([k, n, d]) => [k, [n, d]])) };
-  $("#swList").innerHTML = D().order.map(k => `<div class="sw lay${k === "bio" ? " pinned" : (!D().sections[k] ? " off" : "")}" data-sec="${k}">` + (k === "bio" ? `<span class="lock" title="Bio always comes first">${LOCK}</span>` : `<button class="grip" type="button" aria-label="Move ${meta[k][0]}. Drag, or use the up and down arrow keys.">${GRIP}</button>`) + `<div class="t"><b>${meta[k][0]}</b><span>${meta[k][1]}</span></div>` +
+  $("#swList").innerHTML = D().order.map(k => `<div class="sw lay${k === "bio" ? " pinned" : (!D().sections[k] ? " off" : "")}" data-sec="${k}">` + (k === "bio" ? `<span class="lock" title="Bio always comes first">${LOCK}</span>` : `<button class="grip" type="button" aria-label="Move ${meta[k][0]}. Drag, or use the up and down arrow keys.">${GRIP}</button>`) + `<div class="t"><b>${meta[k][0]}</b><span>${meta[k][1]}</span>` + (k === "support" ? `<span class="sw-warn" id="supWarn" hidden>Hidden on your page until you save your payment details. <button class="link" type="button" data-nav-x="page:g-payouts">Set up Donations</button></span>` : "") + `</div>` +
     (k === "bio" ? `<span class="chip plain">Always on</span>` : `<label class="toggle"><input type="checkbox" data-sec="${k}" ${D().sections[k] ? "checked" : ""} aria-label="Show ${meta[k][0]}"><span></span></label>`) + `</div>`).join("");
+  renderSupWarn();
 }
 $("#swList").addEventListener("change", e => { const r = e.target.closest(".lay"); if (r) r.classList.toggle("off", !e.target.checked); });
 function saveOrder(){ D().order = $$("#swList .lay").map(el => el.dataset.sec); changed(); }
@@ -2396,7 +2411,7 @@ $("#paySave").addEventListener("click", async () => {
   paySaving = true; renderPaySave();
   try {
     await paySaveServer(D());
-    const d = D(); d.supEdited = true; d.supSaved = paySnap(); payTried = false;
+    const d = D(); d.supEdited = true; d.supSaved = paySnap(); payTried = false; renderSupWarn();
     changed(); toast("Donations saved. Publish to show them on your page.");
   } catch (e) { $("#payHint").textContent = e.message || "Couldn't save. Please try again."; $("#payHint").classList.add("err"); paySaving = false; return; }
   paySaving = false; renderPaySave();
@@ -3136,6 +3151,13 @@ function liveSite(d){
   s.dash = keep;
   return s;
 }
+
+// Support me shows on the live page when the bank is connected to Paystack (naira donations), or a payment link was saved
+supCanPay = () => {
+  const d = D(), s = d.supSaved || {}, c = s.payCountry || d.payCountry || "NG", cur = String(s.supCurrency || d.supCurrency || "NGN").toUpperCase();
+  const links = PAY_COUNTRIES[c] ? [s.linkPaypal] : [s.linkStripe, s.linkPaypal, s.linkCashapp, s.linkKofi];
+  return (!!PAY_COUNTRIES[c] && cur === "NGN" && !!LV.payout.connected) || links.some(u => String(u || "").trim());
+};
 
 // Saving: every change is saved to the server as a draft (fans don't see it until Publish)
 let saveT = 0, saving = Promise.resolve();
