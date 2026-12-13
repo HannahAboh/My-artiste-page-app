@@ -243,7 +243,7 @@ const cardCheck = (over = {}) => ({
     authorization: { authorization_code: "AUTH_1", reusable: true, signature: "SIG_card1" },
     metadata: { kind: "artist-plan", trial: true, free_days: 30, plan: "monthly", currency: "NGN", full_name: "Ada Okafor", artist_name: "Ada", page_name: "ada" }, ...over },
 });
-for (const [label, currency, country, check, code] of [["Nigerian", "NGN", "NG", 10000, "PLN_NGN_monthly"], ["international", "USD", "US", 100, "PLN_monthly"]]) {
+for (const [label, currency, country, check, code] of [["Nigerian", "NGN", "NG", 10000, "PLN_NGN_monthly"], ["international", "USD", "US", 200, "PLN_monthly"]]) {
   const w = world("2026-12-01T09:00:00Z", { freeDays: "30" });
   const r = await w.billing.startCheckout({ email: "ada@example.com", plan: "monthly", country });
   assert.equal(r.freeDays, 30);

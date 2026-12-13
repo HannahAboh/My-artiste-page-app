@@ -44,7 +44,7 @@ export function planSettings(env) {
  */
 export function freeSettings(env) {
   const days = Math.max(0, parseInt(env.FREE_DAYS ?? "30", 10) || 0);
-  const check = { NGN: Number(env.CARD_CHECK_NGN || 10000), USD: Number(env.CARD_CHECK_USD || 100) }; // ₦100 / $1, refunded straight away
+  const check = { NGN: Number(env.CARD_CHECK_NGN || 10000), USD: Number(env.CARD_CHECK_USD || 200) }; // ₦100 / $2 (Paystack: lower amounts fail on some cards), refunded straight away
   return { days, check };
 }
 
