@@ -115,6 +115,8 @@ button{font-family:inherit}
 .sum,.fee{display:grid;gap:6px;margin:0;padding:14px 16px;border-radius:14px;background:var(--tint);font-size:14px}
 .sum div,.fee span{display:flex;justify-content:space-between;gap:12px}
 .sum .t{font-weight:800;font-size:16px;padding-top:6px;border-top:1px solid var(--line)}
+.sum .ok{color:var(--ok);font-weight:800}
+.free-note{font-size:13.5px;line-height:1.45;color:var(--soft);margin:0;text-align:center}
 .fee b{font-weight:800}
 .fee-note{font-size:13px;margin:-2px 0 6px}
 .lock{display:flex;justify-content:center;align-items:center;gap:7px;font-size:13px;color:var(--soft);margin:0}

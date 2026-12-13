@@ -31,9 +31,11 @@ export function makeMail(env, fetcher = fetch) {
   }
   const help = "Questions? Just reply to this email.";
   return {
-    welcome: (to, { name, link }) => send(to, `Welcome to ${brand}: set your password`, {
+    welcome: (to, { name, link, freeUntil }) => send(to, `Welcome to ${brand}: set your password`, {
       heading: "You're in", button: "Set your password", url: link, footer: "This link works once and expires in 24 hours. " + help,
-      lines: [hi(name), "Your payment went through and your account is ready.", "If you closed the page before getting in, tap the button to set a password and finish building your page."],
+      lines: [hi(name), freeUntil
+        ? `Your card is added and your first month is free. Your first payment is on ${new Date(freeUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Cancel before then in Settings and you pay nothing.`
+        : "Your payment went through and your account is ready.", "If you closed the page before getting in, tap the button to set a password and finish building your page."],
     }),
     reset: (to, { name, link }) => send(to, `${brand}: set a new password`, {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",

@@ -41,7 +41,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => "&#" + ch.charCodeAt(
 $("#rows").innerHTML = [
   row("Page", `<span class="dot ${status[1]}"></span>${status[0]}`),
   row("Plan", plan),
-  row(me.endsAtPeriodEnd ? "Ends on" : me.status === "active" ? "Renews on" : "Paid until", niceDate(me.paidUntil) || "-"),
+  ...(me.freeUntil && !me.endsAtPeriodEnd ? [row("First month", "Free")] : []),
+  row(me.endsAtPeriodEnd ? "Ends on" : me.freeUntil ? "First payment" : me.status === "active" ? "Renews on" : "Paid until", niceDate(me.paidUntil) || "-"),
   row("Email", esc(me.email)),
 ].join("");
 const A = $("#actions");

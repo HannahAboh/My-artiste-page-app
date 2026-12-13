@@ -1319,8 +1319,9 @@ else {
     banks: banks?.banks || [],
     domain, domainReturn: !!back,
     plans: pc ? {
-      monthly: ["Monthly", `${money(pc.monthly)} a month`, renews ? `· renews ${renews}` : ""],
-      yearly: ["Yearly", `${money(pc.yearly)} a year`, renews ? `· renews ${renews}` : ""],
+      // first month free (13 Dec): "First month free, then ₦7,000 a month · renews 12 January 2027"
+      monthly: ["Monthly", `${me.freeUntil ? "First month free, then " : ""}${money(pc.monthly)} a month`, renews ? `· renews ${renews}` : ""],
+      yearly: ["Yearly", `${me.freeUntil ? "First month free, then " : ""}${money(pc.yearly)} a year`, renews ? `· renews ${renews}` : ""],
     } : null,
     api: (path, o = {}) => api(path, { signedIn: true, ...o }),
     signOut, changePassword,

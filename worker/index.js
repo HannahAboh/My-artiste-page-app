@@ -46,6 +46,7 @@
 
 import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currencyFor, PLAN_KIND } from "./billing.js";
 import { makePaystack, validSignature } from "./paystack.js";
+import { makeBackup, BACKUP_CRON } from "./backup.js";
 import { makeStore, supabaseBase } from "./store.js";
 import { makeMail } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
@@ -287,6 +288,8 @@ export async function handle(request, env, fetcher = fetch) {
         // the price we keep (amount), Paystack's fee added on top (fee), and what the artist pays (total)
         plans: Object.fromEntries(Object.entries(plans).map(([c, set]) => [c, { monthly: view(set.monthly), yearly: view(set.yearly) }])),
         prices: { monthly: view(plans[currency].monthly), yearly: view(plans[currency].yearly) },
+        // first month free for new artists: days free, and the tiny card check (refunded) per currency
+        free: { days: billing.free.days, check: billing.free.check },
       }, 200, { "Cache-Control": "private, max-age=300" });
     }
 
@@ -314,7 +317,7 @@ export async function handle(request, env, fetcher = fetch) {
       const r = await billing.checkPayment(url.searchParams.get("reference"));
       if (r.status !== "paid") return json({ status: r.status });
       const via = await sameLogin(request, store, r.account);
-      return json({ status: "paid", email: r.account.email, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via) });
+      return json({ status: "paid", email: r.account.email, freeUntil: r.tx?.metadata?.trial ? r.account.free_until || null : null, trial: !!r.tx?.metadata?.trial, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via) });
     }
 
     if (is("POST", "/api/claim")) {
@@ -713,7 +716,13 @@ export async function handle(request, env, fetcher = fetch) {
 
 export default {
   fetch: (request, env) => handle(request, env),
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
+    // nightly copy of the whole database into R2, last 14 days kept (worker/backup.js). Its own timer, so it has the
+    // free plan's 50 outside calls to itself and never slows the daily money check.
+    if (event?.cron === BACKUP_CRON) {
+      ctx.waitUntil(makeBackup(env).run().then(log => console.log("backup", JSON.stringify(log))).catch(e => console.error("backup failed", e.stack || e.message)));
+      return;
+    }
     // also keeps Supabase's free plan awake (it pauses after a week with no use)
     const s = services(env);
     ctx.waitUntil(s.billing.dailyCheck().then(log => console.log("daily check", log)));

@@ -146,6 +146,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (p === "/subaccount" && m === "POST") return ok({ subaccount_code: "ACCT_x", settlement_bank: "Guaranty Trust Bank" });
     if (p.startsWith("/subaccount/") && m === "PUT") return ok({ subaccount_code: p.split("/").pop() });
     if (p.endsWith("/manage/link")) return ok({ link: `${origin}/__paystack-manage` });
+    if (p === "/subscription" && m === "POST") { T.subs = (T.subs || []).concat({ start: body.start_date, plan: body.plan, customer: body.customer }); return ok({ subscription_code: "SUB_" + (T.subs.length) }); }
     if (p === "/subscription/disable") { T.subs = (T.subs || []).concat({ off: body.code }); return ok({}); }
     if (p === "/subscription/enable") { T.subs = (T.subs || []).concat({ on: body.code }); return ok({}); }
     if (p === "/refund") { T.refunds = (T.refunds || []).concat(body.transaction); return ok({ status: "pending" }); }
@@ -155,7 +156,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   }
   const txData = t => ({ reference: t.reference, status: t.status, amount: t.amount, currency: t.currency || "NGN", paid_at: t.paid_at, fees: Math.round(t.amount * 0.015),
     customer: { email: t.email, customer_code: "CUS_" + t.email }, metadata: t.metadata, plan: t.plan || null,
-    authorization: { authorization_code: "AUTH_" + t.reference, reusable: true } });
+    authorization: { authorization_code: "AUTH_" + t.reference, reusable: true, signature: "SIG_" + t.email } });
 
   // --- pretend Cloudflare (Registrar + Workers custom domains). Names with "taken" in them are taken; .org costs us too much. ---
   async function cloudflare(u, init = {}) {

@@ -36,6 +36,18 @@ export function planSettings(env) {
   return out;
 }
 
+/**
+ * Free first month (Joshua, 13 Dec 2026): every new artist adds a card and pays nothing today.
+ * Paystack has no built-in free trial, so (as Paystack's own help page suggests) we check the card with a tiny
+ * amount, give it straight back (refund), and start the subscription with its first charge FREE_DAYS later.
+ * FREE_DAYS = "0" switches it off. One free month per email and per card.
+ */
+export function freeSettings(env) {
+  const days = Math.max(0, parseInt(env.FREE_DAYS ?? "30", 10) || 0);
+  const check = { NGN: Number(env.CARD_CHECK_NGN || 10000), USD: Number(env.CARD_CHECK_USD || 100) }; // ₦100 / $1, refunded straight away
+  return { days, check };
+}
+
 // Prices before the Paystack fee, in kobo / cents. ₦7,000 and ₦70,000 = $5 and $50 at about ₦1,400 to $1.
 const DEFAULT_PRICES = { NGN: { MONTHLY: 700000, YEARLY: 7000000 }, USD: { MONTHLY: 500, YEARLY: 5000 } };
 
@@ -68,6 +80,7 @@ export function parseSpotify(input) {
 
 export function makeBilling({ store, paystack, mail, env, now = () => new Date() }) {
   const plans = planSettings(env);
+  const free = freeSettings(env);
   const site = String(env.SITE_URL || "").replace(/\/$/, "");
   const graceDays = Number(env.GRACE_DAYS || 7);
   const iso = d => new Date(d).toISOString();
@@ -98,7 +111,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     try {
       const link = await store.createLoginLink(acc.email);
       if (link.userId && link.userId !== acc.user_id) acc = await store.updateAccount(acc.id, { user_id: link.userId });
-      await mail[kind](acc.email, { name: acc.full_name, link: loginUrl(link), site });
+      await mail[kind](acc.email, { name: acc.full_name, link: loginUrl(link), site, freeUntil: acc.free_until && new Date(acc.free_until) > now() ? acc.free_until : null });
     } catch (e) {
       console.error("could not send login email", acc.email, e.message);
     }
@@ -135,6 +148,16 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     if (existing && existing.status === "active" && !existing.cancel_at_period_end && new Date(existing.paid_until) > now() && existing.plan === plan)
       return { error: `This email already has an active ${plan} plan. Sign in instead.`, signIn: true };
     const code = (await codes())[`${currency}:${plan}`];
+    const common = { country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "" };
+    // brand-new artist: first month free. We only check the card today (tiny amount, refunded), no plan charge.
+    if (!existing && free.days > 0) {
+      const check = free.check[currency] || free.check.USD;
+      const init = await paystack.initialize({
+        email, amount: check, currency, callback_url: `${site}/welcome`, channels: ["card"],
+        metadata: { kind: PLAN_KIND, trial: true, free_days: free.days, plan, currency, price: p.price, fee: p.fee, ...common },
+      });
+      return { url: init.authorization_url, reference: init.reference, price: p.price, fee: p.fee, amount: p.amount, currency, freeDays: free.days, today: 0 };
+    }
     const init = await paystack.initialize({
       email,
       amount: p.amount,
@@ -155,6 +178,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const found = splitKey(await planFromCode(planCode)) || (meta.kind === PLAN_KIND ? splitKey(`${String(meta.currency || data.currency || "").toUpperCase()}:${meta.plan}`) : null);
     if (!found) return { ignored: "not an artist plan payment" };
     const { plan, currency } = found;
+    if (meta.trial && !planCode) return freeMonthStarted(data, found, meta);
     const email = cleanEmail(data.customer?.email);
     const paidAt = data.paid_at || data.paidAt || data.transaction_date || iso(now());
     const until = iso(new Date(paidAt).getTime() + plans[currency][plan].days * DAY);
@@ -186,6 +210,65 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     if (!acc.user_id) acc = await sendLogin(acc, "welcome");
     else if (wasDown) await mail.restored(acc.email, { name: acc.full_name, site });
     return { account: acc, revived: wasDown };
+  }
+
+  // One free month per card: a private note in R2 (never public), named by a hash of Paystack's card signature.
+  const cardKey = async sig => "trials/" + [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(sig))))].map(b => b.toString(16).padStart(2, "0")).join("");
+  async function cardHadFreeMonth(sig) {
+    if (!sig || !env.PHOTOS) return false;
+    try { return !!(await env.PHOTOS.get(await cardKey(sig))); } catch { return false; }
+  }
+  async function rememberCard(sig, email) {
+    if (!sig || !env.PHOTOS) return;
+    try { await env.PHOTOS.put(await cardKey(sig), email, { httpMetadata: { contentType: "text/plain" } }); } catch (e) { console.error("could not note free-month card", e.message); }
+  }
+
+  /** The card check for a free first month went through: make the account, start the plan later, give the check back. */
+  async function freeMonthStarted(data, { plan, currency }, meta) {
+    const email = cleanEmail(data.customer?.email);
+    const auth = data.authorization || {};
+    let acc = await store.findAccount({ email });
+    const fresh = await store.addPayment({ reference: data.reference, account_id: acc?.id || null, email, plan: "card-check", amount: data.amount, currency: data.currency, paid_at: data.paid_at || data.paidAt || iso(now()) });
+    if (!fresh && acc) return { account: acc, duplicate: true };
+
+    // free only for a brand-new email AND a card that hasn't had a free month before; otherwise the plan starts today
+    const isFree = !acc && !(await cardHadFreeMonth(auth.signature));
+    const days = Number(meta.free_days) || free.days;
+    const start = isFree ? new Date(now().getTime() + days * DAY)
+      : new Date(Math.max(now().getTime() + 3600e3, acc?.paid_until ? new Date(acc.paid_until).getTime() : 0));
+
+    let created = false;
+    if (!acc) {
+      acc = await store.createAccount({
+        email, plan, currency, country: meta.country || null, status: "active", paid_until: iso(start),
+        full_name: meta.full_name || null, artist_name: meta.artist_name || null,
+        paystack_customer: data.customer?.customer_code || null,
+      });
+      created = true;
+    } else {
+      acc = await store.updateAccount(acc.id, { plan, currency, status: "active", paid_until: iso(start), grace_until: null, paystack_customer: data.customer?.customer_code || acc.paystack_customer });
+    }
+    await store.linkPayment(data.reference, acc.id);
+    if (isFree) {
+      await rememberCard(auth.signature, email);
+      // the dashboard shows "First month free" until this date (needs the free_until column; sign-up works without it)
+      try { acc = (await store.updateAccount(acc.id, { free_until: iso(start) })) || acc; } catch (e) { console.warn("free_until not saved (run supabase/schema.sql)", e.message); }
+    }
+
+    // Paystack charges the plan by itself from `start`, on the same card
+    let planOn = false;
+    if (auth.authorization_code && auth.reusable !== false) {
+      try {
+        await paystack.createSubscription({ customer: data.customer?.customer_code || email, plan: (await codes())[`${currency}:${plan}`], authorization: auth.authorization_code, start_date: iso(start) });
+        planOn = true;
+      } catch (e) { console.error("could not start plan after card check", email, e.message); }
+    } else console.error("card can't be charged again, plan not started", email);
+    // the card check goes straight back (if the plan couldn't start, the usual reminder emails ask them to pay when the month ends)
+    try { await paystack.refund(data.reference); } catch (e) { console.error("card check refund failed", data.reference, e.message); }
+
+    if (!acc.slug) acc = await keepPageName(acc, meta.page_name);
+    if (created || !acc.user_id) acc = await sendLogin(acc, "welcome");
+    return { account: acc, created, free: isFree, planOn };
   }
 
   async function findBySubscription(data) {
@@ -352,11 +435,11 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return log;
   }
 
-  return { plans, startCheckout, handleEvent, confirmReference, checkPayment, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan };
+  return { plans, free, startCheckout, handleEvent, confirmReference, checkPayment, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan };
 }
 
 /** What the artist's own pages and dashboard need to know about their account. */
-export function accountSummary(acc, env) {
+export function accountSummary(acc, env, now = new Date()) {
   if (!acc) return null;
   const site = String(env.SITE_URL || "").replace(/\/$/, "");
   return {
@@ -368,6 +451,8 @@ export function accountSummary(acc, env) {
     status: acc.status,
     locked: acc.status === "locked",
     paidUntil: acc.paid_until,
+    // first month free: no charge until this date
+    freeUntil: acc.free_until && new Date(acc.free_until) > now ? acc.free_until : null,
     graceUntil: acc.grace_until,
     endsAtPeriodEnd: !!acc.cancel_at_period_end,
     onboarded: !!acc.onboarded,

@@ -33,8 +33,9 @@
       <div class="who" id="who" hidden></div>
       <label class="field" id="emailBox"><span>Your email</span><input name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><small>You'll log in with this. Your receipt goes here too.</small></label>
       <div class="msg" id="msg" role="alert" hidden></div>
-      <div class="sum" id="sum" hidden><div><span id="sPlan">Monthly plan</span><span id="sP"></span></div><div><span>Paystack fee</span><span id="sF"></span></div><div class="t"><span>Today</span><span id="sT"></span></div></div>
+      <div class="sum" id="sum" hidden><div><span id="sPlan">Monthly plan</span><span id="sP"></span></div><div><span>Paystack fee</span><span id="sF"></span></div><div id="sFree" hidden><span>First month</span><span class="ok">Free</span></div><div class="t"><span>Today</span><span id="sT"></span></div></div>
       <button class="btn wide" id="go">Continue to payment</button>
+      <p class="free-note" id="freeNote" hidden></p>
       <p class="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Secure card payment by Paystack. Cancel any time.</p>
       <p class="where" id="where" hidden></p>
     </div>
@@ -96,6 +97,17 @@ function showPrices() {
   $("#sP").textContent = money(p);
   $("#sF").textContent = money({ amount: p.fee, currency: p.currency });
   $("#sT").textContent = money({ amount: p.total, currency: p.currency });
+  // first month free for new artists (Joshua, 13 Dec): nothing to pay today, the plan starts after the free days
+  const fr = c.free && c.free.days > 0 && !q.get("renew") ? c.free : null;
+  $("#sFree").hidden = !fr;
+  if (fr) {
+    const first = new Date(Date.now() + fr.days * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+    const check = money({ amount: fr.check[p.currency] || fr.check.USD, currency: p.currency });
+    $("#sT").textContent = money({ amount: 0, currency: p.currency });
+    $("#freeNote").innerHTML = `We check your card with <b>${check}</b> and give it straight back. Your first payment of <b>${money({ amount: p.total, currency: p.currency })}</b> is on <b>${first}</b>. Cancel before then and you pay nothing.`;
+    $("#go").textContent = "Start my free month";
+  } else $("#go").textContent = "Continue to payment";
+  $("#freeNote").hidden = !fr;
   $("#sum").hidden = false;
   // Who pays in what: the country Cloudflare sees picks naira (Nigeria) or dollars (everyone else),
   // and a small link lets them change it. While only naira is switched on, everyone pays in naira.
