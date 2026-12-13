@@ -29,5 +29,6 @@ export function drawArt() {
   const arts = document.querySelectorAll(".art");
   if (!arts.length) return;
   if (!document.getElementById("gBg")) document.body.insertAdjacentHTML("afterbegin", DEFS);
-  arts.forEach(a => { if (!a.firstChild) a.innerHTML = ART; });
+  // each picture gets its own clip id (a hidden copy's clip would otherwise blank the others)
+  arts.forEach((a, i) => { if (!a.firstChild) a.innerHTML = ART.replaceAll("gSunClip", `gSunClip${i}`); });
 }
