@@ -94,9 +94,29 @@ try {
     clean("editing and publishing");
     ok(`${label}: release, tour dates, bookings and donations switch on and publish; colours come from the photo`);
 
+    // 3b. moving payouts to another bank only happens from the link in the artist's email
+    w.T.accounts.find(a => a.email === email).payout_account_last4 = "1111"; // pretend the current bank ends 1111
+    await page.fill("#f-acct", "012345678"); await page.fill("#f-acct", "0123456789");
+    await page.waitForSelector("#bankNote", { timeout: 8000 });
+    assert.match(await page.textContent("#bankNote"), /Check your email[\s\S]*Until then, payouts still go to the account ending \d{4}/, "the dashboard says to check email, and where payouts go until then");
+    const bankMail = w.T.mail.filter(m => m.to === email && /confirm your new payout bank/i.test(m.subject)).at(-1);
+    assert.ok(bankMail, "a confirm email is sent");
+    const bankLink = bankMail.text.match(/https?:\/\/\S+bank-change\?t=\S+/)[0];
+    const mailPage = await ctx.newPage(); mailPage.on("pageerror", e => errors.push(`bank link: ${e.message}`));
+    await mailPage.goto(bankLink);
+    assert.match(await mailPage.textContent("h1"), /Change your bank/i);
+    await mailPage.click("button[type=submit]");
+    await mailPage.waitForFunction(() => /Bank changed/i.test(document.querySelector("h1")?.textContent || ""));
+    assert.equal(w.T.accounts.find(a => a.email === email).payout_account_last4, "6789");
+    assert.ok(w.T.mail.some(m => m.to === email && /bank was changed/i.test(m.subject)), "the artist gets a 'bank changed' email");
+    await mailPage.close();
+    clean("changing the bank");
+    ok(`${label}: changing the payout bank only happens from the link in the artist's email`);
+
     // 4. the page as a fan sees it
     const fan = await ctx.newPage();
     fan.on("pageerror", e => errors.push(`fan page: ${e.message}`));
+    fan.on("console", m => { if (/Content Security Policy|Refused to (execute|load|run)/i.test(m.text())) errors.push(`fan page blocked something: ${m.text()}`); });
     await fan.goto(`${w.origin}/p/${acc.slug}`);
     for (const id of ["bio", "release", "shows", "contact", "support"]) assert.ok(await fan.locator("#" + id).count(), `fan page has #${id}`);
     assert.match(await fan.textContent("#shows"), /Lagos/); assert.doesNotMatch(await fan.textContent("#shows"), /Old Town/, "a tour date that has passed is hidden");

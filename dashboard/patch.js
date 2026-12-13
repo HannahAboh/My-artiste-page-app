@@ -92,9 +92,23 @@ verifyAcct = function(){
   if ((d.payCountry || "NG") !== "NG" || !d.payBank || n.length !== 10) return;
   const code = bankCode(d.payBank);
   if (!code){ $("#acctName").innerHTML = `<span class="small">We can't check this bank right now. Please try again later.</span>`; return; }
+  const body = { bankCode: code, bankName: d.payBank, accountNumber: n, schedule: d.payoutSchedule || "daily" };
+  $("#bankNote")?.remove();
   verifyT = setTimeout(async () => {
     try {
-      const p = await LV.api("/api/payout", { method: "POST", body: { bankCode: code, bankName: d.payBank, accountNumber: n, schedule: d.payoutSchedule || "daily" } });
+      const p = await LV.api("/api/payout", { method: "POST", body });
+      if (p.pending){
+        // Changing a bank that's already connected: it only happens once they tap the link in their email.
+        // Until then the dashboard keeps showing the bank their money goes to now.
+        const cur = LV.payout;
+        Object.assign(d, { payBank: cur.bank, payName: cur.accountName, payNumber: "******" + cur.last4 });
+        renderPay(); if ($("#f-acct")) $("#f-acct").value = d.payNumber; if ($("#f-bank")) $("#f-bank").value = cur.bank;
+        const note = document.createElement("p"); note.id = "bankNote"; note.className = "small"; note.style.marginTop = "10px";
+        note.textContent = `Check your email (${p.sentTo}). To move your payouts to ${p.accountName}'s account, tap Confirm the change in the email we just sent. Until then, payouts still go to the account ending ${cur.last4}.`;
+        $("#acctName").after(note);
+        toast("Check your email to confirm the new bank.");
+        return;
+      }
       LV.payout = p; lastSched = p.schedule; d.payName = p.accountName; renderPay(); changed(); queuePreview(true);
       toast("Bank account confirmed. Donations will be paid here.");
     } catch (e) { $("#acctName").innerHTML = `<span class="small">${esc(e.message)}</span>`; }

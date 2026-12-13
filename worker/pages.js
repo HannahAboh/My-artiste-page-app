@@ -8,6 +8,7 @@ import { publicShop } from "./shop.js";
 export const MAX_SETTINGS_BYTES = 300000; // about 300 KB of text: far more than any page needs; photos are stored separately
 const SECTION_KEYS = ["videos", "listen", "release", "tour", "store", "support", "mailingList", "booking"];
 const HEX = /^#[0-9a-f]{6}$/i;
+const cur = c => (/^[A-Za-z]{3}$/.test(String(c || "")) ? String(c).toUpperCase() : "NGN");
 const RESERVED = new Set(["www", "app", "api", "admin", "dashboard", "mail", "email", "help", "support", "join", "login", "media", "static", "assets", "p", "blog", "status"]);
 
 export const reservedSlug = s => RESERVED.has(String(s || "").toLowerCase());
@@ -55,13 +56,17 @@ export function checkDraft(input, { slug }) {
     site[k] = { ...base[k], ...(site[k] && typeof site[k] === "object" && !Array.isArray(site[k]) ? site[k] : {}) };
   for (const k of ["text", "facts"]) if (!Array.isArray(site.bio[k])) site.bio[k] = [];
   for (const k of ["discography", "songs", "shows", "events", "merch", "platforms"]) if (!Array.isArray(site[k])) site[k] = base[k] || [];
+  // Amounts and currency codes are numbers and three letters only: they are shown on buttons on the page
+  if (Array.isArray(site.support.amounts)) site.support.amounts = site.support.amounts.map(Number).filter(n => Number.isFinite(n) && n > 0).slice(0, 12);
+  if (site.support.currency != null) site.support.currency = cur(site.support.currency);
+  if (site.shop && typeof site.shop === "object" && site.shop.currency != null) site.shop.currency = cur(site.shop.currency);
   const t = site.theme;
   if (!(typeof t === "string" && PRESETS[t]) && !(t && typeof t === "object" && ["background", "text", "main", "accent"].every(k => HEX.test(t[k] || "")))) site.theme = "classic";
   return { site };
 }
 
 /** The live settings as fans get them: the page's own address, and the mailing list saving to our database. */
-export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false, orders = [], fx = null }) {
+export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false, orders = [], fx = null, botKey = "" }) {
   const site = structuredClone(live);
   // Artists with a connected bank take donations of any amount through our checkout (see payouts.js)
   if (site.support && typeof site.support === "object") {
@@ -73,6 +78,7 @@ export function publicSite(live, { slug, pageUrl, donations = false, merchChecko
   site.mailingList = { ...(site.mailingList || {}), endpoint: `/api/fans/join?slug=${encodeURIComponent(slug)}` };
   site.contact = { ...(site.contact || {}), endpoint: `/api/booking?slug=${encodeURIComponent(slug)}` };
   site.registerEndpoint = `/api/events/register?slug=${encodeURIComponent(slug)}`;
+  site.botKey = botKey; // Cloudflare's robot check for the fan forms, once it's set up (security.js)
   delete site.dash; // the dashboard's own notes stay private
   // The Store: artists with a connected bank sell through our checkout (shop.js) once they have products and a way
   // to deliver them. Otherwise it only shows for artists using their own pay links on every product.

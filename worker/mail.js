@@ -39,6 +39,19 @@ export function makeMail(env, fetcher = fetch) {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",
       lines: [hi(name), "Tap the button to choose a new password."],
     }),
+    // Always sent (it can't be switched off), to the email they paid with, whenever the payout bank is connected or changed
+    bankChanged: (to, { name, bank, accountName, last4, first, oldLast4, dashboardUrl }) => send(to, first ? "Your bank is connected for payouts" : "Your payout bank was changed", {
+      heading: first ? "Bank connected" : "Bank changed", button: "Open your dashboard", url: dashboardUrl,
+      footer: "Wasn't you? Reply to this email straight away and we'll freeze your payouts.",
+      lines: [hi(name), first ? "Donations and merch sales will now be paid into this account:" : `Your payouts were moved${oldLast4 ? ` from the account ending ${oldLast4}` : ""} to this account:`,
+        `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, `Changed on ${new Date().toUTCString()}.`],
+    }, env.SUPPORT_EMAIL || "hannah.abo5@gmail.com"),
+    confirmBank: (to, { name, bank, accountName, last4, oldLast4, hours, url }) => send(to, "Confirm your new payout bank", {
+      heading: "Confirm your new bank", button: "Confirm the change", url,
+      footer: `This link works for ${hours} hours. Didn't ask for this? Don't tap it: your payouts stay where they are. Someone may have your login, so set a new password (Forgot password on the log-in page) and reply to this email.`,
+      lines: [hi(name), `Someone signed in to your dashboard asked to move your payouts${oldLast4 ? ` away from the account ending ${oldLast4}` : ""} to:`,
+        `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, "If this was you, tap the button to confirm. Nothing changes until you do."],
+    }, env.SUPPORT_EMAIL || "hannah.abo5@gmail.com"),
     paymentFailed: (to, { name, payUrl, days }) => send(to, "Your payment didn't go through", {
       heading: "Payment didn't go through", button: "Pay now", url: payUrl, footer: help,
       lines: [hi(name), "We tried to renew your plan but your card was declined.", `Your page stays live for ${days} more days. Pay now with any card to keep it up.`],

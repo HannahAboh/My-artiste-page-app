@@ -109,3 +109,29 @@ Nothing else to set up: orders use the same Paystack webhook as donations, and t
 6. **Switch it on for real**: delete `DOMAIN_SANDBOX` (or set it to `off`), then **Deploy**.
 
 How it works: the artist pays us first (₦38,000 a year for .com/.net, Paystack's fee on top). Only then does the app buy the name from Cloudflare (about $10.50 on your Cloudflare card), point it at the artist's page and email them. If the name is gone by then, Paystack refunds the artist in full. 30 days before the year is up, the app charges the same card again, and Cloudflare renews the name by itself. If the artist's card fails three times or they switch renewal off, support gets an email asking you to switch off **Auto-renew** for that name in **Domain Registration → Manage Domains** (Cloudflare can't do that from the app yet). Names that would cost us more than $15 are never offered. `.com.ng` isn't sold by Cloudflare, so those stay "Ask for it". To stop domain sales in an emergency, add `DOMAINS` = `off`.
+
+### Safety against fraud and spam (added 13 Dec 2026)
+
+After this update is merged, tap **Deploy** in Cloudflare. No database step. What changed:
+
+- **Artist pages only run our own page code.** Nothing an artist types into their settings can run as a hidden program on their page.
+- **A new payout bank must be confirmed by email.** When an artist changes their bank in the dashboard, we email a "Confirm your new bank" link to the email they paid with. The money only moves to the new bank after they tap it (within 24 hours). They also get a "Your payout bank was changed" email afterwards. Connecting a bank for the first time still works straight away (with a "bank connected" email). Until the domain is bought, Resend only delivers to your own email, so other artists can't change a bank yet.
+- **Speed limit on forms.** Each visitor can send about 10 bookings, sign-ups, donations, orders or "forgot password" requests a minute. Nothing to set up.
+
+**Robot check on fan forms (optional, free, 5 minutes).** Stops robots filling the booking, event sign-up and mailing list forms.
+
+1. In Cloudflare, left menu: **Turnstile** (under "Protect & Connect", or search "Turnstile") → **Add widget**.
+2. Widget name: `artist pages`. **Hostname**: add `workers.dev` now (and `myartist.page` once you own it). Widget mode: **Managed**. Tap **Create**.
+3. Copy the **Site Key** and the **Secret Key**.
+4. **Workers & Pages → my-artiste-page-app → Settings → Variables and Secrets → Add**:
+   - `TURNSTILE_SITE_KEY` = the Site Key (type **Text**)
+   - `TURNSTILE_SECRET_KEY` = the Secret Key (type **Secret**)
+   Then tap **Deploy**.
+5. Try it: open an artist page and join the mailing list. Most people see nothing; a doubtful visitor gets one tick box.
+
+To switch the robot check off again, delete those two and tap **Deploy**.
+
+**Supabase: stop strangers making logins.** Every real login is made by the app after payment, so nobody should be able to sign up on Supabase directly.
+
+1. Supabase → your project → **Authentication** → **Sign In / Providers**.
+2. Under **User Signups**, switch **Allow new users to sign up** OFF. Tap **Save changes**.
