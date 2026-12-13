@@ -21,6 +21,7 @@
   <div class="label">Log in</div>
   <h1 class="title" id="t">Welcome back</h1>
   <div class="form">
+    <div data-social id="soc" hidden></div>
     <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" inputmode="email" required></label>
     <label class="field" id="pwf"><span>Password</span><input name="pw" type="password" autocomplete="current-password"></label>
     <div class="msg" id="msg" role="alert" hidden></div>
@@ -33,22 +34,35 @@
 </main>
 <script src="/assets/pw-eye.js" defer></script>
 <script type="module">
-import { $, api, busy, showMsg, signIn, session, homeFor, reveals } from "/assets/app.js";
+import { $, api, busy, showMsg, signIn, session, homeFor, reveals, oauthFinish, myAccount, signedInAs } from "/assets/app.js";
 import { drawArt } from "/assets/art.js";
+import { socialButtons } from "/assets/social.js";
 reveals(); drawArt();
+const back = oauthFinish();
 const f = $("#f"), msg = $("#msg"), q = new URLSearchParams(location.search);
+const safeNext = () => { const n = q.get("next"); return n && n.startsWith("/") && !n.startsWith("//") ? n : ""; };
+socialButtons($("#soc"));
 let forgot = false;
 function mode(on) {
   forgot = on;
   $("#t").textContent = on ? "New password" : "Welcome back";
-  $("#pwf").hidden = on;
+  $("#pwf").hidden = on; $("#soc").style.display = on ? "none" : "";
   $("#go").textContent = on ? "Email me a link" : "Log in";
   $("#toggle").textContent = on ? "Back to sign in" : "Forgot your password?";
   showMsg(msg, "");
 }
 $("#toggle").addEventListener("click", e => { e.preventDefault(); mode(!forgot); });
 if (q.get("forgot")) mode(true);
-session().then(async s => { if (s && !forgot) { try { location.href = await homeFor(await api("/api/me", { signedIn: true })); } catch {} } });
+// Already signed in on this browser (or just back from Google / Apple): straight to the dashboard.
+// Signed in, but no page uses that email: say so and point them to sign-up (their Google sign-in carries over).
+if (back?.error) showMsg(msg, back.error);
+session().then(async s => {
+  if (!s || forgot) return;
+  const me = await myAccount();
+  if (me) return void (location.href = safeNext() || await homeFor(me));
+  const u = (back?.ok || q.get("nopage")) && await signedInAs();
+  if (u) { showMsg(msg, `No page uses ${u.email} yet. `); msg.insertAdjacentHTML("beforeend", '<a href="/join">Claim your page</a>'); }
+});
 f.addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("#go"), email = f.email.value.trim();
@@ -63,8 +77,7 @@ f.addEventListener("submit", async e => {
     }
     await signIn(email, f.pw.value);
     const me = await api("/api/me", { signedIn: true });
-    const next = q.get("next");
-    location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : await homeFor(me);
+    location.href = safeNext() || await homeFor(me);
   } catch (err) { busy(btn, false); showMsg(msg, err.message); }
 });
 </script>

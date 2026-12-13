@@ -140,3 +140,16 @@ button{font-family:inherit}
 @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}*{animation:none!important}}
 
 @media (max-width:420px){.brand{font-size:14px;gap:8px}.brand b{width:26px;height:26px}.top .pill{padding:4px}.top nav .btn.small{padding:0 12px;letter-spacing:.13em;height:36px}.top .txt{padding:0 8px}.card{padding:26px 20px}}
+
+/* "Continue with Google / Apple" (only shown once switched on) */
+[data-social]{display:grid;gap:16px}
+[data-social][hidden]{display:none}
+.soc{display:grid;gap:10px}
+.sbtn{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:700 15px var(--f);cursor:pointer;transition:border-color .2s}
+.sbtn:hover{border-color:var(--ink)}
+.sbtn:disabled{opacity:.6;cursor:wait}
+.sbtn svg{width:20px;height:20px;flex:none}
+.or{display:flex;align-items:center;gap:12px;color:var(--soft);font-size:13px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.who{background:rgba(31,138,76,.1);color:var(--ok);border-radius:12px;padding:12px 14px;font-size:14px}
+.who button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}

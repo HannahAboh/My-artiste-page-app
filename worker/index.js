@@ -222,13 +222,43 @@ async function firstPage(env, store, acc, b, fetcher = fetch) {
 // for this account's email, less than CLAIM_HOURS old, and the login must never have been used. After that
 // first sign-in they choose a password from the dashboard's to-do list; the welcome email stays as a backup.
 export const CLAIM_HOURS = 48;
-export async function canStartHere(store, acc, tx, now = Date.now()) {
+/** Which "Continue with ..." buttons to show: the ones switched on in Supabase (Authentication > Sign In / Providers).
+ *  Read from Supabase's public settings and remembered for 10 minutes, so turning Google or Apple on there is enough.
+ *  OAUTH_PROVIDERS (optional) limits the list, for example "google" to show Google only, or "none" to hide both. */
+let oauthCache = { at: 0, list: [] };
+async function oauthProviders(env, fetcher, now = Date.now()) {
+  const base = supabaseBase(env);
+  if (!base || !env.SUPABASE_ANON_KEY) return [];
+  if (now - oauthCache.at > 600e3 || oauthCache.base !== base) {
+    let list = [];
+    try {
+      const r = await fetcher(`${base}/auth/v1/settings`, { headers: { apikey: env.SUPABASE_ANON_KEY } });
+      const ext = r.ok ? (await r.json())?.external || {} : {};
+      list = ["google", "apple"].filter(p => ext[p] === true);
+    } catch {}
+    oauthCache = { at: now, base, list };
+  }
+  const only = String(env.OAUTH_PROVIDERS || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
+  return only.length ? oauthCache.list.filter(p => only.includes(p)) : oauthCache.list;
+}
+
+/** True if the person signed in on this browser owns this account's email (they signed up with Google or Apple). */
+async function sameLogin(request, store, acc) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token || !acc) return null;
+  const user = await store.userFromToken(token).catch(() => null);
+  return user?.id && cleanEmail(user.email) === cleanEmail(acc.email) ? user : null;
+}
+
+export async function canStartHere(store, acc, tx, now = Date.now(), viaLogin = null) {
   if (!acc || !tx || tx.status !== "success") return false;
   if (tx.metadata?.kind !== PLAN_KIND) return false;
   if (cleanEmail(tx.customer?.email) !== cleanEmail(acc.email)) return false;
   const paid = new Date(tx.paid_at || tx.paidAt || tx.transaction_date || 0).getTime();
   if (!(paid > 0 && now - paid < CLAIM_HOURS * 3600e3)) return false;
   if (!acc.user_id) return true;
+  // signed up with Google or Apple: they're already signed in as this email, so the screen can carry on until the page is built
+  if (viaLogin && viaLogin.id === acc.user_id) return !acc.onboarded;
   const u = await store.getUser(acc.user_id).catch(() => null);
   return !!u && !(u.user || u).last_sign_in_at; // signed in before = this screen has done its job
 }
@@ -252,6 +282,7 @@ export async function handle(request, env, fetcher = fetch) {
         supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
         dashboardUrl: env.DASHBOARD_URL || "/dashboard",
         rootDomain: env.ROOT_DOMAIN || "",
+        oauth: await oauthProviders(env, fetcher),
         country, currency,
         // the price we keep (amount), Paystack's fee added on top (fee), and what the artist pays (total)
         plans: Object.fromEntries(Object.entries(plans).map(([c, set]) => [c, { monthly: view(set.monthly), yearly: view(set.yearly) }])),
@@ -282,7 +313,8 @@ export async function handle(request, env, fetcher = fetch) {
     if (is("GET", "/api/confirm")) {
       const r = await billing.checkPayment(url.searchParams.get("reference"));
       if (r.status !== "paid") return json({ status: r.status });
-      return json({ status: "paid", email: r.account.email, startHere: await canStartHere(store, r.account, r.tx) });
+      const via = await sameLogin(request, store, r.account);
+      return json({ status: "paid", email: r.account.email, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via) });
     }
 
     if (is("POST", "/api/claim")) {
@@ -290,7 +322,13 @@ export async function handle(request, env, fetcher = fetch) {
       const r = await billing.checkPayment(b.reference);
       if (r.status !== "paid") return json({ error: "We couldn't find this payment. If you were charged, check your email for your sign-in link." }, 400);
       let acc = r.account;
-      if (!(await canStartHere(store, acc, r.tx))) return json({ error: "You've already signed in with this account. Please sign in.", signIn: true, email: acc.email }, 409);
+      const via = await sameLogin(request, store, acc);
+      if (!(await canStartHere(store, acc, r.tx, Date.now(), via))) return json({ error: "You've already signed in with this account. Please sign in.", signIn: true, email: acc.email }, 409);
+      // signed up with Google or Apple: already signed in, and they log in with Google next time, so no password to set
+      if (via) {
+        if (acc.user_id !== via.id) acc = await store.updateAccount(acc.id, { user_id: via.id });
+        return json({ ok: true, email: acc.email, signedIn: true });
+      }
       // a one-time sign-in made here and used straight away by this screen; the dashboard then asks for a password
       const link = await store.createLoginLink(acc.email);
       const userId = link.userId || acc.user_id;

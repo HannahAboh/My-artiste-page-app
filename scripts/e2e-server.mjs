@@ -32,7 +32,7 @@ const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly 
 
 export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const origin = `http://localhost:${port}`;
-  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
+  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
   const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|neq|gte|in)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : m[1] === "in" ? m[2].replace(/^\(|\)$/g, "").split(",").includes(String(row[k])) : String(row[k]) >= m[2]; });
@@ -43,6 +43,15 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     const hdr = k => (init.headers?.get ? init.headers.get(k) : init.headers?.[k] || init.headers?.[k.toLowerCase()]);
     const p = url.pathname;
     // --- logins ---
+    // which "Continue with ..." services are switched on (T.oauth), and a pretend Google / Apple sign-in as T.oauthEmail
+    if (p === "/auth/v1/settings") return res({ external: Object.fromEntries((T.oauth || []).map(x => [x, true])) });
+    if (p === "/auth/v1/authorize") {
+      const prov = url.searchParams.get("provider"), back = url.searchParams.get("redirect_to");
+      let user = T.users.find(x => x.email === T.oauthEmail);
+      if (!user) { user = { id: randomUUID(), email: T.oauthEmail, password: null, token: "tok-" + randomUUID() }; T.users.push(user); }
+      user.provider = prov; user.signedInAt = new Date().toISOString();
+      return new Response("", { status: 302, headers: { Location: `${back}#access_token=${user.token}&refresh_token=r-${user.token}&expires_in=3600&token_type=bearer` } });
+    }
     if (p === "/auth/v1/admin/generate_link") {
       let user = T.users.find(x => x.email === body.email);
       if (body.type === "invite" && user) return res({ msg: "A user with this email address has already been registered" }, 422);
@@ -75,7 +84,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
       const user = tokenUser(hdr("Authorization"));
       if (!user) return res({ msg: "invalid JWT" }, 401);
       if (m === "PUT") { if (String(body.password || "").length < 6) return res({ msg: "Password should be at least 6 characters." }, 422); user.password = body.password; if (body.data) user.meta = { ...user.meta, ...body.data }; }
-      return res({ id: user.id, email: user.email, user_metadata: user.meta || {} });
+      return res({ id: user.id, email: user.email, user_metadata: user.meta || {}, app_metadata: { provider: user.provider || "email" } });
     }
     // --- tables ---
     const table = p.split("/").pop();

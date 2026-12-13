@@ -174,9 +174,18 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 <footer><div class="wrap"><span>© <span id="yr">2026</span> myartist.page</span><span><a href="/login">Log in</a> · Payments by Paystack</span></div></footer>
 
 <script type="module">
-import { config, money, reveals, pageAddress, cleanName } from "/assets/app.js";
+import { config, money, reveals, pageAddress, cleanName, oauthFinish, session, myAccount, homeFor } from "/assets/app.js";
 import { drawArt } from "/assets/art.js";
 drawArt(); reveals();
+// Artists still logged in on this phone or laptop skip the sales page and go straight to their dashboard
+// (Joshua, 13 Dec). New visitors, and anyone logged out, see the page with "Log in" at the top.
+const back = oauthFinish(); // Google / Apple sometimes send people back here instead of the page they left
+session().then(async s => {
+  if (!s) return;
+  const me = await myAccount();
+  if (me) location.replace(await homeFor(me));
+  else if (back?.ok) location.replace("/login?nopage=1");
+});
 const $$ = s => [...document.querySelectorAll(s)];
 document.getElementById("yr").textContent = new Date().getFullYear();
 let addr = { pre: "", suf: ".myartist.page" }, plan = "monthly", c = null;

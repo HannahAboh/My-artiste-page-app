@@ -29,7 +29,9 @@
         <label><input type="radio" name="plan" value="monthly" checked><span>Monthly<em data-price="monthly">$5 / month</em></span></label>
         <label><input type="radio" name="plan" value="yearly"><span>Yearly<em data-price="yearly">$50 / year</em></span></label>
       </div>
-      <label class="field"><span>Your email</span><input name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><small>You'll log in with this. Your receipt goes here too.</small></label>
+      <div data-social hidden></div>
+      <div class="who" id="who" hidden></div>
+      <label class="field" id="emailBox"><span>Your email</span><input name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><small>You'll log in with this. Your receipt goes here too.</small></label>
       <div class="msg" id="msg" role="alert" hidden></div>
       <div class="sum" id="sum" hidden><div><span id="sPlan">Monthly plan</span><span id="sP"></span></div><div><span>Paystack fee</span><span id="sF"></span></div><div class="t"><span>Today</span><span id="sT"></span></div></div>
       <button class="btn wide" id="go">Continue to payment</button>
@@ -41,9 +43,11 @@
   </div>
 </main>
 <script type="module">
-import { $, config, money, api, busy, showMsg, reveals, pageAddress, cleanName } from "/assets/app.js";
+import { $, config, money, api, busy, showMsg, reveals, pageAddress, cleanName, oauthFinish, signedInAs, signOut } from "/assets/app.js";
 import { drawArt } from "/assets/art.js";
+import { socialButtons } from "/assets/social.js";
 drawArt(); reveals();
+const back = oauthFinish();
 const f = $("#f"), q = new URLSearchParams(location.search);
 if (q.get("plan") === "yearly") f.plan.value = "yearly";
 if (q.get("email")) f.email.value = q.get("email");
@@ -116,6 +120,30 @@ config().then(conf => {
   if (f.name.value) checkName();
 }).catch(() => {});
 f.addEventListener("change", showPrices);
+
+// Google / Apple: they come back here signed in, with the plan and name they'd picked kept in the address.
+// Their email then comes from Google or Apple (so the receipt and their login match) and can't be mistyped.
+const PROV = { google: "Google", apple: "Apple" };
+function formPath() {
+  const p = new URLSearchParams(q);
+  p.set("plan", f.plan.value);
+  const n = cleanName(f.name.value).replace(/-+$/, ""); n ? p.set("name", n) : p.delete("name");
+  if (cur) p.set("currency", cur);
+  return `${location.pathname}?${p}`;
+}
+socialButtons(document.querySelector("[data-social]"), formPath);
+if (back?.error) showMsg($("#msg"), back.error);
+signedInAs().then(u => {
+  if (!u) return;
+  const w = $("#who");
+  w.innerHTML = `\u2713 ${PROV[u.provider] ? `Signed in with ${PROV[u.provider]}` : "Signed in"} as <b></b>. Your receipt goes there. <button type="button" id="notme">Use another email</button>`;
+  w.querySelector("b").textContent = u.email;
+  w.hidden = false; f.email.value = u.email; $("#emailBox").hidden = true;
+  const sb = document.querySelector("[data-social]"); sb.hidden = true; sb.dataset.off = "1";
+  $("#notme").addEventListener("click", () => {
+    signOut(); w.hidden = true; $("#emailBox").hidden = false; f.email.value = ""; delete sb.dataset.off; if (sb.innerHTML) sb.hidden = false; f.email.focus();
+  });
+});
 f.addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("#go"), msg = $("#msg");

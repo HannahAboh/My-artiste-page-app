@@ -140,6 +140,32 @@ try {
   assert.equal(w.T.accounts.find(a => a.email === "two@example.com").slug, "very-busy-artist-with-a-long-name-that-2", "the second payer's page uses their artist name instead");
   ok("'Claim your name': free/taken check, the name is kept once paid, Spotify doesn't replace it, and a clash never blocks a payment");
 
+  // 9. "Continue with Google / Apple" (Joshua, 13 Dec 2026): buttons show for the services on in Supabase,
+  // a Google sign-up goes from paying straight to the Spotify screen without a password, and Google log-in finds the page by email
+  assert.deepEqual((await j("/api/config")).oauth, ["google", "apple"], "the buttons follow what's switched on in Supabase");
+  w.T.oauthEmail = "temi@gmail.com";
+  const back = await w.serve(new Request(`${w.origin}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(w.origin + "/join")}`));
+  const gTok = new URLSearchParams(back.headers.get("Location").split("#")[1]).get("access_token");
+  assert.ok(gTok, "Google sends them back signed in");
+  assert.equal((await j("/api/me", { token: gTok })).code, 404, "signed in with Google but no page yet: the log-in page says so");
+  const gRef = await pay("temi@gmail.com");
+  assert.equal((await j(`/api/confirm?reference=${gRef}`)).startHere, false, "without their sign-in, the screen asks them to log in (it's not a fresh login)");
+  assert.equal((await j(`/api/confirm?reference=${gRef}`, { token: gTok })).startHere, true, "with their Google sign-in, the Spotify screen shows");
+  const other = await pay("someone-else@example.com");
+  assert.equal((await j("/api/claim", { method: "POST", body: { reference: other }, token: gTok })).signedIn, undefined, "a Google sign-in for another email never opens someone else's page");
+  const gc = await j("/api/claim", { method: "POST", body: { reference: gRef }, token: gTok });
+  assert.equal(gc.code, 200, gc.error); assert.equal(gc.signedIn, true, "no one-time link needed: they're already signed in");
+  assert.equal((await j("/api/onboarding", { method: "POST", body: { spotifyUrl: LINKS.accents }, token: gTok })).code, 200);
+  const gMe = await j("/api/me", { token: gTok });
+  assert.equal(gMe.onboarded, true); assert.equal(gMe.needsPassword, false, "Google sign-ups aren't asked to set a password");
+  assert.equal((await j(`/api/confirm?reference=${gRef}`, { token: gTok })).startHere, false, "once the page is built, the payment screen has done its job");
+  // an artist who signed up with email later taps "Continue with Google" with the same email: same page
+  w.T.oauthEmail = "zara@example.com";
+  const zb = await w.serve(new Request(`${w.origin}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(w.origin + "/login")}`));
+  const zTok = new URLSearchParams(zb.headers.get("Location").split("#")[1]).get("access_token");
+  assert.equal((await j("/api/me", { token: zTok })).slug, "zara-vibes", "Google log-in opens the page that uses that email");
+  ok("Google / Apple: buttons follow Supabase, sign-up skips the password, log-in finds the page by email, other people's pages stay closed");
+
   assert.deepEqual(w.T.errors, [], "nothing unexpected called");
   console.log(`\nAll ${n} sign-up checks passed.`);
 } catch (e) {

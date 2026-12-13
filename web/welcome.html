@@ -37,7 +37,7 @@
 </form>
 </main>
 <script type="module">
-import { $, api, busy, showMsg, signInWithLink, config, reveals } from "/assets/app.js";
+import { $, api, busy, showMsg, signInWithLink, config, reveals, maybeToken } from "/assets/app.js";
 reveals();
 const ref = new URLSearchParams(location.search).get("reference") || new URLSearchParams(location.search).get("trxref");
 const set = (t, p, more) => { $("#t").innerHTML = t; $("#p").innerHTML = p; if (more) { $("#more").innerHTML = more; $("#more").hidden = false; } };
@@ -47,7 +47,8 @@ let tries = 0;
 async function check() {
   if (!ref) return set("Nothing<br>to check", "We couldn't find a payment here.", '<a class="btn" href="/#pricing">See plans</a>');
   try {
-    const r = await api(`/api/confirm?reference=${encodeURIComponent(ref)}`);
+    // signed up with Google or Apple: they're already signed in, and the server checks it's the same email
+    const r = await api(`/api/confirm?reference=${encodeURIComponent(ref)}`, { token: await maybeToken() });
     if (r.status === "paid" && r.startHere) { $("#box").hidden = true; f.hidden = false; f.classList.add("in"); return; }
     if (r.status === "paid") return set("Payment<br>received", `Thank you. Sign in with <b>${esc(r.email)}</b> to see your dashboard.`, '<a class="btn" href="/login">Sign in</a><p class="muted" style="font-size:14px;margin-top:16px">New here? We\'ve emailed you a link to get in. Not there? Look in spam, or <a href="/login?forgot=1">send it again</a>.</p>');
     if (r.status === "failed") return set("Payment<br>didn't go through", "Your card wasn't charged. Please try again, or use another card.", '<a class="btn" href="/join">Try again</a>');
@@ -71,7 +72,11 @@ async function finish(body) {
   const btn = $("#go"); busy(btn, true); showMsg(msg, "");
   try {
     // sign in with the one-time link our server makes for this payment, then build the page
-    if (!signedIn) { const c = await api("/api/claim", { method: "POST", body: { reference: ref } }); await signInWithLink(c.type, c.tokenHash); signedIn = true; }
+    if (!signedIn) {
+      const c = await api("/api/claim", { method: "POST", body: { reference: ref }, token: await maybeToken() });
+      if (!c.signedIn) await signInWithLink(c.type, c.tokenHash); // Google / Apple sign-ups are already signed in
+      signedIn = true;
+    }
     await api("/api/onboarding", { method: "POST", body, signedIn: true });
     location.href = (await config()).dashboardUrl || "/account";
   } catch (err) {
