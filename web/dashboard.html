@@ -222,7 +222,8 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .cpick input[type=color]::-webkit-color-swatch{border:1px solid rgba(0,0,0,.15);border-radius:50%}
 .cpick .t{display:grid;min-width:0;gap:3px}
 .cpick .t b{font:600 9.5px/1 var(--f);letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
-.cpick .t input{height:auto;border:0;padding:0;background:none;font:600 14px/1.2 var(--f);color:var(--ink);font-variant-numeric:tabular-nums;width:100%;text-transform:uppercase;border-radius:0}
+/* 16px stops iPhones zooming in when the box is tapped; scaled to look like 14px */
+.cpick .t input{height:auto;border:0;padding:0;background:none;font:600 16px/1.2 var(--f);color:var(--ink);font-variant-numeric:tabular-nums;width:114.3%;transform:scale(.875);transform-origin:left center;text-transform:uppercase;border-radius:0}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .seg button{height:40px;border:1px solid var(--line);border-radius:99px;background:none;font:700 10.5px/1 var(--f);letter-spacing:.16em;text-transform:uppercase;color:var(--soft);cursor:pointer}
 .seg button.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
