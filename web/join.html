@@ -44,7 +44,7 @@
   </div>
 </main>
 <script type="module">
-import { $, config, money, api, busy, showMsg, reveals, pageAddress, cleanName, oauthFinish, signedInAs, signOut } from "/assets/app.js";
+import { $, config, money, api, busy, showMsg, reveals, pageAddress, cleanName, oauthFinish, signedInAs, signOut, maybeToken } from "/assets/app.js";
 import { drawArt } from "/assets/art.js";
 import { socialButtons } from "/assets/social.js";
 drawArt(); reveals();
@@ -101,13 +101,12 @@ function showPrices() {
   const fr = c.free && c.free.days > 0 && !q.get("renew") ? c.free : null;
   $("#sFree").hidden = !fr;
   if (fr) {
-    const first = new Date(Date.now() + fr.days * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
-    const check = money({ amount: fr.check[p.currency] || fr.check.USD, currency: p.currency });
+    const end = new Date(Date.now() + fr.days * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
     $("#sT").textContent = money({ amount: 0, currency: p.currency });
-    $("#freeNote").innerHTML = `We check your card with <b>${check}</b> and give it straight back. Your first payment of <b>${money({ amount: p.total, currency: p.currency })}</b> is on <b>${first}</b>. Cancel before then and you pay nothing.`;
+    $("#freeNote").innerHTML = `<b>No card needed.</b> Your page is free until <b>${end}</b>. After that it's <b>${money({ amount: p.total, currency: p.currency })}</b> a ${per(f.plan.value)} to keep it live.`;
     $("#go").textContent = "Start my free month";
   } else $("#go").textContent = "Continue to payment";
-  $("#freeNote").hidden = !fr;
+  $("#freeNote").hidden = !fr; $(".lock").hidden = !!fr;
   $("#sum").hidden = false;
   // Who pays in what: the country Cloudflare sees picks naira (Nigeria) or dollars (everyone else),
   // and a small link lets them change it. While only naira is switched on, everyone pays in naira.
@@ -164,7 +163,15 @@ f.addEventListener("submit", async e => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return showMsg(msg, "Please check your email address."), f.email.focus();
   busy(btn, true);
   try {
-    const r = await api("/api/checkout", { method: "POST", body: { plan: f.plan.value, currency: cur || (c && c.currency), email: f.email.value, pageName: cleanName(f.name.value).replace(/-+$/, "") } });
+    const r = await api("/api/checkout", { method: "POST", token: await maybeToken(), body: { plan: f.plan.value, currency: cur || (c && c.currency), email: f.email.value, renew: !!q.get("renew"), pageName: cleanName(f.name.value).replace(/-+$/, "") } });
+    // free first month with just an email: we've emailed them a link to get in (it also proves the email is theirs)
+    if (r.checkEmail) {
+      busy(btn, false);
+      $(".form").innerHTML = `<div class="msg ok" role="status">\u2713 Your free month has started. We've emailed <b></b> a link to get in. Tap it to build your page.</div><p class="muted" style="font-size:14px;margin:0">Not there? Look in spam, or <a href="/login?forgot=1">send it again</a>.</p>`;
+      $(".form b").textContent = r.email; $("#kicker").textContent = "Step 2 of 3"; $(".title").textContent = "Check your email";
+      document.querySelectorAll(".prog i")[1].classList.add("on");
+      return;
+    }
     location.href = r.url;
   } catch (err) {
     busy(btn, false);

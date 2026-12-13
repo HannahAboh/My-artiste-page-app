@@ -37,15 +37,14 @@ export function planSettings(env) {
 }
 
 /**
- * Free first month (Joshua, 13 Dec 2026): every new artist adds a card and pays nothing today.
- * Paystack has no built-in free trial, so (as Paystack's own help page suggests) we check the card with a tiny
- * amount, give it straight back (refund), and start the subscription with its first charge FREE_DAYS later.
- * FREE_DAYS = "0" switches it off. One free month per email and per card.
+ * Free first month (Joshua, 13 Dec 2026): every new artist starts with just their email (or Google/Apple), no card.
+ * Their page is live for FREE_DAYS (30). Reminder emails go out with 10 and 3 days left; when the month is over the
+ * page pauses (fans see "coming back soon") and the dashboard waits until they pay. Paying brings everything back.
+ * One free month per email. FREE_DAYS = "0" switches it off (new artists pay at sign-up, as before).
  */
 export function freeSettings(env) {
   const days = Math.max(0, parseInt(env.FREE_DAYS ?? "30", 10) || 0);
-  const check = { NGN: Number(env.CARD_CHECK_NGN || 10000), USD: Number(env.CARD_CHECK_USD || 200) }; // ₦100 / $2 (Paystack: lower amounts fail on some cards), refunded straight away
-  return { days, check };
+  return { days, remindAt: [10, 3] }; // days left when the reminder emails go out
 }
 
 // Prices before the Paystack fee, in kobo / cents. ₦7,000 and ₦70,000 = $5 and $50 at about ₦1,400 to $1.
@@ -145,19 +144,10 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const existing = await store.findAccount({ email });
     // Paying again for the plan they already have makes no sense; switching monthly <-> yearly is fine:
     // the new plan starts today and the old one is stopped once Paystack confirms the new one (subscriptionCreated).
-    if (existing && existing.status === "active" && !existing.cancel_at_period_end && new Date(existing.paid_until) > now() && existing.plan === plan)
+    const inFreeMonth = existing && existing.free_until && !existing.subscription_code;
+    if (existing && !inFreeMonth && existing.status === "active" && !existing.cancel_at_period_end && new Date(existing.paid_until) > now() && existing.plan === plan)
       return { error: `This email already has an active ${plan} plan. Sign in instead.`, signIn: true };
     const code = (await codes())[`${currency}:${plan}`];
-    const common = { country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "" };
-    // brand-new artist: first month free. We only check the card today (tiny amount, refunded), no plan charge.
-    if (!existing && free.days > 0) {
-      const check = free.check[currency] || free.check.USD;
-      const init = await paystack.initialize({
-        email, amount: check, currency, callback_url: `${site}/welcome`, channels: ["card"],
-        metadata: { kind: PLAN_KIND, trial: true, free_days: free.days, plan, currency, price: p.price, fee: p.fee, ...common },
-      });
-      return { url: init.authorization_url, reference: init.reference, price: p.price, fee: p.fee, amount: p.amount, currency, freeDays: free.days, today: 0 };
-    }
     const init = await paystack.initialize({
       email,
       amount: p.amount,
@@ -178,12 +168,12 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const found = splitKey(await planFromCode(planCode)) || (meta.kind === PLAN_KIND ? splitKey(`${String(meta.currency || data.currency || "").toUpperCase()}:${meta.plan}`) : null);
     if (!found) return { ignored: "not an artist plan payment" };
     const { plan, currency } = found;
-    if (meta.trial && !planCode) return freeMonthStarted(data, found, meta);
     const email = cleanEmail(data.customer?.email);
     const paidAt = data.paid_at || data.paidAt || data.transaction_date || iso(now());
-    const until = iso(new Date(paidAt).getTime() + plans[currency][plan].days * DAY);
-
     let acc = await store.findAccount({ email });
+    // paid before the free month ran out: the paid time starts when the free time ends, so no free days are lost
+    const from = acc?.free_until && new Date(acc.free_until) > new Date(paidAt) ? acc.free_until : paidAt;
+    const until = iso(new Date(from).getTime() + plans[currency][plan].days * DAY);
     const fresh = await store.addPayment({ reference: data.reference, account_id: acc?.id || null, email, plan, amount: data.amount, currency: data.currency, paid_at: paidAt });
     if (!fresh && acc) return { account: acc, duplicate: true };
 
@@ -212,63 +202,30 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return { account: acc, revived: wasDown };
   }
 
-  // One free month per card: a private note in R2 (never public), named by a hash of Paystack's card signature.
-  const cardKey = async sig => "trials/" + [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(sig))))].map(b => b.toString(16).padStart(2, "0")).join("");
-  async function cardHadFreeMonth(sig) {
-    if (!sig || !env.PHOTOS) return false;
-    try { return !!(await env.PHOTOS.get(await cardKey(sig))); } catch { return false; }
-  }
-  async function rememberCard(sig, email) {
-    if (!sig || !env.PHOTOS) return;
-    try { await env.PHOTOS.put(await cardKey(sig), email, { httpMetadata: { contentType: "text/plain" } }); } catch (e) { console.error("could not note free-month card", e.message); }
-  }
-
-  /** The card check for a free first month went through: make the account, start the plan later, give the check back. */
-  async function freeMonthStarted(data, { plan, currency }, meta) {
-    const email = cleanEmail(data.customer?.email);
-    const auth = data.authorization || {};
-    let acc = await store.findAccount({ email });
-    const fresh = await store.addPayment({ reference: data.reference, account_id: acc?.id || null, email, plan: "card-check", amount: data.amount, currency: data.currency, paid_at: data.paid_at || data.paidAt || iso(now()) });
-    if (!fresh && acc) return { account: acc, duplicate: true };
-
-    // free only for a brand-new email AND a card that hasn't had a free month before; otherwise the plan starts today
-    const isFree = !acc && !(await cardHadFreeMonth(auth.signature));
-    const days = Number(meta.free_days) || free.days;
-    const start = isFree ? new Date(now().getTime() + days * DAY)
-      : new Date(Math.max(now().getTime() + 3600e3, acc?.paid_until ? new Date(acc.paid_until).getTime() : 0));
-
-    let created = false;
-    if (!acc) {
-      acc = await store.createAccount({
-        email, plan, currency, country: meta.country || null, status: "active", paid_until: iso(start),
-        full_name: meta.full_name || null, artist_name: meta.artist_name || null,
-        paystack_customer: data.customer?.customer_code || null,
-      });
-      created = true;
-    } else {
-      acc = await store.updateAccount(acc.id, { plan, currency, status: "active", paid_until: iso(start), grace_until: null, paystack_customer: data.customer?.customer_code || acc.paystack_customer });
-    }
-    await store.linkPayment(data.reference, acc.id);
-    if (isFree) {
-      await rememberCard(auth.signature, email);
-      // the dashboard shows "First month free" until this date (needs the free_until column; sign-up works without it)
-      try { acc = (await store.updateAccount(acc.id, { free_until: iso(start) })) || acc; } catch (e) { console.warn("free_until not saved (run supabase/schema.sql)", e.message); }
-    }
-
-    // Paystack charges the plan by itself from `start`, on the same card
-    let planOn = false;
-    if (auth.authorization_code && auth.reusable !== false) {
-      try {
-        await paystack.createSubscription({ customer: data.customer?.customer_code || email, plan: (await codes())[`${currency}:${plan}`], authorization: auth.authorization_code, start_date: iso(start) });
-        planOn = true;
-      } catch (e) { console.error("could not start plan after card check", email, e.message); }
-    } else console.error("card can't be charged again, plan not started", email);
-    // the card check goes straight back (if the plan couldn't start, the usual reminder emails ask them to pay when the month ends)
-    try { await paystack.refund(data.reference); } catch (e) { console.error("card check refund failed", data.reference, e.message); }
-
-    if (!acc.slug) acc = await keepPageName(acc, meta.page_name);
-    if (created || !acc.user_id) acc = await sendLogin(acc, "welcome");
-    return { account: acc, created, free: isFree, planOn };
+  /**
+   * Free first month: makes the account straight away, no payment. `via` = already signed in with Google/Apple as
+   * this email (then they carry on to the Spotify step); otherwise we email them a link to get in, which also proves
+   * the email is theirs. One free month per email: an email that already has an account signs in instead.
+   */
+  async function startFree({ email, fullName, artistName, plan, currency, country, pageName, via }) {
+    email = cleanEmail(email);
+    if (!validEmail(email)) return { error: "Please check your email address." };
+    currency = String(currency || "").toUpperCase();
+    if (!plans[currency]) currency = currencyFor(plans, country);
+    if (!plans[currency][plan]) plan = "monthly";
+    if (await store.findAccount({ email })) return { error: "This email already has a page. Log in instead.", signIn: true };
+    const until = iso(now().getTime() + free.days * DAY);
+    let acc = await store.createAccount({
+      email, plan, currency, country: String(country || "").toUpperCase().slice(0, 2) || null, status: "active", paid_until: until,
+      full_name: String(fullName || "").slice(0, 80) || null, artist_name: String(artistName || "").slice(0, 80) || null,
+      ...(via?.id && { user_id: via.id }),
+    });
+    // "First month free" labels and the reminder emails use this (needs the free_until column; sign-up works without it)
+    try { acc = (await store.updateAccount(acc.id, { free_until: until })) || acc; } catch (e) { console.warn("free_until not saved (run supabase/schema.sql)", e.message); acc.free_until = until; }
+    acc = await keepPageName(acc, pageName ? slugify(pageName) : "");
+    if (via?.id) return { free: true, freeUntil: until, url: `${site}/welcome?free=1` };
+    await sendLogin(acc, "welcome");
+    return { free: true, freeUntil: until, checkEmail: true, email };
   }
 
   async function findBySubscription(data) {
@@ -422,6 +379,22 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     for (const acc of await store.accountsByStatus("active")) {
       if (!acc.paid_until) continue;
       const over = t - new Date(acc.paid_until).getTime();
+      // free first month, not paid yet: reminders with 10 and 3 days left, then the page pauses until they pay
+      if (acc.free_until && !acc.subscription_code && new Date(acc.free_until).getTime() >= new Date(acc.paid_until).getTime()) {
+        if (over >= 0) {
+          await store.updateAccount(acc.id, { status: "locked" });
+          await mail.freeEnded(acc.email, { name: acc.full_name, payUrl: renewUrl(acc), site });
+          log.push(`free month over ${acc.email}`);
+          continue;
+        }
+        const left = Math.ceil(-over / DAY), due = free.remindAt.filter(d => left <= d).length;
+        if (due > (acc.reminders_sent || 0)) {
+          await store.updateAccount(acc.id, { reminders_sent: due, last_reminder_at: iso(t) });
+          await mail.freeEnding(acc.email, { name: acc.full_name, payUrl: renewUrl(acc), days: left, until: acc.paid_until, site });
+          log.push(`free month reminder ${acc.email} (${left} days left)`);
+        }
+        continue;
+      }
       if (acc.cancel_at_period_end && over >= 0) {
         await store.updateAccount(acc.id, { status: "locked" });
         await mail.ended(acc.email, { name: acc.full_name, payUrl: renewUrl(acc), site });
@@ -435,7 +408,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return log;
   }
 
-  return { plans, free, startCheckout, handleEvent, confirmReference, checkPayment, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan };
+  return { plans, free, startFree, startCheckout, handleEvent, confirmReference, checkPayment, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan };
 }
 
 /** What the artist's own pages and dashboard need to know about their account. */

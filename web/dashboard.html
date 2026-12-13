@@ -1319,9 +1319,9 @@ else {
     banks: banks?.banks || [],
     domain, domainReturn: !!back,
     plans: pc ? {
-      // first month free (13 Dec): "First month free, then ₦7,000 a month · renews 12 January 2027"
-      monthly: ["Monthly", `${me.freeUntil ? "First month free, then " : ""}${money(pc.monthly)} a month`, renews ? `· renews ${renews}` : ""],
-      yearly: ["Yearly", `${me.freeUntil ? "First month free, then " : ""}${money(pc.yearly)} a year`, renews ? `· renews ${renews}` : ""],
+      // free first month (13 Dec): "Free month, then ₦7,000 a month · free until 12 January 2027" (no card, nothing renews by itself)
+      monthly: ["Monthly", `${me.freeUntil ? "Free month, then " : ""}${money(pc.monthly)} a month`, renews ? `· ${me.freeUntil ? "free until" : "renews"} ${renews}` : ""],
+      yearly: ["Yearly", `${me.freeUntil ? "Free month, then " : ""}${money(pc.yearly)} a year`, renews ? `· ${me.freeUntil ? "free until" : "renews"} ${renews}` : ""],
     } : null,
     api: (path, o = {}) => api(path, { signedIn: true, ...o }),
     signOut, changePassword,
@@ -2350,7 +2350,7 @@ function renderSettings(){
   $("#stPwState").textContent = d.hasPassword ? "Set. You can also sign in with an email link or Google." : "Not set. You sign in with an email link or Google.";
   $("#stPwBtn").textContent = d.hasPassword ? "Change password" : "Set a password";
   const pl = PLANS[d.plan || "yearly"];
-  $("#stPlanChip").textContent = d.planCancelled ? "Cancelled" : pl[0]; $("#stPlanPrice").textContent = pl[1]; $("#stPlanNext").textContent = d.planCancelled ? "· stays live until " + pl[2].replace("· renews ", "") : pl[2];
+  $("#stPlanChip").textContent = d.planCancelled ? "Cancelled" : pl[0]; $("#stPlanPrice").textContent = pl[1]; $("#stPlanNext").textContent = d.planCancelled ? "· stays live until " + pl[2].replace(/· (renews|free until) /, "") : pl[2];
   $$("#stPlanSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === (d.plan || "yearly")));
   $("#stCancel").textContent = d.planCancelled ? "Restart my plan" : "Cancel my plan";
   $("#stSub").textContent = `${(d.name || "yourname").toLowerCase().replace(/[^a-z0-9]+/g, "")}.${SITE_HOST}`;
@@ -2937,7 +2937,7 @@ function renderDomainTip(){ const el = $("#dmTip"); if (!el || !D()) return;
 const fmtLong = t => t.toLocaleDateString("en-GB", { day:"numeric", month:"long", year:"numeric" });
 function billLines(){
   const d = D(), pl = PLANS[d.plan || "yearly"], lines = [];
-  lines.push({ k:"Page plan", what:d.plan === "monthly" ? "Monthly" : "Yearly", price:pl[1], when:d.planCancelled ? `Ends ${pl[2].replace("· renews ", "")}` : `Renews ${pl[2].replace("· renews ", "")}`, off:!!d.planCancelled });
+  lines.push({ k:"Page plan", what:d.plan === "monthly" ? "Monthly" : "Yearly", price:pl[1], when:d.planCancelled ? `Ends ${pl[2].replace(/· (renews|free until) /, "")}` : /free until/.test(pl[2]) ? `Free until ${pl[2].replace("· free until ", "")}` : `Renews ${pl[2].replace("· renews ", "")}`, off:!!d.planCancelled });
   if (d.boughtDomain){ const at = new Date((d.boughtAt || TODAY.toISOString().slice(0, 10)) + "T12:00:00"); at.setFullYear(at.getFullYear() + 1);
     lines.push({ k:"Domain", what:d.boughtDomain, price:`${d.boughtPrice || ""} a year`, when:`Renews ${fmtLong(at)}`, off:false }); }
   return lines;

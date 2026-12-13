@@ -235,67 +235,57 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   ok("the public settings never reveal a secret key");
 }
 
-// --- first month free (Joshua, 13 Dec 2026): card check, refund, plan starts 30 days later ---
-const cardCheck = (over = {}) => ({
-  event: "charge.success",
-  data: { status: "success", reference: "chk1", amount: 10000, currency: "NGN", paid_at: "2026-12-01T09:00:00Z",
-    customer: { email: "ada@example.com", customer_code: "CUS_1" }, plan: {},
-    authorization: { authorization_code: "AUTH_1", reusable: true, signature: "SIG_card1" },
-    metadata: { kind: "artist-plan", trial: true, free_days: 30, plan: "monthly", currency: "NGN", full_name: "Ada Okafor", artist_name: "Ada", page_name: "ada" }, ...over },
-});
-for (const [label, currency, country, check, code] of [["Nigerian", "NGN", "NG", 10000, "PLN_NGN_monthly"], ["international", "USD", "US", 200, "PLN_monthly"]]) {
+// --- first month free (Joshua, 13 Dec 2026): no card; reminders; page pauses after 30 days until they pay ---
+for (const [label, country, currency, code] of [["Nigerian", "NG", "NGN", "PLN_NGN_monthly"], ["international", "US", "USD", "PLN_monthly"]]) {
   const w = world("2026-12-01T09:00:00Z", { freeDays: "30" });
-  const r = await w.billing.startCheckout({ email: "ada@example.com", plan: "monthly", country });
-  assert.equal(r.freeDays, 30);
-  assert.equal(r.today, 0);
-  assert.equal(r.currency, currency);
-  assert.equal(r.url, "https://checkout.paystack.com/x?plan=undefined", "no plan charge today, only the card check");
-  const ev = cardCheck({ currency, amount: check, metadata: { ...cardCheck().data.metadata, currency } });
-  const done = await w.billing.handleEvent(ev);
-  assert.ok(done.created && done.free && done.planOn);
-  const a = w.accounts[0];
-  assert.equal(a.paid_until, "2026-12-31T09:00:00.000Z", "page is live for the free 30 days");
-  assert.equal(a.free_until, "2026-12-31T09:00:00.000Z");
-  assert.equal(a.slug, "ada");
-  assert.deepEqual(w.subs, [{ customer: "CUS_1", plan: code, authorization: "AUTH_1", start_date: "2026-12-31T09:00:00.000Z" }], "Paystack charges the plan by itself on day 30");
-  assert.deepEqual(w.refunds, ["chk1"], "the card check is given straight back");
-  assert.equal(w.sent.filter(m => m.kind === "welcome").length, 1);
-  assert.equal(w.sent[0].freeUntil, "2026-12-31T09:00:00.000Z", "welcome email says when the first payment is");
-  assert.equal(accountSummary(a, w.env).freeUntil, a.free_until);
-  // the same news twice changes nothing
-  await w.billing.handleEvent(ev);
-  assert.equal(w.subs.length, 1); assert.equal(w.refunds.length, 1); assert.equal(w.accounts.length, 1);
-  // day 30: Paystack's first real charge arrives and the plan carries on as normal
-  w.tick(30);
-  await w.billing.handleEvent(charge({ reference: "ref-first", currency, amount: 720900, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: code }, metadata: {} , customer: { email: "ada@example.com", customer_code: "CUS_1" } }));
-  assert.equal(w.accounts[0].status, "active");
-  assert.ok(new Date(w.accounts[0].paid_until) > new Date("2027-01-30T00:00:00Z"));
-  assert.equal(accountSummary(w.accounts[0], w.env, new Date(w.now())).freeUntil, null, "after the free month the dashboard shows the normal plan");
-  ok(`${label} artists get the first month free: card checked and refunded, plan starts on day 30, normal renewals after`);
+  const r = await w.billing.startFree({ email: " Ada@Example.com ", plan: "monthly", country, pageName: "ada", fullName: "Ada Okafor" });
+  assert.ok(r.free && r.checkEmail);
+  assert.equal(r.freeUntil, "2026-12-31T09:00:00.000Z");
+  const a = () => w.accounts[0];
+  assert.deepEqual([a().status, a().currency, a().slug, a().paid_until, a().free_until], ["active", currency, "ada", "2026-12-31T09:00:00.000Z", "2026-12-31T09:00:00.000Z"]);
+  assert.equal(w.sent.length, 1); assert.equal(w.sent[0].kind, "welcome"); assert.equal(w.sent[0].freeUntil, "2026-12-31T09:00:00.000Z", "welcome email: free until");
+  assert.equal(w.subs.length + w.refunds.length, 0, "no card, no Paystack");
+  assert.equal(accountSummary(a(), w.env, new Date(w.now())).freeUntil, a().free_until);
+  // one free month per email
+  assert.equal((await w.billing.startFree({ email: "ada@example.com", plan: "monthly", country })).signIn, true);
+  // reminders with 10 and 3 days left, once each
+  const kinds = () => w.sent.map(m => m.kind);
+  w.tick(19); await w.billing.dailyCheck(); assert.deepEqual(kinds(), ["welcome"]);
+  w.tick(1); await w.billing.dailyCheck(); await w.billing.dailyCheck(); assert.deepEqual(kinds(), ["welcome", "freeEnding"]);
+  assert.equal(w.sent[1].days, 10);
+  w.tick(7); await w.billing.dailyCheck(); await w.billing.dailyCheck(); assert.deepEqual(kinds(), ["welcome", "freeEnding", "freeEnding"]);
+  assert.equal(w.sent[2].days, 3);
+  assert.equal(a().status, "active");
+  // day 30: the page pauses (no grace period) and they get one email
+  w.tick(3); await w.billing.dailyCheck(); await w.billing.dailyCheck();
+  assert.equal(a().status, "locked");
+  assert.deepEqual(kinds(), ["welcome", "freeEnding", "freeEnding", "freeEnded"]);
+  assert.match(w.sent[3].payUrl, /renew=1/);
+  // they pay: everything comes back, normal renewals from then on
+  await w.billing.handleEvent(charge({ reference: "pay1", currency, amount: 720900, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: code }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
+  assert.equal(a().status, "active");
+  assert.ok(new Date(a().paid_until) > new Date("2027-01-30T00:00:00Z"));
+  assert.equal(accountSummary(a(), w.env, new Date(w.now())).freeUntil, null);
+  ok(`${label} artists: first month free with no card, reminders on day 20 and 27, page pauses on day 30, paying brings it back`);
 }
 {
-  // one free month per card: a new email with the same card starts paying straight away
+  // paying during the free month keeps the free days, and checkout lets them pay early
   const w = world("2026-12-01T09:00:00Z", { freeDays: "30" });
-  await w.billing.handleEvent(cardCheck());
-  const again = await w.billing.handleEvent(cardCheck({ reference: "chk2", customer: { email: "ada2@example.com", customer_code: "CUS_2" } }));
-  assert.equal(again.free, false);
-  assert.equal(w.accounts[1].free_until, undefined);
-  assert.equal(w.subs[1].start_date, "2026-12-01T10:00:00.000Z", "plan starts today (in an hour)");
-  // an email that already has an account pays as normal (no free month)
-  const back = await w.billing.startCheckout({ email: "ada@example.com", plan: "yearly", country: "NG" });
-  assert.equal(back.freeDays, undefined);
-  assert.match(back.url, /PLN_NGN_yearly/);
-  // FREE_DAYS = 0 switches it off
-  const off = world("2026-12-01T09:00:00Z", { freeDays: "0" });
-  assert.match((await off.billing.startCheckout({ email: "z@z.co", plan: "monthly", country: "NG" })).url, /PLN_NGN_monthly/);
-  ok("one free month per email and per card; FREE_DAYS = 0 switches it off");
-}
-{
-  // a card Paystack can't charge again: page still live for the month, and the plan isn't started (reminders do the rest)
-  const w = world("2026-12-01T09:00:00Z", { freeDays: "30" });
-  const r = await w.billing.handleEvent(cardCheck({ authorization: { authorization_code: "AUTH_X", reusable: false, signature: "SIG_x" } }));
-  assert.equal(r.planOn, false); assert.equal(w.subs.length, 0); assert.deepEqual(w.refunds, ["chk1"]);
-  ok("a card that can't be charged again is still refunded and nothing breaks");
+  await w.billing.startFree({ email: "ada@example.com", plan: "monthly", country: "NG" });
+  const early = await w.billing.startCheckout({ email: "ada@example.com", plan: "monthly", country: "NG" });
+  assert.match(early.url, /PLN_NGN_monthly/);
+  w.tick(5);
+  await w.billing.handleEvent(charge({ reference: "pay2", currency: "NGN", amount: 720900, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: "PLN_NGN_monthly" }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
+  assert.equal(w.accounts[0].paid_until, "2027-01-31T09:00:00.000Z", "31 paid days start after the free month");
+  await w.billing.handleEvent(subCreate("SUB_9"));
+  w.tick(40); await w.billing.dailyCheck();
+  assert.equal(w.accounts[0].status, "active", "a paying artist is never paused by the free-month rule");
+  // Google/Apple sign-up: no email needed, straight to the Spotify step
+  const g = await w.billing.startFree({ email: "g@example.com", plan: "monthly", country: "US", via: { id: "user-g" } });
+  assert.ok(g.url.endsWith("/welcome?free=1")); assert.equal(w.accounts[1].user_id, "user-g");
+  // FREE_DAYS = 0: no free month
+  assert.equal(world("2026-12-01T09:00:00Z", { freeDays: "0" }).billing.free.days, 0);
+  ok("paying early keeps the free days; paying artists are never paused; Google/Apple go straight in; FREE_DAYS 0 switches it off");
 }
 
 console.log(`\nAll ${n} billing checks passed.`);

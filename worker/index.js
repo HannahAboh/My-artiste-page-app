@@ -289,7 +289,7 @@ export async function handle(request, env, fetcher = fetch) {
         plans: Object.fromEntries(Object.entries(plans).map(([c, set]) => [c, { monthly: view(set.monthly), yearly: view(set.yearly) }])),
         prices: { monthly: view(plans[currency].monthly), yearly: view(plans[currency].yearly) },
         // first month free for new artists: days free, and the tiny card check (refunded) per currency
-        free: { days: billing.free.days, check: billing.free.check },
+        free: { days: billing.free.days },
       }, 200, { "Cache-Control": "private, max-age=300" });
     }
 
@@ -297,7 +297,16 @@ export async function handle(request, env, fetcher = fetch) {
       const b = await readJson(request);
       const pageName = b.pageName ? slugify(b.pageName) : "";
       if (pageName && (reservedSlug(pageName) || await store.findAccount({ slug: pageName }))) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
-      const r = await billing.startCheckout({ email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName });
+      const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName };
+      // new artists: first month free with no card (Joshua, 13 Dec). Renewing or returning artists pay as before.
+      if (billing.free.days > 0 && !b.renew && !(await store.findAccount({ email: cleanEmail(b.email) }))) {
+        const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+        const user = token ? await store.userFromToken(token).catch(() => null) : null;
+        const via = user?.id && cleanEmail(user.email) === cleanEmail(b.email) ? user : null;
+        const f = await billing.startFree({ ...args, via });
+        return json(f, f.error ? 400 : 200);
+      }
+      const r = await billing.startCheckout(args);
       return json(r, r.error ? 400 : 200);
     }
 
@@ -317,7 +326,7 @@ export async function handle(request, env, fetcher = fetch) {
       const r = await billing.checkPayment(url.searchParams.get("reference"));
       if (r.status !== "paid") return json({ status: r.status });
       const via = await sameLogin(request, store, r.account);
-      return json({ status: "paid", email: r.account.email, freeUntil: r.tx?.metadata?.trial ? r.account.free_until || null : null, trial: !!r.tx?.metadata?.trial, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via) });
+      return json({ status: "paid", email: r.account.email, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via) });
     }
 
     if (is("POST", "/api/claim")) {

@@ -21,8 +21,6 @@ export function makePaystack(env, fetcher = fetch) {
     disableSubscription: (code, token) => call("POST", "/subscription/disable", { code, token }),
     enableSubscription: (code, token) => call("POST", "/subscription/enable", { code, token }),
     // domains: a full refund if buying fails, and next year's charge on the card they paid with
-    // free first month: the plan's first charge is on start_date, on the card they added at sign-up
-    createSubscription: body => call("POST", "/subscription", body),
     refund: reference => call("POST", "/refund", { transaction: reference }),
     chargeAuthorization: body => call("POST", "/transaction/charge_authorization", body),
     // --- artist payouts (subaccounts): fans pay through our Paystack account, Paystack pays the artist directly ---
