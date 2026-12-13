@@ -3,81 +3,133 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Join · My Artiste Page</title>
+<title>Claim your page · myartist.page</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#f2ece2">
+<meta name="theme-color" content="#f6f6f3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="/assets/site.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%2712%27 fill=%27%231e1814%27/%3E%3Cpath fill=%27%23f2ece2%27 d=%27M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z%27/%3E%3C/svg%3E">
-
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%2712%27 fill=%27%23121216%27/%3E%3Cpath fill=%27%23f6f6f3%27 d=%27M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z%27/%3E%3C/svg%3E">
 </head>
 <body>
-<div class="shapes" aria-hidden="true"><i></i><i></i><i></i></div>
-<header class="top"><div class="wrap"><a class="brand" href="/"><b><svg viewBox="0 0 24 24"><path d="M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z"/></svg></b>My Artiste Page</a><nav><a class="btn line small" href="/login">Sign in</a></nav></div></header>
-<main class="solo">
-<form class="card glass reveal" id="f" novalidate>
-  <div class="label" id="kicker">Step 1 of 3 · Your plan</div>
-  <h1 class="title">Let's get<br>you live</h1>
-  <div class="form">
-    <div class="switch" role="radiogroup" aria-label="Where you are" id="where" hidden>
-      <label><input type="radio" name="currency" value="NGN"><span>I'm in Nigeria<em>Pay in naira</em></span></label>
-      <label><input type="radio" name="currency" value="USD"><span>Outside Nigeria<em>Pay in dollars</em></span></label>
+<header class="top"><div class="wrap"><a class="brand" href="/"><b><svg viewBox="0 0 24 24"><path d="M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z"/></svg></b><span>myartist<em>.page</em></span></a><nav class="pill"><a class="txt" href="/login">Log in</a></nav></div></header>
+<main class="auth">
+  <div class="side"><div class="art"></div><div class="tag" data-addr>yourname.myartist.page</div><div class="cap"><div class="label">Paste Spotify, done</div><b>Built in<br>2 minutes</b></div></div>
+  <div class="main">
+  <form class="card glass reveal" id="f" novalidate>
+    <div class="prog"><i class="on"></i><i></i><i></i></div>
+    <div class="label" id="kicker">Step 1 of 3</div>
+    <h1 class="title">Claim your page</h1>
+    <div class="form">
+      <label class="field" id="nameBox"><span>Your page address</span>
+        <span class="addr"><span class="suf" data-pre hidden></span><input name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="yourname" aria-describedby="nameHelp"><span class="suf" data-suf>.myartist.page</span></span>
+        <small id="nameHelp" aria-live="polite">Leave it empty and we'll use your artist name.</small>
+      </label>
+      <div class="switch" role="radiogroup" aria-label="Plan">
+        <label><input type="radio" name="plan" value="monthly" checked><span>Monthly<em data-price="monthly">$5 / month</em></span></label>
+        <label><input type="radio" name="plan" value="yearly"><span>Yearly<em data-price="yearly">$50 / year</em></span></label>
+      </div>
+      <label class="field"><span>Your email</span><input name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><small>You'll log in with this. Your receipt goes here too.</small></label>
+      <div class="msg" id="msg" role="alert" hidden></div>
+      <div class="sum" id="sum" hidden><div><span id="sPlan">Monthly plan</span><span id="sP"></span></div><div><span>Paystack fee</span><span id="sF"></span></div><div class="t"><span>Today</span><span id="sT"></span></div></div>
+      <button class="btn wide" id="go">Continue to payment</button>
+      <p class="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Secure card payment by Paystack. Cancel any time.</p>
+      <p class="where" id="where" hidden></p>
     </div>
-    <div class="switch" role="radiogroup" aria-label="Plan">
-      <label><input type="radio" name="plan" value="monthly" checked><span>Monthly<em data-price="monthly">$5 / month</em></span></label>
-      <label><input type="radio" name="plan" value="yearly"><span>Yearly<em data-price="yearly">$50 / year</em></span></label>
-    </div>
-    <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><small>You'll sign in with this. Your receipt goes here too.</small></label>
-    <div class="msg" id="msg" role="alert" hidden></div>
-    <p class="fee" id="fee" hidden></p>
-    <button class="btn wide" id="go">Continue to payment</button>
-    <p class="muted" style="font-size:13px;margin:0;text-align:center">You'll pay on Paystack's secure page, then paste your Spotify link and you're in. Renews automatically, cancel any time.</p>
+    <p class="alt">Already have a page? <a href="/login">Log in</a></p>
+  </form>
   </div>
-  <p class="alt">Already have an account? <a href="/login">Sign in</a></p>
-</form>
 </main>
 <script type="module">
-import { $, config, money, api, busy, showMsg, reveals } from "/assets/app.js";
-reveals();
+import { $, config, money, api, busy, showMsg, reveals, pageAddress, cleanName } from "/assets/app.js";
+import { drawArt } from "/assets/art.js";
+drawArt(); reveals();
 const f = $("#f"), q = new URLSearchParams(location.search);
 if (q.get("plan") === "yearly") f.plan.value = "yearly";
 if (q.get("email")) f.email.value = q.get("email");
-if (q.get("renew")) { $("#kicker").textContent = "Keep your page live"; $(".title").innerHTML = "Pay and<br>carry on"; }
-let c = null;
+if (q.get("name")) f.name.value = cleanName(q.get("name"));
+// renewing an existing page: no address to pick
+if (q.get("renew")) { $("#kicker").textContent = "Keep your page live"; $(".title").textContent = "Pay and carry on"; $("#nameBox").hidden = true; $(".prog").hidden = true; }
+
+let c = null, cur = "", addr = { pre: "", suf: ".myartist.page" }, nameOk = true, timer = 0, asked = "";
 const per = k => (k === "monthly" ? "month" : "year");
+const NAMES = { NGN: "naira", USD: "US dollars" };
+
+function showAddr() {
+  const n = cleanName(f.name.value).replace(/-+$/, "");
+  document.querySelectorAll("[data-addr]").forEach(e => e.textContent = addr.pre + (n || "yourname") + addr.suf);
+}
+// "Is this name free?" check while they type (the name is kept for them once they've paid)
+async function checkName() {
+  const n = cleanName(f.name.value).replace(/-+$/, ""), h = $("#nameHelp");
+  if (!n) { nameOk = true; h.className = ""; h.textContent = "Leave it empty and we'll use your artist name."; return; }
+  asked = n;
+  try {
+    const r = await api(`/api/name?name=${encodeURIComponent(n)}`);
+    if (asked !== n) return;
+    nameOk = r.available;
+    h.className = r.available ? "ok" : "no";
+
+    h.textContent = r.available ? "\u2713 It's free. It's yours once you've paid." : (r.suggest ? `Someone has that one. How about ${r.suggest}?` : "Someone has that one. Try another.");
+  } catch { nameOk = true; h.className = ""; }
+}
+const fit = () => { f.name.size = Math.max((f.name.value || f.name.placeholder).length, 4); };
+fit();
+f.name.addEventListener("input", () => {
+  const v = cleanName(f.name.value);
+  if (v !== f.name.value) f.name.value = v;
+  fit();
+  showAddr(); clearTimeout(timer); timer = setTimeout(checkName, 400);
+});
+
 function showPrices() {
   if (!c) return;
-  const set = c.plans[f.currency.value] || c.prices;
+  const set = c.plans[cur] || c.prices;
   for (const k of ["monthly", "yearly"]) $(`[data-price="${k}"]`).textContent = `${money(set[k])} / ${per(k)}`;
   const p = set[f.plan.value];
   // Joshua: the plan price doesn't include Paystack's charge, so it's added on top and shown plainly
-  $("#fee").innerHTML = `<span>${money(p)} + ${money({ amount: p.fee, currency: p.currency })} Paystack fee</span><b>${money({ amount: p.total, currency: p.currency })} today</b>`;
-  $("#fee").hidden = false;
+  $("#sPlan").textContent = f.plan.value === "monthly" ? "Monthly plan" : "Yearly plan";
+  $("#sP").textContent = money(p);
+  $("#sF").textContent = money({ amount: p.fee, currency: p.currency });
+  $("#sT").textContent = money({ amount: p.total, currency: p.currency });
+  $("#sum").hidden = false;
+  // Who pays in what: the country Cloudflare sees picks naira (Nigeria) or dollars (everyone else),
+  // and a small link lets them change it. While only naira is switched on, everyone pays in naira.
+  const curs = Object.keys(c.plans || {}), other = curs.find(x => x !== cur);
+  const w = $("#where");
+  if (other) w.innerHTML = `Paying in ${NAMES[cur] || cur}. <button type="button" class="link" id="swap">${cur === "NGN" ? "Not in Nigeria?" : "In Nigeria?"}</button>`;
+  else w.textContent = cur === "NGN" && c.country && c.country !== "NG" ? "Prices are in naira for now. Your card converts it for you." : `Paying in ${NAMES[cur] || cur}.`;
+  w.hidden = false;
 }
+document.addEventListener("click", e => {
+  if (e.target.id !== "swap") return;
+  const curs = Object.keys(c.plans || {}); cur = curs.find(x => x !== cur) || cur; showPrices();
+});
+
 config().then(conf => {
-  c = conf;
-  const curs = Object.keys(c.plans || {});
-  const want = (q.get("currency") || "").toUpperCase();
-  const start = curs.includes(want) ? want : c.currency || curs[0];
-  if (curs.length > 1) $("#where").hidden = false;
-  for (const r of f.currency) { r.checked = r.value === start; if (!curs.includes(r.value)) r.closest("label").hidden = true; }
-  showPrices();
+  c = conf; addr = pageAddress(c);
+  document.querySelectorAll("[data-pre]").forEach(e => { e.textContent = addr.pre; e.hidden = !addr.pre; });
+  document.querySelectorAll("[data-suf]").forEach(e => { e.textContent = addr.suf; e.hidden = !addr.suf; });
+  const curs = Object.keys(c.plans || {}), want = (q.get("currency") || "").toUpperCase();
+  cur = curs.includes(want) ? want : c.currency || curs[0];
+  showAddr(); showPrices();
+  if (f.name.value) checkName();
 }).catch(() => {});
 f.addEventListener("change", showPrices);
 f.addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("#go"), msg = $("#msg");
   showMsg(msg, "");
+  if (!nameOk) return showMsg(msg, "That page address is taken. Please try another, or leave it empty."), f.name.focus();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return showMsg(msg, "Please check your email address."), f.email.focus();
   busy(btn, true);
   try {
-    const r = await api("/api/checkout", { method: "POST", body: { plan: f.plan.value, currency: f.currency.value || (c && c.currency), email: f.email.value } });
+    const r = await api("/api/checkout", { method: "POST", body: { plan: f.plan.value, currency: cur || (c && c.currency), email: f.email.value, pageName: cleanName(f.name.value).replace(/-+$/, "") } });
     location.href = r.url;
   } catch (err) {
     busy(btn, false);
     showMsg(msg, err.message);
-    if (err.data?.signIn) msg.insertAdjacentHTML("beforeend", ' <a href="/login">Sign in</a>');
+    if (err.data?.signIn) msg.insertAdjacentHTML("beforeend", ' <a href="/login">Log in</a>');
   }
 });
 </script>

@@ -3,251 +3,219 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>My Artiste Page · Your own website for your music</title>
-<meta name="description" content="A beautiful one-page website for musicians and podcasters. Paste your Spotify link and your page builds itself. $5 a month.">
-<meta property="og:title" content="My Artiste Page">
-<meta property="og:description" content="Your own website for your music. Paste your Spotify link and your page builds itself.">
-<meta name="theme-color" content="#f2ece2">
+<title>myartist.page · Your own website for your music</title>
+<meta name="description" content="A beautiful one-page website for musicians and podcasters. Claim your name, paste your Spotify link and your page builds itself.">
+<meta property="og:title" content="myartist.page">
+<meta property="og:description" content="Your music. One link. Claim your name, paste your Spotify link and your page builds itself.">
+<meta name="theme-color" content="#f6f6f3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="/assets/site.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%2712%27 fill=%27%231e1814%27/%3E%3Cpath fill=%27%23f2ece2%27 d=%27M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z%27/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%2712%27 fill=%27%23121216%27/%3E%3Cpath fill=%27%23f6f6f3%27 d=%27M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z%27/%3E%3C/svg%3E">
 <style>
-.hero{padding:clamp(30px,7vw,80px) 0 clamp(60px,9vw,110px)}
-.hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:clamp(30px,5vw,70px);align-items:center}
-.hero .title{margin:16px 0 22px}
-.hero .lead{margin:0 0 30px}
-.cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.cta small{width:100%;margin-top:4px;color:var(--soft);font-size:13px}
-
-/* phone showing a real artist page */
-.phone{position:relative;justify-self:center;width:min(300px,78vw);aspect-ratio:9/18.5;border-radius:44px;padding:10px;background:#1e1814;box-shadow:0 40px 90px -30px rgba(40,25,10,.55),inset 0 0 0 2px #3a302a;transform:rotate(3deg)}
-.phone .screen{position:relative;height:100%;border-radius:35px;overflow:hidden;background:#000}
-.phone img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
-.phone .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25) 0%,transparent 22%,transparent 50%,rgba(0,0,0,.75) 100%)}
+.hero{padding:clamp(20px,5vw,60px) 0 clamp(50px,8vw,100px);overflow-x:clip}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(30px,5vw,70px);align-items:center}
+.hero .title{margin:16px 0 20px}
+.hero .lead{margin:0 0 28px}
+/* claim your name */
+.claim{display:flex;align-items:center;gap:4px;padding:6px;border-radius:99px;background:var(--card);border:1px solid var(--line);box-shadow:0 18px 40px -24px rgba(10,10,20,.3);max-width:540px}
+.claim:focus-within{border-color:var(--ink)}
+.claim .pre,.claim .suf{font:700 16px/1 var(--f);color:var(--soft);white-space:nowrap}
+.claim .pre{padding-left:16px}
+.claim input{flex:0 1 auto;width:auto;min-width:4ch;border:0;background:none;outline:none;font:800 16px/1 var(--f);color:var(--ink);height:48px;padding:0 2px 0 16px}
+.claim .pre:not([hidden])+input{padding-left:2px}
+.claim .btn{height:48px;padding:0 22px;margin-left:auto}
+.claim .suf{margin-right:8px}
+.under{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:14px;font-size:14px;color:var(--soft)}
+.under b{color:var(--ink)}
+.under span{display:flex;align-items:center;gap:6px}
+.under svg{width:14px;height:14px;stroke:var(--acc);fill:none;stroke-width:2.6}
+/* phone */
+.phone{position:relative;justify-self:center;width:min(300px,74vw);aspect-ratio:9/18.6;border-radius:46px;padding:10px;background:var(--ink);box-shadow:0 40px 90px -30px rgba(10,10,20,.45),inset 0 0 0 2px #2a2a30;transform:rotate(3deg)}
+.phone .scr{position:relative;height:100%;border-radius:37px;overflow:hidden;background:#000}
+.phone .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),transparent 20%,transparent 58%,rgba(0,0,0,.6))}
 .phone .notch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:84px;height:22px;border-radius:99px;background:#000;z-index:2}
-.phone .menu{position:absolute;top:44px;right:14px;z-index:2;height:28px;padding:0 12px;border-radius:99px;background:rgba(22,24,18,.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(243,238,228,.3);color:#f3eee4;font:600 8px/28px var(--f);letter-spacing:.2em}
-.phone .on{position:absolute;left:18px;right:18px;bottom:24px;z-index:2;color:#f6f1e7}
-.phone .on b{display:block;font:800 30px/.9 var(--f);letter-spacing:-.035em;text-transform:uppercase;margin:6px 0 12px}
-.phone .on .label{color:rgba(246,241,231,.8);font-size:8px}
-.phone .on .row{display:flex;gap:6px}
-.phone .on .row i{font-style:normal;height:26px;padding:0 12px;border-radius:99px;background:#f6f1e7;color:#1e1814;font:700 7.5px/26px var(--f);letter-spacing:.18em;text-transform:uppercase}
-.phone .on .row i+i{background:transparent;color:#f6f1e7;border:1px solid rgba(246,241,231,.5)}
-.float{position:absolute;z-index:3;padding:12px 14px;display:flex;align-items:center;gap:10px;font:700 12px/1.2 var(--f);transform:rotate(-3deg)}
-.float.a{left:-58px;top:22%}
-.float.b{right:-44px;bottom:16%}
-.float .dot{width:30px;height:30px;border-radius:50%;background:var(--ink);display:grid;place-items:center;flex:none}
-.float .dot svg{width:14px;height:14px;fill:var(--paper)}
-.float small{display:block;font:600 9px/1 var(--f);letter-spacing:.18em;text-transform:uppercase;color:var(--soft);margin-bottom:4px}
-
-section{padding:clamp(56px,9vw,110px) 0}
-.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:16px 40px;margin-bottom:clamp(28px,4vw,48px)}
-.head .h2{margin-top:12px;max-width:12em}
-.head p{max-width:24em;margin:0;color:#3a2f27}
-
-.features{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-.feature{padding:26px 22px 24px}
-.feature .ic{width:42px;height:42px;border-radius:50%;background:var(--ink);display:grid;place-items:center;margin-bottom:22px}
-.feature .ic svg{width:19px;height:19px;stroke:var(--paper);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.feature p{margin:10px 0 0;color:#3a2f27;font-size:15px}
-
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s}
-.step{padding:28px 24px;counter-increment:s}
-.step::before{content:"0" counter(s);display:block;font:800 54px/1 var(--f);letter-spacing:-.04em;margin-bottom:18px;color:transparent;-webkit-text-stroke:1.2px var(--ink)}
-.step p{margin:10px 0 0;color:#3a2f27;font-size:15px}
-
-.plans{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:820px;margin-inline:auto}
-.plan{position:relative;padding:32px 28px;display:flex;flex-direction:column}
-.plan.best{background:rgba(30,24,20,.92);color:var(--paper);border-color:rgba(255,255,255,.08)}
-.plan.best .label,.plan.best .muted{color:rgba(242,236,226,.65)}
-.plan.best .btn{background:var(--paper);color:var(--ink);border-color:var(--paper)}
-.plan .tag{position:absolute;top:24px;right:22px;height:26px;padding:0 12px;border-radius:99px;background:var(--brass);color:#1e1814;font:700 9px/26px var(--f);letter-spacing:.18em;text-transform:uppercase}
-.plan .price{display:flex;align-items:baseline;gap:6px;margin:18px 0 4px}
-.plan .price b{font:800 64px/1 var(--f);letter-spacing:-.05em}
-.plan ul{list-style:none;padding:0;margin:22px 0 28px;display:grid;gap:10px;font-size:15px}
-.plan li{display:flex;gap:10px}
-.plan li::before{content:"";flex:none;width:17px;height:17px;margin-top:3px;background:currentColor;opacity:.85;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='black' stroke-width='1.3'/%3E%3Cpath d='M4.8 8.3 7 10.4 11.2 5.8' stroke='black' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='none' stroke='black' stroke-width='1.3'/%3E%3Cpath d='M4.8 8.3 7 10.4 11.2 5.8' stroke='black' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
-.plan .btn{margin-top:auto}
-.small-print{text-align:center;color:var(--soft);font-size:13px;margin-top:20px}
-
-.faq{max-width:760px;margin-inline:auto;display:grid;gap:10px}
+.phone .url{position:absolute;top:42px;left:50%;transform:translateX(-50%);z-index:2;white-space:nowrap;max-width:88%;overflow:hidden;text-overflow:ellipsis;padding:6px 12px;border-radius:99px;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.25);color:#fff;font:700 11px/1 var(--f)}
+.phone .on{position:absolute;left:18px;right:18px;bottom:22px;z-index:2;color:#fff}
+.phone .on .label{color:rgba(255,255,255,.8);font-size:8px}
+.phone .on b{display:block;font:900 32px/.88 var(--f);letter-spacing:-.04em;text-transform:uppercase;margin:6px 0 0;overflow-wrap:anywhere}
+.mini{display:flex;align-items:center;gap:9px;margin-top:12px;padding:8px 10px 8px 8px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.mini .cv{width:34px;height:34px;border-radius:8px;flex:none;background:conic-gradient(from 200deg,var(--acc),var(--band),var(--acc));position:relative}
+.mini .cv::after{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--bandink)}
+.mini .tx{flex:1;display:grid;gap:5px;font:800 10px/1 var(--f)}
+.mini .tx i{display:block;height:3px;border-radius:3px;background:rgba(255,255,255,.25);overflow:hidden}
+.mini .tx i::after{content:"";display:block;height:100%;width:40%;background:#fff;border-radius:3px;animation:prog 8s linear infinite}
+@keyframes prog{from{width:0}to{width:100%}}
+.mini .pl{width:28px;height:28px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
+.mini .pl::after{content:"";border-left:8px solid var(--band);border-top:5px solid transparent;border-bottom:5px solid transparent;margin-left:2px}
+.chip{position:absolute;z-index:3;padding:11px 14px;display:flex;align-items:center;gap:10px;font:800 12px/1.2 var(--f);transform:rotate(-3deg);white-space:nowrap}
+.chip small{display:block;font:700 9px/1 var(--f);letter-spacing:.18em;text-transform:uppercase;color:var(--soft);margin-bottom:4px}
+.chip .dot{width:30px;height:30px;border-radius:50%;background:var(--acc);display:grid;place-items:center;flex:none}
+.chip .dot svg{width:14px;height:14px;fill:var(--accink)}
+.chip.a{left:-62px;top:20%}.chip.b{right:-50px;top:56%}
+/* sections */
+section{padding:clamp(50px,8vw,100px) 0}
+.head{margin-bottom:clamp(26px,4vw,44px)}
+.head .h2{margin-top:12px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.step{padding:26px 22px}
+.step .ic{width:44px;height:44px;border-radius:50%;background:var(--acc);display:grid;place-items:center;margin-bottom:20px}
+.step .ic svg{width:20px;height:20px;stroke:var(--accink);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.step p{margin:8px 0 0;color:var(--body);font-size:15px}
+.price{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,60px);align-items:center;padding:clamp(26px,4vw,44px);background:var(--band);color:var(--bandink);border-radius:28px}
+.price .label,.price .fee-t{color:color-mix(in srgb,var(--bandink) 65%,transparent)}
+.price .amt{font:900 clamp(56px,9vw,96px)/.9 var(--f);letter-spacing:-.05em;margin:14px 0 6px}
+.price .amt small{font-size:.28em;letter-spacing:0;font-weight:700;color:color-mix(in srgb,var(--bandink) 70%,transparent)}
+.price .fee-t{font-size:14px;margin:0}
+.price ul{list-style:none;margin:0 0 24px;padding:0;display:grid;gap:12px}
+.price li{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.price li svg{width:18px;height:18px;flex:none;margin-top:2px;stroke:var(--acc);fill:none;stroke-width:2.4}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:99px;background:color-mix(in srgb,var(--bandink) 10%,transparent);margin-top:20px}
+.seg button{border:0;background:none;min-height:44px;padding:6px 16px;border-radius:99px;font:800 10.5px/1 var(--f);letter-spacing:.16em;text-transform:uppercase;color:color-mix(in srgb,var(--bandink) 60%,transparent);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.seg button em{font-style:normal;letter-spacing:0;text-transform:none;font-weight:700;font-size:11px;opacity:.8}
+.seg button[aria-pressed=true]{background:var(--bandink);color:var(--band)}
+.seg button:focus-visible{outline:2px solid var(--bandink);outline-offset:2px}
+.faq{display:grid;gap:10px;max-width:820px}
 .faq details{padding:0 22px}
-.faq summary{list-style:none;cursor:pointer;padding:20px 0;display:flex;justify-content:space-between;gap:16px;font:700 16px/1.3 var(--f)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:16px;align-items:center;padding:20px 0;font:800 17px/1.25 var(--f)}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"+";font:400 22px/1 var(--f);transition:transform .25s}
+.faq summary::after{content:"+";font:400 26px/1 var(--f);transition:transform .2s}
 .faq details[open] summary::after{transform:rotate(45deg)}
-.faq details p{margin:0 0 20px;color:#3a2f27}
-
-.final{text-align:center}
-.final .glass{padding:clamp(40px,7vw,80px) 24px}
-.final .h2{margin:14px auto 18px;max-width:11em}
-.final p{margin:0 auto 28px;max-width:28em;color:#3a2f27}
-footer{padding:30px 0 calc(40px + env(safe-area-inset-bottom));color:var(--soft);font-size:13px}
-footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between}
-footer a{text-decoration:none}
-
-@media (max-width:900px){
-  .hero .wrap{grid-template-columns:1fr}
-  .phone{margin-top:20px}
-  .features,.steps{grid-template-columns:1fr 1fr}
-}
-@media (max-width:640px){
-  .features,.steps,.plans{grid-template-columns:1fr}
-  .float.a{left:-24px}
-  .float.b{right:-14px;bottom:auto;top:9%}
-  .float.a{top:auto;bottom:30%}
-  .top .hide-sm{display:none}
-}
+.faq p{margin:0 0 20px;color:var(--body)}
+.end{text-align:center;padding:clamp(60px,9vw,120px) 0}
+.end .title{font-size:clamp(40px,8vw,88px);margin-top:14px}
+.end .claim{margin:28px auto 0}
+footer{border-top:1px solid var(--line);padding:22px 0 calc(22px + env(safe-area-inset-bottom));font-size:13px;color:var(--soft)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+@media (max-width:900px){.steps{grid-template-columns:minmax(0,1fr)}.price{grid-template-columns:minmax(0,1fr)}.chip.a{left:-30px}.chip.b{right:-26px}}
+@media (max-width:720px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero .phone{margin-top:10px}}
+@media (max-width:520px){.claim{flex-wrap:wrap;border-radius:24px;padding:6px 6px 6px 0}.claim input{flex:0 1 auto;height:46px}.claim .btn{width:100%;margin:4px 0 0 6px}.claim .pre,.claim .suf{font-size:15px}.claim .pre{padding-left:12px}.claim input{padding-left:12px}.claim .btn{padding:0 16px}.chip{display:none}}
 </style>
 </head>
 <body>
-<div class="shapes" aria-hidden="true"><i></i><i></i><i></i></div>
-
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="/"><b><svg viewBox="0 0 24 24"><path d="M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z"/></svg></b>My Artiste Page</a>
-    <nav class="pill">
-      <a class="btn line small hide-sm" href="#pricing" style="border-color:transparent">Pricing</a>
-      <a class="btn line small" href="/login" style="border-color:transparent">Sign in</a>
-      <a class="btn small" href="#pricing">Get started</a>
-    </nav>
-  </div>
-</header>
+<header class="top"><div class="wrap"><a class="brand" href="/"><b><svg viewBox="0 0 24 24"><path d="M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z"/></svg></b><span>myartist<em>.page</em></span></a><nav class="pill"><a class="txt" href="/login">Log in</a><a class="btn small" href="/join">Get started</a></nav></div></header>
 
 <main>
-  <div class="hero">
-    <div class="wrap">
-      <div>
-        <div class="label reveal">For musicians and podcasters</div>
-        <h1 class="title reveal">Your music.<br>Your own<br>website.</h1>
-        <p class="lead reveal">A beautiful one-page website that shows off your songs, videos, shows and merch. Paste your Spotify link and your page builds itself. No designer, no code.</p>
-        <div class="cta reveal">
-          <a class="btn" href="/join?plan=monthly" data-plan-link="monthly"><span>Start for <span data-price="monthly">$5</span>/month</span></a>
-          <a class="btn line" href="#how">See how it works</a>
-          <small>Cancel any time. Pay by card.</small>
-        </div>
-      </div>
-      <div class="phone reveal" aria-label="An example artist page on a phone">
-        <div class="screen">
-          <div class="notch"></div>
-          <img src="/assets/example.webp" alt="" width="600" height="899">
-          <div class="shade"></div>
-          <div class="menu">MENU</div>
-          <div class="on">
-            <span class="label">Singer · Songwriter</span>
-            <b>Hannah<br>Aboh</b>
-            <div class="row"><i>Listen</i><i>Watch</i></div>
-          </div>
-        </div>
-        <div class="float glass a"><span class="dot"><svg viewBox="0 0 24 24"><path d="M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z"/></svg></span><span><small>New single</small>Pre-save is live</span></div>
-        <div class="float glass b"><span class="dot"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6" fill="none" stroke="#f2ece2" stroke-width="1.8"/></svg></span><span><small>Mailing list</small>+24 fans this week</span></div>
-      </div>
+<section class="hero"><div class="wrap">
+  <div>
+    <div class="label">For musicians and podcasters</div>
+    <h1 class="title">Your music.<br>One link.</h1>
+    <p class="lead">A beautiful website for your songs, videos, shows and merch. Pick your name, paste your Spotify link, and it builds itself.</p>
+    <form class="claim" action="/join" novalidate>
+      <span class="pre" data-pre hidden></span><input name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="yourname" aria-label="Your page name"><span class="suf" data-suf>.myartist.page</span>
+      <button class="btn go">Claim</button>
+    </form>
+    <div class="under">
+      <span><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><b data-price="monthly">$5</b>&nbsp;a month</span>
+      <span><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Live in 2 minutes</span>
+      <span><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Cancel any time</span>
     </div>
   </div>
-
-  <section id="features">
-    <div class="wrap">
-      <div class="head">
-        <div><div class="label reveal">What's on your page</div><h2 class="h2 reveal">Everything fans look for</h2></div>
-        <p class="reveal">One link for your bio, your posts and your press kit. It looks great on every phone, and you switch parts on or off whenever you like.</p>
-      </div>
-      <div class="features">
-        <div class="feature glass reveal"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 10.5c2.6-1 5.6-.8 8 .6M8.6 13.6c2-.7 4.3-.5 6.2.5M9.4 16.4c1.4-.4 2.9-.3 4.2.3"/></svg></div><h3 class="h3">Your music</h3><p>Every song and release, with Spotify, Apple Music and more, pulled from your Spotify link.</p></div>
-        <div class="feature glass reveal"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9.5 5 2.5-5 2.5z"/></svg></div><h3 class="h3">Videos</h3><p>Your best YouTube videos in a swipeable row, full screen on any phone.</p></div>
-        <div class="feature glass reveal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg></div><h3 class="h3">Mailing list</h3><p>Fans join with one tap, so you can tell them first about new music and shows.</p></div>
-        <div class="feature glass reveal"><div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></div><h3 class="h3">Shows and bookings</h3><p>List your tour dates and let promoters send booking requests straight to you.</p></div>
-        <div class="feature glass reveal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></div><h3 class="h3">Tips and merch</h3><p>Fans can support you and buy your merch, paid straight to your bank.</p></div>
-        <div class="feature glass reveal"><div class="ic"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></div><h3 class="h3">Your own link</h3><p>A clean address for your Instagram and TikTok bio, with a link preview that shows your photo.</p></div>
-      </div>
+  <div class="phone" aria-label="An artist page on a phone">
+    <div class="scr"><div class="art"></div><div class="shade"></div><div class="notch"></div>
+      <div class="url" data-addr>yourname.myartist.page</div>
+      <div class="on"><div class="label">Singer · Songwriter</div><b data-big>Your name</b>
+        <div class="mini"><span class="cv"></span><span class="tx">New single · out now<i></i></span><span class="pl"></span></div></div>
     </div>
-  </section>
+    <div class="chip glass a"><span class="dot"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.6 14.4a.6.6 0 0 1-.9.2c-2.4-1.5-5.4-1.8-9-1a.6.6 0 1 1-.3-1.2c3.9-.9 7.2-.5 9.9 1.1.3.2.4.6.3.9Zm1.2-2.7a.8.8 0 0 1-1.1.3c-2.7-1.7-6.9-2.2-10.2-1.2a.8.8 0 0 1-.5-1.5c3.7-1.1 8.3-.6 11.5 1.3.4.2.5.7.3 1.1Zm.1-2.8C14.7 9 9.4 8.8 6.3 9.7a1 1 0 1 1-.6-1.8c3.5-1.1 9.4-.9 13.1 1.3a1 1 0 0 1-.9 1.7Z"/></svg></span><span><small>Pulled from Spotify</small>Songs, photo, bio</span></div>
+    <div class="chip glass b"><span class="dot"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.3-9A5.3 5.3 0 0 1 12 6.4 5.3 5.3 0 0 1 21.3 12C19 16.6 12 21 12 21Z"/></svg></span><span><small>Support</small>Fans tip you directly</span></div>
+  </div>
+</div></section>
 
-  <section id="how">
-    <div class="wrap">
-      <div class="head">
-        <div><div class="label reveal">How it works</div><h2 class="h2 reveal">Live in minutes</h2></div>
-        <p class="reveal">You don't need to know anything about websites. If you can paste a link, you can do this.</p>
-      </div>
-      <div class="steps">
-        <div class="step glass reveal"><h3 class="h3">Pick a plan</h3><p>Monthly or yearly. Pay by card on Paystack's secure page.</p></div>
-        <div class="step glass reveal"><h3 class="h3">Paste your Spotify link</h3><p>Right after paying. Your name, photo and music fill in by themselves.</p></div>
-        <div class="step glass reveal"><h3 class="h3">You're in</h3><p>Straight into your dashboard. Set your password and change anything you like.</p></div>
-      </div>
-    </div>
-  </section>
+<section id="how"><div class="wrap">
+  <div class="head"><div class="label">How it works</div><h2 class="h2">Live in<br>three steps</h2></div>
+  <div class="steps">
+    <div class="step glass"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4a13 13 0 0 1 0 16M12 4a13 13 0 0 0 0 16"/></svg></div><h3 class="h3">Claim your name</h3><p>Your own address, ready for your Instagram and TikTok bio.</p></div>
+    <div class="step glass"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg></div><h3 class="h3">Pay by card</h3><p>Safely on Paystack. Monthly or yearly, cancel any time.</p></div>
+    <div class="step glass"><div class="ic"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></div><h3 class="h3">Paste Spotify</h3><p>Your photo, songs and bio fill in by themselves. That's it.</p></div>
+  </div>
+</div></section>
 
-  <section id="pricing">
-    <div class="wrap">
-      <div class="head" style="justify-content:center;text-align:center">
-        <div><div class="label reveal">Pricing</div><h2 class="h2 reveal" style="margin-inline:auto">One simple price</h2></div>
-      </div>
-      <div class="plans">
-        <div class="plan glass reveal">
-          <div class="label">Monthly</div>
-          <div class="price"><b data-price="monthly">$5</b><span class="muted">/ month</span></div>
-          <div class="muted fee-note" data-fee="monthly">+ Paystack fee</div>
-          <div class="muted">Renews every month. Cancel any time.</div>
-          <ul><li>Your full artist page</li><li>Every section and colour theme</li><li>Mailing list, bookings, tips and merch</li><li>Your own web address</li></ul>
-          <a class="btn wide" href="/join?plan=monthly">Choose monthly</a>
-        </div>
-        <div class="plan glass best reveal">
-          <span class="tag">2 months free</span>
-          <div class="label">Yearly</div>
-          <div class="price"><b data-price="yearly">$50</b><span class="muted">/ year</span></div>
-          <div class="muted fee-note" data-fee="yearly">+ Paystack fee</div>
-          <div class="muted">Renews once a year. Cancel any time.</div>
-          <ul><li>Everything in monthly</li><li>Pay once, forget about it for a year</li><li><span>Save <span data-saving>$10</span> compared with monthly</span></li><li>Your own web address</li></ul>
-          <a class="btn wide" href="/join?plan=yearly">Choose yearly</a>
-        </div>
-      </div>
-      <p class="small-print reveal">Payments are handled by Paystack, and Paystack's small fee is added on top of the price. Your plan renews by itself, and we email you before anything changes.</p>
+<section id="pricing"><div class="wrap">
+  <div class="price">
+    <div>
+      <div class="label">One simple price</div>
+      <div class="amt"><span data-amt>$5</span><small data-per> / month</small></div>
+      <p class="fee-t" data-fee>+ Paystack fee</p>
+      <div class="seg" role="group" aria-label="Plan"><button type="button" data-p="monthly" aria-pressed="true">Monthly</button><button type="button" data-p="yearly" aria-pressed="false">Yearly<em>2 months free</em></button></div>
     </div>
-  </section>
+    <div>
+      <ul>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Your full page: music, videos, shows, merch</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Mailing list and booking requests</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><span data-tips>Fans can support you, paid straight to you</span></li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Change anything from your phone</li>
+      </ul>
+      <a class="btn go wide" href="/join" data-planlink>Claim your page</a>
+    </div>
+  </div>
+</div></section>
 
-  <section id="faq">
-    <div class="wrap">
-      <div class="head" style="justify-content:center;text-align:center">
-        <div><div class="label reveal">Questions</div><h2 class="h2 reveal">Good to know</h2></div>
-      </div>
-      <div class="faq">
-        <details class="glass reveal"><summary>Do I need to know how to build websites?</summary><p>Not at all. Paste your Spotify link and your page fills itself in. After that you change words, photos and colours from your dashboard, like editing a profile.</p></details>
-        <details class="glass reveal"><summary>I make podcasts, not music. Can I use it?</summary><p>Yes. Paste your Spotify podcast link instead and your page is set up for episodes.</p></details>
-        <details class="glass reveal"><summary>What happens if a payment fails?</summary><p>We email you and your page stays live for 7 days while you sort it out. If it's still unpaid after that, fans see a "coming back soon" page until you pay. Nothing is ever deleted.</p></details>
-        <details class="glass reveal"><summary>Can I cancel?</summary><p>Yes, any time from your account. Your page stays up until the end of the time you've paid for.</p></details>
-        <details class="glass reveal"><summary>How do I pay?</summary><p>By debit or credit card on Paystack's secure checkout. We never see or store your card number.</p></details>
-      </div>
-    </div>
-  </section>
+<section style="padding-top:0"><div class="wrap">
+  <div class="head"><div class="label">Questions</div><h2 class="h2">Good to know</h2></div>
+  <div class="faq">
+    <details class="glass"><summary>Do I need to know how to build websites?</summary><p>No. Paste your Spotify link and the page fills itself in. After that you change words, photos and colours from your dashboard, like editing a profile.</p></details>
+    <details class="glass"><summary>I make podcasts. Can I use it?</summary><p>Yes. Paste your Spotify podcast link instead and your page is set up for episodes.</p></details>
+    <details class="glass"><summary>What if a payment fails?</summary><p>We email you and your page stays live for 7 days while you sort it out. Nothing is ever deleted.</p></details>
+    <details class="glass"><summary>Can I cancel?</summary><p>Yes, any time from your dashboard. Your page stays up until the end of the time you've paid for.</p></details>
+  </div>
+</div></section>
 
-  <section class="final">
-    <div class="wrap">
-      <div class="glass reveal">
-        <div class="label">Ready when you are</div>
-        <h2 class="h2">Give your music a home</h2>
-        <p>Join in a couple of minutes and have your page live today.</p>
-        <div class="cta" style="justify-content:center">
-          <a class="btn" href="/join?plan=monthly"><span><span data-price="monthly">$5</span> a month</span></a>
-          <a class="btn line" href="/join?plan=yearly"><span><span data-price="yearly">$50</span> a year</span></a>
-        </div>
-      </div>
-    </div>
-  </section>
+<section class="end"><div class="wrap">
+  <div class="label">Ready when you are</div>
+  <h2 class="title">Give your<br>music a home</h2>
+  <form class="claim" action="/join" novalidate>
+    <span class="pre" data-pre hidden></span><input name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="yourname" aria-label="Your page name"><span class="suf" data-suf>.myartist.page</span>
+    <button class="btn go">Claim</button>
+  </form>
+</div></section>
 </main>
 
-<footer>
-  <div class="wrap"><span>© <span id="yr">2026</span> My Artiste Page</span><span><a href="/login">Sign in</a></span></div>
-</footer>
+<footer><div class="wrap"><span>© <span id="yr">2026</span> myartist.page</span><span><a href="/login">Log in</a> · Payments by Paystack</span></div></footer>
 
 <script type="module">
-import { config, money, reveals } from "/assets/app.js";
-reveals();
+import { config, money, reveals, pageAddress, cleanName } from "/assets/app.js";
+import { drawArt } from "/assets/art.js";
+drawArt(); reveals();
+const $$ = s => [...document.querySelectorAll(s)];
 document.getElementById("yr").textContent = new Date().getFullYear();
-config().then(c => {
-  const p = c.prices;
-  document.querySelectorAll("[data-price]").forEach(el => { el.textContent = money(p[el.dataset.price]); });
-  const save = p.monthly.amount * 12 - p.yearly.amount;
-  document.querySelectorAll("[data-saving]").forEach(el => { el.textContent = money({ amount: save, currency: p.yearly.currency }); });
-  document.querySelectorAll("[data-fee]").forEach(el => { el.textContent = `+ ${money({ amount: p[el.dataset.fee].fee, currency: p.monthly.currency })} Paystack fee`; });
+let addr = { pre: "", suf: ".myartist.page" }, plan = "monthly", c = null;
+
+// the name typed in the Claim box shows up on the phone straight away
+function showName(v) {
+  const n = cleanName(v);
+  $$("[data-addr]").forEach(e => e.textContent = addr.pre + (n || "yourname") + addr.suf);
+  $$("[data-big]").forEach(e => e.textContent = n ? n.replace(/-/g, " ") : "Your name");
+}
+const fit = i => { i.size = Math.max((i.value || i.placeholder).length, 4); };
+$$(".claim input").forEach(fit);
+$$(".claim").forEach(f => {
+  f.name.addEventListener("input", () => { $$(".claim input").forEach(fit); showName(f.name.value); $$(".claim input").forEach(i => { if (i !== f.name) i.value = f.name.value; }); $$(".claim input").forEach(fit); });
+  f.addEventListener("submit", e => { e.preventDefault(); const n = cleanName(f.name.value); location.href = "/join" + (n ? `?name=${encodeURIComponent(n)}` : ""); });
+});
+
+function showPrice() {
+  if (!c) return;
+  const p = c.prices[plan];
+  $$("[data-price=monthly]").forEach(e => e.textContent = money(c.prices.monthly));
+  document.querySelector("[data-amt]").textContent = money(p);
+  document.querySelector("[data-per]").textContent = plan === "monthly" ? " / month" : " / year";
+  document.querySelector("[data-fee]").textContent = `+ ${money({ amount: p.fee, currency: p.currency })} Paystack fee`;
+  document.querySelector("[data-planlink]").href = `/join?plan=${plan}`;
+  $$(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === plan));
+}
+$$(".seg button").forEach(b => b.addEventListener("click", () => { plan = b.dataset.p; showPrice(); }));
+
+config().then(conf => {
+  c = conf;
+  addr = pageAddress(c);
+  $$("[data-pre]").forEach(e => { e.textContent = addr.pre; e.hidden = !addr.pre; });
+  $$("[data-suf]").forEach(e => { e.textContent = addr.suf; e.hidden = !addr.suf; });
+  // Nigerian artists are paid in naira by Paystack; everyone else uses their own PayPal/Stripe links
+  if (c.currency !== "NGN") document.querySelector("[data-tips]").textContent = "Fans support you through your own PayPal, Stripe or Cash App";
+  else document.querySelector("[data-tips]").textContent = "Fans tip you in naira, paid straight to your bank";
+  showName(document.querySelector(".claim input").value);
+  showPrice();
 }).catch(() => {});
 </script>
 </body>

@@ -117,6 +117,29 @@ try {
   assert.equal((await j("/api/claim", { method: "POST", body: { reference: rn.reference } })).code, 409);
   ok("paying again to renew says 'sign in'");
 
+  // 8. "Claim your name" (Joshua, 13 Dec 2026): the name picked on the front page becomes their address once they've paid
+  assert.deepEqual(await j("/api/name?name=Zara%20Vibes"), { name: "zara-vibes", available: true, code: 200 }, "a free name is free");
+  const taken = await j("/api/name?name=hannah-aboh");
+  assert.equal(taken.available, false, "a name someone has is taken"); assert.equal(taken.suggest, "hannah-aboh-music", "and we suggest another");
+  assert.equal((await j("/api/name?name=dashboard")).available, false, "our own words can't be claimed");
+  const zaraRef = await (async () => { const r = await j("/api/checkout", { method: "POST", body: { email: "zara@example.com", plan: "monthly", pageName: "zara-vibes" } }); assert.equal(r.code, 200, r.error); await w.pay(r.reference); return r.reference; })();
+  assert.equal(w.T.accounts.find(a => a.email === "zara@example.com").slug, "zara-vibes", "the name is theirs as soon as they've paid");
+  assert.equal((await j("/api/name?name=zara-vibes")).available, false, "so nobody else can take it");
+  const zara = await startHere(zaraRef, { spotifyUrl: LINKS.nophoto });
+  assert.equal(zara.code, 200, zara.error);
+  assert.equal(w.T.accounts.find(a => a.email === "zara@example.com").slug, "zara-vibes", "pasting Spotify keeps the name they claimed, not the Spotify name");
+  const grab = await j("/api/checkout", { method: "POST", body: { email: "copy@example.com", plan: "monthly", pageName: "zara-vibes" } });
+  assert.equal(grab.code, 400, "starting a payment with a taken name says so first");
+  // two people pay for the same free name at once: the second still gets their page, just under their artist name
+  const r1 = await j("/api/checkout", { method: "POST", body: { email: "one@example.com", plan: "monthly", pageName: "same-name" } });
+  const r2 = await j("/api/checkout", { method: "POST", body: { email: "two@example.com", plan: "monthly", pageName: "same-name" } });
+  await w.pay(r1.reference); await w.pay(r2.reference);
+  assert.equal(w.T.accounts.find(a => a.email === "one@example.com").slug, "same-name");
+  const two = await startHere(r2.reference, { spotifyUrl: LINKS.busy });
+  assert.equal(two.code, 200, two.error);
+  assert.equal(w.T.accounts.find(a => a.email === "two@example.com").slug, "very-busy-artist-with-a-long-name-that-2", "the second payer's page uses their artist name instead");
+  ok("'Claim your name': free/taken check, the name is kept once paid, Spotify doesn't replace it, and a clash never blocks a payment");
+
   assert.deepEqual(w.T.errors, [], "nothing unexpected called");
   console.log(`\nAll ${n} sign-up checks passed.`);
 } catch (e) {

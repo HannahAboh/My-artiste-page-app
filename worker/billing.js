@@ -10,6 +10,7 @@
 //   pays again        ->  active, everything comes back
 
 import { feeRules, withFee } from "./fees.js";
+import { reservedSlug as isReserved } from "./pages.js";
 
 const DAY = 86400000;
 
@@ -104,8 +105,24 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return acc;
   }
 
+  /** The page address they claimed on the front page / sign-up ("Claim your name", Joshua 13 Dec 2026).
+   *  It becomes theirs once they've paid. If someone else took it first, or it's a reserved word,
+   *  nothing changes and their artist name is used later, as before. Never stops the payment going through. */
+  async function keepPageName(acc, name) {
+    const slug = name ? slugify(name) : "";
+    if (!slug || slug === "artist" || isReserved(slug)) return acc;
+    try {
+      const taken = await store.findAccount({ slug });
+      if (taken && taken.id !== acc.id) return acc;
+      return (await store.updateAccount(acc.id, { slug })) || acc;
+    } catch (e) {
+      console.error("could not keep page name", slug, e.message);
+      return acc;
+    }
+  }
+
   /** Step 1: the artist picks a plan and is sent to Paystack's secure payment page. */
-  async function startCheckout({ email, fullName, artistName, plan, currency, country }) {
+  async function startCheckout({ email, fullName, artistName, plan, currency, country, pageName }) {
     email = cleanEmail(email);
     if (!validEmail(email)) return { error: "Please check your email address." };
     currency = String(currency || "").toUpperCase();
@@ -125,7 +142,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       plan: code,
       callback_url: `${site}/welcome`,
       channels: ["card"],
-      metadata: { kind: PLAN_KIND, plan, currency, price: p.price, fee: p.fee, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80) },
+      metadata: { kind: PLAN_KIND, plan, currency, price: p.price, fee: p.fee, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "" },
     });
     return { url: init.authorization_url, reference: init.reference, price: p.price, fee: p.fee, amount: p.amount, currency };
   }
@@ -153,6 +170,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
         paystack_customer: data.customer?.customer_code || null,
       });
       await store.linkPayment(data.reference, acc.id);
+      acc = await keepPageName(acc, meta.page_name);
       acc = await sendLogin(acc, "welcome");
       return { account: acc, created: true };
     }
@@ -164,6 +182,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       paystack_customer: data.customer?.customer_code || acc.paystack_customer,
     });
     await store.linkPayment(data.reference, acc.id);
+    if (!acc.slug) acc = await keepPageName(acc, meta.page_name);
     if (!acc.user_id) acc = await sendLogin(acc, "welcome");
     else if (wasDown) await mail.restored(acc.email, { name: acc.full_name, site });
     return { account: acc, revived: wasDown };

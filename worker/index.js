@@ -3,6 +3,7 @@
 //
 //   GET  /api/config              public settings the pages need (prices, Supabase public key)
 //   POST /api/checkout            start a Paystack payment for a plan
+//   GET  /api/name?name=          is this page address free? ("Claim your name" box)
 //   GET  /api/confirm?reference=  after payment: has it gone through? (and can they choose their password here?)
 //   POST /api/claim               right after paying: sign in on the "Payment successful" screen (no email to wait for)
 //   POST /api/paystack/webhook    Paystack's payment news (signed)
@@ -260,8 +261,22 @@ export async function handle(request, env, fetcher = fetch) {
 
     if (is("POST", "/api/checkout")) {
       const b = await readJson(request);
-      const r = await billing.startCheckout({ email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country });
+      const pageName = b.pageName ? slugify(b.pageName) : "";
+      if (pageName && (reservedSlug(pageName) || await store.findAccount({ slug: pageName }))) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
+      const r = await billing.startCheckout({ email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName });
       return json(r, r.error ? 400 : 200);
+    }
+
+    // "Claim your name": is this page address free? (front page and sign-up check it while the artist types)
+    if (is("GET", "/api/name")) {
+      const want = String(url.searchParams.get("name") || "").slice(0, 60);
+      const name = slugify(want);
+      if (!want.trim() || name === "artist" && !/artist/i.test(want)) return json({ name: "", available: false });
+      const free = async n => !reservedSlug(n) && !(await store.findAccount({ slug: n }));
+      if (await free(name)) return json({ name, available: true });
+      let suggest = "";
+      for (const n of [`${name}-music`, `${name}-official`, `${name}-2`]) if (await free(n)) { suggest = n; break; }
+      return json({ name, available: false, suggest });
     }
 
     if (is("GET", "/api/confirm")) {

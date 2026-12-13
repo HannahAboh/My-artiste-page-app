@@ -130,3 +130,14 @@ export function reveals() {
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
   els.forEach(e => io.observe(e));
 }
+
+/** How an artist's address is shown: "name.myartist.page" once the domain is set, "site/p/name" until then. */
+export function pageAddress(c) {
+  return c && c.rootDomain ? { pre: "", suf: `.${c.rootDomain}` } : { pre: `${location.host}/p/`, suf: "" };
+}
+
+/** A page name as it will appear in the address: small letters, numbers and dashes. */
+export function cleanName(v) {
+  return String(v || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 40);
+}
