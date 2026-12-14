@@ -22,6 +22,7 @@ export function starterSite({ slug, name, kind = "artist" } = {}) {
     corners: 16,
     doodles: false,
     flyingNote: true,
+    nameStyle: "script",
     theme: "classic",
     hostCode: "",
     showVideos: 3,
