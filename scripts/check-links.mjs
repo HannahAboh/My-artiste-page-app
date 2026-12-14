@@ -73,6 +73,16 @@ const plats = rel => rel.links.map(l => l[0]);
   ok("podcasts skip the music look-ups");
 }
 
+// --- the artist's own Apple Music link is used straight away (no Apple search needed), and every look-up is logged ---
+{
+  const T = {};
+  const out = await findOtherLinks({ kind: "artist", name: "Hannah Aboh", releases: [{ title: "Dream" }] }, u => fakeMusic(u, T), { appleArtist: "https://music.apple.com/us/artist/hannah-aboh/1490827577" });
+  assert.equal(out.artist["Apple Music"], "https://music.apple.com/us/artist/hannah-aboh/1490827577");
+  assert.ok(!T.musicCalls.some(u => u.startsWith("https://itunes.apple.com/search")), "no Apple search when the link is known");
+  assert.ok(out.log.some(l => /^itunes\.apple\.com\/lookup\?id=1490827577 200$/.test(l)), "look-ups are logged with their answer code");
+  ok("a saved Apple Music link is used directly, and look-ups are logged");
+}
+
 // --- Update songs from Spotify adds the links for an artist who signed up before this fix ---
 {
   const w = makeWorld();
