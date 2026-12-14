@@ -66,9 +66,9 @@ addEventListener("beforeunload", () => { if (saveT) flush(); });
 async function livePublish(){
   try {
     await flush();
-    await LV.api("/api/page/publish", { method: "POST" });
+    const r = await LV.api("/api/page/publish", { method: "POST" });
     state.live = true; renderStatus();
-    toast("Published. Fans can see it now.");
+    toast(r.paused ? "Saved. Fans will see it as soon as you pay." : "Published. Fans can see it now.");
   } catch (e) { toast(e.message || "Couldn't publish. Please try again."); }
 }
 
@@ -629,4 +629,40 @@ ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.
     toast(DM.mine && DM.mine.status !== "failed" ? (DM.mine.status === "live" ? `${DM.mine.domain} is live!` : `Paid, thank you. We're setting up ${DM.mine.domain} now.`) : "We're checking your payment. This page updates by itself.");
   }
   sync(); renderDomain(); watch();
+}
+
+
+/* ---------- Page paused or payment due (Joshua, 14 Dec): the dashboard stays open, with a clear way to pay ---------- */
+{
+  const me = LV.me, paused = !!me.locked, due = me.status === "past_due";
+  if (paused || due) {
+    const price = LV.planTotal || "", payUrl = me.payUrl;
+    const longDate = t => (t ? new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "");
+    const title = paused ? (me.freeEnded ? "Your free month has ended" : "Your page is paused") : "Your payment didn't go through";
+    const text = paused
+      ? `Fans see "coming back soon" on your page. Pay ${esc(price)} to bring it back straight away. You can keep using your dashboard, and everything you change is saved.`
+      : `Your page stays live until ${esc(longDate(me.graceUntil))}. Pay ${esc(price)} now to keep it up.`;
+    const st = document.createElement("style");
+    st.textContent = `.paycard{border:2px solid var(--ink,#1e1814);display:grid;gap:10px}
+.paycard h2{margin:0;font:900 clamp(22px,4vw,30px)/1.05 inherit;text-transform:uppercase;letter-spacing:-.02em}
+.paycard p{margin:0;font-size:15px;line-height:1.5}.paycard .btn{justify-self:start}
+.paybar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:#1e1814;color:#f6f1ea;font-size:14px;font-weight:600}
+.paybar a{background:#f6f1ea;color:#1e1814;border-radius:99px;padding:8px 14px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+body[data-tab="home"] .paybar{display:none}`;
+    document.head.appendChild(st);
+    const card = document.createElement("div");
+    card.className = "card fade paycard"; card.id = "payCard";
+    card.innerHTML = `<span class="label">${paused ? "Your page is paused" : "Payment needed"}</span><h2>${esc(title)}</h2><p>${text}</p><a class="btn" href="${esc(payUrl)}">Pay ${esc(price)}</a>`;
+    const home = document.querySelector('[data-screen="home"] .head');
+    if (home) home.after(card);
+    const bar = document.createElement("div");
+    bar.className = "paybar"; bar.id = "payBar";
+    bar.innerHTML = `<span>${paused ? "Your page is paused. Fans see “coming back soon”." : `Payment needed by ${esc(longDate(me.graceUntil))}.`}</span><a href="${esc(payUrl)}">Pay ${esc(price)}</a>`;
+    document.querySelector("main.main")?.prepend(bar);
+    if (paused) {
+      const _rs = renderStatus;
+      renderStatus = function(){ _rs(); const l = $("#liveLabel"); if (l) l.innerHTML = `<span class="dot" style="background:#c2410c"></span>Paused until you pay`; };
+      renderStatus();
+    }
+  }
 }
