@@ -75,6 +75,7 @@ create policy "artists read their own payments" on public.payments
 alter table public.accounts add column if not exists currency text;          -- NGN or USD: what their plan is charged in
 alter table public.accounts add column if not exists country text;           -- two letters, for example NG
 alter table public.accounts add column if not exists custom_domain text unique; -- their own .com, once connected
+alter table public.accounts add column if not exists free_until timestamptz;   -- first month free: no plan charge before this date
 
 -- Each artist's page settings. draft = what they're editing, live = what fans see.
 create table if not exists public.pages (

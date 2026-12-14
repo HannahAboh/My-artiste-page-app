@@ -35,13 +35,23 @@ function liveSite(d){
   // bookings go to the booking email they typed; their login email is never shown on the page
   s.contact = d.bookEmail ? { sample: false, email: d.bookEmail, cards: [["Bookings", d.bookEmail]] } : { sample: false, email: "", cards: [] };
   const keep = { ...d }; delete keep.accountEmail;
-  if (keep.payNumber) keep.payNumber = "******" + String(keep.payNumber).slice(-4); // the full number stays with Paystack only
+  // the full account number stays with Paystack only
+  const mask = n => n ? "******" + String(n).slice(-4) : n;
+  if (keep.payNumber) keep.payNumber = mask(keep.payNumber);
+  if (keep.supSaved?.payNumber) keep.supSaved = { ...keep.supSaved, payNumber: mask(keep.supSaved.payNumber) };
   s.dash = keep;
   return s;
 }
 
+// Support me shows on the live page when the bank is connected to Paystack (naira donations), or a payment link was saved
+supCanPay = () => {
+  const d = D(), s = d.supSaved || {}, c = s.payCountry || d.payCountry || "NG", cur = String(s.supCurrency || d.supCurrency || "NGN").toUpperCase();
+  const links = PAY_COUNTRIES[c] ? [s.linkPaypal] : [s.linkStripe, s.linkPaypal, s.linkCashapp, s.linkKofi];
+  return (!!PAY_COUNTRIES[c] && cur === "NGN" && !!LV.payout.connected) || links.some(u => String(u || "").trim());
+};
+
 // Saving: every change is saved to the server as a draft (fans don't see it until Publish)
-let saveT = 0, saving = Promise.resolve(), lastSched = LV.payout.schedule;
+let saveT = 0, saving = Promise.resolve();
 window.LIVE_SAVE = () => { clearTimeout(saveT); saveT = setTimeout(flush, 900); };
 function flush(){
   clearTimeout(saveT);
@@ -49,12 +59,6 @@ function flush(){
   saving = saving.then(() => LV.api("/api/page", { method: "PUT", body: { draft } }))
     .then(() => { LV.base = draft; })
     .catch(e => toast(e.message || "Couldn't save your change. Check your connection."));
-  // Daily or weekly payouts are set on their Paystack account straight away
-  const sc = D().payoutSchedule;
-  if (LV.payout.connected && sc && sc !== lastSched) {
-    lastSched = sc;
-    LV.api("/api/payout", { method: "POST", body: { schedule: sc } }).then(p => { LV.payout = p; }).catch(e => toast(e.message));
-  }
   return saving;
 }
 addEventListener("beforeunload", () => { if (saveT) flush(); });
@@ -84,7 +88,7 @@ build = function(){
     .replaceAll("{{firstName}}", first).replaceAll("{{name}}", esc(s.name));
 };
 
-// The bank account: Paystack checks the name, then we set up their payouts
+// The bank account: Paystack checks the name as they type. Nothing is connected until they tap "Save donations".
 verifyAcct = function(){
   clearTimeout(verifyT);
   const d = D(), n = (d.payNumber || "").replace(/\D/g, "");
@@ -92,13 +96,38 @@ verifyAcct = function(){
   if ((d.payCountry || "NG") !== "NG" || !d.payBank || n.length !== 10) return;
   const code = bankCode(d.payBank);
   if (!code){ $("#acctName").innerHTML = `<span class="small">We can't check this bank right now. Please try again later.</span>`; return; }
+  $("#bankNote")?.remove();
   verifyT = setTimeout(async () => {
     try {
-      const p = await LV.api("/api/payout", { method: "POST", body: { bankCode: code, bankName: d.payBank, accountNumber: n, schedule: d.payoutSchedule || "daily" } });
-      LV.payout = p; lastSched = p.schedule; d.payName = p.accountName; renderPay(); changed(); queuePreview(true);
-      toast("Bank account confirmed. Donations will be paid here.");
+      const r = await LV.api("/api/payout/check", { method: "POST", body: { bankCode: code, accountNumber: n } });
+      if (D().payNumber.replace(/\D/g, "") !== n) return; // they kept typing
+      d.payName = r.accountName; renderPay();
     } catch (e) { $("#acctName").innerHTML = `<span class="small">${esc(e.message)}</span>`; }
   }, 700);
+};
+// "Save donations": connects the bank to Paystack (or only changes Daily/Weekly), then the page uses the saved details
+paySaveServer = async d => {
+  if (!usesPaystack()) return;
+  const n = (d.payNumber || "").replace(/\D/g, ""), sched = d.payoutSchedule || "daily";
+  const sameBank = LV.payout.connected && /^\*+\d{4}$/.test(d.payNumber || "");
+  if (sameBank && sched === LV.payout.schedule) return;
+  const p = sameBank
+    ? await LV.api("/api/payout", { method: "POST", body: { schedule: sched } })
+    : await LV.api("/api/payout", { method: "POST", body: { bankCode: bankCode(d.payBank), bankName: d.payBank, accountNumber: n, schedule: sched } });
+  $("#bankNote")?.remove();
+  if (p.pending){
+    // Changing a bank that's already connected: it only happens once they tap the link in their email.
+    // Until then the dashboard keeps showing the bank their money goes to now.
+    const cur = LV.payout;
+    Object.assign(d, { payBank: cur.bank, payName: cur.accountName, payNumber: "******" + cur.last4 });
+    renderPay(); if ($("#f-acct")) $("#f-acct").value = d.payNumber; if ($("#f-bank")) $("#f-bank").value = cur.bank;
+    const note = document.createElement("p"); note.id = "bankNote"; note.className = "small"; note.style.marginTop = "10px";
+    note.textContent = `Check your email (${p.sentTo}). To move your payouts to ${p.accountName}'s account, tap Confirm the change in the email we just sent. Until then, payouts still go to the account ending ${cur.last4}.`;
+    $("#acctName").after(note);
+    return { pending: true };
+  }
+  LV.payout = p; d.payName = p.accountName || d.payName; d.payNumber = "******" + (p.last4 || n.slice(-4));
+  $("#f-acct").value = d.payNumber; queuePreview(true);
 };
 
 // Booking requests: "Mark as replied" is saved on the server too
@@ -175,14 +204,24 @@ const goTo = nav => document.querySelector(`.sr-it[data-nav="${nav}"]`)?.click()
 const askSupport = (topic, message) => LV.api("/api/support", { method: "POST", body: { topic, message } });
 
 // Settings > password: really changes it (it used to only say "Password saved")
-D().hasPassword = true;
+// Artists who signed in from the "Payment successful" screen have no password yet: it's on their to-do list.
+D().hasPassword = !LV.me.needsPassword;
+onLive('[data-nav-x="settings:pw"]', () => {
+  goTo("settings:");
+  $("#stPwBtn").click();
+  setTimeout(() => { $("#stPwForm").scrollIntoView({ block: "center", behavior: "smooth" }); $("#f-pw1").focus(); }, 150);
+});
 onLive("#stPwSave", async () => {
   const a = $("#f-pw1").value, b = $("#f-pw2").value, err = $("#stPwErr");
   err.hidden = false;
   if (a.length < 8){ err.textContent = "Use at least 8 characters."; return; }
   if (a !== b){ err.textContent = "The two passwords don't match."; return; }
   err.textContent = "Saving…";
-  try { await LV.changePassword(a); err.hidden = true; $("#f-pw1").value = $("#f-pw2").value = ""; $("#stPwForm").hidden = true; toast("Password changed. Use the new one next time you sign in."); }
+  try {
+    await LV.changePassword(a); err.hidden = true; $("#f-pw1").value = $("#f-pw2").value = ""; $("#stPwForm").hidden = true;
+    const first = !D().hasPassword; D().hasPassword = true; LV.me.needsPassword = false; renderSettings();
+    toast(first ? "Password saved. Sign in with your email and this password next time." : "Password changed. Use the new one next time you sign in.");
+  }
   catch (x) { err.textContent = x.message || "That didn't save. Please try again."; }
 });
 // Settings > email: we change it for them (the login and the account must change together)
@@ -230,6 +269,9 @@ onLive('[data-toast*="pulls your newest releases"]', async b => {
 
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
 if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.schedule || "daily") : "weekly";
+// Donations set up before the Save button existed count as saved (so their page keeps its Support buttons)
+if (!D().supSaved && !payNeed()) D().supSaved = paySnap();
+renderPaySave();
 
 // Filling in a section switches it on, like adding a tour date already did (it used to stay hidden from fans)
 {
@@ -242,14 +284,15 @@ if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.s
     toast(`${NAMES[k]} is now switched on, so fans will see it once you publish.`);
   };
   document.addEventListener("input", e => { for (const [sel, k] of Object.entries(AUTO)) if (e.target.matches(sel) && e.target.value.trim()) setTimeout(() => turnOn(k), 0); });
-  const _v = verifyAcct; verifyAcct = function(){ if (!D().payoutSchedule) D().payoutSchedule = "weekly"; const r = _v(); let n = 0; const w = () => { if (LV.payout.connected) turnOn("support"); else if (++n < 30) setTimeout(w, 500); }; setTimeout(w, 1500); return r; };
+  const _v = verifyAcct; verifyAcct = function(){ if (!D().payoutSchedule) D().payoutSchedule = "weekly"; return _v(); };
+  $("#paySave").addEventListener("click", () => { let n = 0; const w = () => { if (payState() === "saved") turnOn("support"); else if (++n < 30) setTimeout(w, 500); }; setTimeout(w, 300); });
 }
 
 // Settings: real plan prices on the switch, and no "Google" sign-in (there isn't one)
 { const _s = renderSettings; renderSettings = function(){ _s();
   if (LV.plans) $$("#stPlanSeg button").forEach(b => { const p = LV.plans[b.dataset.v]; if (p) b.textContent = `${p[0]} ${p[1].replace(/ a (month|year)$/, "")}`; });
   $$("#stPlanSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === LV.me.plan));
-  $("#stPwState").textContent = "Set. Forgot it? Tap \"Forgot your password?\" on the sign-in page.";
+  $("#stPwState").textContent = D().hasPassword ? "Set. Forgot it? Tap \"Forgot your password?\" on the sign-in page." : "Not set yet. Choose one so you can sign in on any phone or laptop.";
 }; renderSettings(); }
 
 /* ---------- Colours from the artist's own photo (Joshua, 2 Dec) ----------
@@ -281,9 +324,10 @@ function photoPalette(src){
         const ranked = bins.map((k, i) => ({ ...k, i, h: (Math.atan2(k.sy, k.sx) * 180 / Math.PI + 360) % 360, sat: k.n ? k.s / k.n : 0 })).filter(k => k.n > 8).sort((a, b) => b.w - a.w);
         if (!ranked.length) return res({ theme: { background:"#f2efea", text:"#1c1a18", main:"#1c1a18", accent:"#8a8178" }, tone: "#1c1b1a" }); // a black-and-white photo
         const top = ranked[0], h = Math.round(top.h), s = Math.round(Math.min(100, top.sat * 100));
-        // accent: the next strong colour that is clearly a different hue, else a lighter version of the main one
-        const far = ranked.find(k => k !== top && Math.min(Math.abs(k.h - top.h), 360 - Math.abs(k.h - top.h)) > 40 && k.w > top.w * .12);
-        const ah = Math.round(far ? far.h : top.h), as = Math.round(Math.min(100, (far ? far.sat : top.sat) * 100));
+        // accent (the floating music icon, dates, highlights): a lighter, warmer shade of the photo's main colour,
+        // so a brown theme gets a caramel icon. (Joshua, 10 Dec: a second colour picked from the photo, like a blue
+        // shirt, looked wrong next to brown buttons.)
+        const ah = h, as = Math.round(Math.min(100, top.sat * 100));
         res({
           theme: { background: hsl(h, Math.min(s, 40) * .6, 94), text: hsl(h, Math.min(s, 45), 12), main: hsl(h, Math.max(25, Math.min(s, 55)), 24), accent: hsl(ah, Math.max(35, Math.min(as, 70)), 52) },
           tone: hsl(h, Math.min(Math.max(s, 15), 40), 11),
@@ -298,15 +342,15 @@ PRESETS.photo = { name:"From your photo", ...(D().photoTheme || PRESETS.classic)
   if (d.theme === "photo" && d.photoTheme) o.theme = { ...d.photoTheme };
   if (d.bioTone) o.bio.tone = d.bioTone;
   return o; }; }
-let toned = D().tonedFrom;
+let toned = D().tonedFrom; const PHOTO_V = 2;
 async function matchPhoto(first){
   const d = D(), src = d.photo || d.origPhoto || "";
-  if (!src || src === toned) return;
+  if (!src || (src === toned && d.photoV === PHOTO_V)) return; // PHOTO_V: re-read photos coloured by an older version
   toned = src;
   const p = await photoPalette(src); if (!p) return;
-  d.tonedFrom = src; d.photoTheme = p.theme; d.bioTone = p.tone; PRESETS.photo = { name:"From your photo", ...p.theme };
+  d.tonedFrom = src; d.photoV = PHOTO_V; d.photoTheme = p.theme; d.bioTone = p.tone; PRESETS.photo = { name:"From your photo", ...p.theme };
   if (first || d.theme === "photo") { d.theme = "photo"; d.custom = { ...p.theme }; } // "Your own colours" starts from the photo too
-  renderThemes(); changed(); queuePreview(true);
+  renderThemes(); if (d.theme === "photo") { changed(); queuePreview(true); } else save();
 }
 // New artists (their page was just built from Spotify, nothing edited yet) start on their photo's colours
 matchPhoto(!LV.base?.dash && (!D().theme || D().theme === "classic"));

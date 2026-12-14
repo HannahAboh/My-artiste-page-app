@@ -171,6 +171,14 @@ export function makeStore(env, fetcher = fetch) {
       if (!tokenHash) throw new Error("Supabase did not return a login link");
       return { type, tokenHash, userId };
     },
+    /** A login, looked up by its id (to see whether it has ever signed in). */
+    async getUser(id) {
+      return call(`/auth/v1/admin/users/${encodeURIComponent(id)}`);
+    },
+    /** Changes a login's settings as the admin (here: marks "still needs a password" after signing in from the payment screen). */
+    async updateUser(id, patch) {
+      return call(`/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: "PUT", body: patch });
+    },
     /** The signed-in person behind a login token, or null. */
     async userFromToken(jwt) {
       if (!jwt) return null;

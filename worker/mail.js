@@ -18,6 +18,7 @@ ${footer ? `<tr><td style="font-size:12px;line-height:1.5;color:#7a6c5f;padding-
 
 export function makeMail(env, fetcher = fetch) {
   const brand = env.BRAND_NAME || "My Artiste Page";
+  const longDate = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const hi = name => (name ? `Hi ${String(name).split(/\s+/)[0]},` : "Hi,");
   async function send(to, subject, parts, replyTo) {
     if (!env.RESEND_API_KEY || !env.EMAIL_FROM) { console.warn(`email not sent (Resend not set up): ${subject} -> ${to}`); return; }
@@ -31,14 +32,29 @@ export function makeMail(env, fetcher = fetch) {
   }
   const help = "Questions? Just reply to this email.";
   return {
-    welcome: (to, { name, link }) => send(to, `Welcome to ${brand}: set your password`, {
+    welcome: (to, { name, link, freeUntil }) => send(to, `Welcome to ${brand}: set your password`, {
       heading: "You're in", button: "Set your password", url: link, footer: "This link works once and expires in 24 hours. " + help,
-      lines: [hi(name), "Your payment went through and your account is ready.", "Set a password, then paste your Spotify link and we'll start building your page."],
+      lines: [hi(name), freeUntil
+        ? `Your first month is free, no card needed. Your page stays live until ${longDate(freeUntil)}. Pay any time before then to keep it up.`
+        : "Your payment went through and your account is ready.", "If you closed the page before getting in, tap the button to set a password and finish building your page."],
     }),
     reset: (to, { name, link }) => send(to, `${brand}: set a new password`, {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",
       lines: [hi(name), "Tap the button to choose a new password."],
     }),
+    // Always sent (it can't be switched off), to the email they paid with, whenever the payout bank is connected or changed
+    bankChanged: (to, { name, bank, accountName, last4, first, oldLast4, dashboardUrl }) => send(to, first ? "Your bank is connected for payouts" : "Your payout bank was changed", {
+      heading: first ? "Bank connected" : "Bank changed", button: "Open your dashboard", url: dashboardUrl,
+      footer: "Wasn't you? Reply to this email straight away and we'll freeze your payouts.",
+      lines: [hi(name), first ? "Donations and merch sales will now be paid into this account:" : `Your payouts were moved${oldLast4 ? ` from the account ending ${oldLast4}` : ""} to this account:`,
+        `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, `Changed on ${new Date().toUTCString()}.`],
+    }, env.SUPPORT_EMAIL || "hannah.abo5@gmail.com"),
+    confirmBank: (to, { name, bank, accountName, last4, oldLast4, hours, url }) => send(to, "Confirm your new payout bank", {
+      heading: "Confirm your new bank", button: "Confirm the change", url,
+      footer: `This link works for ${hours} hours. Didn't ask for this? Don't tap it: your payouts stay where they are. Someone may have your login, so set a new password (Forgot password on the log-in page) and reply to this email.`,
+      lines: [hi(name), `Someone signed in to your dashboard asked to move your payouts${oldLast4 ? ` away from the account ending ${oldLast4}` : ""} to:`,
+        `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, "If this was you, tap the button to confirm. Nothing changes until you do."],
+    }, env.SUPPORT_EMAIL || "hannah.abo5@gmail.com"),
     paymentFailed: (to, { name, payUrl, days }) => send(to, "Your payment didn't go through", {
       heading: "Payment didn't go through", button: "Pay now", url: payUrl, footer: help,
       lines: [hi(name), "We tried to renew your plan but your card was declined.", `Your page stays live for ${days} more days. Pay now with any card to keep it up.`],
@@ -46,6 +62,15 @@ export function makeMail(env, fetcher = fetch) {
     reminder: (to, { name, payUrl, days }) => send(to, `Reminder: ${days} day${days === 1 ? "" : "s"} left to keep your page live`, {
       heading: `${days} day${days === 1 ? "" : "s"} left`, button: "Pay now", url: payUrl, footer: help,
       lines: [hi(name), "Your plan payment is still outstanding.", `If it isn't paid in ${days} day${days === 1 ? "" : "s"}, your page will be paused and fans will see a "coming back soon" page.`],
+    }),
+    // free first month (13 Dec): reminders with 10 and 3 days left, then the page pauses until they pay
+    freeEnding: (to, { name, payUrl, days, until }) => send(to, `${days} day${days === 1 ? "" : "s"} left of your free month`, {
+      heading: `${days} day${days === 1 ? "" : "s"} left`, button: "Keep my page live", url: payUrl, footer: help,
+      lines: [hi(name), `Your free month ends on ${longDate(until)}.`, "Pay now to keep your page live for your fans. If you don't, it will show \"coming back soon\" until you do. Nothing gets deleted."],
+    }),
+    freeEnded: (to, { name, payUrl }) => send(to, "Your free month has ended", {
+      heading: "Your free month has ended", button: "Pay and bring it back", url: payUrl, footer: help,
+      lines: [hi(name), "Your page now shows \"coming back soon\" to fans.", "Nothing is deleted. Pay any time and your page and dashboard come straight back."],
     }),
     paused: (to, { name, payUrl }) => send(to, "Your page is paused", {
       heading: "Your page is paused", button: "Pay and bring it back", url: payUrl, footer: help,

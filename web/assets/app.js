@@ -61,16 +61,22 @@ export async function setPasswordWithLink(type, tokenHash, password) {
     catch { throw new Error("This link has expired or was already used. Ask for a new one below."); }
     verified.set(tokenHash, s);
   }
-  await auth("user", { password }, s.access_token);
+  await auth("user", { password, data: { needs_password: false } }, s.access_token);
   return s;
 }
 const verified = new Map();
+
+/** Signs in with a one-time link made by our server (the "Payment successful" screen), without a password yet. */
+export async function signInWithLink(type, tokenHash) {
+  try { return save(await auth("verify", { type, token_hash: tokenHash })); }
+  catch { throw new Error("That didn't sign you in. Use the link in your email instead."); }
+}
 
 /** Changes the signed-in artist's password (dashboard Settings). */
 export async function changePassword(password) {
   const s = await session();
   if (!s) throw new Error("Please sign in again first.");
-  await auth("user", { password }, s.access_token);
+  await auth("user", { password, data: { needs_password: false } }, s.access_token);
 }
 
 export async function session() {
@@ -84,8 +90,8 @@ export async function session() {
 }
 
 /** Calls our own server. Signed-in calls carry the login token. */
-export async function api(path, { method = "GET", body, signedIn = false } = {}) {
-  const headers = { "Content-Type": "application/json" };
+export async function api(path, { method = "GET", body, signedIn = false, token = "" } = {}) {
+  const headers = { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) };
   if (signedIn) {
     const s = await session();
     if (!s) { location.href = `/login?next=${encodeURIComponent(location.pathname)}`; throw new Error("Please sign in."); }
@@ -123,4 +129,60 @@ export function reveals() {
   if (!("IntersectionObserver" in window)) return els.forEach(e => e.classList.add("in"));
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: 0.12 });
   els.forEach(e => io.observe(e));
+}
+
+/** How an artist's address is shown: "name.myartist.page" once the domain is set, "site/p/name" until then. */
+export function pageAddress(c) {
+  return c && c.rootDomain ? { pre: "", suf: `.${c.rootDomain}` } : { pre: `${location.host}/p/`, suf: "" };
+}
+
+/** A page name as it will appear in the address: small letters, numbers and dashes. */
+export function cleanName(v) {
+  return String(v || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
+    .replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 40);
+}
+
+// ---- Log in with Google or Apple (Supabase does the sign-in; we only send people there and read the answer) ----
+// The buttons only show for the services switched on in OAUTH_PROVIDERS (wrangler.toml), once Joshua has
+// added the Google and Apple keys in Supabase (docs/setup-google-apple.md).
+
+/** Sends the visitor to Google or Apple. They come back to `next` (a path on this site), already signed in. */
+export async function oauthStart(provider, next = location.pathname + location.search) {
+  const c = await config();
+  const back = new URL(next.startsWith("/") && !next.startsWith("//") ? next : "/", location.origin).href;
+  location.href = `${c.supabaseUrl}/auth/v1/authorize?provider=${encodeURIComponent(provider)}&redirect_to=${encodeURIComponent(back)}`;
+}
+
+/** On the page they come back to: keeps the sign-in Supabase put in the address, then tidies the address.
+ *  Returns { ok: true }, { error } if Google/Apple said no, or null if this isn't a return from them. */
+export function oauthFinish() {
+  const h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
+  const err = h.get("error_description") || q.get("error_description");
+  if (!h.get("access_token") && !err) return null;
+  history.replaceState(null, "", location.pathname + (err ? "" : location.search));
+  if (err) return { error: "That didn't sign you in. Please try again, or use your email." };
+  save({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_in: Number(h.get("expires_in")) || 3600 });
+  return { ok: true };
+}
+
+/** The email of whoever is signed in on this browser (and how: "google", "apple" or "email"), or null. */
+export async function signedInAs() {
+  const s = await session();
+  if (!s) return null;
+  try { const u = await auth("user", null, s.access_token); return u.email ? { email: u.email, provider: u.app_metadata?.provider || "email" } : null; }
+  catch { return null; }
+}
+
+/** The signed-in artist's account, or null (no sign-in, or no page for that email). Never sends anyone anywhere. */
+export async function myAccount() {
+  const s = await session();
+  if (!s) return null;
+  const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${s.access_token}` } }).catch(() => null);
+  if (!r || !r.ok) return null;
+  return r.json().catch(() => null);
+}
+
+/** The sign-in token if someone is signed in, for calls that work either way. */
+export async function maybeToken() {
+  return (await session())?.access_token || "";
 }

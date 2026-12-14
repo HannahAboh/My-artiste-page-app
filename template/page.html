@@ -533,6 +533,7 @@ html.rv-on .rv-done .rv-in{transform:none}
 @keyframes trkWait{50%{opacity:.55;transform:scale(.94)}}
 .trk .pv{display:none;font:700 9px/1 var(--f-sans);letter-spacing:.16em;text-transform:uppercase;color:var(--brass);margin-top:3px}
 .trk.pvw .pv{display:block}
+.trk.pvw.alb .pv{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35}
 .trk.api .wv .lay.played,.trk.api.playing .wv .lay.played{animation:none;clip-path:inset(0 calc(100% - var(--p,0%)) 0 0);transition:clip-path .6s linear}
 .trk .player.sp-api iframe{border-radius:var(--r-md)}
 .trk .pp{display:flex}
@@ -1110,7 +1111,24 @@ if (SITE.bio && SITE.bio.backdrop) document.documentElement.style.setProperty('-
 /* ====================================================================== */
 
 const $ = s => document.querySelector(s) || document.createElement("div"); // missing (switched-off) parts are ignored safely
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// a video thumbnail that doesn't load is taken away (instead of an onerror="" in the HTML, which the page's safety rule blocks)
+document.addEventListener('error', e => { if (e.target?.matches?.('img[data-gone]')) e.target.remove(); }, true);
+// Cloudflare's robot check for fan forms on the live system (only when the server gives SITE.botKey; nothing shows otherwise).
+// Most fans never see it; a doubtful visitor gets one tap-to-confirm box.
+let botLoad = null;
+const botToken = () => !SITE.botKey ? Promise.resolve("") : new Promise(res => {
+  let done = false; const end = t => { if (!done){ done = true; res(t || ""); } };
+  botLoad = botLoad || new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+  botLoad.then(() => {
+    let box = document.getElementById("botBox");
+    if (!box){ box = document.createElement("div"); box.id = "botBox"; box.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000"; document.body.append(box); }
+    const id = window.turnstile.render(box, { sitekey: SITE.botKey, appearance: "interaction-only",
+      callback: t => { end(t); setTimeout(() => { try { window.turnstile.remove(id); } catch (e) {} }, 0); },
+      "error-callback": () => end(""), "timeout-callback": () => end("") });
+  }).catch(() => end(""));
+  setTimeout(() => end(""), 30000);
+});
 const get = path => path.split('.').reduce((o,k) => o?.[k], SITE);
 const out = u => u && u !== "#" ? ' target="_blank" rel="noopener"' : "";
 
@@ -1222,8 +1240,8 @@ const ytId = u => (String(u).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11
 function videoCard(g){
   const id = ytId(g.video.href);
   const thumb = g.video.img || (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : "");
-  return `<div class="video-frame img" data-tone="${g.video.tone}" data-yt="${id}" data-link="${esc(g.video.href)}">
-      ${thumb ? `<img class="thumb" src="${esc(thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+  return `<div class="video-frame img" data-tone="${esc(g.video.tone)}" data-yt="${id}" data-link="${esc(g.video.href)}">
+      ${thumb ? `<img class="thumb" src="${esc(thumb)}" alt="" loading="lazy" data-gone>` : ""}
       <span class="ph-tag">Video thumbnail</span>
       <button class="play" type="button" aria-label="Play ${esc(g.title)}"></button>
       <span class="watch">Play video</span>
@@ -1434,11 +1452,28 @@ function lyricsBox(r){
   const pick = (d, title, byArtist) => { const songs = (d?.results || []).filter(x => x.previewUrl && (!byArtist || norm(x.artistName).includes(norm(SITE.name))));
     return songs.find(x => norm(x.trackName) === norm(title)) || songs.find(x => norm(x.trackName).startsWith(norm(title)) || norm(title).startsWith(norm(x.trackName)))
       || (!byArtist && songs.length === 1 ? songs[0] : null); };
+  // Albums and EPs (Joshua, 12 Dec): play the album's FIRST song, and the row keeps the album's name
+  // and says which song is playing. Found from the album's Apple Music link, or by searching Apple Music
+  // for the artist name + album title. If Apple Music doesn't have it, Spotify plays the album from its first song.
+  const albumName = t => norm(String(t).replace(/\s+-\s+(EP|Single|Album)\s*$/i, ""));
+  const firstSong = d => (d?.results || []).filter(x => x.wrapperType === "track" && x.previewUrl)
+    .sort((a, b) => (a.discNumber || 1) - (b.discNumber || 1) || (a.trackNumber || 0) - (b.trackNumber || 0))[0] || null;
+  const findAlbum = (d, title) => (d?.results || []).find(x => x.collectionId && albumName(x.collectionName) === albumName(title)
+    && norm(x.artistName).includes(norm(SITE.name)));
   rows.forEach((r, i) => {
     const li = list.querySelector(`li[data-i="${i}"]`); if (!li || r.audio) return;
     const am = r.links.find(([, u]) => /music\.apple\.com\/.*\/album\/[^/]+\/\d+/.test(u))?.[1];
-    const id = am && (am.match(/[?&]i=(\d+)/)?.[1] || am.match(/\/album\/[^/]+\/(\d+)/)[1]);
     const country = (am && am.match(/music\.apple\.com\/([a-z]{2})\//)?.[1]) || "us";
+    if (/^(album|ep)$/i.test(r.type || "") || (!r.type && am && !/[?&]i=\d/.test(am))){
+      const albumId = am && am.match(/\/album\/[^/]+\/(\d+)/)[1];
+      const songs = cid => jsonp(`https://itunes.apple.com/lookup?id=${cid}&entity=song&country=${country}`).then(firstSong);
+      (albumId ? songs(albumId) : Promise.resolve(null))
+        .then(hit => hit || jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(SITE.name + " " + r.title)}&entity=album&limit=25&country=${country}`)
+          .then(d => findAlbum(d, r.title)).then(a => a ? songs(a.collectionId) : null))
+        .then(hit => { if (!hit) return; li.dataset.preview = hit.previewUrl; li.classList.add("alb"); li.querySelector(".pv").textContent = `Preview · ${hit.trackName}`; });
+      return;
+    }
+    const id = am && (am.match(/[?&]i=(\d+)/)?.[1] || am.match(/\/album\/[^/]+\/(\d+)/)[1]);
     const search = () => jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(SITE.name + " " + r.title)}&entity=song&limit=25&country=${country}`).then(d => pick(d, r.title, true));
     (id ? jsonp(`https://itunes.apple.com/lookup?id=${id}&entity=song&country=${country}`).then(d => pick(d, r.title, false)) : Promise.resolve(null))
       .then(hit => hit || search()).then(hit => { if (hit) li.dataset.preview = hit.previewUrl; });
@@ -1549,7 +1584,7 @@ document.getElementById('shows')?.addEventListener('click', e => {
     msg.textContent = "Registering…";
     try {
       if (SITE.registerEndpoint){
-        const res = await fetch(SITE.registerEndpoint + "&event=" + encodeURIComponent(ev.id || ""), { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name, email }) });
+        const res = await fetch(SITE.registerEndpoint + "&event=" + encodeURIComponent(ev.id || ""), { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name, email, botCheck: await botToken() }) });
         const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || "");
       }
       fm.innerHTML = `<p class="ev-ok">✓ You're registered${SITE.registerEndpoint ? ". Check your email for the details" : " (this is a preview, so nothing was sent)"}.</p>`;
@@ -1723,7 +1758,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const S = SITE.support; if (!S || !document.getElementById("support")) return;
   const cur = String(S.currency || "NGN").toUpperCase(), usd = cur === "USD";
   const SYM = { NGN:"₦", USD:"$", GBP:"£", EUR:"€", GHS:"GH₵", KES:"KSh ", ZAR:"R", XOF:"CFA " };
-  const money = n => (SYM[cur] ?? cur + " ") + Number(n).toLocaleString("en-US");
+  const money = n => esc((SYM[cur] ?? cur + " ") + Number(n).toLocaleString("en-US"));
   const L = S.links || {};
   const PAY = [["stripe", "by card"], ["paypal", "with PayPal"], ["cashapp", "with Cash App"], ["kofi", "on Ko-fi"]].filter(([k]) => L[k]);
   // PayPal.me and Cash App links can carry the amount, so the fan doesn't have to type it
@@ -1741,7 +1776,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const carries = k => amt && withAmt(k, L[k]) !== L[k];
   const draw = () => {
     const anyAmt = PAY.some(([k]) => carries(k));
-    $('#supAmts').innerHTML = anyAmt ? (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${a === amt}">${money(a)}</button>`).join("") : "";
+    $('#supAmts').innerHTML = anyAmt ? (S.amounts || []).map(a => `<button type="button" data-a="${esc(a)}" aria-pressed="${a === amt}">${money(a)}</button>`).join("") : "";
     let html = usd
       ? (S.international ? `<a class="btn dark" href="${esc(S.international)}"${out(S.international)}>Support with ${esc(S.intlLabel || "PayPal")}</a>` : "")
         + (S.naira ? `<a class="btn line" href="${esc(S.naira)}"${out(S.naira)}>In Nigeria? Pay in naira</a>` : "")
@@ -1770,7 +1805,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     const go = $('#supGo'), oth = $('#supOther'), msgEl = $('#supMsg');
     const label = () => { const a = other ? Math.round(+oth.value || 0) : amt; go.textContent = a ? `Support with ${money(a)}` : "Support"; };
     const drawAmts = () => {
-      $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${!other && a === amt}">${money(a)}</button>`).join("")
+      $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${esc(a)}" aria-pressed="${!other && a === amt}">${money(a)}</button>`).join("")
         + `<button type="button" data-a="other" aria-pressed="${other}">Custom amount</button>`;
       oth.hidden = !other; label();
     };
@@ -1910,7 +1945,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const items = S.products.filter(p => p && p.id && p.name);
   const cur = String(S.currency || "NGN").toUpperCase(), name = SITE.name || "the artist";
   const money = n => { if (cur === "NGN") return "₦" + Math.round(n).toLocaleString("en-NG");
-    try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: cur, minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n).replace(/^US\$/, "$"); } catch (e) { return cur + " " + n; } };
+    try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: cur, minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n).replace(/^US\$/, "$"); } catch (e) { return esc(cur + " " + n); } };
   const icon = p => /cd|vinyl|album|record/i.test(p.name) ? ICONS.vinyl : /poster|print|photo|flyer/i.test(p.name) ? ICONS.poster : ICONS.tee;
   const byId = id => items.find(p => p.id === id);
   const left = p => p.soldOut ? 0 : (p.left == null || p.left === "" ? Infinity : Math.max(0, +p.left || 0));
@@ -2126,7 +2161,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       if (!/^https?:$/.test(location.protocol) || /claude|anthropic/.test(location.hostname)) throw 0;
       // live system: SITE.contact.endpoint saves the request and emails the artist; otherwise Netlify Forms
       const r = C.endpoint
-        ? await fetch(C.endpoint, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(Object.fromEntries(d)) })
+        ? await fetch(C.endpoint, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ ...Object.fromEntries(d), botCheck: await botToken() }) })
         : await fetch("/", { method:"POST", headers:{ "Content-Type":"application/x-www-form-urlencoded" }, body: new URLSearchParams(d).toString() });
       if (!r.ok) throw 0;
       f.reset(); sync(); msg.textContent = "Thank you. Your message has been sent and you will hear back soon.";
@@ -2194,7 +2229,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     try {
       const d = new FormData(f); d.set("email", v); d.set("joined", new Date().toISOString());
       const r = end
-        ? await fetch(end, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ artist: SITE.name, email: v, consent: true, page: d.get("page"), joined: d.get("joined") }) })
+        ? await fetch(end, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ artist: SITE.name, email: v, consent: true, page: d.get("page"), joined: d.get("joined"), botCheck: await botToken() }) })
         : await fetch("/", { method:"POST", headers:{ "Content-Type":"application/x-www-form-urlencoded" }, body: new URLSearchParams(d).toString() });
       if (!r.ok) throw 0;
       f.email.value = ""; $('#consent').checked = false;
@@ -2608,6 +2643,11 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
       if (list[i].f > cap) list[i].f = Math.max(0, cap);
     }
     for (let i = 1; i < list.length; i++) if (list[i].f <= list[i-1].f) list[i].f = list[i-1].f + 1;
+    // (Joshua, 10 Dec) a heading near the end of the page must be on the screen before the icon arrives at it
+    list.forEach(st => { if (!st.fixed) st.seen = st.docY - (innerHeight - half - 8); });
+    list.forEach(st => { if (st.seen != null && st.f < st.seen + 40) st.f = Math.min(maxS, st.seen + 40); });
+    for (let i = 1; i < list.length; i++) if (list[i].f <= list[i-1].f) list[i].f = list[i-1].f + 1;
+    for (let i = list.length - 1; i >= 0; i--){ const cap = i === list.length - 1 ? maxS : list[i+1].f - 1; if (list[i].f > cap) list[i].f = Math.max(0, cap); }
     stops = list; update();
   }
   const posOf = (st, sy) => st.fixed ? { x: st.x, y: st.vy } : { x: st.x, y: st.docY - sy };
@@ -2617,15 +2657,21 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     if (!stops.length) return;
     const sy = scrollY, i = currentStop(), a = stops[i], b = stops[i+1];
     const pa = posOf(a, sy); let x = pa.x, y = pa.y, e = 0, tilt = 0, sc = 1;
+    const half = icon.offsetWidth / 2 || 32;
     if (b && sy > a.f){
+      // (Joshua, 10 Dec) the icon stays with its heading and only sets off once the next heading is on the
+      // screen, so it never leaves a heading to hang in empty space
       const d = b.f - a.f, hold = Math.min(d * HOLD, innerHeight * .22);
-      const t = Math.max(0, Math.min(1, (sy - a.f - hold) / (d - hold)));
+      const seen = b.seen != null ? b.seen : a.f;
+      const go = Math.min(Math.max(a.f + hold, seen), b.f - 1);
+      const t = Math.max(0, Math.min(1, (sy - go) / (b.f - go)));
       e = ease(t); const pb = posOf(b, sy);
       x = pa.x + (pb.x - pa.x) * e; y = pa.y + (pb.y - pa.y) * e;
       if (!reduce){ tilt = Math.sin(Math.PI * e) * (pb.x >= pa.x ? 10 : -10); sc = 1 + .08 * Math.sin(Math.PI * e); }
     }
-    const half = icon.offsetWidth / 2 || 32;
-    y = Math.min(Math.max(y, half + 8), innerHeight - half - 8);
+    // resting beside the MENU button (the top of the page) it stays on screen; beside a heading it
+    // moves with that heading, even off the top of the screen, until the next heading appears
+    if (a.fixed && !(b && sy > a.f)) y = Math.min(Math.max(y, half + 8), innerHeight - half - 8);
     icon.style.transform = `translate(${x}px, ${y}px) rotate(${tilt}deg) scale(${sc})`;
     const moving = e > .02 && e < .98; icon.classList.toggle('flying', moving);
     const here = e >= .98 && b ? b : a; setIcon(here.k);

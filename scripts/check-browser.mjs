@@ -15,6 +15,13 @@ catch {
 
 const SIDE = ["home:", "page:g-sections", "page:g-profile", "page:g-music", "page:g-videos", "page:g-release", "page:g-shows", "page:g-booking", "page:g-contact", "page:g-payouts", "page:g-merch", "earnings:", "look:", "fans:", "settings:", "help:"];
 let n = 0;
+/** Side menu: pages inside a group (Your page, Money) show once their main button is tapped. */
+async function navTo(page, nav) {
+  const it = page.locator(`.side-rail .sr-it[data-nav="${nav}"]`);
+  const grp = it.locator("xpath=ancestor::div[contains(@class,'sr-grp')]");
+  if (await grp.count() && !(await grp.evaluate(g => g.classList.contains("open")))) { await grp.locator(".sr-head").click(); await page.waitForTimeout(320); }
+  await it.click();
+}
 const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
 const quiet = console.error; console.error = () => {};
 const w = await start(8799);
@@ -31,34 +38,49 @@ try {
     page.on("dialog", d => { errors.push("a pop-up dialog appeared: " + d.message()); d.dismiss(); });
     const clean = what => { assert.deepEqual(errors, [], `${label}: script errors ${what}`); };
 
-    // 1. sales page -> join -> Paystack -> welcome -> email link -> password -> Spotify link -> dashboard
+    // 1. sales page -> join (email) -> Paystack -> "Payment successful": paste Spotify link -> dashboard (Joshua, 5 Dec)
     await page.goto(w.origin + "/");
     await page.goto(w.origin + "/join?plan=monthly");
-    await page.waitForFunction(() => document.querySelector("#fee") && !document.querySelector("#fee").hidden);
-    assert.match(await page.textContent("#fee"), /₦7,000 \+ ₦209 Paystack fee/, "prices show with the ₦ sign");
-    await page.fill("[name=fullName]", "Ada Okafor"); await page.fill("[name=email]", email);
+    await page.waitForFunction(() => document.querySelector("#sum") && !document.querySelector("#sum").hidden);
+    assert.equal(await page.textContent("#sP"), "₦7,000", "prices show with the ₦ sign"); assert.equal(await page.textContent("#sF"), "₦209", "the Paystack fee is added on top");
+    await page.fill("[name=email]", email);
     await page.click("#go"); await page.waitForURL(/__paystack/);
     await page.click("#pay"); await page.waitForURL(/welcome/);
-    await page.waitForFunction(() => /Check your/.test(document.querySelector("#t").textContent));
-    const link = w.T.mail.filter(m => m.to === email).at(-1).text.match(/https?:\/\/\S+set-password\S+/)[0];
-    await page.goto(link); await page.fill("[name=pw]", "password123"); await page.fill("[name=pw2]", "password123");
-    await page.click("#go"); await page.waitForURL(/start/);
+    await page.waitForSelector("#spForm:not([hidden])");
     await page.fill("[name=spotify]", "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf?si=x");
     await page.click("#go"); await page.waitForURL(/dashboard/);
     await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
+    // "Set up your password" is on the to-do list; tapping it opens Settings with the password boxes ready
+    await page.click('.sr-it[data-nav="home:"]').catch(() => {});
+    const pwStep = page.locator('.setup-it[data-nav-x="settings:pw"]');
+    await pwStep.waitFor(); assert.doesNotMatch(await pwStep.getAttribute("class"), /\bok\b/, "the password step isn't ticked yet");
+    await pwStep.click(); await page.waitForSelector("#stPwForm:not([hidden])");
+    await page.fill("#f-pw1", "password123"); await page.fill("#f-pw2", "password123"); await page.click("#stPwSave");
+    await page.waitForFunction(() => document.querySelector("#stPwForm").hidden);
+    assert.equal(w.T.users.find(u => u.email === email).password, "password123", "the password is really saved");
+    await page.click('.sr-it[data-nav="home:"]');
+    await page.waitForFunction(() => document.querySelector('.setup-it[data-nav-x="settings:pw"]')?.classList.contains("ok"));
     clean("during sign-up");
-    ok(`${label}: sign up, pay, set a password and build the page from Spotify`);
+    ok(`${label}: pay, paste the Spotify link on the success screen, land in the dashboard, and set the password from the to-do list`);
 
     // 2. every side item opens, with no prototype leftovers
-    for (const nav of SIDE) { await page.click(`.sr-it[data-nav="${nav}"]`); await page.waitForTimeout(150); }
+    for (const nav of SIDE) { await navTo(page, nav); await page.waitForTimeout(150); }
     const body = await page.textContent("body");
     assert.doesNotMatch(body, /Prototype:|In the real version|pretend I tapped/, "no prototype-only text in the live dashboard");
     clean("opening the dashboard screens");
     ok(`${label}: all ${SIDE.length} dashboard screens open, with no prototype text`);
 
     // 3. fill in the sections Joshua hadn't tried yet, then publish
-    const go = nav => page.click(`.sr-it[data-nav="${nav}"]`);
+    const go = nav => navTo(page, nav);
     await go("page:g-release"); await page.fill("#f-rt", "New Dawn"); await page.fill("#f-rd", "2026-12-25");
+    // Bio, Music links, New release, Socials and Videos have Save buttons too (Joshua, 9 Dec): only saved changes reach the page
+    assert.match(await page.textContent('[data-gp="release"]'), /Changes not saved/);
+    await page.click('[data-gs="release"]'); await page.waitForFunction(() => /On your page/.test(document.querySelector('[data-gp="release"]').textContent));
+    await go("page:g-contact"); await page.fill("#f-ig", "https://instagram.com/never-saved");
+    await go("page:g-profile"); await page.fill("#f-short", "Saved short bio."); await page.click('[data-gs="profile"]'); await page.fill("#f-short", "Not saved short bio.");
+    await go("page:g-videos"); await page.fill("#vidNew", "https://youtu.be/dQw4w9WgXcQ"); await page.click("#vidAdd"); await page.click('[data-vsave="0"]');
+    await page.fill("#vidNew", "https://youtu.be/aaaaaaaaaaa"); await page.click("#vidAdd"); // added but never saved: it mustn't show
+    assert.match(await page.textContent('#vidList [data-vi="0"]'), /Not saved yet/); assert.match(await page.textContent('#vidList [data-vi="1"]'), /On your page/);
     const PNG = { name: "poster.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNk+M/AwMDAxMDAwMDAAAANHQEDK+mmyAAAAABJRU5ErkJggg==", "base64") };
     await go("page:g-shows"); await page.click("#tourAdd");
     await page.click("#tourSave"); // nothing filled in yet: it must say what's missing, not save
@@ -83,20 +105,52 @@ try {
     await go("page:g-payouts"); await page.selectOption("#f-bank", "GTBank"); await page.fill("#f-acct", "0123456789");
     await page.waitForFunction(() => /HANNAH ABOH/.test(document.querySelector("#acctName")?.textContent || ""), null, { timeout: 8000 });
     await page.fill("#f-lpaypal2", "https://paypal.me/hannah");
+    // Donations has a Save button: nothing is connected to Paystack until it's tapped
+    assert.match(await page.textContent("#payPill"), /Not saved yet/);
+    assert.equal(w.T.accounts.find(a => a.email === email).payout_subaccount ?? null, null, "the bank isn't connected before Save");
+    await page.click("#paySave");
+    await page.waitForFunction(() => /On your page/.test(document.querySelector("#payPill").textContent), null, { timeout: 8000 });
+    assert.ok(w.T.accounts.find(a => a.email === email).payout_subaccount, "Save donations connects the bank");
     await page.waitForTimeout(1500);
     await page.locator("[data-publish]:visible").first().click();
     await page.waitForFunction(() => /Published/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 8000 });
     const acc = w.T.accounts.find(a => a.email === email), live = w.T.pages.get(acc.id).live;
     for (const k of ["release", "tour", "booking", "support"]) assert.equal(live.sections[k], true, `${k} switches on when filled in`);
+    assert.equal(live.release.title, "New Dawn", "the saved release is on the page");
+    assert.equal(live.socials.instagram || "", "", "a social link that was never saved isn't on the page");
+    assert.equal(live.bio.short, "Saved short bio.", "the page has the last saved bio, not the unsaved change");
+    assert.deepEqual(live.songs.map(x => x.video.href), ["https://youtu.be/dQw4w9WgXcQ"], "only the saved video is on the page");
     assert.equal(acc.payout_schedule, live.dash.payoutSchedule, "Paystack payout schedule matches the dashboard");
     assert.equal(typeof live.theme, "object", "colours come from the artist's photo");
     assert.match(live.bio.tone || "", /^#[0-9a-f]{6}$/);
     clean("editing and publishing");
     ok(`${label}: release, tour dates, bookings and donations switch on and publish; colours come from the photo`);
 
+    // 3b. moving payouts to another bank only happens from the link in the artist's email
+    w.T.accounts.find(a => a.email === email).payout_account_last4 = "1111"; // pretend the current bank ends 1111
+    await page.fill("#f-acct", "012345678"); await page.fill("#f-acct", "0123456789");
+    await page.waitForFunction(() => /HANNAH ABOH/.test(document.querySelector("#acctName")?.textContent || ""), null, { timeout: 8000 });
+    await page.click("#paySave"); // the change is only asked for when they tap Save donations
+    await page.waitForSelector("#bankNote", { timeout: 8000 });
+    assert.match(await page.textContent("#bankNote"), /Check your email[\s\S]*Until then, payouts still go to the account ending \d{4}/, "the dashboard says to check email, and where payouts go until then");
+    const bankMail = w.T.mail.filter(m => m.to === email && /confirm your new payout bank/i.test(m.subject)).at(-1);
+    assert.ok(bankMail, "a confirm email is sent");
+    const bankLink = bankMail.text.match(/https?:\/\/\S+bank-change\?t=\S+/)[0];
+    const mailPage = await ctx.newPage(); mailPage.on("pageerror", e => errors.push(`bank link: ${e.message}`));
+    await mailPage.goto(bankLink);
+    assert.match(await mailPage.textContent("h1"), /Change your bank/i);
+    await mailPage.click("button[type=submit]");
+    await mailPage.waitForFunction(() => /Bank changed/i.test(document.querySelector("h1")?.textContent || ""));
+    assert.equal(w.T.accounts.find(a => a.email === email).payout_account_last4, "6789");
+    assert.ok(w.T.mail.some(m => m.to === email && /bank was changed/i.test(m.subject)), "the artist gets a 'bank changed' email");
+    await mailPage.close();
+    clean("changing the bank");
+    ok(`${label}: changing the payout bank only happens from the link in the artist's email`);
+
     // 4. the page as a fan sees it
     const fan = await ctx.newPage();
     fan.on("pageerror", e => errors.push(`fan page: ${e.message}`));
+    fan.on("console", m => { if (/Content Security Policy|Refused to (execute|load|run)/i.test(m.text())) errors.push(`fan page blocked something: ${m.text()}`); });
     await fan.goto(`${w.origin}/p/${acc.slug}`);
     for (const id of ["bio", "release", "shows", "contact", "support"]) assert.ok(await fan.locator("#" + id).count(), `fan page has #${id}`);
     assert.match(await fan.textContent("#shows"), /Lagos/); assert.doesNotMatch(await fan.textContent("#shows"), /Old Town/, "a tour date that has passed is hidden");

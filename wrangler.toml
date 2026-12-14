@@ -25,8 +25,18 @@ not_found_handling = "404-page"
 run_worker_first = true   # so artist pages (name.yourdomain and /p/name) reach the server first
 
 # Once a day at 08:00 UTC (09:00 in Lagos): payment reminders, grace periods, pausing pages.
+# Every night at 02:30 UTC (03:30 in Lagos): a copy of the whole database into R2 (docs/backup-and-restore.md).
 [triggers]
-crons = ["0 8 * * *"]
+crons = ["0 8 * * *", "30 2 * * *"]
+
+# Speed limit for fan forms, sign-up and "forgot password": about 10 tries a minute per visitor (worker/security.js).
+# Free, nothing to set up. Each Cloudflare location counts on its own, so it's a rough limit, not an exact one.
+[[ratelimits]]
+name = "FORM_LIMIT"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 10
+  period = 60
 
 [observability]
 enabled = true
@@ -43,6 +53,10 @@ PRICE_USD_YEARLY = "5000"       # $50.00 a year (+ about $2.03 fee)
 ROOT_DOMAIN = ""          # set to your domain (for example myartistepage.com) once it's bought; pages then live at name.yourdomain
 SUPPORT_EMAIL = "hannah.abo5@gmail.com"   # Help messages and domain requests from the dashboard go here
 GRACE_DAYS = "7"         # days a page stays live after a failed renewal
+FREE_DAYS = "30"         # new artists: first month free, no card. The page pauses after this until they pay. "0" switches it off
+BACKUP_DAYS = "14"       # nightly database backups kept in R2 (bucket artist-photos, folder backups/)
+# "Continue with Google / Apple" buttons show by themselves once switched on in Supabase (docs/setup-google-apple.md).
+# To show only one, add: OAUTH_PROVIDERS = "google"   (or "none" to hide both)
 # Artist pages hosted outside this app that may start donations here (Hannah's old Netlify page). Space-separated.
 TIP_ORIGINS = "https://hannahaboh.netlify.app"
 # Merch: fans outside Nigeria see an estimate in their own currency ("about £8") beside naira prices. Today's rates
@@ -54,3 +68,6 @@ DOMAIN_PRICE_USD = "2500"       # $25 a year, once dollars are switched on
 DOMAIN_MAX_COST_USD = "15"      # never buy a name that costs us more than this
 FX_URL = "https://open.er-api.com/v6/latest/USD"
 USD_RATE = "1500"
+# Cloudflare's free robot check (Turnstile) on fan forms is off until TURNSTILE_SITE_KEY (a Text variable) and
+# TURNSTILE_SECRET_KEY (a Secret) are added in the Cloudflare dashboard. Not here, so a new version never wipes them.
+# See docs/setup-live.md.
