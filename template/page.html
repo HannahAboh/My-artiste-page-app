@@ -315,6 +315,9 @@ body.menu-open{overflow:hidden}
 .stars svg{width:clamp(9px,2.2vw,14px)}
 .big{position:absolute;left:0;right:0;top:27%;z-index:1;margin:0;text-align:center;font:400 25.5cqw/.84 "Anton","Bebas Neue","Impact","Arial Narrow",sans-serif;text-transform:uppercase;white-space:nowrap;color:#f6f1e7;text-shadow:0 6px 40px rgba(0,0,0,.18)}
 .frame .cut{z-index:2}
+.big-echo{pointer-events:none;color:transparent!important;text-shadow:none!important;-webkit-text-stroke:1.6px rgba(246,241,231,.92)}
+.big-echo.line-front{z-index:3}
+.big-echo.line-back{z-index:1;-webkit-text-stroke:1.6px rgba(246,241,231,.75)}
 .shade{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(180deg,rgba(14,18,10,.30) 0%,rgba(14,18,10,0) 12%,rgba(14,18,10,0) 46%,rgba(14,18,10,.45) 62%,rgba(14,18,10,.80) 86%,rgba(14,18,10,.88) 100%)}
 .poster-tag{position:absolute;z-index:4;left:5%;top:3.5%;font:500 10px/1 var(--f-sans);letter-spacing:.24em;text-transform:uppercase;color:rgba(246,241,231,.85)}
 .lower{position:absolute;z-index:4;left:6%;right:6%;top:64%;display:grid;justify-items:center;text-align:center;gap:2.5cqw}
@@ -1204,9 +1207,42 @@ if (/^#[0-9a-f]{6}$/i.test(SITE.bio.tone || "")) document.documentElement.style.
 // moving the word up or down, making it a little smaller, or nudging it sideways, so every letter can be
 // read while the person still stands in front of it. Photos where every letter already reads keep the
 // exact same spot as before.
+const BIO_LOOK = 'coverline';
+function bioLook(mode, best, home, h, fw, fh, part, cx, L){
+  const big = $('#bio .big'), fr = $('#bio .frame');
+  fr.querySelectorAll('.big-echo').forEach(e => e.remove());
+  const low = $('#bio .lower'), lowTop = low ? low.offsetTop : fh * .62, top0 = Math.max(80, fh * .07);
+  let t = best;
+  if (mode === 'cover' || mode === 'coverline') { // magazine cover: same big word, sitting on top of the head
+    const x0 = Math.min(...L.map(l => l[0])), x1 = Math.max(...L.map(l => l[1]));
+    let head = -1; for (let y = 0; y < fh && head < 0; y += fh * .005) if (part(x0, y, x1, y + fh * .005) > .03) head = y;
+    if (head >= 0) t = Math.max(top0, Math.min(head - h * .68, lowTop - fh * .03 - h));
+  }
+  if (t !== home) big.style.top = Math.round(t) + 'px';
+  const copy = (top, cls) => { const e = big.cloneNode(true); e.removeAttribute('data-t'); e.setAttribute('aria-hidden', 'true'); e.className = 'big big-echo ' + cls; e.style.top = Math.round(top) + 'px'; big.after(e); return e; };
+  if (mode === 'outline' || mode === 'coverline') copy(t, 'line-front');
+  if (mode === 'echo') { const g = h * .9, rows = t - g < top0 * .6 ? [t + g, t + 2 * g] : [t - g, t + g]; rows.forEach(r => copy(r, 'line-back')); }
+}
+// Tall photos on a wide screen (laptop): the banner shows a slice of the photo, and with the usual middle slice
+// the head can be cut off at the top (Joshua, 14 Dec). Find the top of the person in the cut-out and, only when
+// it would be cut off, slide the photo down so the whole head shows with a little room above it.
+function headFit(cut, fr){
+  fr.style.removeProperty('--bio-y');
+  const iw = cut.naturalWidth, ih = cut.naturalHeight, fw = fr.clientWidth, fh = fr.clientHeight; if (!iw || !fw) return;
+  const k = Math.max(fw / iw, fh / ih), extra = ih * k - fh; if (extra < 2) return; // the whole height shows: nothing to slide
+  const py = (parseFloat(getComputedStyle(cut).objectPosition.split(' ')[1]) || 50) / 100, dy = -extra * py;
+  const c = document.createElement('canvas'), sw = 120, sh = Math.max(1, Math.round(120 * ih / iw)); c.width = sw; c.height = sh;
+  const g = c.getContext('2d'); g.drawImage(cut, 0, 0, sw, sh); const a = g.getImageData(0, 0, sw, sh).data;
+  let top = -1; for (let y = 0; y < sh && top < 0; y++) { let n = 0; for (let x = 0; x < sw; x++) if (a[(y * sw + x) * 4 + 3] > 128) n++; if (n > sw * .02) top = y; }
+  if (top < 0) return;
+  const headY = dy + top / sh * ih * k; if (headY >= fh * .03) return; // head already shows: keep today's crop
+  const want = Math.min(0, Math.max(-extra, fh * .08 - top / sh * ih * k)); // head top about 8% down from the top edge
+  fr.style.setProperty('--bio-y', (-want / extra * 100).toFixed(1) + '%');
+}
 function wordPeek(){
   try {
     const cut = $('#bioCut'), big = $('#bio .big'), fr = $('#bio .frame');
+    headFit(cut, fr);
     big.style.top = ''; big.style.fontSize = ''; big.style.transform = '';
     const iw = cut.naturalWidth, ih = cut.naturalHeight, fw = fr.clientWidth, fh = fr.clientHeight; if (!iw || !fw) return;
     const cs = getComputedStyle(cut).objectPosition.split(' ').map(v => parseFloat(v) / 100);
@@ -1258,6 +1294,7 @@ function wordPeek(){
       for (const [x0, x1] of L) { const v = part(cx + (x0 - cx) * s + ox, t + h * s * .08, cx + (x1 - cx) * s + ox, t + h * s * .92);
         if (v > .6) hidden++; else if (v > .35) half++; worst = Math.max(worst, v); }
       return { hidden, half, worst }; };
+    if (BIO_LOOK !== 'shift') { bioLook(BIO_LOOK, best, home, h, fw, fh, part, cx, L); return; }
     const now = look(best, 1, 0);
     if (now.hidden < 2) { if (best !== home) big.style.top = Math.round(best) + 'px'; return; } // reads well: same as before
     // search: up/down (not into the top buttons, not onto the name below), a little smaller (down to half), a little sideways
