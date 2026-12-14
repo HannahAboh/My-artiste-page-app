@@ -1111,7 +1111,24 @@ if (SITE.bio && SITE.bio.backdrop) document.documentElement.style.setProperty('-
 /* ====================================================================== */
 
 const $ = s => document.querySelector(s) || document.createElement("div"); // missing (switched-off) parts are ignored safely
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// a video thumbnail that doesn't load is taken away (instead of an onerror="" in the HTML, which the page's safety rule blocks)
+document.addEventListener('error', e => { if (e.target?.matches?.('img[data-gone]')) e.target.remove(); }, true);
+// Cloudflare's robot check for fan forms on the live system (only when the server gives SITE.botKey; nothing shows otherwise).
+// Most fans never see it; a doubtful visitor gets one tap-to-confirm box.
+let botLoad = null;
+const botToken = () => !SITE.botKey ? Promise.resolve("") : new Promise(res => {
+  let done = false; const end = t => { if (!done){ done = true; res(t || ""); } };
+  botLoad = botLoad || new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+  botLoad.then(() => {
+    let box = document.getElementById("botBox");
+    if (!box){ box = document.createElement("div"); box.id = "botBox"; box.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000"; document.body.append(box); }
+    const id = window.turnstile.render(box, { sitekey: SITE.botKey, appearance: "interaction-only",
+      callback: t => { end(t); setTimeout(() => { try { window.turnstile.remove(id); } catch (e) {} }, 0); },
+      "error-callback": () => end(""), "timeout-callback": () => end("") });
+  }).catch(() => end(""));
+  setTimeout(() => end(""), 30000);
+});
 const get = path => path.split('.').reduce((o,k) => o?.[k], SITE);
 const out = u => u && u !== "#" ? ' target="_blank" rel="noopener"' : "";
 
@@ -1223,8 +1240,8 @@ const ytId = u => (String(u).match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11
 function videoCard(g){
   const id = ytId(g.video.href);
   const thumb = g.video.img || (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : "");
-  return `<div class="video-frame img" data-tone="${g.video.tone}" data-yt="${id}" data-link="${esc(g.video.href)}">
-      ${thumb ? `<img class="thumb" src="${esc(thumb)}" alt="" loading="lazy" onerror="this.remove()">` : ""}
+  return `<div class="video-frame img" data-tone="${esc(g.video.tone)}" data-yt="${id}" data-link="${esc(g.video.href)}">
+      ${thumb ? `<img class="thumb" src="${esc(thumb)}" alt="" loading="lazy" data-gone>` : ""}
       <span class="ph-tag">Video thumbnail</span>
       <button class="play" type="button" aria-label="Play ${esc(g.title)}"></button>
       <span class="watch">Play video</span>
@@ -1567,7 +1584,7 @@ document.getElementById('shows')?.addEventListener('click', e => {
     msg.textContent = "Registering…";
     try {
       if (SITE.registerEndpoint){
-        const res = await fetch(SITE.registerEndpoint + "&event=" + encodeURIComponent(ev.id || ""), { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name, email }) });
+        const res = await fetch(SITE.registerEndpoint + "&event=" + encodeURIComponent(ev.id || ""), { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ name, email, botCheck: await botToken() }) });
         const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || "");
       }
       fm.innerHTML = `<p class="ev-ok">✓ You're registered${SITE.registerEndpoint ? ". Check your email for the details" : " (this is a preview, so nothing was sent)"}.</p>`;
@@ -1741,7 +1758,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const S = SITE.support; if (!S || !document.getElementById("support")) return;
   const cur = String(S.currency || "NGN").toUpperCase(), usd = cur === "USD";
   const SYM = { NGN:"₦", USD:"$", GBP:"£", EUR:"€", GHS:"GH₵", KES:"KSh ", ZAR:"R", XOF:"CFA " };
-  const money = n => (SYM[cur] ?? cur + " ") + Number(n).toLocaleString("en-US");
+  const money = n => esc((SYM[cur] ?? cur + " ") + Number(n).toLocaleString("en-US"));
   const L = S.links || {};
   const PAY = [["stripe", "by card"], ["paypal", "with PayPal"], ["cashapp", "with Cash App"], ["kofi", "on Ko-fi"]].filter(([k]) => L[k]);
   // PayPal.me and Cash App links can carry the amount, so the fan doesn't have to type it
@@ -1759,7 +1776,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const carries = k => amt && withAmt(k, L[k]) !== L[k];
   const draw = () => {
     const anyAmt = PAY.some(([k]) => carries(k));
-    $('#supAmts').innerHTML = anyAmt ? (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${a === amt}">${money(a)}</button>`).join("") : "";
+    $('#supAmts').innerHTML = anyAmt ? (S.amounts || []).map(a => `<button type="button" data-a="${esc(a)}" aria-pressed="${a === amt}">${money(a)}</button>`).join("") : "";
     let html = usd
       ? (S.international ? `<a class="btn dark" href="${esc(S.international)}"${out(S.international)}>Support with ${esc(S.intlLabel || "PayPal")}</a>` : "")
         + (S.naira ? `<a class="btn line" href="${esc(S.naira)}"${out(S.naira)}>In Nigeria? Pay in naira</a>` : "")
@@ -1788,7 +1805,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     const go = $('#supGo'), oth = $('#supOther'), msgEl = $('#supMsg');
     const label = () => { const a = other ? Math.round(+oth.value || 0) : amt; go.textContent = a ? `Support with ${money(a)}` : "Support"; };
     const drawAmts = () => {
-      $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${a}" aria-pressed="${!other && a === amt}">${money(a)}</button>`).join("")
+      $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${esc(a)}" aria-pressed="${!other && a === amt}">${money(a)}</button>`).join("")
         + `<button type="button" data-a="other" aria-pressed="${other}">Custom amount</button>`;
       oth.hidden = !other; label();
     };
@@ -1928,7 +1945,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const items = S.products.filter(p => p && p.id && p.name);
   const cur = String(S.currency || "NGN").toUpperCase(), name = SITE.name || "the artist";
   const money = n => { if (cur === "NGN") return "₦" + Math.round(n).toLocaleString("en-NG");
-    try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: cur, minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n).replace(/^US\$/, "$"); } catch (e) { return cur + " " + n; } };
+    try { return new Intl.NumberFormat("en-GB", { style: "currency", currency: cur, minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(n).replace(/^US\$/, "$"); } catch (e) { return esc(cur + " " + n); } };
   const icon = p => /cd|vinyl|album|record/i.test(p.name) ? ICONS.vinyl : /poster|print|photo|flyer/i.test(p.name) ? ICONS.poster : ICONS.tee;
   const byId = id => items.find(p => p.id === id);
   const left = p => p.soldOut ? 0 : (p.left == null || p.left === "" ? Infinity : Math.max(0, +p.left || 0));
@@ -2144,7 +2161,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       if (!/^https?:$/.test(location.protocol) || /claude|anthropic/.test(location.hostname)) throw 0;
       // live system: SITE.contact.endpoint saves the request and emails the artist; otherwise Netlify Forms
       const r = C.endpoint
-        ? await fetch(C.endpoint, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify(Object.fromEntries(d)) })
+        ? await fetch(C.endpoint, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ ...Object.fromEntries(d), botCheck: await botToken() }) })
         : await fetch("/", { method:"POST", headers:{ "Content-Type":"application/x-www-form-urlencoded" }, body: new URLSearchParams(d).toString() });
       if (!r.ok) throw 0;
       f.reset(); sync(); msg.textContent = "Thank you. Your message has been sent and you will hear back soon.";
@@ -2212,7 +2229,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     try {
       const d = new FormData(f); d.set("email", v); d.set("joined", new Date().toISOString());
       const r = end
-        ? await fetch(end, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ artist: SITE.name, email: v, consent: true, page: d.get("page"), joined: d.get("joined") }) })
+        ? await fetch(end, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ artist: SITE.name, email: v, consent: true, page: d.get("page"), joined: d.get("joined"), botCheck: await botToken() }) })
         : await fetch("/", { method:"POST", headers:{ "Content-Type":"application/x-www-form-urlencoded" }, body: new URLSearchParams(d).toString() });
       if (!r.ok) throw 0;
       f.email.value = ""; $('#consent').checked = false;

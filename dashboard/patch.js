@@ -96,6 +96,7 @@ verifyAcct = function(){
   if ((d.payCountry || "NG") !== "NG" || !d.payBank || n.length !== 10) return;
   const code = bankCode(d.payBank);
   if (!code){ $("#acctName").innerHTML = `<span class="small">We can't check this bank right now. Please try again later.</span>`; return; }
+  $("#bankNote")?.remove();
   verifyT = setTimeout(async () => {
     try {
       const r = await LV.api("/api/payout/check", { method: "POST", body: { bankCode: code, accountNumber: n } });
@@ -113,6 +114,18 @@ paySaveServer = async d => {
   const p = sameBank
     ? await LV.api("/api/payout", { method: "POST", body: { schedule: sched } })
     : await LV.api("/api/payout", { method: "POST", body: { bankCode: bankCode(d.payBank), bankName: d.payBank, accountNumber: n, schedule: sched } });
+  $("#bankNote")?.remove();
+  if (p.pending){
+    // Changing a bank that's already connected: it only happens once they tap the link in their email.
+    // Until then the dashboard keeps showing the bank their money goes to now.
+    const cur = LV.payout;
+    Object.assign(d, { payBank: cur.bank, payName: cur.accountName, payNumber: "******" + cur.last4 });
+    renderPay(); if ($("#f-acct")) $("#f-acct").value = d.payNumber; if ($("#f-bank")) $("#f-bank").value = cur.bank;
+    const note = document.createElement("p"); note.id = "bankNote"; note.className = "small"; note.style.marginTop = "10px";
+    note.textContent = `Check your email (${p.sentTo}). To move your payouts to ${p.accountName}'s account, tap Confirm the change in the email we just sent. Until then, payouts still go to the account ending ${cur.last4}.`;
+    $("#acctName").after(note);
+    return { pending: true };
+  }
   LV.payout = p; d.payName = p.accountName || d.payName; d.payNumber = "******" + (p.last4 || n.slice(-4));
   $("#f-acct").value = d.payNumber; queuePreview(true);
 };

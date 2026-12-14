@@ -11,7 +11,7 @@ const TEMPLATE = await readFile(join(ROOT, "template", "page.html"), "utf8");
 export const ACC = "0b6f3c1e-8a7d-4a51-9a0e-1f2b3c4d5e6f";
 export function world({ status = "active", spotify = true } = {}) {
   const accounts = [{ id: ACC, user_id: "user-1", email: "ada@example.com", full_name: "Ada Okafor", artist_name: null, slug: null, plan: "monthly", status, onboarded: false }];
-  const pages = new Map(), fans = [], photos = [], r2 = new Map(), earnings = [], paystackCalls = [], bookings = [];
+  const mails = [], pages = new Map(), fans = [], photos = [], r2 = new Map(), earnings = [], paystackCalls = [], bookings = [];
   const db = {
     "GET accounts": f => accounts.find(a => Object.entries(f).every(([k, v]) => String(a[k]) === v)),
   };
@@ -21,6 +21,7 @@ export function world({ status = "active", spotify = true } = {}) {
     const f = Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, decodeURIComponent(v.replace(/^eq\./, ""))]));
     const table = url.pathname.split("/").pop();
     const res = d => new Response(JSON.stringify(d), { status: 200 });
+    if (url.pathname === "/auth/v1/token") return body?.email === "ada@example.com" && body?.password === "right-password" ? res({ access_token: "fresh" }) : new Response(JSON.stringify({ error_description: "Invalid login credentials" }), { status: 400 });
     if (url.pathname === "/auth/v1/user") return init.headers.Authorization === "Bearer good" ? res({ id: "user-1", email: "ada@example.com" }) : new Response("{}", { status: 401 });
     if (table === "accounts") {
       if (m === "GET") return res(accounts.filter(a => Object.entries(f).every(([k, v]) => String(a[k]) === v)));
@@ -85,6 +86,8 @@ export function world({ status = "active", spotify = true } = {}) {
     if (host === "p.supabase.co") return supabase(u, init);
     if (host.endsWith("spotify.com")) return spot(u, init);
     if (host === "api.paystack.co") return paystack(u, init);
+    if (host === "challenges.cloudflare.com") { const f = new URLSearchParams(init.body); return new Response(JSON.stringify({ success: f.get("response") === "human" && f.get("secret") === "ts-secret" })); }
+    if (host === "api.resend.com") { mails.push(JSON.parse(init.body)); return new Response("{}"); }
     if (host === "i.scdn.co") return new Response(new Uint8Array(4000), { headers: { "Content-Type": "image/jpeg" } });
     throw new Error("no network in tests: " + u);
   };
@@ -97,6 +100,6 @@ export function world({ status = "active", spotify = true } = {}) {
     PAYSTACK_SECRET_KEY: "sk_test_x", SPOTIFY_CLIENT_ID: spotify ? "id" : "", SPOTIFY_CLIENT_SECRET: spotify ? "secret" : "", PAGE_TEMPLATE: TEMPLATE, PHOTOS };
   const call = (path, { method = "GET", body, token = "good", host = "my-artiste-page.joshua.workers.dev", raw, type } = {}) =>
     handle(new Request(`https://${host}${path}`, { method, headers: { ...(token && { Authorization: `Bearer ${token}` }), "Content-Type": type || "application/json" }, body: raw ?? (body ? JSON.stringify(body) : undefined) }), env, fetcher);
-  return { accounts, pages, fans, photos, r2, earnings, bookings, paystackCalls, env, call, fetcher };
+  return { mails, accounts, pages, fans, photos, r2, earnings, bookings, paystackCalls, env, call, fetcher };
 }
 

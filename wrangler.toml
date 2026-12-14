@@ -29,6 +29,15 @@ run_worker_first = true   # so artist pages (name.yourdomain and /p/name) reach 
 [triggers]
 crons = ["0 8 * * *", "30 2 * * *"]
 
+# Speed limit for fan forms, sign-up and "forgot password": about 10 tries a minute per visitor (worker/security.js).
+# Free, nothing to set up. Each Cloudflare location counts on its own, so it's a rough limit, not an exact one.
+[[ratelimits]]
+name = "FORM_LIMIT"
+namespace_id = "1001"
+  [ratelimits.simple]
+  limit = 10
+  period = 60
+
 [observability]
 enabled = true
 
@@ -59,3 +68,6 @@ DOMAIN_PRICE_USD = "2500"       # $25 a year, once dollars are switched on
 DOMAIN_MAX_COST_USD = "15"      # never buy a name that costs us more than this
 FX_URL = "https://open.er-api.com/v6/latest/USD"
 USD_RATE = "1500"
+# Cloudflare's free robot check (Turnstile) on fan forms is off until TURNSTILE_SITE_KEY (a Text variable) and
+# TURNSTILE_SECRET_KEY (a Secret) are added in the Cloudflare dashboard. Not here, so a new version never wipes them.
+# See docs/setup-live.md.

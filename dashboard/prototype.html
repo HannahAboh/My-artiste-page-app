@@ -2392,9 +2392,9 @@ $("#paySave").addEventListener("click", async () => {
   if (payNeed()){ renderPaySave(); return; }
   paySaving = true; renderPaySave();
   try {
-    await paySaveServer(D());
+    const r = await paySaveServer(D());
     const d = D(); d.supEdited = true; d.supSaved = paySnap(); payTried = false; renderSupWarn();
-    changed(); toast("Donations saved. Publish to show them on your page.");
+    changed(); toast(r?.pending ? "Check your email to confirm the new bank." : "Donations saved. Publish to show them on your page.");
   } catch (e) { $("#payHint").textContent = e.message || "Couldn't save. Please try again."; $("#payHint").classList.add("err"); paySaving = false; return; }
   paySaving = false; renderPaySave();
 });
