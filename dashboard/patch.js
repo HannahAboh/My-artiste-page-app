@@ -43,6 +43,13 @@ function liveSite(d){
   return s;
 }
 
+// Support me shows on the live page when the bank is connected to Paystack (naira donations), or a payment link was saved
+supCanPay = () => {
+  const d = D(), s = d.supSaved || {}, c = s.payCountry || d.payCountry || "NG", cur = String(s.supCurrency || d.supCurrency || "NGN").toUpperCase();
+  const links = PAY_COUNTRIES[c] ? [s.linkPaypal] : [s.linkStripe, s.linkPaypal, s.linkCashapp, s.linkKofi];
+  return (!!PAY_COUNTRIES[c] && cur === "NGN" && !!LV.payout.connected) || links.some(u => String(u || "").trim());
+};
+
 // Saving: every change is saved to the server as a draft (fans don't see it until Publish)
 let saveT = 0, saving = Promise.resolve();
 window.LIVE_SAVE = () => { clearTimeout(saveT); saveT = setTimeout(flush, 900); };
