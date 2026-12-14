@@ -29,7 +29,11 @@ export function world({ status = "active", spotify = true } = {}) {
     }
     if (table === "pages") {
       if (m === "GET") return res(pages.has(f.account_id) ? [pages.get(f.account_id)] : []);
-      if (m === "POST") { const p = { ...(pages.get(body.account_id) || {}), ...body }; pages.set(body.account_id, p); return res([p]); }
+      if (m === "POST") {
+        // like the real database: an upsert is checked as a new row first, so it must carry the draft (draft is NOT NULL)
+        if (body.draft == null) return new Response(JSON.stringify({ message: 'null value in column "draft" of relation "pages" violates not-null constraint' }), { status: 400 });
+        const p = { ...(pages.get(body.account_id) || {}), ...body }; pages.set(body.account_id, p); return res([p]);
+      }
     }
     if (table === "fans") {
       if (m === "GET") return res(fans.filter(x => x.account_id === f.account_id));

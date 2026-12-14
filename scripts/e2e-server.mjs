@@ -92,7 +92,11 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     const conflict = url.searchParams.get("on_conflict"), prefer = hdr("Prefer") || "";
     if (table === "pages") {
       if (m === "GET") return res([...T.pages.values()].filter(r => match(r, f)));
-      if (m === "POST") { const row = { ...(T.pages.get(body.account_id) || {}), ...body }; T.pages.set(body.account_id, row); return res([row], 201); }
+      if (m === "POST") {
+        // like the real database: an upsert is checked as a new row first, so it must carry the draft (draft is NOT NULL)
+        if (body.draft == null) return new Response(JSON.stringify({ message: 'null value in column "draft" of relation "pages" violates not-null constraint' }), { status: 400 });
+        const row = { ...(T.pages.get(body.account_id) || {}), ...body }; T.pages.set(body.account_id, row); return res([row], 201);
+      }
     }
     if (rows) {
       if (m === "GET") return res(rows.filter(r => match(r, f)));
