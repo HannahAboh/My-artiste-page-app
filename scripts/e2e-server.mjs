@@ -30,6 +30,29 @@ export const ARTISTS = {
 const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly chats about life in Lagos.", images: [{ url: "https://i.scdn.co/image/show", width: 640 }],
   episodes: { items: [{ id: id("e"), name: "Episode 1", release_date: "2026-11-01", images: [], external_urls: { spotify: "https://open.spotify.com/episode/" + id("e") } }] } };
 
+// The real database's rules, read from supabase/schema.sql: columns that can't be empty (NOT NULL with no default)
+// and "check (x in (...))" lists. The pretend database refuses what the real one would, so a missing column fails here too.
+const SCHEMA = await readFile(join(ROOT, "supabase", "schema.sql"), "utf8").catch(() => "");
+export const RULES = (() => {
+  const out = {};
+  for (const m of SCHEMA.matchAll(/create table if not exists public\.(\w+) \(([\s\S]*?)\n\);/g)) {
+    const t = out[m[1]] = { required: [], allowed: {} };
+    for (const line of m[2].split("\n")) {
+      const c = line.replace(/--.*$/, "").trim().replace(/,$/, "").match(/^(\w+)\s+(.*)$/); if (!c || /^(primary|unique|constraint|foreign|check)$/i.test(c[1])) continue;
+      const rest = c[2];
+      if (/not null/i.test(rest) && !/default|generated|primary key/i.test(rest)) t.required.push(c[1]);
+      const ck = rest.match(/check \(\w+ in \(([^)]*)\)\)/i); if (ck) t.allowed[c[1]] = ck[1].split(",").map(x => x.trim().replace(/^'|'$/g, ""));
+    }
+  }
+  return out;
+})();
+function breaksRules(table, row, { insert }) {
+  const t = RULES[table]; if (!t) return "";
+  if (insert) for (const k of t.required) if (row[k] === undefined || row[k] === null) return `null value in column "${k}" of relation "${table}" violates not-null constraint`;
+  for (const [k, list] of Object.entries(t.allowed)) if (row[k] !== undefined && row[k] !== null && !list.includes(String(row[k]))) return `new row for relation "${table}" violates check constraint "${table}_${k}_check"`;
+  return "";
+}
+
 export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const origin = `http://localhost:${port}`;
   const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
@@ -93,8 +116,8 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (table === "pages") {
       if (m === "GET") return res([...T.pages.values()].filter(r => match(r, f)));
       if (m === "POST") {
-        // like the real database: an upsert is checked as a new row first, so it must carry the draft (draft is NOT NULL)
-        if (body.draft == null) return new Response(JSON.stringify({ message: 'null value in column "draft" of relation "pages" violates not-null constraint' }), { status: 400 });
+        // like the real database: an upsert is checked as a new row first, so it must carry every required column (draft)
+        const bad = breaksRules("pages", body, { insert: true }); if (bad) return res({ message: bad }, 400);
         const row = { ...(T.pages.get(body.account_id) || {}), ...body }; T.pages.set(body.account_id, row); return res([row], 201);
       }
     }
@@ -103,10 +126,11 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
       if (m === "POST") {
         if (conflict) { const keys = conflict.split(","); if (rows.some(r => keys.every(k => r[k] === body[k]))) return res([], 201); }
         if (table === "accounts" && rows.some(r => r.email === body.email)) return res({ message: "duplicate key value violates unique constraint" }, 409);
-        const row = { ...(table === "accounts" && { id: randomUUID(), user_id: null, slug: null, onboarded: false, reminders_sent: 0, cancel_at_period_end: false }), ...(["fans", "bookings", "domains"].includes(table) && { id: rows.length + 1 }), created_at: new Date().toISOString(), ...body };
+        const row = { ...(table === "accounts" && { id: randomUUID(), user_id: null, slug: null, onboarded: false, reminders_sent: 0, cancel_at_period_end: false, status: "active" }), ...(["fans", "bookings", "domains"].includes(table) && { id: rows.length + 1 }), created_at: new Date().toISOString(), ...body };
+        const bad = breaksRules(table, body, { insert: true }) || breaksRules(table, row, { insert: false }); if (bad) return res({ message: bad }, 400);
         rows.push(row); return res(prefer.includes("return=representation") ? [row] : undefined, 201);
       }
-      if (m === "PATCH") { const hit = rows.filter(r => match(r, f)); hit.forEach(r => Object.assign(r, body)); return res(prefer.includes("return=representation") ? hit : undefined); }
+      if (m === "PATCH") { const bad = breaksRules(table, body, { insert: false }); if (bad) return res({ message: bad }, 400); const hit = rows.filter(r => match(r, f)); hit.forEach(r => Object.assign(r, body)); return res(prefer.includes("return=representation") ? hit : undefined); }
       if (m === "DELETE") { const hit = rows.filter(r => match(r, f)); hit.forEach(r => rows.splice(rows.indexOf(r), 1)); return res(prefer.includes("return=representation") ? hit : undefined); }
     }
     T.errors.push(`pretend Supabase doesn't know ${m} ${p}`);
