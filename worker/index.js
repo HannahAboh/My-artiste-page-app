@@ -310,7 +310,7 @@ export async function handle(request, env, fetcher = fetch) {
         // the price we keep (amount), Paystack's fee added on top (fee), and what the artist pays (total)
         plans: Object.fromEntries(Object.entries(plans).map(([c, set]) => [c, { monthly: view(set.monthly), yearly: view(set.yearly) }])),
         prices: { monthly: view(plans[currency].monthly), yearly: view(plans[currency].yearly) },
-        // first month free for new artists: days free, and the tiny card check (refunded) per currency
+        // first month free for new artists: how many days (no card needed)
         free: { days: billing.free.days },
       }, 200, { "Cache-Control": "private, max-age=300" });
     }

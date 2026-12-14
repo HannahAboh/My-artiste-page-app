@@ -50,7 +50,7 @@ try {
 
     // sign up and pay, then close the "Payment successful" screen and use the backup email: password, then Spotify link
     await page.goto(w.origin + "/join?plan=monthly");
-    await page.waitForFunction(() => document.querySelector("#fee") && !document.querySelector("#fee").hidden);
+    await page.waitForFunction(() => document.querySelector("#sum") && !document.querySelector("#sum").hidden);
     await page.fill("[name=email]", email);
     await page.click("#go"); await page.waitForURL(/__paystack/); await page.click("#pay"); await page.waitForURL(/welcome/);
     await page.waitForSelector("#spForm:not([hidden])");

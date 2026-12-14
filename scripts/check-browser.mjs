@@ -41,8 +41,8 @@ try {
     // 1. sales page -> join (email) -> Paystack -> "Payment successful": paste Spotify link -> dashboard (Joshua, 5 Dec)
     await page.goto(w.origin + "/");
     await page.goto(w.origin + "/join?plan=monthly");
-    await page.waitForFunction(() => document.querySelector("#fee") && !document.querySelector("#fee").hidden);
-    assert.match(await page.textContent("#fee"), /₦7,000 \+ ₦209 Paystack fee/, "prices show with the ₦ sign");
+    await page.waitForFunction(() => document.querySelector("#sum") && !document.querySelector("#sum").hidden);
+    assert.equal(await page.textContent("#sP"), "₦7,000", "prices show with the ₦ sign"); assert.equal(await page.textContent("#sF"), "₦209", "the Paystack fee is added on top");
     await page.fill("[name=email]", email);
     await page.click("#go"); await page.waitForURL(/__paystack/);
     await page.click("#pay"); await page.waitForURL(/welcome/);
@@ -129,6 +129,8 @@ try {
     // 3b. moving payouts to another bank only happens from the link in the artist's email
     w.T.accounts.find(a => a.email === email).payout_account_last4 = "1111"; // pretend the current bank ends 1111
     await page.fill("#f-acct", "012345678"); await page.fill("#f-acct", "0123456789");
+    await page.waitForFunction(() => /HANNAH ABOH/.test(document.querySelector("#acctName")?.textContent || ""), null, { timeout: 8000 });
+    await page.click("#paySave"); // the change is only asked for when they tap Save donations
     await page.waitForSelector("#bankNote", { timeout: 8000 });
     assert.match(await page.textContent("#bankNote"), /Check your email[\s\S]*Until then, payouts still go to the account ending \d{4}/, "the dashboard says to check email, and where payouts go until then");
     const bankMail = w.T.mail.filter(m => m.to === email && /confirm your new payout bank/i.test(m.subject)).at(-1);
