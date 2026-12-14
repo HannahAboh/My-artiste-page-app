@@ -971,16 +971,17 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
         <details class="card group fade" id="g-music">
           <summary><span class="sum-t"><span class="item-t">Music links</span><span id="sumSongs"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
           <div class="inner">
-            <div class="ev-part"><div class="ev-ph"><b>Your songs</b><span>Pick the songs fans can play on your page. Paste a link to one song from any app: Spotify, Apple Music, Audiomack, Boomplay, YouTube Music, Deezer and more. We find it on the other apps for you.</span></div>
+            <div class="ev-part"><div class="ev-ph"><b>Your songs</b><span>Pick up to 5 songs fans can play on your page. Paste a link to one song from any app: Spotify, Apple Music, Audiomack, Boomplay, YouTube Music, Deezer and more. We find it on the other apps for you.</span></div>
               <div class="items" id="songList"></div>
               <div class="field"><label for="songNew">Add a song</label>
                 <div class="pillfield"><input id="songNew" type="url" inputmode="url" placeholder="Song link"><button class="btn sm" type="button" id="songAdd">Add song</button></div>
                 <span class="hint">In your music app, open the song, tap Share, then Copy link.</span>
+                <span class="hint" id="songFull" hidden>That's 5 songs, the most a page shows. Delete one to add another.</span>
                 <span class="err" id="songErr" hidden></span>
               </div>
               <div class="field" id="songTitleBox" hidden><label for="songTitle">Song title</label><input id="songTitle" type="text" maxlength="120" placeholder="For example: Reach for the Stars"></div>
             </div>
-            <div class="ev-part"><div class="ev-ph"><b>Your artist profiles</b><span>Optional. These power the Follow on Spotify button and the Apple Music link on your page.</span><span data-gp="music"></span></div>
+            <div class="ev-part"><div class="ev-ph"><b>Your artist profiles</b><span>Optional. These are for the Spotify and Apple Music icons at the bottom of your page (and the Follow on Spotify button), so fans can find your whole profile.</span><span data-gp="music"></span></div>
               <div class="field"><label for="f-sp">Spotify artist link</label><input id="f-sp" type="url" inputmode="url" data-k="spotifyArtist"><span class="err" data-err="spotifyArtist" hidden>This should be a Spotify artist link, starting with open.spotify.com/artist/</span></div>
               <button class="btn line sm" type="button" style="justify-self:start;white-space:normal;text-align:left;max-width:100%" data-toast="In the real version this adds your newest songs from Spotify to Your songs.">Add newest songs from Spotify</button>
               <div class="field"><label for="f-am">Apple Music artist link</label><input id="f-am" type="url" inputmode="url" data-k="artistPage"></div>
@@ -1636,6 +1637,7 @@ let lookUpSong = (link, title) => new Promise(res => setTimeout(() => {
   const t = title || (slug ? slug.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "Your song");
   res({ song:{ title:t, artist:D().name, type:"Single", year:"2026", cover:"", links:[[app, link], ...(app === "Spotify" ? [["Apple Music","https://music.apple.com/us/search?term=" + encodeURIComponent(t)]] : [["Spotify","https://open.spotify.com/search/" + encodeURIComponent(t)]])] } });
 }, 500));
+const MAX_SONGS = 5; // Joshua, 14 Dec: up to 5 songs on a page
 let SONG_SURE = "";
 function renderSongs(){
   const v = songs(), up = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`;
@@ -1647,6 +1649,9 @@ function renderSongs(){
     <div class="ev-save"><button class="btn sm" type="button" data-sgsave="${i}"${st === "saved" ? " disabled" : ""}>Save song</button><span class="hint">${st === "saved" ? "Saved. It shows on your page once you publish." : "Tap Save song to put it on your page."}</span>${SONG_SURE === r.id ? "" : `<button class="btn line sm mx-trash" type="button" data-sgdel="${i}">${TRASH_ICON}Delete</button>`}</div></div>`; }).join("")
     : `<p class="small">No songs yet. Add your first one below.</p>`;
   const n = v.filter(r => r.saved).length;
+  const full = v.length >= MAX_SONGS; $("#songAdd").disabled = full; $("#songNew").disabled = full;
+  $("#songNew").placeholder = full ? `${MAX_SONGS} of ${MAX_SONGS} songs` : "Song link";
+  $("#songFull").hidden = !full;
   $("#sumSongs").textContent = !v.length ? "No songs yet" : n === 1 ? "1 song on your page" : `${n} songs on your page`;
 }
 $("#songList").addEventListener("click", e => {
@@ -1660,6 +1665,7 @@ $("#songList").addEventListener("click", e => {
 });
 $("#songAdd").addEventListener("click", async () => {
   const link = $("#songNew").value.trim(), title = $("#songTitleBox").hidden ? "" : $("#songTitle").value.trim(), err = $("#songErr");
+  if (songs().length >= MAX_SONGS){ err.textContent = `You can have up to ${MAX_SONGS} songs. Delete one to add another.`; err.hidden = false; return; }
   if (!songApp(link)){ err.textContent = "That doesn't look like a song link. Paste a link to one song from Spotify, Apple Music, Audiomack, Boomplay, YouTube Music, Deezer, Tidal or Amazon Music."; err.hidden = false; return; }
   err.hidden = true; const b = $("#songAdd"); b.disabled = true; b.textContent = "Finding…";
   try {
@@ -1673,7 +1679,7 @@ $("#songAdd").addEventListener("click", async () => {
     $("#songNew").value = ""; $("#songTitle").value = ""; $("#songTitleBox").hidden = true;
     renderSongs(); renderSwitches(); changed(); toast(`Found "${s.title}". Tap Save song to put it on your page.`);
   } catch (x){ err.textContent = x.message || "Couldn't look that song up. Please try again."; err.hidden = false; }
-  finally { b.disabled = false; b.textContent = "Add song"; }
+  finally { b.disabled = songs().length >= MAX_SONGS; b.textContent = "Add song"; }
 });
 $("#songNew").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("#songAdd").click(); } });
 
@@ -1929,7 +1935,7 @@ function toSite(d){
   }
   // Your songs: only saved songs go on the page, in the artist's order, and all of them show
   if (d.tracksEdited && Array.isArray(d.tracks)){
-    const sv = d.tracks.filter(t => t.saved);
+    const sv = d.tracks.filter(t => t.saved).slice(0, MAX_SONGS);
     o.discography = sv.map(({ id, saved, artist, ...r }) => ({ story:"", lyrics:"", ...r, sample:false, links:(r.links || []).filter(l => l && l[1]) }));
     o.showSongs = Math.max(1, sv.length);
   }

@@ -266,10 +266,11 @@ onLive('[data-toast*="adds your newest songs from Spotify"]', async b => {
   try {
     await flush(); const r = await LV.api("/api/page/spotify", { method: "POST" });
     const have = new Set(songs().map(x => String(x.title).toLowerCase()));
-    const fresh = (r.draft?.discography || []).filter(x => x.title && !have.has(String(x.title).toLowerCase())).slice(0, 10);
+    const room = Math.max(0, MAX_SONGS - songs().length);
+    const fresh = (r.draft?.discography || []).filter(x => x.title && !have.has(String(x.title).toLowerCase())).slice(0, room);
     const d = D(); d.tracks = [...fresh.map(x => ({ ...x, id: songId(), saved: false })), ...songs()]; d.tracksEdited = true;
     renderSongs(); changed();
-    toast(fresh.length ? `${fresh.length} new song${fresh.length === 1 ? "" : "s"} from Spotify added. Tap Save song on the ones you want on your page.` : "No new songs on Spotify. Everything is already in Your songs.");
+    toast(fresh.length ? `${fresh.length} new song${fresh.length === 1 ? "" : "s"} from Spotify added. Tap Save song on the ones you want on your page.` : !room ? `You already have ${MAX_SONGS} songs. Delete one to make room.` : "No new songs on Spotify. Everything is already in Your songs.");
   }
   catch (x) { toast(x.message); }
   b.disabled = false;

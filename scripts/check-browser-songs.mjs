@@ -113,6 +113,19 @@ try {
     assert.equal(draft().showSongs, want.length, "every saved song shows");
     if (gone) assert.ok(!want.includes(gone));
     assert.equal(draft().sections.listen, true, "Listen is switched on");
+    // up to 5 songs (Joshua, 14 Dec): after 5, Add song is off and says why
+    for (let k = 0; (await titles()).length < 5 && k < 6; k++) {
+      await page.fill("#songNew", `https://audiomack.com/${label}/song/extra-${k}`); await page.click("#songAdd");
+      await page.waitForFunction(k => document.querySelector("#songList .item .tx b")?.textContent === `Extra ${k}`, k);
+    }
+    assert.equal((await titles()).length, 5);
+    assert.equal(await page.isDisabled("#songAdd"), true, "no 6th song");
+    assert.match(await page.textContent("#songFull"), /5 songs, the most a page shows/);
+    await shot("5-full");
+    for (let k = 0; k < 5; k++) { const b = page.locator("#songList [data-sgsave]:not([disabled])").first(); if (await b.count()) await b.click(); }
+    await page.waitForTimeout(1500);
+    assert.equal(draft().discography.length, 5); assert.equal(draft().showSongs, 5);
+    assert.match(await page.textContent("#g-music"), /icons at the bottom of your page/, "the profile links say what they're for");
     // the dashboard's preview / the real page shows the buttons for every app on the first song
     acc.status = "active"; w.T.pages.get(acc.id).live = draft();
     const pg = await ctx.newPage();
