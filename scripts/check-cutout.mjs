@@ -5,6 +5,7 @@
 //   - the cut-out was made and saved (stored with us, not left on Spotify)
 //   - ABOUT ME sits UNDER the cut-out (the person is painted on top of the word)
 //   - the word really is partly hidden by the person (it's not just floating above the head)
+//   - but no more than one letter is mostly hidden, so it still reads as ABOUT ME (phone, tablet and laptop)
 // Photos whose name has "no-person" (or "burger") must instead show the "couldn't find a person"
 // message and the no-cut-out layout, with ABOUT ME at the top.
 // Each photo is tried twice: once already copied to our storage, once still on Spotify's servers
@@ -82,6 +83,14 @@ const inspect = () => {
     g.drawImage(cut, (fr.width - dw) * px, (fr.height - dh) * py, dw, dh);
     const x0 = Math.max(0, b.left - fr.left), y0 = Math.max(0, b.top - fr.top), ww = Math.min(c.width - x0, b.width), hh = Math.min(c.height - y0, b.height);
     if (ww > 0 && hh > 0) { const d = g.getImageData(x0, y0, ww, hh).data; let on = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 128) on++; out.covered = on / (d.length / 4); }
+    // letter by letter: how many letters are mostly (over 60%) behind the person
+    out.hidden = 0; const r = document.createRange(), tw = document.createTreeWalker(big, NodeFilter.SHOW_TEXT);
+    for (let tn; (tn = tw.nextNode());) for (let i = 0; i < tn.length; i++) {
+      if (!tn.data[i].trim()) continue; r.setStart(tn, i); r.setEnd(tn, i + 1); const q = r.getBoundingClientRect();
+      const lx = Math.max(0, Math.round(q.left - fr.left)), ly = Math.max(0, Math.round(b.top - fr.top + b.height * .08)), lw = Math.min(c.width - lx, Math.round(q.width)), lh = Math.min(c.height - ly, Math.round(b.height * .84));
+      if (lw <= 0 || lh <= 0) continue; const d = g.getImageData(lx, ly, lw, lh).data; let on = 0; for (let j = 3; j < d.length; j += 4) if (d[j] > 128) on++;
+      if (on / (d.length / 4) > .6) out.hidden++;
+    }
   }
   return out;
 };
@@ -127,7 +136,7 @@ try {
       for (const fr of page.frames()) { const r = await fr.evaluate(inspect).catch(() => null); if (r) preview = r; }
       const live = await ctx.newPage(); live.on("pageerror", e => errors.push(e.message));
       const result = {};
-      for (const [label, width, height] of [["phone", 390, 844], ["laptop", 1440, 900]]) {
+      for (const [label, width, height] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop", 1440, 900]]) {
         await live.setViewportSize({ width, height });
         await live.goto(`${ORIGIN}/p/${w.accounts[0].slug}`);
         await live.waitForFunction(() => { const c = document.querySelector("#bioCut"); return !c || (c.complete && c.naturalWidth); }, null, { timeout: 15000 });
@@ -135,7 +144,7 @@ try {
         result[label] = await live.evaluate(inspect);
         if (SHOTS && !leaveOnSpotify) await live.locator("#bio").screenshot({ path: join(SHOTS, `${name}-${label}.png`) });
       }
-      for (const [label, r] of [["dashboard preview", preview], ["page on a phone", result.phone], ["page on a laptop", result.laptop]]) {
+      for (const [label, r] of [["dashboard preview", preview], ["page on a phone", result.phone], ["page on a tablet", result.tablet], ["page on a laptop", result.laptop]]) {
         check(r, `${name}: ${label} shows the bio`);
         if (!r) continue;
         if (noPerson(f)) {
@@ -144,11 +153,14 @@ try {
           check(!r.noCut && /\/media\//.test(r.cutSrc), `${name}: ${label} shows the cut-out (${r.cutSrc || "none"})`);
           check(r.cutZ > r.bigZ, `${name}: ${label} has ABOUT ME under the person (word ${r.bigZ}, person ${r.cutZ})`);
           check(r.covered > 0.02, `${name}: ${label} has the person really covering part of ABOUT ME (${Math.round(r.covered * 100)}%)`);
+          // Joshua, 14 Dec: the person may hide one letter (that's the look), never two or more
+          check(r.hidden <= 1, `${name}: ${label} still reads as ABOUT ME (${r.hidden} letters mostly hidden)`);
         }
       }
       check(!errors.length, `${name}: no script errors (${errors.join("; ")})`);
-      const cov = ["phone", "laptop"].map(k => result[k] ? Math.round(result[k].covered * 100) + "%" : "-").join(" / ");
-      ok(`${name} (${where}): ${noPerson(f) ? "no person found, ABOUT ME at the top" : `cut-out made, ABOUT ME behind the person (covers ${cov} of the word on phone / laptop)`}`);
+      const cov = ["phone", "tablet", "laptop"].map(k => result[k] ? Math.round(result[k].covered * 100) + "%" : "-").join(" / "),
+        hid = ["phone", "tablet", "laptop"].map(k => result[k] ? result[k].hidden : "-").join(" / ");
+      ok(`${name} (${where}): ${noPerson(f) ? "no person found, ABOUT ME at the top" : `cut-out made, ABOUT ME behind the person (covers ${cov} of the word on phone / tablet / laptop; letters mostly hidden: ${hid})`}`);
     } finally { await ctx.close(); await close(); }
   }
 } finally { await browser.close(); console.error = quiet; }
