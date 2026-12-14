@@ -5,7 +5,7 @@
 //   - the cut-out was made and saved (stored with us, not left on Spotify)
 //   - ABOUT ME sits UNDER the cut-out (the person is painted on top of the word)
 //   - the word really is partly hidden by the person (it's not just floating above the head)
-//   - but no more than one letter is mostly hidden, so it still reads as ABOUT ME (phone, tablet and laptop)
+//   - a thin outline copy of the word is drawn over the person, lined up with it, so covered letters still read (phone, tablet and laptop)
 // Photos whose name has "no-person" (or "burger") must instead show the "couldn't find a person"
 // message and the no-cut-out layout, with ABOUT ME at the top.
 // Each photo is tried twice: once already copied to our storage, once still on Spotify's servers
@@ -72,7 +72,8 @@ const inspect = () => {
   const bio = document.querySelector("#bio"), big = bio?.querySelector(".big"), cut = document.querySelector("#bioCut");
   if (!bio || !big) return null;
   const z = el => +getComputedStyle(el).zIndex || 0;
-  const out = { noCut: bio.classList.contains("no-cut"), cutSrc: cut?.getAttribute("src") || "", bigZ: z(big), cutZ: cut ? z(cut) : null, covered: 0, top: Math.round(big.getBoundingClientRect().top - bio.querySelector(".frame").getBoundingClientRect().top) };
+  const line = bio.querySelector(".big-line"), lb = line?.getBoundingClientRect(), wb = big.getBoundingClientRect();
+  const out = { line: !!line, lineZ: line ? z(line) : null, lineOff: line ? Math.max(Math.abs(lb.left - wb.left), Math.abs(lb.top - wb.top), Math.abs(lb.width - wb.width)) : 99, noCut: bio.classList.contains("no-cut"), cutSrc: cut?.getAttribute("src") || "", bigZ: z(big), cutZ: cut ? z(cut) : null, covered: 0, top: Math.round(big.getBoundingClientRect().top - bio.querySelector(".frame").getBoundingClientRect().top) };
   if (cut && cut.complete && cut.naturalWidth) {
     // how much of the word the person covers: draw the cut-out the way the page shows it, read its see-through-ness
     const fr = bio.querySelector(".frame").getBoundingClientRect(), b = big.getBoundingClientRect();
@@ -153,14 +154,14 @@ try {
           check(!r.noCut && /\/media\//.test(r.cutSrc), `${name}: ${label} shows the cut-out (${r.cutSrc || "none"})`);
           check(r.cutZ > r.bigZ, `${name}: ${label} has ABOUT ME under the person (word ${r.bigZ}, person ${r.cutZ})`);
           check(r.covered > 0.02, `${name}: ${label} has the person really covering part of ABOUT ME (${Math.round(r.covered * 100)}%)`);
-          // Joshua, 14 Dec: the person may hide one letter (that's the look), never two or more
-          check(r.hidden <= 1, `${name}: ${label} still reads as ABOUT ME (${r.hidden} letters mostly hidden)`);
+          // look C (Joshua, 14 Dec): an outline copy of the word sits over the person, exactly on top of the word
+          check(r.line && r.lineZ > r.cutZ && r.lineOff < 1.5, `${name}: ${label} draws the ABOUT ME outline over the person, lined up with the word (${r.line ? `layer ${r.lineZ}, ${r.lineOff.toFixed(1)}px off` : "missing"})`);
         }
       }
       check(!errors.length, `${name}: no script errors (${errors.join("; ")})`);
       const cov = ["phone", "tablet", "laptop"].map(k => result[k] ? Math.round(result[k].covered * 100) + "%" : "-").join(" / "),
         hid = ["phone", "tablet", "laptop"].map(k => result[k] ? result[k].hidden : "-").join(" / ");
-      ok(`${name} (${where}): ${noPerson(f) ? "no person found, ABOUT ME at the top" : `cut-out made, ABOUT ME behind the person (covers ${cov} of the word on phone / tablet / laptop; letters mostly hidden: ${hid})`}`);
+      ok(`${name} (${where}): ${noPerson(f) ? "no person found, ABOUT ME at the top" : `cut-out made, ABOUT ME behind the person (covers ${cov} of the word on phone / tablet / laptop; letters mostly behind the person, shown as outline: ${hid})`}`);
     } finally { await ctx.close(); await close(); }
   }
 } finally { await browser.close(); console.error = quiet; }
