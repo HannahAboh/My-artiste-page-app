@@ -51,6 +51,7 @@ import { makeStore, supabaseBase } from "./store.js";
 import { makeMail } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
 import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
+import { withOtherLinks } from "./links.js";
 import { makePayouts, payoutSummary, SCHEDULES } from "./payouts.js";
 import { makeShop, trackView } from "./shop.js";
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
@@ -197,7 +198,7 @@ async function firstPage(env, store, acc, b, fetcher = fetch) {
   if (b.skip !== true) {
     const ref = parseSpotifyLink(b.spotifyUrl);
     if (!ref) return { error: "That doesn't look like a Spotify link. Paste your artist profile, a song, an album or your podcast link from Spotify." };
-    found = await makeSpotify(env, fetcher).lookup(ref);
+    found = await withOtherLinks(await makeSpotify(env, fetcher).lookup(ref), fetcher);
     const kind = found?.kind || (ref.type === "show" || ref.type === "episode" ? "show" : "artist");
     Object.assign(patch, {
       spotify_url: found?.url || ref.url, spotify_type: kind, spotify_id: found?.id || ref.id,
@@ -451,9 +452,12 @@ export async function handle(request, env, fetcher = fetch) {
     if (is("GET", "/api/spotify")) {
       const ref = parseSpotifyLink(url.searchParams.get("link"));
       if (!ref) return json({ error: "That doesn't look like a Spotify link." }, 400);
-      const found = await makeSpotify(env, fetcher).lookup(ref);
+      let found = await makeSpotify(env, fetcher).lookup(ref);
       if (!found) return json({ ref, found: null });
-      return json({ ref, found: { kind: found.kind, name: found.name, image: found.image, genres: found.genres, releases: (found.releases || []).slice(0, 6) } }, 200, { "Cache-Control": "public, max-age=3600" });
+      // ?links=1 also shows what Apple Music and Deezer have for this artist (used to check the look-up on the live system)
+      const more = url.searchParams.get("links") === "1";
+      if (more) found = await withOtherLinks(found, fetcher);
+      return json({ ref, found: { kind: found.kind, name: found.name, image: found.image, genres: found.genres, releases: (found.releases || []).slice(0, more ? 12 : 6), ...(more && { otherArtist: found.otherArtist }) } }, 200, { "Cache-Control": "public, max-age=3600" });
     }
 
     // --- bookings ---
@@ -550,9 +554,11 @@ export async function handle(request, env, fetcher = fetch) {
       }
       if (is("POST", "/api/page/spotify")) {
         if (!page?.draft) return json({ error: "Finish setting up first." }, 400);
-        const found = acc.spotify_url ? await makeSpotify(env, fetcher).lookup(acc.spotify_url) : null;
+        const found = acc.spotify_url ? await withOtherLinks(await makeSpotify(env, fetcher).lookup(acc.spotify_url), fetcher) : null;
         if (!found) return json({ error: acc.spotify_url ? "Spotify didn't answer just now. Please try again in a minute." : "Add your Spotify link first (Music links)." }, 502);
         const draft = { ...page.draft, discography: releasesFromSpotify(found, page.draft.discography) };
+        // the Apple Music artist link (Music links), only if the artist hasn't put one in
+        if (!draft.artistPage && found.otherArtist?.["Apple Music"]) draft.artistPage = found.otherArtist["Apple Music"];
         if (draft.discography.length) draft.sections = { ...(draft.sections || {}), listen: true };
         await store.savePage(acc.id, { draft });
         return json({ ok: true, draft, count: draft.discography.length });

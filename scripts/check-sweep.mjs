@@ -65,7 +65,8 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.equal(r.count, 3);
   const dream = a.page().draft.discography.find(x => x.title === "Dream");
   assert.equal(dream.story, "Written in Jos", "the story the artist wrote is kept");
-  assert.deepEqual(dream.links.map(l => l[0]), ["Spotify", "Apple Music"], "their extra links are kept");
+  assert.deepEqual(dream.links.map(l => l[0]), ["Spotify", "Apple Music", "Deezer"], "their extra links are kept, and Deezer is found too");
+  assert.equal(dream.links[1][1], "https://music.apple.com/x", "the Apple Music link they typed wins over the one we found");
   assert.match(dream.links[0][1], /open\.spotify\.com\/album/);
   ok("Update songs from Spotify fetches new releases and keeps the artist's own words and links");
 }

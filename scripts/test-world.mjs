@@ -1,5 +1,6 @@
 // A pretend world for testing the live system without real accounts: Supabase, Spotify,
 // Paystack and photo storage, all kept in memory. Used by check-live.mjs and the dashboard check.
+import { fakeMusic } from "./fake-music.mjs";
 import { readFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,6 +94,7 @@ export function world({ status = "active", spotify = true } = {}) {
     if (host === "challenges.cloudflare.com") { const f = new URLSearchParams(init.body); return new Response(JSON.stringify({ success: f.get("response") === "human" && f.get("secret") === "ts-secret" })); }
     if (host === "api.resend.com") { mails.push(JSON.parse(init.body)); return new Response("{}"); }
     if (host === "i.scdn.co") return new Response(new Uint8Array(4000), { headers: { "Content-Type": "image/jpeg" } });
+    const music = fakeMusic(u); if (music) return music;
     throw new Error("no network in tests: " + u);
   };
   const PHOTOS = {

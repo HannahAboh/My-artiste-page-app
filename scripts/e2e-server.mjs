@@ -9,6 +9,7 @@ import { join, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHmac, randomUUID } from "node:crypto";
 import { handle } from "../worker/index.js";
+import { fakeMusic } from "./fake-music.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml" };
@@ -194,6 +195,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (url.host === "api.resend.com") return resend(String(url), init);
     if (url.host === "api.cloudflare.com") return cloudflare(String(url), init);
     if (url.host === "i.scdn.co") return new Response(PHOTO, { headers: { "Content-Type": "image/jpeg" } });
+    const music = fakeMusic(String(url), T); if (music) return music;
     T.errors.push("no network in tests: " + url);
     throw new Error("no network in tests: " + url);
   };
