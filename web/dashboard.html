@@ -177,7 +177,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .pillfield.dark:focus-within{border-color:var(--brass)}
 
 /* tours/events */
-.ev-part{display:grid;gap:12px}.ev-part+.ev-part{border-top:1px solid var(--line);padding-top:20px}
+.ev-part{display:grid;gap:12px;min-width:0}.ev-part>*{min-width:0}.ev-part+.ev-part{border-top:1px solid var(--line);padding-top:20px}
 .ev-ph{display:grid;gap:3px}.ev-ph b{font:700 16px/1.2 var(--f)}.ev-ph span{font-size:12.5px;color:var(--soft)}
 .ev-fly{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ev-fly img{width:64px;height:80px;object-fit:cover;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 .ev-tourcard .items .item{background:#fff;padding:14px}
@@ -240,6 +240,10 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .x{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;display:grid;place-items:center;cursor:pointer;color:var(--soft);flex:none}
 .x:hover{color:var(--bad);border-color:var(--bad)}
 .x svg{width:13px;height:13px}
+.song-cv{width:48px;height:48px;border-radius:10px;flex:none;background:#2a211b center/cover no-repeat}
+.song-on{font-size:12.5px;color:var(--soft);line-height:1.45}.song-on b{color:var(--ink);font-weight:600}
+.song-mv{width:34px;height:34px;border-radius:99px;border:1px solid var(--line);background:none;display:grid;place-items:center;flex:none;cursor:pointer;color:var(--ink)}
+.song-mv svg{width:16px;height:16px}.song-mv:disabled{opacity:.3;cursor:default}
 .vid-badge{width:58px;height:40px;border-radius:10px;flex:none;display:grid;place-items:center;background:radial-gradient(ellipse 60% 70% at 40% 40%,#c98b4f,#3a2a20 70%),#2a211b}
 .vid-badge::after{content:"";width:22px;height:22px;border-radius:50%;background:rgba(255,253,249,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7v10l8-5z' fill='%232a211b'/%3E%3C/svg%3E") center/14px no-repeat}
 .photo-row{display:flex;gap:16px;align-items:center}
@@ -971,12 +975,23 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
         </details>
 
         <details class="card group fade" id="g-music">
-          <summary><span class="sum-t"><span class="item-t">Music links</span><span>Spotify and Apple Music</span><span data-gp="music"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+          <summary><span class="sum-t"><span class="item-t">Music links</span><span id="sumSongs"></span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary>
           <div class="inner">
-            <div class="field"><label for="f-sp">Spotify artist link</label><input id="f-sp" type="url" inputmode="url" data-k="spotifyArtist"><span class="err" data-err="spotifyArtist" hidden>This should be a Spotify artist link, starting with open.spotify.com/artist/</span></div>
-            <button class="btn line sm" type="button" style="justify-self:start" data-toast="In the real version this pulls your newest releases from Spotify.">Update songs from Spotify</button>
-            <div class="field"><label for="f-am">Apple Music artist link</label><input id="f-am" type="url" inputmode="url" data-k="artistPage"></div>
-            <div class="ev-save" data-gsave="music"><button class="btn sm" type="button" data-gs="music">Save music links</button><span class="hint" data-gh="music"></span></div>
+            <div class="ev-part"><div class="ev-ph"><b>Your songs</b><span>Pick the songs fans can play on your page. Paste a link to one song from any app: Spotify, Apple Music, Audiomack, Boomplay, YouTube Music, Deezer and more. We find it on the other apps for you.</span></div>
+              <div class="items" id="songList"></div>
+              <div class="field"><label for="songNew">Add a song</label>
+                <div class="pillfield"><input id="songNew" type="url" inputmode="url" placeholder="Song link"><button class="btn sm" type="button" id="songAdd">Add song</button></div>
+                <span class="hint">In your music app, open the song, tap Share, then Copy link.</span>
+                <span class="err" id="songErr" hidden></span>
+              </div>
+              <div class="field" id="songTitleBox" hidden><label for="songTitle">Song title</label><input id="songTitle" type="text" maxlength="120" placeholder="For example: Reach for the Stars"></div>
+            </div>
+            <div class="ev-part"><div class="ev-ph"><b>Your artist profiles</b><span>Optional. These power the Follow on Spotify button and the Apple Music link on your page.</span><span data-gp="music"></span></div>
+              <div class="field"><label for="f-sp">Spotify artist link</label><input id="f-sp" type="url" inputmode="url" data-k="spotifyArtist"><span class="err" data-err="spotifyArtist" hidden>This should be a Spotify artist link, starting with open.spotify.com/artist/</span></div>
+              <button class="btn line sm" type="button" style="justify-self:start;white-space:normal;text-align:left;max-width:100%" data-toast="In the real version this adds your newest songs from Spotify to Your songs.">Add newest songs from Spotify</button>
+              <div class="field"><label for="f-am">Apple Music artist link</label><input id="f-am" type="url" inputmode="url" data-k="artistPage"></div>
+              <div class="ev-save" data-gsave="music"><button class="btn sm" type="button" data-gs="music">Save profiles</button><span class="hint" data-gh="music"></span></div>
+            </div>
           </div>
         </details>
 
@@ -1446,6 +1461,11 @@ else {
     state(START, clone) {
       const draft = extra({ ...clone(START), ...dashOf(page.draft) });
       const pub = page.live ? extra({ ...clone(START), ...dashOf(page.live) }) : clone(draft);
+      // Your songs (14 Dec): dashboards from before it start from the songs their page already shows, so nothing on the page changes
+      const tracksOf = s => s?.dash && Array.isArray(s.dash.tracks) ? s.dash.tracks
+        : (s?.discography || []).slice(0, s?.showSongs || 3).map((r, i) => ({ ...r, id: "s" + (i + 1), saved: true }));
+      draft.tracks = tracksOf(page.draft);
+      pub.tracks = page.live ? tracksOf(page.live) : clone(draft.tracks);
       return { signedIn: true, draft, published: pub, live: !!page.live };
     },
     /** Shrinks happen in the dashboard; this sends the photo to our photo storage and returns its address. */
@@ -1485,6 +1505,12 @@ const START = {
   artistPage:"https://music.apple.com/us/artist/hannah-aboh/1490827577",
   youtube:"https://www.youtube.com/@Hannah_Aboh",
   videos:["https://youtu.be/p3BmVlMOoyU","https://youtu.be/FU7o16_4uII"], videosEdited:false,
+  // Your songs (Music links): the songs fans can play, in order; only saved ones show (see renderSongs)
+  tracks:[
+    { id:"s1", title:"Reach for the Stars", type:"Single", year:"2026", cover:"", saved:true, links:[["Apple Music","https://music.apple.com/us/album/reach-for-the-stars-single/6820880517"],["YouTube","https://youtu.be/p3BmVlMOoyU"]] },
+    { id:"s2", title:"Dream", type:"Single", year:"2026", cover:"", saved:true, links:[["Spotify","https://open.spotify.com/track/4ecImVEuf5jm9Joc2cqycN"],["Apple Music","https://music.apple.com/us/album/dream-single/6779246730"]] },
+    { id:"s3", title:"Proud of You", type:"Single", year:"2026", cover:"", saved:true, links:[["Apple Music","https://music.apple.com/us/album/proud-of-you-single/6779147661"]] },
+  ], tracksEdited:false,
   relType:"Single", relTitle:"Next Single", relDate:"2026-12-18", relPresave:"", relEdited:false,
   shows:[
     {date:"2027-02-14", city:"Lagos", venue:"Venue name · Lagos", status:"Few left", link:""},
@@ -1705,6 +1731,66 @@ $("#vidAdd").addEventListener("click", () => {
   $("#vidNew").value = ""; renderVideos(); renderSwitches(); changed(); toast("Video added. Tap Save video to put it on your page.");
 });
 
+/* ---------- Your songs (Joshua, 14 Dec) ----------
+   The artist picks the songs fans can play: paste a link to one song from any app, and the same song is found on the
+   other apps (on the live system, worker/songs.js). Like videos and events: each song has Save song (nothing shows on
+   the page until saved) and Delete (asks first). The arrow moves a song up. The page shows the saved songs in this order. */
+const SONG_APPS = [["Spotify",/spotify\.com/],["Apple Music",/music\.apple\.com/],["YouTube Music",/music\.youtube\.com/],["YouTube",/youtube\.com|youtu\.be/],["Audiomack",/audiomack\.com/],["Boomplay",/boomplay/],["Deezer",/deezer/],["Tidal",/tidal\.com/],["Amazon Music",/music\.amazon\.|amazon\.[a-z.]+\/music/],["SoundCloud",/soundcloud\.com/]];
+const songApp = u => (SONG_APPS.find(([, re]) => re.test(String(u))) || [""])[0];
+const ALL_APPS = ["Spotify","Apple Music","YouTube Music","Audiomack","Boomplay","Deezer","Tidal","Amazon Music"];
+// older saved dashboards from before "Your songs" start from the songs their page already shows (the live dashboard: patch.js)
+let defaultSongs = () => clone(START.tracks);
+const songId = () => "s" + Math.random().toString(36).slice(2, 9);
+const songs = () => { const d = D(); if (!Array.isArray(d.tracks)) d.tracks = defaultSongs().map(r => ({ ...r, id:r.id || songId(), saved:true })); return d.tracks; };
+// What a link says about its song. The clickable sample can't look songs up, so it makes a pretend one; the live
+// dashboard asks the server (patch.js).
+let lookUpSong = (link, title) => new Promise(res => setTimeout(() => {
+  const app = songApp(link) || "Spotify", slug = (String(link).match(/audiomack\.com\/[^/]+\/song\/([^/?#]+)/) || [])[1];
+  if (!title && !slug && app === "Boomplay") return res({ error:"We couldn't read the song's name from that link. Type the song title below and tap Add song again.", needTitle:true });
+  const t = title || (slug ? slug.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase()) : "Your song");
+  res({ song:{ title:t, artist:D().name, type:"Single", year:"2026", cover:"", links:[[app, link], ...(app === "Spotify" ? [["Apple Music","https://music.apple.com/us/search?term=" + encodeURIComponent(t)]] : [["Spotify","https://open.spotify.com/search/" + encodeURIComponent(t)]])] } });
+}, 500));
+let SONG_SURE = "";
+function renderSongs(){
+  const v = songs(), up = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>`;
+  $("#songList").innerHTML = v.length ? v.map((r, i) => { const st = r.saved ? "saved" : "new", have = (r.links || []).map(l => l[0] === "YouTube" ? "YouTube Music" : l[0]);
+    const rest = ALL_APPS.filter(n => !have.includes(n));
+    return `<div class="item" data-sgi="${i}"><div class="item-head"><span class="song-cv"${r.cover ? ` style="background-image:url('${esc(r.cover)}')"` : ""} aria-hidden="true"></span><span class="tx"><b>${esc(r.title)}</b><span>${esc([r.type, r.year].filter(Boolean).join(" · "))}</span></span>${ST_PILL(st)}<button class="song-mv" type="button" data-sgup="${i}" aria-label="Move ${esc(r.title)} up"${i ? "" : " disabled"}>${up}</button></div>
+    <div class="song-on"><b>Found on:</b> ${esc(have.join(", ") || "none yet")}${rest.length ? `<br>Fans get a search button for ${esc(rest.join(", "))}.` : ""}</div>
+    ${SONG_SURE === r.id ? `<div class="mx-sure"><span>Delete this song?${st === "saved" ? " It comes off your page when you publish." : ""}</span><button class="btn sm bad" type="button" data-sgyes="${i}">Delete</button><button class="btn line sm" type="button" data-sgno>Keep it</button></div>` : ""}
+    <div class="ev-save"><button class="btn sm" type="button" data-sgsave="${i}"${st === "saved" ? " disabled" : ""}>Save song</button><span class="hint">${st === "saved" ? "Saved. It shows on your page once you publish." : "Tap Save song to put it on your page."}</span>${SONG_SURE === r.id ? "" : `<button class="btn line sm mx-trash" type="button" data-sgdel="${i}">${TRASH_ICON}Delete</button>`}</div></div>`; }).join("")
+    : `<p class="small">No songs yet. Add your first one below.</p>`;
+  const n = v.filter(r => r.saved).length;
+  $("#sumSongs").textContent = !v.length ? "No songs yet" : n === 1 ? "1 song on your page" : `${n} songs on your page`;
+}
+$("#songList").addEventListener("click", e => {
+  const d = D(), list = songs(), at = b => list[+Object.values(b.dataset)[0]];
+  const sv = e.target.closest("[data-sgsave]"), del = e.target.closest("[data-sgdel]"), yes = e.target.closest("[data-sgyes]"), mv = e.target.closest("[data-sgup]");
+  if (sv){ at(sv).saved = true; d.tracksEdited = true; renderSongs(); changed(); toast("Song saved. Publish to show it on your page."); return; }
+  if (mv){ const i = +mv.dataset.sgup; if (i > 0){ [list[i - 1], list[i]] = [list[i], list[i - 1]]; d.tracksEdited = true; renderSongs(); changed(); } return; }
+  if (del){ SONG_SURE = at(del).id; renderSongs(); return; }
+  if (e.target.closest("[data-sgno]")){ SONG_SURE = ""; renderSongs(); return; }
+  if (yes){ const r = at(yes); d.tracks = list.filter(x => x !== r); SONG_SURE = ""; d.tracksEdited = true; renderSongs(); changed(); toast(r.saved ? "Song deleted. Publish to take it off your page." : "Song deleted."); }
+});
+$("#songAdd").addEventListener("click", async () => {
+  const link = $("#songNew").value.trim(), title = $("#songTitleBox").hidden ? "" : $("#songTitle").value.trim(), err = $("#songErr");
+  if (!songApp(link)){ err.textContent = "That doesn't look like a song link. Paste a link to one song from Spotify, Apple Music, Audiomack, Boomplay, YouTube Music, Deezer, Tidal or Amazon Music."; err.hidden = false; return; }
+  err.hidden = true; const b = $("#songAdd"); b.disabled = true; b.textContent = "Finding…";
+  try {
+    const r = await lookUpSong(link, title);
+    if (r.error){ err.textContent = r.error; err.hidden = false; if (r.needTitle){ $("#songTitleBox").hidden = false; $("#songTitle").focus(); } return; }
+    const d = D(), s = r.song;
+    if (songs().some(x => (x.links || []).some(l => l[1] === link) || String(x.title).toLowerCase() === String(s.title).toLowerCase())){ err.textContent = `"${s.title}" is already in your songs.`; err.hidden = false; return; }
+    d.tracks = [{ id:songId(), title:s.title, type:s.type || "Single", year:s.year || "", cover:s.cover || "", links:s.links || [[songApp(link), link]], saved:false }, ...songs()];
+    d.tracksEdited = true;
+    if (!d.sections.listen) d.sections = { ...d.sections, listen:true }; // adding a song turns the Listen section on
+    $("#songNew").value = ""; $("#songTitle").value = ""; $("#songTitleBox").hidden = true;
+    renderSongs(); renderSwitches(); changed(); toast(`Found "${s.title}". Tap Save song to put it on your page.`);
+  } catch (x){ err.textContent = x.message || "Couldn't look that song up. Please try again."; err.hidden = false; }
+  finally { b.disabled = false; b.textContent = "Add song"; }
+});
+$("#songNew").addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); $("#songAdd").click(); } });
+
 /* ---------- Tours/Events (Joshua, 2 Dec) ----------
    Two parts. Events: single concerts or shows, each with a name, a poster, and a Paid switch (paid = ticket link
    and On sale / Few left / Sold out; free = can take registrations: name + email). Tour: the tour dates as before. */
@@ -1923,7 +2009,7 @@ function renderSummaries(){
   $("#topName").textContent = $("#snName").textContent = (D().name || "").toUpperCase(); $("#hiName").textContent = (D().name || "there").split(" ")[0];
   $("#addr").textContent = `${(D().name || "artist").toLowerCase().split(" ")[0].replace(/[^a-z0-9]/g, "") || "artist"}.yourbrand.com`;
 }
-function renderAll(){ renderSettings(); renderBadges(); renderHistAll(); fillFields(); renderPay(); renderMerch(); renderPhoto(); renderSwitches(); renderVideos(); renderEvents(); renderShows(); renderThemes(); renderFans(); renderSummaries(); renderStatus(); }
+function renderAll(){ renderSettings(); renderBadges(); renderHistAll(); fillFields(); renderPay(); renderMerch(); renderPhoto(); renderSwitches(); renderVideos(); renderSongs(); renderEvents(); renderShows(); renderThemes(); renderFans(); renderSummaries(); renderStatus(); }
 
 /* ---------- live preview: the real page template, fed the draft ---------- */
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -1954,6 +2040,12 @@ function toSite(d){
     o.events = (d.events || []).map(x => x.saved !== undefined ? x.saved : ok(x, evNeed) ? x : null).filter(s => s && s.date).sort((a, b) => a.date.localeCompare(b.date)).map(s => { const t = new Date(s.date + "T12:00:00"), paid = !!s.paid;
       return [String(t.getDate()).padStart(2, "0"), MONTHS[t.getMonth()], t.toLocaleDateString("en-GB", { weekday:"short" }), s.city, s.venue, paid ? s.status : "", paid && s.link ? s.link : "#", s.date,
         { id: s.id || "", name: s.name || "", time: s.time || "", flyer: s.flyer || "", paid, reg: !paid && !!s.reg }]; });
+  }
+  // Your songs: only saved songs go on the page, in the artist's order, and all of them show
+  if (d.tracksEdited && Array.isArray(d.tracks)){
+    const sv = d.tracks.filter(t => t.saved);
+    o.discography = sv.map(({ id, saved, artist, ...r }) => ({ story:"", lyrics:"", ...r, sample:false, links:(r.links || []).filter(l => l && l[1]) }));
+    o.showSongs = Math.max(1, sv.length);
   }
   if (d.videosEdited){
     o.songs = d.videos.map((u, i) => ytId(u) === "p3BmVlMOoyU"
@@ -2539,8 +2631,8 @@ $("#paySave").addEventListener("click", async () => {
 const GROUPS = {
   profile:{ sec:"#g-profile", label:"Save bio", keys:["photo","name","descriptor","handle","headline","short","long"],
     need: d => !String(d.name || "").trim() ? "Add your artist name, then save." : "", done:"Bio saved. Publish to show it on your page." },
-  music:{ sec:"#g-music", label:"Save music links", keys:["spotifyArtist","artistPage"],
-    need: d => d.spotifyArtist && !spId(d.spotifyArtist) ? "Fix the Spotify link first. It should start with open.spotify.com/artist/" : "", done:"Music links saved. Publish to show them on your page." },
+  music:{ sec:"#g-music", label:"Save profiles", keys:["spotifyArtist","artistPage"],
+    need: d => d.spotifyArtist && !spId(d.spotifyArtist) ? "Fix the Spotify link first. It should start with open.spotify.com/artist/" : "", done:"Profiles saved. Publish to show them on your page." },
   release:{ sec:"#g-release", label:"Save release", keys:["relType","relTitle","relDate","relPresave"],
     need: d => !String(d.relTitle || "").trim() ? "Add the title, then save." : !d.relDate ? "Pick the release date, then save." : "", done:"Release saved. Publish to show the countdown on your page." },
   social:{ sec:"#g-contact", label:"Save social links", keys:["instagram","tiktok","threads","youtube","facebook","xlink","linkedin"],
@@ -3499,10 +3591,19 @@ onLive("#hpSend", async () => {
   catch (x) { toast(x.message); }
   $("#hpSend").disabled = false;
 });
-// Music links: "Update songs from Spotify" really fetches the newest releases
-onLive('[data-toast*="pulls your newest releases"]', async b => {
-  b.disabled = true; toast("Checking Spotify for new releases…");
-  try { await flush(); const r = await LV.api("/api/page/spotify", { method: "POST" }); LV.base = r.draft; queuePreview(true); toast(r.count ? `Done. ${r.count} release${r.count === 1 ? "" : "s"} from Spotify are in your page draft.` : "Spotify has no releases for you yet."); }
+// Your songs: the server reads the pasted link and finds the same song on the other apps (worker/songs.js)
+lookUpSong = (link, title) => LV.api("/api/page/song", { method: "POST", body: { link, title, artist: D().name } }).catch(x => ({ error: x.message, needTitle: /type the song title/i.test(x.message || "") }));
+// "Add my newest songs from Spotify": the newest Spotify releases that aren't in Your songs yet join the top of the list (not saved yet)
+onLive('[data-toast*="adds your newest songs from Spotify"]', async b => {
+  b.disabled = true; toast("Checking Spotify for new songs…");
+  try {
+    await flush(); const r = await LV.api("/api/page/spotify", { method: "POST" });
+    const have = new Set(songs().map(x => String(x.title).toLowerCase()));
+    const fresh = (r.draft?.discography || []).filter(x => x.title && !have.has(String(x.title).toLowerCase())).slice(0, 10);
+    const d = D(); d.tracks = [...fresh.map(x => ({ ...x, id: songId(), saved: false })), ...songs()]; d.tracksEdited = true;
+    renderSongs(); changed();
+    toast(fresh.length ? `${fresh.length} new song${fresh.length === 1 ? "" : "s"} from Spotify added. Tap Save song on the ones you want on your page.` : "No new songs on Spotify. Everything is already in Your songs.");
+  }
   catch (x) { toast(x.message); }
   b.disabled = false;
 });

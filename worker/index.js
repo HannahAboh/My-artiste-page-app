@@ -17,6 +17,8 @@
 //   PUT  /api/page                save the draft (fans don't see it yet)
 //   POST /api/page/publish        put the draft live
 //   GET  /api/page/preview        the draft as a finished page, for the dashboard preview
+//   POST /api/page/song           "Add a song": reads a song link from any app and finds it on the others (songs.js)
+//   GET  /api/song-check          the same look-up without signing in, to check it on the live system
 //   POST /api/photos              upload one photo (already shrunk by the dashboard), returns its address
 //   DELETE /api/photos?key=       remove a photo
 //   POST /api/fans/join?slug=     a fan joins an artist's mailing list (from the artist's page)
@@ -52,6 +54,7 @@ import { makeMail } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
 import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
 import { withOtherLinks } from "./links.js";
+import { makeSongs } from "./songs.js";
 import { makePayouts, payoutSummary, SCHEDULES } from "./payouts.js";
 import { makeShop, trackView } from "./shop.js";
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
@@ -449,6 +452,13 @@ export async function handle(request, env, fetcher = fetch) {
       return new Response(body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400" } });
     }
 
+    // the same look-up as "Add a song", without signing in, to check it on the live system: /api/song-check?link=...&artist=...
+    if (is("GET", "/api/song-check")) {
+      if (!(await allowed(env, request, "song"))) return tooFast();
+      const songs = makeSongs(env, fetcher, makeSpotify(env, fetcher));
+      const r = await songs.add(url.searchParams.get("link") || "", { artistName: (url.searchParams.get("artist") || "").slice(0, 80) });
+      return json({ ...r, log: songs.log }, 200, { "Cache-Control": "public, max-age=600" });
+    }
     if (is("GET", "/api/spotify")) {
       const ref = parseSpotifyLink(url.searchParams.get("link"));
       if (!ref) return json({ error: "That doesn't look like a Spotify link." }, 400);
@@ -551,6 +561,13 @@ export async function handle(request, env, fetcher = fetch) {
         const saved = await store.savePage(acc.id, { draft: page.draft, live: page.draft, published_at: new Date().toISOString() });
         // paused (not paid): saved as the live version, but fans keep seeing "coming back soon" until they pay (14 Dec)
         return json({ ok: true, pageUrl, publishedAt: saved?.published_at, ...(acc.status === "locked" && { paused: true }) });
+      }
+      // "Add a song" in Music links: a link to one song from any app; finds it on the other apps (Joshua, 14 Dec)
+      if (is("POST", "/api/page/song")) {
+        if (!(await allowed(env, request, "song"))) return tooFast();
+        const b = await readJson(request);
+        const r = await makeSongs(env, fetcher, makeSpotify(env, fetcher)).add(b.link, { artistName: String(b.artist || page?.draft?.name || acc.artist_name || "").slice(0, 80), typedTitle: b.title || "" });
+        return json(r, r.error ? 400 : 200);
       }
       if (is("POST", "/api/page/spotify")) {
         if (!page?.draft) return json({ error: "Finish setting up first." }, 400);

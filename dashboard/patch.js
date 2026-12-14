@@ -258,10 +258,19 @@ onLive("#hpSend", async () => {
   catch (x) { toast(x.message); }
   $("#hpSend").disabled = false;
 });
-// Music links: "Update songs from Spotify" really fetches the newest releases
-onLive('[data-toast*="pulls your newest releases"]', async b => {
-  b.disabled = true; toast("Checking Spotify for new releases…");
-  try { await flush(); const r = await LV.api("/api/page/spotify", { method: "POST" }); LV.base = r.draft; queuePreview(true); toast(r.count ? `Done. ${r.count} release${r.count === 1 ? "" : "s"} from Spotify are in your page draft.` : "Spotify has no releases for you yet."); }
+// Your songs: the server reads the pasted link and finds the same song on the other apps (worker/songs.js)
+lookUpSong = (link, title) => LV.api("/api/page/song", { method: "POST", body: { link, title, artist: D().name } }).catch(x => ({ error: x.message, needTitle: /type the song title/i.test(x.message || "") }));
+// "Add my newest songs from Spotify": the newest Spotify releases that aren't in Your songs yet join the top of the list (not saved yet)
+onLive('[data-toast*="adds your newest songs from Spotify"]', async b => {
+  b.disabled = true; toast("Checking Spotify for new songs…");
+  try {
+    await flush(); const r = await LV.api("/api/page/spotify", { method: "POST" });
+    const have = new Set(songs().map(x => String(x.title).toLowerCase()));
+    const fresh = (r.draft?.discography || []).filter(x => x.title && !have.has(String(x.title).toLowerCase())).slice(0, 10);
+    const d = D(); d.tracks = [...fresh.map(x => ({ ...x, id: songId(), saved: false })), ...songs()]; d.tracksEdited = true;
+    renderSongs(); changed();
+    toast(fresh.length ? `${fresh.length} new song${fresh.length === 1 ? "" : "s"} from Spotify added. Tap Save song on the ones you want on your page.` : "No new songs on Spotify. Everything is already in Your songs.");
+  }
   catch (x) { toast(x.message); }
   b.disabled = false;
 });

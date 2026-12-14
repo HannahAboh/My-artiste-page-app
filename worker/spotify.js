@@ -80,6 +80,8 @@ export function makeSpotify(env, fetcher = fetch, now = () => Date.now()) {
 
   return {
     ready,
+    /** A plain Spotify Web API call (songs.js uses it for one song and for search). Null when not set up or refused. */
+    async api(path) { if (!ready) return null; try { return await get(path, { log: false }); } catch { return null; } },
     /** Everything we can learn from one link. A song or album link finds its main artist. Returns null if nothing found. */
     async lookup(link) {
       const ref = typeof link === "string" ? parseSpotifyLink(link) : link;

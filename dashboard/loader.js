@@ -76,6 +76,11 @@ else {
     state(START, clone) {
       const draft = extra({ ...clone(START), ...dashOf(page.draft) });
       const pub = page.live ? extra({ ...clone(START), ...dashOf(page.live) }) : clone(draft);
+      // Your songs (14 Dec): dashboards from before it start from the songs their page already shows, so nothing on the page changes
+      const tracksOf = s => s?.dash && Array.isArray(s.dash.tracks) ? s.dash.tracks
+        : (s?.discography || []).slice(0, s?.showSongs || 3).map((r, i) => ({ ...r, id: "s" + (i + 1), saved: true }));
+      draft.tracks = tracksOf(page.draft);
+      pub.tracks = page.live ? tracksOf(page.live) : clone(draft.tracks);
       return { signedIn: true, draft, published: pub, live: !!page.live };
     },
     /** Shrinks happen in the dashboard; this sends the photo to our photo storage and returns its address. */

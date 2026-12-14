@@ -7,7 +7,7 @@
 // We don't use song.link/Odesli: its free API is being shut down.
 // Nothing here can break sign-up: any failure just means fewer links, never an error.
 
-const norm = t => String(t || "").toLowerCase()
+export const norm = t => String(t || "").toLowerCase()
   .replace(/\s+-\s+(single|ep|album)\s*$/i, "")
   .replace(/\(.*?\)|\[.*?\]/g, "")
   .replace(/&/g, "and")
@@ -15,7 +15,7 @@ const norm = t => String(t || "").toLowerCase()
   .replace(/[^a-z0-9]/g, "");
 
 // Each look-up keeps a short log (address + answer code), shown by /api/spotify?links=1 so problems can be seen on the live system.
-function makeGet(fetcher, log) {
+export function makeGet(fetcher, log) {
   return async (url, ms = 6000) => {
     const at = url.replace(/^https:\/\//, "").split("&")[0];
     try {
