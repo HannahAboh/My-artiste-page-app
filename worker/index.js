@@ -542,11 +542,11 @@ export async function handle(request, env, fetcher = fetch) {
         return json({ ok: true, updatedAt: saved?.updated_at, unpublished: JSON.stringify(r.site) !== JSON.stringify(page?.live) });
       }
       if (is("POST", "/api/page/publish")) {
-        if (acc.status === "locked") return json({ error: "Your plan needs paying before changes can go live." }, 402);
         if (!page?.draft) return json({ error: "There's nothing to publish yet." }, 400);
         // draft goes along too: the database checks the row as a new one before updating it, and draft can't be empty
         const saved = await store.savePage(acc.id, { draft: page.draft, live: page.draft, published_at: new Date().toISOString() });
-        return json({ ok: true, pageUrl, publishedAt: saved?.published_at });
+        // paused (not paid): saved as the live version, but fans keep seeing "coming back soon" until they pay (14 Dec)
+        return json({ ok: true, pageUrl, publishedAt: saved?.published_at, ...(acc.status === "locked" && { paused: true }) });
       }
       if (is("POST", "/api/page/spotify")) {
         if (!page?.draft) return json({ error: "Finish setting up first." }, 400);

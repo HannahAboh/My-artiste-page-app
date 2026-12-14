@@ -106,7 +106,7 @@ export async function api(path, { method = "GET", body, signedIn = false, token 
 
 /** Where a signed-in artist should land. */
 export async function homeFor(me) {
-  if (me.locked) return "/account";
+  // a paused page still opens the dashboard, which shows how to pay (Joshua, 14 Dec)
   if (!me.onboarded) return "/start";
   const c = await config();
   return c.dashboardUrl || "/account";

@@ -3,8 +3,8 @@
 import { api, session, signOut, config, money, changePassword } from "/assets/app.js";
 
 const me = await api("/api/me", { signedIn: true });
-if (me.locked) location.replace("/account");
-else if (!me.onboarded) location.replace("/start");
+// a paused page (free month over / plan not paid) still opens the dashboard; a "pay to bring it back" card shows instead (Joshua, 14 Dec)
+if (!me.onboarded) location.replace("/start");
 else {
   const safe = p => p.catch(() => null);
   const [page, fans, earn, book, conf, ords] = await Promise.all([
@@ -63,6 +63,8 @@ else {
     fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
     domain, domainReturn: !!back,
+    // what bringing the page back costs, fee included ("Pay ₦7,209")
+    planTotal: pc ? money({ amount: pc[me.plan || "monthly"].total, currency: pc[me.plan || "monthly"].currency }) : "",
     plans: pc ? {
       // free first month (13 Dec): "Free month, then ₦7,000 a month · free until 12 January 2027" (no card, nothing renews by itself)
       monthly: ["Monthly", `${me.freeUntil ? "Free month, then " : ""}${money(pc.monthly)} a month`, renews ? `· ${me.freeUntil ? "free until" : "renews"} ${renews}` : ""],

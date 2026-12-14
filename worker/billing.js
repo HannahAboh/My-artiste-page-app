@@ -426,6 +426,8 @@ export function accountSummary(acc, env, now = new Date()) {
     paidUntil: acc.paid_until,
     // first month free: no charge until this date
     freeUntil: acc.free_until && new Date(acc.free_until) > now ? acc.free_until : null,
+    // the free month ran out and they haven't paid yet (dashboard says "Your free month has ended")
+    freeEnded: !!(acc.free_until && new Date(acc.free_until) <= now && !acc.subscription_code),
     graceUntil: acc.grace_until,
     endsAtPeriodEnd: !!acc.cancel_at_period_end,
     onboarded: !!acc.onboarded,

@@ -151,8 +151,12 @@ import { world, ACC } from "./test-world.mjs";
   await w.call("/api/page/publish", { method: "POST" });
   w.accounts[0].status = "locked";
   assert.equal((await w.call("/p/hannah-aboh", { token: "" })).status, 503);
-  assert.equal((await w.call("/api/page/publish", { method: "POST" })).status, 402);
-  ok("an unpaid page shows 'coming back soon' and can't publish");
+  // the dashboard stays open (Joshua, 14 Dec): publishing saves, but fans keep seeing "coming back soon" until they pay
+  const pub = await w.call("/api/page/publish", { method: "POST" });
+  assert.equal(pub.status, 200);
+  assert.equal((await pub.json()).paused, true);
+  assert.equal((await w.call("/p/hannah-aboh", { token: "" })).status, 503);
+  ok("an unpaid page shows 'coming back soon'; publishing saves but stays hidden until they pay");
 }
 
 // --- photos ---
