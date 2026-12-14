@@ -218,7 +218,8 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .cpick input[type=color]::-webkit-color-swatch{border:1px solid rgba(0,0,0,.15);border-radius:50%}
 .cpick .t{display:grid;min-width:0;gap:3px}
 .cpick .t b{font:600 9.5px/1 var(--f);letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
-.cpick .t input{height:auto;border:0;padding:0;background:none;font:600 14px/1.2 var(--f);color:var(--ink);font-variant-numeric:tabular-nums;width:100%;text-transform:uppercase;border-radius:0}
+/* 16px stops iPhones zooming in when the box is tapped; scaled to look like 14px */
+.cpick .t input{height:auto;border:0;padding:0;background:none;font:600 16px/1.2 var(--f);color:var(--ink);font-variant-numeric:tabular-nums;width:114.3%;transform:scale(.875);transform-origin:left center;text-transform:uppercase;border-radius:0}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .seg button{height:40px;border:1px solid var(--line);border-radius:99px;background:none;font:700 10.5px/1 var(--f);letter-spacing:.16em;text-transform:uppercase;color:var(--soft);cursor:pointer}
 .seg button.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
@@ -2470,7 +2471,7 @@ function renderSettings(){
   $("#stPwState").textContent = d.hasPassword ? "Set. You can also sign in with an email link or Google." : "Not set. You sign in with an email link or Google.";
   $("#stPwBtn").textContent = d.hasPassword ? "Change password" : "Set a password";
   const pl = PLANS[d.plan || "yearly"];
-  $("#stPlanChip").textContent = d.planCancelled ? "Cancelled" : pl[0]; $("#stPlanPrice").textContent = pl[1]; $("#stPlanNext").textContent = d.planCancelled ? "· stays live until " + pl[2].replace("· renews ", "") : pl[2];
+  $("#stPlanChip").textContent = d.planCancelled ? "Cancelled" : pl[0]; $("#stPlanPrice").textContent = pl[1]; $("#stPlanNext").textContent = d.planCancelled ? "· stays live until " + pl[2].replace(/· (renews|free until) /, "") : pl[2];
   $$("#stPlanSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === (d.plan || "yearly")));
   $("#stCancel").textContent = d.planCancelled ? "Restart my plan" : "Cancel my plan";
   $("#stSub").textContent = `${(d.name || "yourname").toLowerCase().replace(/[^a-z0-9]+/g, "")}.${SITE_HOST}`;
@@ -3057,7 +3058,7 @@ function renderDomainTip(){ const el = $("#dmTip"); if (!el || !D()) return;
 const fmtLong = t => t.toLocaleDateString("en-GB", { day:"numeric", month:"long", year:"numeric" });
 function billLines(){
   const d = D(), pl = PLANS[d.plan || "yearly"], lines = [];
-  lines.push({ k:"Page plan", what:d.plan === "monthly" ? "Monthly" : "Yearly", price:pl[1], when:d.planCancelled ? `Ends ${pl[2].replace("· renews ", "")}` : `Renews ${pl[2].replace("· renews ", "")}`, off:!!d.planCancelled });
+  lines.push({ k:"Page plan", what:d.plan === "monthly" ? "Monthly" : "Yearly", price:pl[1], when:d.planCancelled ? `Ends ${pl[2].replace(/· (renews|free until) /, "")}` : /free until/.test(pl[2]) ? `Free until ${pl[2].replace("· free until ", "")}` : `Renews ${pl[2].replace("· renews ", "")}`, off:!!d.planCancelled });
   if (d.boughtDomain){ const at = new Date((d.boughtAt || TODAY.toISOString().slice(0, 10)) + "T12:00:00"); at.setFullYear(at.getFullYear() + 1);
     lines.push({ k:"Domain", what:d.boughtDomain, price:`${d.boughtPrice || ""} a year`, when:`Renews ${fmtLong(at)}`, off:false }); }
   return lines;

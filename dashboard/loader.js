@@ -64,8 +64,9 @@ else {
     banks: banks?.banks || [],
     domain, domainReturn: !!back,
     plans: pc ? {
-      monthly: ["Monthly", `${money(pc.monthly)} a month`, renews ? `· renews ${renews}` : ""],
-      yearly: ["Yearly", `${money(pc.yearly)} a year`, renews ? `· renews ${renews}` : ""],
+      // free first month (13 Dec): "Free month, then ₦7,000 a month · free until 12 January 2027" (no card, nothing renews by itself)
+      monthly: ["Monthly", `${me.freeUntil ? "Free month, then " : ""}${money(pc.monthly)} a month`, renews ? `· ${me.freeUntil ? "free until" : "renews"} ${renews}` : ""],
+      yearly: ["Yearly", `${me.freeUntil ? "Free month, then " : ""}${money(pc.yearly)} a year`, renews ? `· ${me.freeUntil ? "free until" : "renews"} ${renews}` : ""],
     } : null,
     api: (path, o = {}) => api(path, { signedIn: true, ...o }),
     signOut, changePassword,

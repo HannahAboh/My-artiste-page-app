@@ -3,7 +3,9 @@
 //
 //   GET  /api/config              public settings the pages need (prices, Supabase public key)
 //   POST /api/checkout            start a Paystack payment for a plan
-//   GET  /api/confirm?reference=  after payment: has it gone through?
+//   GET  /api/name?name=          is this page address free? ("Claim your name" box)
+//   GET  /api/confirm?reference=  after payment: has it gone through? (and can they choose their password here?)
+//   POST /api/claim               right after paying: sign in on the "Payment successful" screen (no email to wait for)
 //   POST /api/paystack/webhook    Paystack's payment news (signed)
 //   POST /api/forgot              email a "set a new password" link
 //   GET  /api/me                  the signed-in artist's account
@@ -42,8 +44,9 @@
 //
 // Once a day (see wrangler.toml) it sends reminders and locks pages whose grace period is over.
 
-import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currencyFor } from "./billing.js";
+import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currencyFor, PLAN_KIND } from "./billing.js";
 import { makePaystack, validSignature } from "./paystack.js";
+import { makeBackup, BACKUP_CRON } from "./backup.js";
 import { makeStore, supabaseBase } from "./store.js";
 import { makeMail } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
@@ -181,6 +184,86 @@ async function servePage(env, store, acc, target, url, fetcher = fetch) {
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=30" } });
 }
 
+/**
+ * Builds an artist's first page from their Spotify link (or a blank one with { skip: true }), and gives them
+ * their web name. Used by /start (after the email link) and by /api/claim (choosing a password right after paying).
+ * Returns { account, filled } or { error }.
+ */
+async function firstPage(env, store, acc, b, fetcher = fetch) {
+  const patch = { onboarded: true };
+  let found = null;
+  if (b.skip !== true) {
+    const ref = parseSpotifyLink(b.spotifyUrl);
+    if (!ref) return { error: "That doesn't look like a Spotify link. Paste your artist profile, a song, an album or your podcast link from Spotify." };
+    found = await makeSpotify(env, fetcher).lookup(ref);
+    const kind = found?.kind || (ref.type === "show" || ref.type === "episode" ? "show" : "artist");
+    Object.assign(patch, {
+      spotify_url: found?.url || ref.url, spotify_type: kind, spotify_id: found?.id || ref.id,
+      spotify_name: found?.name || null, spotify_image: found?.image || null,
+    });
+  }
+  if (b.artistName) patch.artist_name = String(b.artistName).trim().slice(0, 80);
+  else if (b.rebuild === true && patch.spotify_name) patch.artist_name = patch.spotify_name;
+  const name = patch.artist_name || patch.spotify_name || acc.artist_name || acc.full_name || acc.email.split("@")[0];
+  if (!acc.slug) patch.slug = await uniqueSlug(store, name, acc.id);
+  const updated = await store.updateAccount(acc.id, patch);
+  // Build their first page from Spotify. Only if they don't have one yet (so nothing they wrote is lost),
+  // or when they asked to start over from a new link: that replaces the draft only, the live page stays until they publish.
+  const rebuild = b.rebuild === true && !b.skip;
+  if (rebuild || !(await store.getPage(acc.id))) {
+    const draft = siteFromSpotify({ slug: updated.slug, name, spotify: found || (patch.spotify_url ? { url: patch.spotify_url, kind: patch.spotify_type } : null) });
+    if (draft.bio.photo && env.PHOTOS) draft.bio.photo = (await copyPhoto(env, store, acc.id, draft.bio.photo, fetcher)) || draft.bio.photo;
+    await store.savePage(acc.id, { draft });
+  }
+  return { account: updated, filled: found ? { name: found.name, photo: !!found.image, releases: found.releases?.length || 0 } : null };
+}
+
+// Signing in straight from the "Payment successful" screen, instead of waiting for the email (Joshua, 5 Dec).
+// Only for the person who has just paid for a plan: the Paystack payment must be real (checked with Paystack),
+// for this account's email, less than CLAIM_HOURS old, and the login must never have been used. After that
+// first sign-in they choose a password from the dashboard's to-do list; the welcome email stays as a backup.
+export const CLAIM_HOURS = 48;
+/** Which "Continue with ..." buttons to show: the ones switched on in Supabase (Authentication > Sign In / Providers).
+ *  Read from Supabase's public settings and remembered for 10 minutes, so turning Google or Apple on there is enough.
+ *  OAUTH_PROVIDERS (optional) limits the list, for example "google" to show Google only, or "none" to hide both. */
+let oauthCache = { at: 0, list: [] };
+async function oauthProviders(env, fetcher, now = Date.now()) {
+  const base = supabaseBase(env);
+  if (!base || !env.SUPABASE_ANON_KEY) return [];
+  if (now - oauthCache.at > 600e3 || oauthCache.base !== base) {
+    let list = [];
+    try {
+      const r = await fetcher(`${base}/auth/v1/settings`, { headers: { apikey: env.SUPABASE_ANON_KEY } });
+      const ext = r.ok ? (await r.json())?.external || {} : {};
+      list = ["google", "apple"].filter(p => ext[p] === true);
+    } catch {}
+    oauthCache = { at: now, base, list };
+  }
+  const only = String(env.OAUTH_PROVIDERS || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
+  return only.length ? oauthCache.list.filter(p => only.includes(p)) : oauthCache.list;
+}
+
+/** True if the person signed in on this browser owns this account's email (they signed up with Google or Apple). */
+async function sameLogin(request, store, acc) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token || !acc) return null;
+  const user = await store.userFromToken(token).catch(() => null);
+  return user?.id && cleanEmail(user.email) === cleanEmail(acc.email) ? user : null;
+}
+
+export async function canStartHere(store, acc, tx, now = Date.now(), viaLogin = null) {
+  if (!acc || !tx || tx.status !== "success") return false;
+  if (tx.metadata?.kind !== PLAN_KIND) return false;
+  if (cleanEmail(tx.customer?.email) !== cleanEmail(acc.email)) return false;
+  const paid = new Date(tx.paid_at || tx.paidAt || tx.transaction_date || 0).getTime();
+  if (!(paid > 0 && now - paid < CLAIM_HOURS * 3600e3)) return false;
+  if (!acc.user_id) return true;
+  // signed up with Google or Apple: they're already signed in as this email, so the screen can carry on until the page is built
+  if (viaLogin && viaLogin.id === acc.user_id) return !acc.onboarded;
+  const u = await store.getUser(acc.user_id).catch(() => null);
+  return !!u && !(u.user || u).last_sign_in_at; // signed in before = this screen has done its job
+}
+
 export async function handle(request, env, fetcher = fetch) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "");
@@ -200,20 +283,71 @@ export async function handle(request, env, fetcher = fetch) {
         supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
         dashboardUrl: env.DASHBOARD_URL || "/dashboard",
         rootDomain: env.ROOT_DOMAIN || "",
+        oauth: await oauthProviders(env, fetcher),
         country, currency,
         // the price we keep (amount), Paystack's fee added on top (fee), and what the artist pays (total)
         plans: Object.fromEntries(Object.entries(plans).map(([c, set]) => [c, { monthly: view(set.monthly), yearly: view(set.yearly) }])),
         prices: { monthly: view(plans[currency].monthly), yearly: view(plans[currency].yearly) },
+        // first month free for new artists: days free, and the tiny card check (refunded) per currency
+        free: { days: billing.free.days },
       }, 200, { "Cache-Control": "private, max-age=300" });
     }
 
     if (is("POST", "/api/checkout")) {
       const b = await readJson(request);
-      const r = await billing.startCheckout({ email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country });
+      const pageName = b.pageName ? slugify(b.pageName) : "";
+      if (pageName && (reservedSlug(pageName) || await store.findAccount({ slug: pageName }))) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
+      const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName };
+      // new artists: first month free with no card (Joshua, 13 Dec). Renewing or returning artists pay as before.
+      if (billing.free.days > 0 && !b.renew && !(await store.findAccount({ email: cleanEmail(b.email) }))) {
+        const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+        const user = token ? await store.userFromToken(token).catch(() => null) : null;
+        const via = user?.id && cleanEmail(user.email) === cleanEmail(b.email) ? user : null;
+        const f = await billing.startFree({ ...args, via });
+        return json(f, f.error ? 400 : 200);
+      }
+      const r = await billing.startCheckout(args);
       return json(r, r.error ? 400 : 200);
     }
 
-    if (is("GET", "/api/confirm")) return json(await billing.confirmReference(url.searchParams.get("reference")));
+    // "Claim your name": is this page address free? (front page and sign-up check it while the artist types)
+    if (is("GET", "/api/name")) {
+      const want = String(url.searchParams.get("name") || "").slice(0, 60);
+      const name = slugify(want);
+      if (!want.trim() || name === "artist" && !/artist/i.test(want)) return json({ name: "", available: false });
+      const free = async n => !reservedSlug(n) && !(await store.findAccount({ slug: n }));
+      if (await free(name)) return json({ name, available: true });
+      let suggest = "";
+      for (const n of [`${name}-music`, `${name}-official`, `${name}-2`]) if (await free(n)) { suggest = n; break; }
+      return json({ name, available: false, suggest });
+    }
+
+    if (is("GET", "/api/confirm")) {
+      const r = await billing.checkPayment(url.searchParams.get("reference"));
+      if (r.status !== "paid") return json({ status: r.status });
+      const via = await sameLogin(request, store, r.account);
+      return json({ status: "paid", email: r.account.email, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via) });
+    }
+
+    if (is("POST", "/api/claim")) {
+      const b = await readJson(request);
+      const r = await billing.checkPayment(b.reference);
+      if (r.status !== "paid") return json({ error: "We couldn't find this payment. If you were charged, check your email for your sign-in link." }, 400);
+      let acc = r.account;
+      const via = await sameLogin(request, store, acc);
+      if (!(await canStartHere(store, acc, r.tx, Date.now(), via))) return json({ error: "You've already signed in with this account. Please sign in.", signIn: true, email: acc.email }, 409);
+      // signed up with Google or Apple: already signed in, and they log in with Google next time, so no password to set
+      if (via) {
+        if (acc.user_id !== via.id) acc = await store.updateAccount(acc.id, { user_id: via.id });
+        return json({ ok: true, email: acc.email, signedIn: true });
+      }
+      // a one-time sign-in made here and used straight away by this screen; the dashboard then asks for a password
+      const link = await store.createLoginLink(acc.email);
+      const userId = link.userId || acc.user_id;
+      await store.updateUser(userId, { email_confirm: true, user_metadata: { needs_password: true } });
+      if (acc.user_id !== userId) acc = await store.updateAccount(acc.id, { user_id: userId });
+      return json({ ok: true, email: acc.email, type: link.type, tokenHash: link.tokenHash });
+    }
 
     if (is("POST", "/api/paystack/webhook")) {
       const raw = await request.text();
@@ -265,40 +399,16 @@ export async function handle(request, env, fetcher = fetch) {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please sign in." }, 401);
       if (!acc) return json({ error: "No plan found for this email." }, 404);
-      return json(accountSummary(acc, env));
+      return json({ ...accountSummary(acc, env), needsPassword: user.user_metadata?.needs_password === true });
     }
 
     if (is("POST", "/api/onboarding")) {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please sign in." }, 401);
       if (!acc) return json({ error: "No plan found for this email." }, 404);
-      const b = await readJson(request);
-      const patch = { onboarded: true };
-      let found = null;
-      if (b.skip !== true) {
-        const ref = parseSpotifyLink(b.spotifyUrl);
-        if (!ref) return json({ error: "That doesn't look like a Spotify link. Paste your artist profile, a song, an album or your podcast link from Spotify." }, 400);
-        found = await makeSpotify(env, fetcher).lookup(ref);
-        const kind = found?.kind || (ref.type === "show" || ref.type === "episode" ? "show" : "artist");
-        Object.assign(patch, {
-          spotify_url: found?.url || ref.url, spotify_type: kind, spotify_id: found?.id || ref.id,
-          spotify_name: found?.name || null, spotify_image: found?.image || null,
-        });
-      }
-      if (b.artistName) patch.artist_name = String(b.artistName).trim().slice(0, 80);
-      else if (b.rebuild === true && patch.spotify_name) patch.artist_name = patch.spotify_name;
-      const name = patch.artist_name || patch.spotify_name || acc.artist_name || acc.full_name || acc.email.split("@")[0];
-      if (!acc.slug) patch.slug = await uniqueSlug(store, name, acc.id);
-      const updated = await store.updateAccount(acc.id, patch);
-      // Build their first page from Spotify. Only if they don't have one yet (so nothing they wrote is lost),
-      // or when they asked to start over from a new link: that replaces the draft only, the live page stays until they publish.
-      const rebuild = b.rebuild === true && !b.skip;
-      if (rebuild || !(await store.getPage(acc.id))) {
-        const draft = siteFromSpotify({ slug: updated.slug, name, spotify: found || (patch.spotify_url ? { url: patch.spotify_url, kind: patch.spotify_type } : null) });
-        if (draft.bio.photo && env.PHOTOS) draft.bio.photo = (await copyPhoto(env, store, acc.id, draft.bio.photo, fetcher)) || draft.bio.photo;
-        await store.savePage(acc.id, { draft });
-      }
-      return json({ ...accountSummary(updated, env), pageUrl: pageUrlFor(updated.slug, env, url.origin), filled: found ? { name: found.name, photo: !!found.image, releases: found.releases?.length || 0 } : null });
+      const r = await firstPage(env, store, acc, await readJson(request), fetcher);
+      if (r.error) return json(r, 400);
+      return json({ ...accountSummary(r.account, env), pageUrl: pageUrlFor(r.account.slug, env, url.origin), filled: r.filled });
     }
 
     // A Spotify photo passed through our own address, so the dashboard can read its pixels (for the cut-out
@@ -615,7 +725,13 @@ export async function handle(request, env, fetcher = fetch) {
 
 export default {
   fetch: (request, env) => handle(request, env),
-  async scheduled(_event, env, ctx) {
+  async scheduled(event, env, ctx) {
+    // nightly copy of the whole database into R2, last 14 days kept (worker/backup.js). Its own timer, so it has the
+    // free plan's 50 outside calls to itself and never slows the daily money check.
+    if (event?.cron === BACKUP_CRON) {
+      ctx.waitUntil(makeBackup(env).run().then(log => console.log("backup", JSON.stringify(log))).catch(e => console.error("backup failed", e.stack || e.message)));
+      return;
+    }
     // also keeps Supabase's free plan awake (it pauses after a week with no use)
     const s = services(env);
     ctx.waitUntil(s.billing.dailyCheck().then(log => console.log("daily check", log)));

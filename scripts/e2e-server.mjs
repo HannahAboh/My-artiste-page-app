@@ -32,7 +32,7 @@ const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly 
 
 export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const origin = `http://localhost:${port}`;
-  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
+  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
   const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|neq|gte|in)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : m[1] === "in" ? m[2].replace(/^\(|\)$/g, "").split(",").includes(String(row[k])) : String(row[k]) >= m[2]; });
@@ -43,6 +43,15 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     const hdr = k => (init.headers?.get ? init.headers.get(k) : init.headers?.[k] || init.headers?.[k.toLowerCase()]);
     const p = url.pathname;
     // --- logins ---
+    // which "Continue with ..." services are switched on (T.oauth), and a pretend Google / Apple sign-in as T.oauthEmail
+    if (p === "/auth/v1/settings") return res({ external: Object.fromEntries((T.oauth || []).map(x => [x, true])) });
+    if (p === "/auth/v1/authorize") {
+      const prov = url.searchParams.get("provider"), back = url.searchParams.get("redirect_to");
+      let user = T.users.find(x => x.email === T.oauthEmail);
+      if (!user) { user = { id: randomUUID(), email: T.oauthEmail, password: null, token: "tok-" + randomUUID() }; T.users.push(user); }
+      user.provider = prov; user.signedInAt = new Date().toISOString();
+      return new Response("", { status: 302, headers: { Location: `${back}#access_token=${user.token}&refresh_token=r-${user.token}&expires_in=3600&token_type=bearer` } });
+    }
     if (p === "/auth/v1/admin/generate_link") {
       let user = T.users.find(x => x.email === body.email);
       if (body.type === "invite" && user) return res({ msg: "A user with this email address has already been registered" }, 422);
@@ -51,23 +60,31 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
       T.links.set(hash, { user: user.id, used: false });
       return res({ id: user.id, hashed_token: hash });
     }
+    // admin: look up a login, or change its settings
+    if (p.startsWith("/auth/v1/admin/users/")) {
+      const user = T.users.find(x => x.id === decodeURIComponent(p.split("/").pop()));
+      if (!user) return res({ msg: "User not found" }, 404);
+      if (m === "PUT") { if (body.password) user.password = body.password; if (body.user_metadata) user.meta = { ...user.meta, ...body.user_metadata }; }
+      return res({ id: user.id, email: user.email, last_sign_in_at: user.signedInAt || null, user_metadata: user.meta || {} });
+    }
     if (p === "/auth/v1/verify") {
       const l = T.links.get(body.token_hash);
       if (!l || l.used) return res({ msg: "Token has expired or is invalid" }, 403);
       l.used = true;
-      const user = T.users.find(x => x.id === l.user);
+      const user = T.users.find(x => x.id === l.user); user.signedInAt = new Date().toISOString();
       return res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 });
     }
     if (p === "/auth/v1/token") {
       if (url.searchParams.get("grant_type") === "refresh_token") { const user = T.users.find(x => "r-" + x.token === body.refresh_token); return user ? res({ access_token: user.token, refresh_token: body.refresh_token, expires_in: 3600 }) : res({ msg: "Invalid Refresh Token" }, 400); }
       const user = T.users.find(x => x.email === String(body.email).toLowerCase() && x.password && x.password === body.password);
+      if (user) user.signedInAt = new Date().toISOString();
       return user ? res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 }) : res({ error_description: "Invalid login credentials" }, 400);
     }
     if (p === "/auth/v1/user") {
       const user = tokenUser(hdr("Authorization"));
       if (!user) return res({ msg: "invalid JWT" }, 401);
-      if (m === "PUT") { if (String(body.password || "").length < 6) return res({ msg: "Password should be at least 6 characters." }, 422); user.password = body.password; }
-      return res({ id: user.id, email: user.email });
+      if (m === "PUT") { if (String(body.password || "").length < 6) return res({ msg: "Password should be at least 6 characters." }, 422); user.password = body.password; if (body.data) user.meta = { ...user.meta, ...body.data }; }
+      return res({ id: user.id, email: user.email, user_metadata: user.meta || {}, app_metadata: { provider: user.provider || "email" } });
     }
     // --- tables ---
     const table = p.split("/").pop();
@@ -129,6 +146,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (p === "/subaccount" && m === "POST") return ok({ subaccount_code: "ACCT_x", settlement_bank: "Guaranty Trust Bank" });
     if (p.startsWith("/subaccount/") && m === "PUT") return ok({ subaccount_code: p.split("/").pop() });
     if (p.endsWith("/manage/link")) return ok({ link: `${origin}/__paystack-manage` });
+    if (p === "/subscription" && m === "POST") { T.subs = (T.subs || []).concat({ start: body.start_date, plan: body.plan, customer: body.customer }); return ok({ subscription_code: "SUB_" + (T.subs.length) }); }
     if (p === "/subscription/disable") { T.subs = (T.subs || []).concat({ off: body.code }); return ok({}); }
     if (p === "/subscription/enable") { T.subs = (T.subs || []).concat({ on: body.code }); return ok({}); }
     if (p === "/refund") { T.refunds = (T.refunds || []).concat(body.transaction); return ok({ status: "pending" }); }
@@ -138,7 +156,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   }
   const txData = t => ({ reference: t.reference, status: t.status, amount: t.amount, currency: t.currency || "NGN", paid_at: t.paid_at, fees: Math.round(t.amount * 0.015),
     customer: { email: t.email, customer_code: "CUS_" + t.email }, metadata: t.metadata, plan: t.plan || null,
-    authorization: { authorization_code: "AUTH_" + t.reference, reusable: true } });
+    authorization: { authorization_code: "AUTH_" + t.reference, reusable: true, signature: "SIG_" + t.email } });
 
   // --- pretend Cloudflare (Registrar + Workers custom domains). Names with "taken" in them are taken; .org costs us too much. ---
   async function cloudflare(u, init = {}) {
@@ -177,7 +195,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   };
 
   const env = { SITE_URL: origin, SUPABASE_URL: origin, SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", PAYSTACK_SECRET_KEY: secret,
-    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", PAGE_TEMPLATE: TEMPLATE,
+    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", FREE_DAYS: "0" /* paid sign-up; free-month checks switch it on */, PAGE_TEMPLATE: TEMPLATE,
     CF_API_TOKEN: "cf-token", CF_ACCOUNT_ID: "cf-account", WORKER_NAME: "my-artiste-page-app" };
   env.PHOTOS = {
     async put(k, b, o) { T.r2.set(k, { b: new Uint8Array(b), t: o.httpMetadata.contentType }); },
