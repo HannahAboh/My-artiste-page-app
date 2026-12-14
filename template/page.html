@@ -533,6 +533,7 @@ html.rv-on .rv-done .rv-in{transform:none}
 @keyframes trkWait{50%{opacity:.55;transform:scale(.94)}}
 .trk .pv{display:none;font:700 9px/1 var(--f-sans);letter-spacing:.16em;text-transform:uppercase;color:var(--brass);margin-top:3px}
 .trk.pvw .pv{display:block}
+.trk.pvw.alb .pv{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.35}
 .trk.api .wv .lay.played,.trk.api.playing .wv .lay.played{animation:none;clip-path:inset(0 calc(100% - var(--p,0%)) 0 0);transition:clip-path .6s linear}
 .trk .player.sp-api iframe{border-radius:var(--r-md)}
 .trk .pp{display:flex}
@@ -1434,11 +1435,28 @@ function lyricsBox(r){
   const pick = (d, title, byArtist) => { const songs = (d?.results || []).filter(x => x.previewUrl && (!byArtist || norm(x.artistName).includes(norm(SITE.name))));
     return songs.find(x => norm(x.trackName) === norm(title)) || songs.find(x => norm(x.trackName).startsWith(norm(title)) || norm(title).startsWith(norm(x.trackName)))
       || (!byArtist && songs.length === 1 ? songs[0] : null); };
+  // Albums and EPs (Joshua, 12 Dec): play the album's FIRST song, and the row keeps the album's name
+  // and says which song is playing. Found from the album's Apple Music link, or by searching Apple Music
+  // for the artist name + album title. If Apple Music doesn't have it, Spotify plays the album from its first song.
+  const albumName = t => norm(String(t).replace(/\s+-\s+(EP|Single|Album)\s*$/i, ""));
+  const firstSong = d => (d?.results || []).filter(x => x.wrapperType === "track" && x.previewUrl)
+    .sort((a, b) => (a.discNumber || 1) - (b.discNumber || 1) || (a.trackNumber || 0) - (b.trackNumber || 0))[0] || null;
+  const findAlbum = (d, title) => (d?.results || []).find(x => x.collectionId && albumName(x.collectionName) === albumName(title)
+    && norm(x.artistName).includes(norm(SITE.name)));
   rows.forEach((r, i) => {
     const li = list.querySelector(`li[data-i="${i}"]`); if (!li || r.audio) return;
     const am = r.links.find(([, u]) => /music\.apple\.com\/.*\/album\/[^/]+\/\d+/.test(u))?.[1];
-    const id = am && (am.match(/[?&]i=(\d+)/)?.[1] || am.match(/\/album\/[^/]+\/(\d+)/)[1]);
     const country = (am && am.match(/music\.apple\.com\/([a-z]{2})\//)?.[1]) || "us";
+    if (/^(album|ep)$/i.test(r.type || "") || (!r.type && am && !/[?&]i=\d/.test(am))){
+      const albumId = am && am.match(/\/album\/[^/]+\/(\d+)/)[1];
+      const songs = cid => jsonp(`https://itunes.apple.com/lookup?id=${cid}&entity=song&country=${country}`).then(firstSong);
+      (albumId ? songs(albumId) : Promise.resolve(null))
+        .then(hit => hit || jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(SITE.name + " " + r.title)}&entity=album&limit=25&country=${country}`)
+          .then(d => findAlbum(d, r.title)).then(a => a ? songs(a.collectionId) : null))
+        .then(hit => { if (!hit) return; li.dataset.preview = hit.previewUrl; li.classList.add("alb"); li.querySelector(".pv").textContent = `Preview · ${hit.trackName}`; });
+      return;
+    }
+    const id = am && (am.match(/[?&]i=(\d+)/)?.[1] || am.match(/\/album\/[^/]+\/(\d+)/)[1]);
     const search = () => jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(SITE.name + " " + r.title)}&entity=song&limit=25&country=${country}`).then(d => pick(d, r.title, true));
     (id ? jsonp(`https://itunes.apple.com/lookup?id=${id}&entity=song&country=${country}`).then(d => pick(d, r.title, false)) : Promise.resolve(null))
       .then(hit => hit || search()).then(hit => { if (hit) li.dataset.preview = hit.previewUrl; });
