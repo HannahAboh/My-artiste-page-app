@@ -315,6 +315,8 @@ body.menu-open{overflow:hidden}
 .stars svg{width:clamp(9px,2.2vw,14px)}
 .big{position:absolute;left:0;right:0;top:27%;z-index:1;margin:0;text-align:center;font:400 25.5cqw/.84 "Anton","Bebas Neue","Impact","Arial Narrow",sans-serif;text-transform:uppercase;white-space:nowrap;color:#f6f1e7;text-shadow:0 6px 40px rgba(0,0,0,.18)}
 .frame .cut{z-index:2}
+/* look C: a thin outline of ABOUT ME drawn over the person, so letters the person covers can still be read */
+.big.big-line{z-index:3;pointer-events:none;color:transparent;text-shadow:none;-webkit-text-stroke:1.6px rgba(246,241,231,.92)}
 .shade{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(180deg,rgba(14,18,10,.30) 0%,rgba(14,18,10,0) 12%,rgba(14,18,10,0) 46%,rgba(14,18,10,.45) 62%,rgba(14,18,10,.80) 86%,rgba(14,18,10,.88) 100%)}
 .poster-tag{position:absolute;z-index:4;left:5%;top:3.5%;font:500 10px/1 var(--f-sans);letter-spacing:.24em;text-transform:uppercase;color:rgba(246,241,231,.85)}
 .lower{position:absolute;z-index:4;left:6%;right:6%;top:64%;display:grid;justify-items:center;text-align:center;gap:2.5cqw}
@@ -1202,42 +1204,68 @@ if (SITE.nameStyle === "bold" || SITE.nameStyle === "classic") document.document
   });
   fit(); document.fonts?.ready.then(fit); addEventListener('resize', fit); addEventListener('load', fit);
 })();
-// ABOUT ME always stays BEHIND the person (Joshua, 2 Dec). With a close-up photo the person can cover
-// the word's usual spot, and with a small or low person the word floats above the head. So look at the
-// cut-out and slide the word up or down (top half of the photo) to where the head hides a little of it
-// and most of its letters peek out. It never moves in front.
+// Tall photos on a wide screen (laptop): the banner shows a slice of the photo, and with the usual middle slice
+// the head can be cut off at the top (Joshua, 14 Dec). Find the top of the person in the cut-out and, only when
+// it would be cut off, slide the photo down so the whole head shows with a little room above it.
+function headFit(cut, fr){
+  fr.style.removeProperty('--bio-y');
+  const iw = cut.naturalWidth, ih = cut.naturalHeight, fw = fr.clientWidth, fh = fr.clientHeight; if (!iw || !fw) return;
+  const k = Math.max(fw / iw, fh / ih), extra = ih * k - fh; if (extra < 2) return; // the whole height shows: nothing to slide
+  const py = (parseFloat(getComputedStyle(cut).objectPosition.split(' ')[1]) || 50) / 100, dy = -extra * py;
+  const c = document.createElement('canvas'), sw = 120, sh = Math.max(1, Math.round(120 * ih / iw)); c.width = sw; c.height = sh;
+  const g = c.getContext('2d'); g.drawImage(cut, 0, 0, sw, sh); const a = g.getImageData(0, 0, sw, sh).data;
+  let top = -1; for (let y = 0; y < sh && top < 0; y++) { let n = 0; for (let x = 0; x < sw; x++) if (a[(y * sw + x) * 4 + 3] > 128) n++; if (n > sw * .02) top = y; }
+  if (top < 0) return;
+  const headY = dy + top / sh * ih * k; if (headY >= fh * .03) return; // head already shows: keep today's crop
+  const want = Math.min(0, Math.max(-extra, fh * .08 - top / sh * ih * k)); // head top about 8% down from the top edge
+  fr.style.setProperty('--bio-y', (-want / extra * 100).toFixed(1) + '%');
+}
+// ABOUT ME always stays BEHIND the person (Joshua, 2 Dec). Look "C" (Joshua, 14 Dec), like a magazine cover:
+// the word keeps its usual big size and sits on top of the head, so the head covers only the bottom of the
+// letters. Wherever the person still covers it, a thin outline of the letters is drawn over the person, so
+// every letter can always be read, even on a very tight face photo.
 function wordPeek(){
   try {
     const cut = $('#bioCut'), big = $('#bio .big'), fr = $('#bio .frame');
-    big.style.top = '';
+    big.style.top = ''; fr.querySelectorAll('.big-line').forEach(e => e.remove());
+    headFit(cut, fr);
     const iw = cut.naturalWidth, ih = cut.naturalHeight, fw = fr.clientWidth, fh = fr.clientHeight; if (!iw || !fw) return;
     const cs = getComputedStyle(cut).objectPosition.split(' ').map(v => parseFloat(v) / 100);
     const k = Math.max(fw / iw, fh / ih), dx = (fw - iw * k) * (cs[0] || .5), dy = (fh - ih * k) * (cs[1] || .5);
-    const c = document.createElement('canvas'), sw = 200, sh = Math.round(200 * ih / iw); c.width = sw; c.height = sh;
-    const g = c.getContext('2d'); g.drawImage(cut, 0, 0, sw, sh); const a = g.getImageData(0, 0, sw, sh).data;
-    const h = big.offsetHeight;
-    const cover = top => { let n = 0, hit = 0;
-      for (let yi = 1; yi <= 6; yi++) for (let xi = 1; xi <= 40; xi++) {
-        const x = fw * (.08 + .84 * xi / 41), y = top + h * yi / 7;
-        const ix = Math.floor((x - dx) / k / iw * sw), iy = Math.floor((y - dy) / k / ih * sh);
-        n++; if (ix >= 0 && iy >= 0 && ix < sw && iy < sh && a[(iy * sw + ix) * 4 + 3] > 128) hit++;
-      } return hit / n; };
-    // Like Hannah's page: the head should hide some of the letters (behind), but most must still read.
-    // Keep the usual spot if it already looks like that; otherwise take the nearest spot that does.
-    const GOOD = c => c >= .12 && c <= .5;
-    const home = big.offsetTop, here = cover(home);
-    if (GOOD(here)) return;
-    const lo = Math.max(64, fh * .06), hi = Math.max(lo, fh * .5 - h); let best = home, bestC = here, bestD = Infinity;
-    for (let t = lo; t <= hi; t += fh * .01) { const cv = cover(t), d = Math.abs(t - home); if (GOOD(cv) && d < bestD) { best = t; bestC = cv; bestD = d; } }
-    if (bestD === Infinity && here > .5) // nowhere looks just right: at least let most of the word show
-      for (let t = lo; t <= hi; t += fh * .02) { const cv = cover(t); if (cv < bestC - .05) { best = t; bestC = cv; } }
-    if (best !== home) big.style.top = Math.round(best) + 'px';
+    // the person as a grid over the frame, with running totals so any box's "how much is person" is quick
+    const gw = 180, gh = Math.max(1, Math.round(gw * fh / fw)), m = document.createElement('canvas'); m.width = gw; m.height = gh;
+    const mg = m.getContext('2d'); mg.drawImage(cut, dx * gw / fw, dy * gh / fh, iw * k * gw / fw, ih * k * gh / fh);
+    const md = mg.getImageData(0, 0, gw, gh).data, P = new Float32Array((gw + 1) * (gh + 1));
+    for (let y = 0; y < gh; y++) { let row = 0; for (let x = 0; x < gw; x++) { row += md[(y * gw + x) * 4 + 3] > 128 ? 1 : 0; P[(y + 1) * (gw + 1) + x + 1] = P[y * (gw + 1) + x + 1] + row; } }
+    const part = (x0, y0, x1, y1) => { // share of a box (frame pixels) the person covers
+      const X0 = Math.max(0, Math.min(gw, Math.round(x0 * gw / fw))), X1 = Math.max(0, Math.min(gw, Math.round(x1 * gw / fw)));
+      const Y0 = Math.max(0, Math.min(gh, Math.round(y0 * gh / fh))), Y1 = Math.max(0, Math.min(gh, Math.round(y1 * gh / fh)));
+      if (X1 <= X0 || Y1 <= Y0) return 0;
+      const W = gw + 1; return (P[Y1 * W + X1] - P[Y0 * W + X1] - P[Y1 * W + X0] + P[Y0 * W + X0]) / ((X1 - X0) * (Y1 - Y0)); };
+    // how far across the word reaches (measured on the real letters)
+    const fb = fr.getBoundingClientRect(), r = document.createRange(), tw = document.createTreeWalker(big, NodeFilter.SHOW_TEXT);
+    let x0 = Infinity, x1 = -Infinity;
+    for (let tn; (tn = tw.nextNode());) for (let i = 0; i < tn.length; i++) {
+      if (!tn.data[i].trim()) continue; r.setStart(tn, i); r.setEnd(tn, i + 1);
+      const q = r.getBoundingClientRect(); if (q.width > 1) { x0 = Math.min(x0, q.left - fb.left); x1 = Math.max(x1, q.right - fb.left); }
+    }
+    if (x0 >= x1) return;
+    // top of the head under the word, then put the word on it: the head covers about the bottom third of the letters.
+    // Never up into the top buttons, never down onto the name and short bio.
+    const h = big.offsetHeight, home = big.offsetTop, top0 = Math.max(80, fh * .07);
+    const low = $('#bio .lower'), lowTop = low ? low.offsetTop : fh * .62, step = fh * .005;
+    let head = -1; for (let y = 0; y < fh && head < 0; y += step) if (part(x0, y, x1, y + step) > .03) head = y;
+    const t = head < 0 ? home : Math.max(top0, Math.min(head - h * .68, lowTop - fh * .03 - h));
+    if (Math.abs(t - home) >= 1) big.style.top = Math.round(t) + 'px';
+    // the outline copy, drawn over the person (it lines up with the solid word, so it only shows where the person covers it)
+    const line = big.cloneNode(true); line.removeAttribute('data-t'); line.setAttribute('aria-hidden', 'true');
+    line.className = 'big big-line'; big.after(line);
   } catch (e) {}
 }
 addEventListener('resize', () => { if (realCut(SITE.bio.cutout || BIO_IMG.cut)) wordPeek(); });
 // a 1x1 placeholder (the dashboard's way of saying "no cut-out") counts as none
 const realCut = c => !!c && !/^data:image\/gif;base64,R0lGODlhAQAB/.test(c);
-if (realCut(SITE.bio.cutout || BIO_IMG.cut)) { $('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut; $('#bioCut').addEventListener('load', wordPeek); } else { $('#bioCut').remove(); $('#bio').classList.add('no-cut'); } // no cut-out: the big word moves to the top, off the face
+if (realCut(SITE.bio.cutout || BIO_IMG.cut)) { $('#bioCut').src = SITE.bio.cutout || BIO_IMG.cut; $('#bioCut').addEventListener('load', wordPeek); document.fonts?.ready.then(() => $('#bioCut')?.naturalWidth && wordPeek()); } else { $('#bioCut').remove(); $('#bio').classList.add('no-cut'); } // no cut-out: the big word moves to the top, off the face
 
 const two = n => String(n).padStart(2,"0");
 
