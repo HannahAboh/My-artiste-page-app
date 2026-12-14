@@ -981,11 +981,6 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
               </div>
               <div class="field" id="songTitleBox" hidden><label for="songTitle">Song title</label><input id="songTitle" type="text" maxlength="120" placeholder="For example: Reach for the Stars"></div>
             </div>
-            <div class="ev-part"><div class="ev-ph"><b>Your artist profiles</b><span>Optional. These are for the Spotify and Apple Music icons at the bottom of your page (and the Follow on Spotify button), so fans can find your whole profile.</span><span data-gp="music"></span></div>
-              <div class="field"><label for="f-sp">Spotify artist link</label><input id="f-sp" type="url" inputmode="url" data-k="spotifyArtist"><span class="err" data-err="spotifyArtist" hidden>This should be a Spotify artist link, starting with open.spotify.com/artist/</span></div>
-              <div class="field"><label for="f-am">Apple Music artist link</label><input id="f-am" type="url" inputmode="url" data-k="artistPage"></div>
-              <div class="ev-save" data-gsave="music"><button class="btn sm" type="button" data-gs="music">Save profiles</button><span class="hint" data-gh="music"></span></div>
-            </div>
           </div>
         </details>
 
@@ -1048,7 +1043,10 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
               <div class="field"><label for="f-fb">Facebook <small class="opt">Optional</small></label><input id="f-fb" type="url" inputmode="url" data-k="facebook" placeholder="https://facebook.com/..."></div>
               <div class="field"><label for="f-x">X <small class="opt">Optional</small></label><input id="f-x" type="url" inputmode="url" data-k="xlink" placeholder="https://x.com/..."></div>
               <div class="field"><label for="f-li">LinkedIn <small class="opt">Optional</small></label><input id="f-li" type="url" inputmode="url" data-k="linkedin" placeholder="https://linkedin.com/in/..."></div>
+              <div class="field"><label for="f-sp">Spotify artist profile <small class="opt">Optional</small></label><input id="f-sp" type="url" inputmode="url" data-k="spotifyArtist" placeholder="https://open.spotify.com/artist/..."><span class="err" data-err="spotifyArtist" hidden>This should be a Spotify artist link, starting with open.spotify.com/artist/</span></div>
+              <div class="field"><label for="f-am">Apple Music artist profile <small class="opt">Optional</small></label><input id="f-am" type="url" inputmode="url" data-k="artistPage" placeholder="https://music.apple.com/.../artist/..."></div>
             </div>
+            <p class="small">Your Spotify and Apple Music profiles show as icons at the bottom of your page. Spotify also powers the Follow on Spotify button.</p>
             <div class="ev-save" data-gsave="social"><button class="btn sm" type="button" data-gs="social">Save social links</button><span class="hint" data-gh="social"></span></div>
           </div>
         </details>
@@ -1893,7 +1891,7 @@ function renderSummaries(){
   $("#sumProfile").textContent = `${D().name || "No name yet"} · ${D().descriptor || ""}`;
   $("#sumVideos").textContent = D().videos.length === 1 ? "1 video" : `${D().videos.length} videos`;
   renderRelType();
-  { const on = [["instagram","Instagram"],["tiktok","TikTok"],["threads","Threads"],["youtube","YouTube"],["facebook","Facebook"],["xlink","X"],["linkedin","LinkedIn"]].filter(([k]) => D()[k]).map(([, n]) => n);
+  { const on = [["instagram","Instagram"],["tiktok","TikTok"],["threads","Threads"],["youtube","YouTube"],["facebook","Facebook"],["xlink","X"],["linkedin","LinkedIn"],["spotifyArtist","Spotify"],["artistPage","Apple Music"]].filter(([k]) => D()[k]).map(([, n]) => n);
     $("#sumSocial").textContent = on.length ? on.join(", ") : "No social links yet"; }
   $("#sumRelease").textContent = D().relDate ? `${D().relType || "Single"} · ${D().relTitle || "Untitled"} · ${new Date(D().relDate + "T12:00:00").toLocaleDateString("en-GB", { day:"numeric", month:"long", year:"numeric" })}` : "No date set";
   { const ne = (D().events || []).length, nt = D().shows.length; $("#sumShows").textContent = [ne ? (ne === 1 ? "1 event" : `${ne} events`) : "", nt ? (nt === 1 ? "1 tour date" : `${nt} tour dates`) : ""].filter(Boolean).join(" · ") || "No events yet"; }
@@ -2522,12 +2520,11 @@ $("#paySave").addEventListener("click", async () => {
 const GROUPS = {
   profile:{ sec:"#g-profile", label:"Save bio", keys:["photo","name","descriptor","handle","headline","short","long"],
     need: d => !String(d.name || "").trim() ? "Add your artist name, then save." : "", done:"Bio saved. Publish to show it on your page." },
-  music:{ sec:"#g-music", label:"Save profiles", keys:["spotifyArtist","artistPage"],
-    need: d => d.spotifyArtist && !spId(d.spotifyArtist) ? "Fix the Spotify link first. It should start with open.spotify.com/artist/" : "", done:"Profiles saved. Publish to show them on your page." },
   release:{ sec:"#g-release", label:"Save release", keys:["relType","relTitle","relDate","relPresave"],
     need: d => !String(d.relTitle || "").trim() ? "Add the title, then save." : !d.relDate ? "Pick the release date, then save." : "", done:"Release saved. Publish to show the countdown on your page." },
-  social:{ sec:"#g-contact", label:"Save social links", keys:["instagram","tiktok","threads","youtube","facebook","xlink","linkedin"],
-    need: () => "", done:"Social links saved. Publish to show them on your page." },
+  // Spotify and Apple Music artist profiles moved here from Music links (Joshua, 14 Dec): they are icons at the bottom, like the rest
+  social:{ sec:"#g-contact", label:"Save social links", keys:["instagram","tiktok","threads","youtube","facebook","xlink","linkedin","spotifyArtist","artistPage"],
+    need: d => d.spotifyArtist && !spId(d.spotifyArtist) ? "Fix the Spotify link first. It should start with open.spotify.com/artist/" : "", done:"Social links saved. Publish to show them on your page." },
 };
 const gSnap = g => { const d = D(), o = {}; GROUPS[g].keys.forEach(k => { const v = d[k]; o[k] = typeof v === "string" ? v.trim() : v ?? ""; }); return o; };
 const gEmpty = g => GROUPS[g].keys.every(k => !String(gSnap(g)[k] || "").trim() || k === "relType");
@@ -2540,6 +2537,8 @@ function savedView(d){
   return v;
 }
 { const d = D(); d.saved = d.saved || {};
+  // dashboards saved before the profiles moved: their saved Spotify/Apple links (once under Music links) join the saved socials
+  if (d.saved.social && !("spotifyArtist" in d.saved.social)) { const m = d.saved.music || {}; d.saved.social = { ...d.saved.social, spotifyArtist: m.spotifyArtist ?? (d.spotifyArtist || ""), artistPage: m.artistPage ?? (d.artistPage || "") }; }
   Object.keys(GROUPS).forEach(g => { if (!d.saved[g]) d.saved[g] = gSnap(g); });
   if (!Array.isArray(d.vidSaved)) d.vidSaved = [...(d.videos || [])]; }
 const gTried = new Set();

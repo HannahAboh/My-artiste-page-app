@@ -125,7 +125,9 @@ try {
     for (let k = 0; k < 5; k++) { const b = page.locator("#songList [data-sgsave]:not([disabled])").first(); if (await b.count()) await b.click(); }
     await page.waitForTimeout(1500);
     assert.equal(draft().discography.length, 5); assert.equal(draft().showSongs, 5);
-    assert.match(await page.textContent("#g-music"), /icons at the bottom of your page/, "the profile links say what they're for");
+    assert.equal(await page.locator("#g-music #f-sp").count(), 0, "Music links only holds songs");
+    assert.equal(await page.locator("#g-contact #f-sp").count(), 1, "the Spotify profile is in Socials");
+    assert.match(await page.textContent("#g-contact"), /icons at the bottom of your page/, "and says what it's for");
     // the dashboard's preview / the real page shows the buttons for every app on the first song
     acc.status = "active"; w.T.pages.get(acc.id).live = draft();
     const pg = await ctx.newPage();
