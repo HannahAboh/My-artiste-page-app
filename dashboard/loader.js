@@ -41,7 +41,7 @@ else {
       instagram: so.instagram || "", tiktok: so.tiktok || "", threads: so.threads || "", facebook: so.facebook || "", xlink: so.x || "", linkedin: so.linkedin || "",
       bookEmail: s.contact?.email || "",
       sections: { ...(s.sections || {}) }, theme: custom ? "custom" : s.theme || "classic", custom: custom ? { ...s.theme } : undefined,
-      corners: s.corners ?? 16, flyingNote: s.flyingNote !== false, doodles: !!s.doodles,
+      corners: s.corners ?? 16, flyingNote: s.flyingNote !== false, doodles: !!s.doodles, nameStyle: s.nameStyle || "script",
       payCountry: "NG", supCurrency: s.support?.currency || "NGN", supAmounts: s.support?.amounts?.length ? s.support.amounts : undefined, supIntro: s.support?.intro || "",
       order: Array.isArray(s.order) ? s.order : undefined,
     });
