@@ -16,7 +16,7 @@ export function starterSite({ slug, name, kind = "artist" } = {}) {
     spotifyArtist: "",
     artistPage: "",
     showSongs: 3,
-    platforms: ["Spotify", "Apple Music", "YouTube Music", "Audiomack", "Boomplay"],
+    platforms: ["Spotify", "Apple Music", "YouTube Music", "Audiomack", "Boomplay", "Deezer", "Tidal", "Amazon Music"],
     player: "spotify",
     discography: [],
     corners: 16,
@@ -65,6 +65,7 @@ export function siteFromSpotify({ slug, name, spotify }) {
     site.socials.spotify = sp.url;
   }
   if (sp.image) site.bio.photo = sp.image;
+  if (sp.otherArtist?.["Apple Music"]) site.artistPage = site.socials.apple = sp.otherArtist["Apple Music"];
   if (sp.kind === "show") {
     if (sp.publisher) site.descriptor = `Podcast · ${sp.publisher}`;
     if (sp.description) site.bio.short = sp.description.slice(0, 240);
@@ -89,6 +90,8 @@ export function releasesFromSpotify(sp, existing = []) {
     const old = had.get(String(r.title).toLowerCase()) || {};
     const links = Array.isArray(old.links) && old.links.length ? old.links.map(l => (l[0] === "Spotify" ? ["Spotify", r.url] : l)) : [["Spotify", r.url]];
     if (!links.some(l => l[0] === "Spotify")) links.unshift(["Spotify", r.url]);
+    // Apple Music, Deezer etc. found for this release (links.js). A link the artist typed in themselves always wins.
+    for (const [n, u] of r.more || []) if (u && !links.some(l => l[0] === n && l[1] && l[1] !== "#")) { const i = links.findIndex(l => l[0] === n); if (i >= 0) links[i] = [n, u]; else links.push([n, u]); }
     return { ...old, title: r.title, type: r.type, year: r.year, sample: false, cover: r.cover || old.cover || "", story: old.story || "", lyrics: old.lyrics || "", links };
   });
 }
