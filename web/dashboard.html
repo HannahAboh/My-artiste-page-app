@@ -3598,17 +3598,35 @@ onLive("#hpSend", async () => {
 // Your songs: the server reads the pasted link and finds the same song on the other apps (worker/songs.js)
 // Apple Music turns our server away (too many requests from Cloudflare's shared addresses, seen live 15 Dec), so the
 // Apple Music link is looked up here, from the artist's own browser, the same way fans' browsers find Apple previews.
-const appleFind = (artist, title) => new Promise(res => {
-  const norm = t => String(t || "").toLowerCase().replace(/\(.*?\)|\[.*?\]/g, "").replace(/[^a-z0-9]/g, "");
+const appleNorm = t => String(t || "").toLowerCase().replace(/\(.*?\)|\[.*?\]/g, "").replace(/[^a-z0-9]/g, "");
+const appleAsk = url => new Promise(res => {
   const cb = "dashAp" + Math.random().toString(36).slice(2), sc = document.createElement("script");
   const done = v => { if (!window[cb]) return; delete window[cb]; sc.remove(); res(v); };
-  window[cb] = d => { const hit = (d?.results || []).find(x => x.trackViewUrl && norm(x.trackName) === norm(title) && norm(x.artistName).includes(norm(artist)));
-    done(hit ? { url: hit.trackViewUrl.replace(/[?&]uo=\d+/, ""), cover: String(hit.artworkUrl100 || "").replace(/\/\d+x\d+bb\./, "/600x600bb.") } : null); };
-  sc.onerror = () => done(null); setTimeout(() => done(null), 6000);
-  sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(artist + " " + title)}&entity=song&limit=15&callback=${cb}`; document.head.append(sc);
+  window[cb] = d => done(d); sc.onerror = () => done(null); setTimeout(() => done(null), 9000);
+  sc.src = url + "&callback=" + cb; document.head.append(sc);
 });
+const appleFind = async (artist, title) => {
+  const a = appleNorm(artist), t = appleNorm(title);
+  for (const cc of ["us", "ng"]) {
+    const d = await appleAsk(`https://itunes.apple.com/search?term=${encodeURIComponent(artist + " " + title)}&entity=song&limit=25&country=${cc}`);
+    const songs = (d?.results || []).filter(x => x.trackViewUrl && appleNorm(x.artistName).includes(a));
+    const hit = songs.find(x => appleNorm(x.trackName) === t) || songs.find(x => t.length >= 4 && (appleNorm(x.trackName).startsWith(t) || t.startsWith(appleNorm(x.trackName))));
+    if (hit) return { url: hit.trackViewUrl.replace(/[?&]uo=\d+/, ""), cover: String(hit.artworkUrl100 || "").replace(/\/\d+x\d+bb\./, "/600x600bb.") };
+  }
+  return null;
+};
+// a pasted Apple Music link the server couldn't read: ask Apple from here for the song's name
+const appleTitle = async link => {
+  const m = String(link).match(/music\.apple\.com\/([a-z]{2})\/.*?(?:[?&]i=(\d+)|\/(\d+)(?:[?#]|$))/);
+  if (!m) return "";
+  const d = await appleAsk(`https://itunes.apple.com/lookup?id=${m[2] || m[3]}&country=${m[1]}`);
+  const r = d?.results?.[0];
+  return r ? String(r.trackName || r.collectionName || "").replace(/\s+-\s+(Single|EP)$/i, "") : "";
+};
 lookUpSong = async (link, title) => {
-  const r = await LV.api("/api/page/song", { method: "POST", body: { link, title, artist: D().name } }).catch(x => ({ error: x.message, needTitle: /type the song title/i.test(x.message || "") }));
+  const ask = t => LV.api("/api/page/song", { method: "POST", body: { link, title: t, artist: D().name, apple: D().artistPage || "" } }).catch(x => ({ error: x.message, needTitle: /type the song title/i.test(x.message || "") }));
+  let r = await ask(title);
+  if (r.needTitle && !title && /music\.apple\.com/.test(link)) { const t = await appleTitle(link); if (t) r = await ask(t); }
   if (r.song && !r.song.links.some(l => l[0] === "Apple Music")) {
     const am = await appleFind(r.song.artist || D().name, r.song.title);
     if (am) {

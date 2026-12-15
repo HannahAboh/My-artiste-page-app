@@ -66,6 +66,23 @@ const apps = r => r.song.links.map(l => l[0]);
   ok("a song pasted from Spotify, Apple Music, Deezer, YouTube, Audiomack or Boomplay is found on the others");
 }
 
+// --- Apple's look-up service turns our server away (429, seen live 15 Dec): Apple Music's web pages are used instead ---
+{
+  const busy = async u => new URL(String(u)).host === "itunes.apple.com" ? new Response("Too Many Requests", { status: 429 }) : fetcher(u);
+  const addBusy = (link, o) => makeSongs({}, busy, spotify).add(link, { artistName: "Hannah Aboh", ...o });
+  const am = await addBusy(`https://music.apple.com/us/album/dream/${DREAM.apple}?i=${DREAM.appleSong}`);
+  assert.equal(am.song?.title, "Dream", "the pasted Apple Music link is read from its web page");
+  assert.equal(am.song.artist, "Hannah Aboh"); assert.equal(am.song.year, "2026");
+  assert.match(am.song.cover, /600x600bb\.jpg$/);
+  assert.deepEqual(apps(am), ["Spotify", "Apple Music", "Deezer"]);
+  const sp = await addBusy(`https://open.spotify.com/track/${DREAM.spotifyTrack}`, { appleArtist: "https://music.apple.com/us/artist/hannah-aboh/1490827577" });
+  assert.deepEqual(apps(sp), ["Spotify", "Apple Music", "Deezer"], "found on the artist's Apple Music page");
+  assert.equal(sp.song.links[1][1], `https://music.apple.com/us/album/dream/${DREAM.apple}?i=${DREAM.appleSong}`, "the song's link, not the single's");
+  const none = await addBusy(`https://open.spotify.com/track/${DREAM.spotifyTrack}`);
+  assert.deepEqual(apps(none), ["Spotify", "Deezer"], "no Apple profile saved: the dashboard looks Apple up from the artist's own browser");
+  ok("Apple Music links are read, and songs found on Apple Music, even when Apple's look-up service refuses our server");
+}
+
 // --- links we can't read, and wrong kinds of link ---
 {
   const r = await add("https://www.boomplay.com/songs/999");
