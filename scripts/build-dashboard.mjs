@@ -10,8 +10,21 @@ import { fileURLToPath } from "node:url";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = f => readFile(join(ROOT, f), "utf8");
 
+// Brand colours live in one place: the :root block of web/assets/site.css (front page, sign-up, log-in).
+// The dashboard uses the same ones (Joshua, 15 Dec 2026), copied into the prototype between brand:start and brand:end.
+const BRAND = ["bg", "ink", "body", "soft", "card", "acc", "accink", "band", "bandink"];
+export async function brandBlock() {
+  const css = await read("web/assets/site.css"), root = css.slice(css.indexOf(":root{"), css.indexOf("}", css.indexOf(":root{")));
+  return BRAND.map(n => {
+    const m = root.match(new RegExp(`--${n}:\\s*([^;]+);`));
+    if (!m) throw new Error(`web/assets/site.css: no --${n} in :root`);
+    return `  --${n}:${m[1].trim()};`;
+  }).join("\n");
+}
+export const withBrand = (html, block) => html.replace(/(\/\* brand:start \*\/\n)[\s\S]*?(\n\s*\/\* brand:end \*\/)/, (_, a, b) => a + block + b);
+
 export async function buildDashboard() {
-  let html = await read("dashboard/prototype.html");
+  let html = withBrand(await read("dashboard/prototype.html"), await brandBlock());
   const loader = await read("dashboard/loader.js"), patch = await read("dashboard/patch.js");
   const swap = (from, to, times = 1) => {
     const n = html.split(from).length - 1;
@@ -45,6 +58,9 @@ export async function buildDashboard() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  // keep the prototype's copy of the brand colours in step too
+  const proto = await read("dashboard/prototype.html"), synced = withBrand(proto, await brandBlock());
+  if (synced !== proto) { await writeFile(join(ROOT, "dashboard", "prototype.html"), synced); console.log("Copied brand colours into dashboard/prototype.html"); }
   await writeFile(join(ROOT, "web", "dashboard.html"), await buildDashboard());
   console.log("Made web/dashboard.html");
 }
