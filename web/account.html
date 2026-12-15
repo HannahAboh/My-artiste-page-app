@@ -40,9 +40,9 @@ const row = (k, v) => `<div class="row"><span class="label">${k}</span><b>${v}</
 const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => "&#" + ch.charCodeAt(0) + ";");
 $("#rows").innerHTML = [
   row("Page", `<span class="dot ${status[1]}"></span>${status[0]}`),
-  row("Plan", plan),
+  row("Plan", me.beta ? "Private beta" : plan),
   ...(me.freeUntil && !me.endsAtPeriodEnd ? [row("First month", "Free")] : []),
-  row(me.endsAtPeriodEnd ? "Ends on" : me.freeUntil ? "Free until" : me.status === "active" ? "Renews on" : "Paid until", niceDate(me.paidUntil) || "-"),
+  me.beta ? row("Free until", "The beta ends") : row(me.endsAtPeriodEnd ? "Ends on" : me.freeUntil ? "Free until" : me.status === "active" ? "Renews on" : "Paid until", niceDate(me.paidUntil) || "-"),
   row("Email", esc(me.email)),
 ].join("");
 const A = $("#actions");
@@ -59,7 +59,7 @@ if (me.locked) {
   A.innerHTML = (me.status === "past_due" ? `<a class="btn wide" href="${me.payUrl}">Pay now</a>` : "")
     + (c.dashboardUrl && me.onboarded ? `<a class="btn wide" href="${c.dashboardUrl}">Open your dashboard</a>` : "")
     + (!me.onboarded ? `<a class="btn wide" href="/start">Paste your Spotify link</a>` : "")
-    + (me.freeUntil ? `<a class="btn line wide" href="${me.payUrl}">Pay now to keep your page</a>` : `<button class="btn line wide" id="card-btn">Change card or cancel</button>`);
+    + (me.beta ? "" : me.freeUntil ? `<a class="btn line wide" href="${me.payUrl}">Pay now to keep your page</a>` : `<button class="btn line wide" id="card-btn">Change card or cancel</button>`);
 }
 A.insertAdjacentHTML("beforeend", `<button class="btn line wide" id="out" style="border-color:transparent">Sign out</button>`);
 $("#out").onclick = () => { signOut(); location.href = "/"; };

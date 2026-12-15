@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Private beta · myartist.page</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6f6f3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%2712%27 fill=%27%23121216%27/%3E%3Cpath fill=%27%23f6f6f3%27 d=%27M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z%27/%3E%3C/svg%3E">
+<style>
+/* The owner's private beta page (worker/beta.js). Same look as the account page. */
+.bcard{width:min(560px,100% - 32px)}
+.state{display:flex;align-items:center;gap:10px;font-weight:700;margin:0 0 18px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--soft)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}
+.box{border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px;background:var(--bg)}
+.box .label{margin-bottom:10px}
+.link{display:block;width:100%;font:600 15px/1.4 var(--f);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.tgl{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.tgl b{display:block}.tgl small{color:var(--soft);font-size:13px}
+.sw{position:relative;flex:none;width:58px;height:34px;border-radius:99px;border:0;background:#d4d4da;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.sw[aria-checked="true"]{background:var(--ok)}.sw[aria-checked="true"]::after{transform:translateX(24px)}
+.sw:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.people{display:grid;border-top:1px solid var(--line)}
+.person{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.person b{overflow-wrap:anywhere}.person span{color:var(--soft);font-size:13px;text-align:right;flex:none}
+.person small{display:block;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.empty{color:var(--soft);font-size:15px;margin:0}
+.ask{border:2px solid var(--ink);border-radius:16px;padding:16px;margin-top:12px}
+.ask p{margin:0 0 6px}
+.btn.danger{background:var(--warn);border-color:var(--warn);color:#fff}
+.btn.line.danger{background:transparent;color:var(--warn);border-color:var(--warn)}
+.note{font-size:14px;border-radius:12px;padding:12px 14px;background:rgba(194,65,12,.08);color:var(--body);margin:0 0 14px}
+.note b{color:var(--warn)}
+@media (orientation:landscape) and (max-height:520px){.solo{place-items:start center;padding-top:12px}.card .title{font-size:34px;margin:8px 0 10px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="brand" href="/"><b><svg viewBox="0 0 24 24"><path d="M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z"/></svg></b><span>myartist<em>.page</em></span></a><nav class="pill"><a class="btn line small" href="/dashboard">Dashboard</a></nav></div></header>
+<main class="solo">
+<div class="card glass bcard reveal" id="card">
+  <div class="label">Only you can see this page</div>
+  <h1 class="title">Private beta</h1>
+  <div id="body"><p class="muted">Loading…</p></div>
+  <div class="msg" id="msg" role="alert" hidden style="margin-top:14px"></div>
+</div>
+</main>
+<script type="module">
+import { $, api, busy, showMsg, reveals } from "/assets/app.js";
+reveals();
+const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => "&#" + ch.charCodeAt(0) + ";");
+const day = d => d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+let S = null, asking = "", done = "";
+
+async function load() {
+  try { S = await api("/api/owner/beta", { signedIn: true }); draw(); }
+  catch (e) { $("#body").innerHTML = ""; showMsg($("#msg"), e.message); }
+}
+async function press(action, btn) {
+  showMsg($("#msg"), "");
+  if (btn) busy(btn, true);
+  try {
+    let r = await api("/api/owner/beta", { method: "POST", signedIn: true, body: { action } });
+    let moved = r.result?.moved || 0;
+    // lots of testers: they're moved a few at a time, so keep going until none are left
+    while (r.result?.left > 0) { r = await api("/api/owner/beta", { method: "POST", signedIn: true, body: { action: "continue" } }); moved += r.result?.moved || 0; }
+    S = r; asking = "";
+    done = action === "end" ? `Done. ${plural(moved, "tester has", "testers have")} moved to their free month.`
+      : action === "new-link" ? "New link made. The old one doesn't work any more."
+      : action === "open" ? "The invite link is on. Send it to your testers." : action === "close" ? "The invite link is off. Nobody new can join through it." : "";
+    draw();
+  } catch (e) { if (btn) busy(btn, false); showMsg($("#msg"), e.message); }
+}
+
+function draw() {
+  const B = $("#body");
+  if (!S.ready) {
+    B.innerHTML = `<p>One database update is needed before the beta can start.</p>
+      <ol style="padding-left:20px;margin:0 0 14px;line-height:1.7"><li>Open supabase/schema.sql on GitHub, press <b>Raw</b>, copy everything.</li><li>In Supabase: <b>SQL Editor</b> → <b>New query</b> → paste → <b>Run</b>.</li><li>Come back and refresh this page.</li></ol>`;
+    return;
+  }
+  const fresh = !S.startedAt;
+  const status = S.endedAt ? ["", `The beta ended on ${day(S.endedAt)}`] : S.open ? ["ok", "Invite link is on"] : fresh ? ["", "Not started yet"] : ["warn", "Invite link is off"];
+  let h = `<p class="state"><span class="dot ${status[0]}"></span>${status[1]}</p>`;
+  if (done) h += `<div class="msg ok" role="status" style="margin:0 0 14px">${esc(done)}</div>`;
+  if (!S.emailReady && !S.endedAt) h += `<p class="note"><b>Before you invite real testers:</b> finish the email domain step. Until then, sign-in emails only reach your own inbox, so testers who sign up with an email (not Google) can't get in.</p>`;
+
+  if (S.endedAt) {
+    h += `<p>${plural(S.moved || 0, "tester", "testers")} moved to their free month (${S.freeDays} days, no card). After that, their page pauses until they pay, like everyone else.</p>`;
+    if (S.count) h += `<p>${plural(S.count, "tester is", "testers are")} still waiting to be moved. <button class="btn line small" id="more">Move them now</button></p>`;
+    h += `<div class="btns"><button class="btn wide" id="again">Start a new beta</button></div>`;
+  } else if (fresh) {
+    h += `<p>Turn this on to get one invite link. Anyone who signs up through it uses everything for free until you end the beta. No card, no limit. Everyone else sees the normal sign-up.</p>
+      <div class="btns"><button class="btn wide" id="start">Turn on the invite link</button></div>`;
+  } else {
+    h += `<div class="box"><div class="label">Your invite link</div><span class="link" id="link">${esc(S.link)}</span>
+      <div class="btns"><button class="btn wide" id="copy">Copy link</button>${navigator.share ? `<button class="btn line wide" id="share">Share</button>` : ""}</div></div>
+      <div class="box tgl"><div><b>Invite link</b><small>${S.open ? "On: new testers can join." : "Off: the link shows the normal sign-up. Testers already in keep their free access."}</small></div>
+      <button class="sw" id="sw" role="switch" aria-checked="${S.open}" aria-label="Invite link on or off"></button></div>`;
+  }
+
+  if (!S.endedAt && !fresh) {
+    h += `<div class="box"><div class="label">Testers · ${S.count}</div>${S.count ? `<div class="people">${S.testers.map(t => `<div class="person"><div><b>${esc(t.name || t.slug || t.email)}</b>${t.name || t.slug ? `<small>${esc(t.email)}</small>` : ""}</div><span>${esc(t.joined ? new Date(t.joined).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "")}</span></div>`).join("")}</div>` : `<p class="empty">Nobody yet. Send the link to your first testers.</p>`}</div>`;
+    h += asking === "new-link"
+      ? `<div class="ask"><p><b>Make a new link?</b></p><p>The old link stops working. Testers already in keep their free access.</p><div class="btns"><button class="btn wide" id="yesNew">Yes, make a new link</button><button class="btn line wide" id="no">Cancel</button></div></div>`
+      : asking === "end"
+      ? `<div class="ask"><p><b>End the beta?</b></p><p>The invite link closes and ${S.count ? `all ${plural(S.count, "tester", "testers")} move` : "testers move"} onto their free month: free for ${S.freeDays} more days, no card. They each get an email. After that their page pauses until they pay. This can't be undone.</p><div class="btns"><button class="btn danger wide" id="yesEnd">Yes, end the beta</button><button class="btn line wide" id="no">Keep testing</button></div></div>`
+      : `<div class="btns"><button class="btn line wide" id="newLink">Make a new link</button><button class="btn line danger wide" id="end">End the beta</button></div>`;
+  }
+  B.innerHTML = h;
+  const on = (id, f) => { const el = $("#" + id); if (el) el.addEventListener("click", f); };
+  on("start", e => press("open", e.currentTarget));
+  on("again", e => press("open", e.currentTarget));
+  on("more", e => press("continue", e.currentTarget));
+  on("sw", e => press(S.open ? "close" : "open", e.currentTarget));
+  on("newLink", () => { asking = "new-link"; done = ""; draw(); });
+  on("end", () => { asking = "end"; done = ""; draw(); });
+  on("no", () => { asking = ""; draw(); });
+  on("yesNew", e => press("new-link", e.currentTarget));
+  on("yesEnd", e => press("end", e.currentTarget));
+  on("copy", async e => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(S.link); } catch { const r = document.createRange(); r.selectNodeContents($("#link")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
+    b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy link"; }, 1800);
+  });
+  on("share", () => navigator.share({ title: "You're invited to the myartist.page beta", text: "Build your artist page for free while we test it:", url: S.link }).catch(() => {}));
+}
+load();
+</script>
+</body>
+</html>

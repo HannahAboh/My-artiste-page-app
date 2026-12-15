@@ -47,7 +47,7 @@ let tries = 0;
 async function check() {
   // free first month, signed up with Google or Apple: already signed in, straight to the Spotify step (13 Dec)
   if (new URLSearchParams(location.search).get("free") && await maybeToken()) {
-    signedIn = true; $("#okLabel").textContent = "First month free · Step 2 of 3";
+    signedIn = true; $("#okLabel").textContent = `${new URLSearchParams(location.search).get("beta") ? "Private beta" : "First month free"} · Step 2 of 3`;
     $("#box").hidden = true; f.hidden = false; f.classList.add("in"); return;
   }
   if (!ref) return set("Nothing<br>to check", "We couldn't find a payment here.", '<a class="btn" href="/#pricing">See plans</a>');

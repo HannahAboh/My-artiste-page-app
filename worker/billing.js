@@ -110,7 +110,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     try {
       const link = await store.createLoginLink(acc.email);
       if (link.userId && link.userId !== acc.user_id) acc = await store.updateAccount(acc.id, { user_id: link.userId });
-      await mail[kind](acc.email, { name: acc.full_name, link: loginUrl(link), site, freeUntil: acc.free_until && new Date(acc.free_until) > now() ? acc.free_until : null });
+      await mail[kind](acc.email, { name: acc.full_name, link: loginUrl(link), site, beta: !!acc.beta, freeUntil: acc.free_until && new Date(acc.free_until) > now() ? acc.free_until : null });
     } catch (e) {
       console.error("could not send login email", acc.email, e.message);
     }
@@ -194,6 +194,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       plan, currency, status: "active", paid_until: later(acc.paid_until && new Date(acc.paid_until) > now() ? acc.paid_until : null, until),
       grace_until: null, reminders_sent: 0, last_reminder_at: null,
       paystack_customer: data.customer?.customer_code || acc.paystack_customer,
+      ...(acc.beta && { beta: false }), // a beta tester who pays is a paying artist from now on
     });
     await store.linkPayment(data.reference, acc.id);
     if (!acc.slug) acc = await keepPageName(acc, meta.page_name);
@@ -207,25 +208,27 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
    * this email (then they carry on to the Spotify step); otherwise we email them a link to get in, which also proves
    * the email is theirs. One free month per email: an email that already has an account signs in instead.
    */
-  async function startFree({ email, fullName, artistName, plan, currency, country, pageName, via }) {
+  async function startFree({ email, fullName, artistName, plan, currency, country, pageName, via, beta = false }) {
     email = cleanEmail(email);
     if (!validEmail(email)) return { error: "Please check your email address." };
     currency = String(currency || "").toUpperCase();
     if (!plans[currency]) currency = currencyFor(plans, country);
     if (!plans[currency][plan]) plan = "monthly";
     if (await store.findAccount({ email })) return { error: "This email already has a page. Log in instead.", signIn: true };
-    const until = iso(now().getTime() + free.days * DAY);
+    // private beta (beta.js): free with no end date until the owner ends the beta, so no paid_until and no free_until yet
+    const until = beta ? null : iso(now().getTime() + free.days * DAY);
     let acc = await store.createAccount({
       email, plan, currency, country: String(country || "").toUpperCase().slice(0, 2) || null, status: "active", paid_until: until,
       full_name: String(fullName || "").slice(0, 80) || null, artist_name: String(artistName || "").slice(0, 80) || null,
-      ...(via?.id && { user_id: via.id }),
+      ...(via?.id && { user_id: via.id }), ...(beta && { beta: true }),
     });
     // "First month free" labels and the reminder emails use this (needs the free_until column; sign-up works without it)
-    try { acc = (await store.updateAccount(acc.id, { free_until: until })) || acc; } catch (e) { console.warn("free_until not saved (run supabase/schema.sql)", e.message); acc.free_until = until; }
+    if (!beta) try { acc = (await store.updateAccount(acc.id, { free_until: until })) || acc; } catch (e) { console.warn("free_until not saved (run supabase/schema.sql)", e.message); acc.free_until = until; }
     acc = await keepPageName(acc, pageName ? slugify(pageName) : "");
-    if (via?.id) return { free: true, freeUntil: until, url: `${site}/welcome?free=1` };
+    const done = beta ? { free: true, beta: true } : { free: true, freeUntil: until };
+    if (via?.id) return { ...done, url: `${site}/welcome?free=1${beta ? "&beta=1" : ""}` };
     await sendLogin(acc, "welcome");
-    return { free: true, freeUntil: until, checkEmail: true, email };
+    return { ...done, checkEmail: true, email };
   }
 
   async function findBySubscription(data) {
@@ -428,6 +431,8 @@ export function accountSummary(acc, env, now = new Date()) {
     freeUntil: acc.free_until && new Date(acc.free_until) > now ? acc.free_until : null,
     // the free month ran out and they haven't paid yet (dashboard says "Your free month has ended")
     freeEnded: !!(acc.free_until && new Date(acc.free_until) <= now && !acc.subscription_code),
+    // private beta tester: free until the owner ends the beta (then the normal free month starts)
+    beta: !!acc.beta,
     graceUntil: acc.grace_until,
     endsAtPeriodEnd: !!acc.cancel_at_period_end,
     onboarded: !!acc.onboarded,

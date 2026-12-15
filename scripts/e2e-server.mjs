@@ -33,7 +33,7 @@ const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly 
 
 export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const origin = `http://localhost:${port}`;
-  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [] };
+  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [], settings: [] };
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
   const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|neq|gte|in)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : m[1] === "in" ? m[2].replace(/^\(|\)$/g, "").split(",").includes(String(row[k])) : String(row[k]) >= m[2]; });
@@ -91,6 +91,11 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     const table = p.split("/").pop();
     const rows = { domains: T.domains, orders: T.orders, accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings }[table];
     const conflict = url.searchParams.get("on_conflict"), prefer = hdr("Prefer") || "";
+    // small site-wide settings (the private beta): an upsert by key replaces the value
+    if (table === "settings") {
+      if (m === "GET") return res(T.settings.filter(r => match(r, f)));
+      if (m === "POST") { const old = T.settings.find(r => r.key === body.key); if (old) Object.assign(old, body); else T.settings.push({ ...body }); return res(undefined, 201); }
+    }
     if (table === "pages") {
       if (m === "GET") return res([...T.pages.values()].filter(r => match(r, f)));
       if (m === "POST") {

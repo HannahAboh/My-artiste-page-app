@@ -56,6 +56,9 @@ if (q.get("name")) f.name.value = cleanName(q.get("name"));
 // renewing an existing page: no address to pick
 if (q.get("renew")) { $("#kicker").textContent = "Keep your page live"; $(".title").textContent = "Pay and carry on"; $("#nameBox").hidden = true; $(".prog").hidden = true; }
 
+// private beta invite link (/join?invite=...): free until the beta ends, no card (Joshua, 15 Dec)
+const invite = (q.get("invite") || "").trim().slice(0, 40);
+let beta = false;
 let c = null, cur = "", addr = { pre: "", suf: ".myartist.page" }, nameOk = true, timer = 0, asked = "";
 const per = k => (k === "monthly" ? "month" : "year");
 const NAMES = { NGN: "naira", USD: "US dollars" };
@@ -67,6 +70,7 @@ function showAddr() {
 // "Is this name free?" check while they type (the name is kept for them once they've paid)
 async function checkName() {
   const n = cleanName(f.name.value).replace(/-+$/, ""), h = $("#nameHelp");
+  if (!h) return; // already signed up (the form has been replaced)
   if (!n) { nameOk = true; h.className = ""; h.textContent = "Leave it empty and we'll use your artist name."; return; }
   asked = n;
   try {
@@ -75,7 +79,7 @@ async function checkName() {
     nameOk = r.available;
     h.className = r.available ? "ok" : "no";
 
-    h.textContent = r.available ? "\u2713 It's free. It's yours once you've paid." : (r.suggest ? `Someone has that one. How about ${r.suggest}?` : "Someone has that one. Try another.");
+    h.textContent = r.available ? (beta ? "\u2713 It's free. It's yours when you join." : "\u2713 It's free. It's yours once you've paid.") : (r.suggest ? `Someone has that one. How about ${r.suggest}?` : "Someone has that one. Try another.");
   } catch { nameOk = true; h.className = ""; }
 }
 const fit = () => { f.name.size = Math.max((f.name.value || f.name.placeholder).length, 4); };
@@ -108,6 +112,7 @@ function showPrices() {
   } else $("#go").textContent = "Continue to payment";
   $("#freeNote").hidden = !fr; $(".lock").hidden = !!fr;
   $("#sum").hidden = false;
+  if (beta) return showBeta();
   // Who pays in what: the country Cloudflare sees picks naira (Nigeria) or dollars (everyone else),
   // and a small link lets them change it. While only naira is switched on, everyone pays in naira.
   const curs = Object.keys(c.plans || {}), other = curs.find(x => x !== cur);
@@ -116,6 +121,20 @@ function showPrices() {
   else w.textContent = cur === "NGN" && c.country && c.country !== "NG" ? "Prices are in naira for now. Your card converts it for you." : `Paying in ${NAMES[cur] || cur}.`;
   w.hidden = false;
 }
+// the beta screen: no plan, no prices, no card. Just the address and the email.
+function showBeta() {
+  $("#kicker").textContent = "Private beta \u00b7 Step 1 of 3";
+  $(".title").textContent = "You're invited";
+  for (const el of [$(".switch"), $("#sum"), $(".lock"), $("#where")]) el.hidden = true;
+  $("#freeNote").innerHTML = "<b>Free while we test.</b> No card needed. When the test ends, you still get your first month free.";
+  $("#freeNote").hidden = false;
+  $("#go").textContent = "Join the beta";
+  $("#emailBox small").textContent = "You'll log in with this.";
+}
+if (invite) api(`/api/beta?code=${encodeURIComponent(invite)}`).then(r => {
+  if (r.ok) { beta = true; showBeta(); return; }
+  showMsg($("#msg"), r.ended ? "The private beta has ended. You can still start with a free month below." : "This invite link isn't open any more. You can still start with a free month below.");
+}).catch(() => {});
 document.addEventListener("click", e => {
   if (e.target.id !== "swap") return;
   const curs = Object.keys(c.plans || {}); cur = curs.find(x => x !== cur) || cur; showPrices();
@@ -163,11 +182,11 @@ f.addEventListener("submit", async e => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return showMsg(msg, "Please check your email address."), f.email.focus();
   busy(btn, true);
   try {
-    const r = await api("/api/checkout", { method: "POST", token: await maybeToken(), body: { plan: f.plan.value, currency: cur || (c && c.currency), email: f.email.value, renew: !!q.get("renew"), pageName: cleanName(f.name.value).replace(/-+$/, "") } });
+    const r = await api("/api/checkout", { method: "POST", token: await maybeToken(), body: { plan: f.plan.value, currency: cur || (c && c.currency), email: f.email.value, renew: !!q.get("renew"), ...(beta && { invite }), pageName: cleanName(f.name.value).replace(/-+$/, "") } });
     // free first month with just an email: we've emailed them a link to get in (it also proves the email is theirs)
     if (r.checkEmail) {
       busy(btn, false);
-      $(".form").innerHTML = `<div class="msg ok" role="status">\u2713 Your free month has started. We've emailed <b></b> a link to get in. Tap it to build your page.</div><p class="muted" style="font-size:14px;margin:0">Not there? Look in spam, or <a href="/login?forgot=1">send it again</a>.</p>`;
+      $(".form").innerHTML = `<div class="msg ok" role="status">${r.beta ? "\u2713 You're in the beta." : "\u2713 Your free month has started."} We've emailed <b></b> a link to get in. Tap it to build your page.</div><p class="muted" style="font-size:14px;margin:0">Not there? Look in spam, or <a href="/login?forgot=1">send it again</a>.</p>`;
       $(".form b").textContent = r.email; $("#kicker").textContent = "Step 2 of 3"; $(".title").textContent = "Check your email";
       document.querySelectorAll(".prog i")[1].classList.add("on");
       return;
