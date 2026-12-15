@@ -13,7 +13,7 @@ export const BACKUP_PREFIX = "backups/";
 export const BACKUP_CRON = "30 2 * * *"; // 02:30 UTC = 03:30 in Lagos, the quietest time. Must match wrangler.toml.
 const PAGE = 1000;
 // the tables in supabase/schema.sql, in case Supabase doesn't hand out its own list
-const KNOWN_TABLES = ["accounts", "payments", "pages", "fans", "photos", "earnings", "bookings", "orders", "domains"];
+const KNOWN_TABLES = ["accounts", "payments", "pages", "fans", "photos", "earnings", "bookings", "orders", "domains", "settings"];
 
 /** The day's file name, e.g. backups/2026-12-14.json.gz (UTC date). */
 export const backupKey = (now = new Date()) => `${BACKUP_PREFIX}${now.toISOString().slice(0, 10)}.json.gz`;

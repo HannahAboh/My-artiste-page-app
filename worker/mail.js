@@ -43,11 +43,19 @@ export function makeMail(env, fetcher = fetch) {
   }
   const help = "Questions? Just reply to this email.";
   return {
-    welcome: (to, { name, link, freeUntil }) => send(to, `Welcome to ${brand}: set your password`, {
+    welcome: (to, { name, link, freeUntil, beta }) => send(to, `Welcome to ${brand}: set your password`, {
       heading: "You're in", button: "Set your password", url: link, footer: "This link works once and expires in 24 hours. " + help,
-      lines: [hi(name), freeUntil
+      lines: [hi(name), beta
+        ? "You're in the private beta. Everything is free while we test, no card needed. When the test ends you still get your first month free."
+        : freeUntil
         ? `Your first month is free, no card needed. Your page stays live until ${longDate(freeUntil)}. Pay any time before then to keep it up.`
         : "Your payment went through and your account is ready.", "If you closed the page before getting in, tap the button to set a password and finish building your page."],
+    }),
+    // private beta over (beta.js): the tester's normal free month starts today
+    betaEnded: (to, { name, until, days, site }) => send(to, `The ${brand} beta has ended: thank you`, {
+      heading: "Thank you for testing", button: "Open your dashboard", url: `${site}/dashboard`, footer: help,
+      lines: [hi(name), "The private beta is over. Thank you for testing and for every bit of feedback.",
+        `Your page stays live and free for ${days} more days, until ${longDate(until)}. No card needed. After that it's the normal plan: pay any time before then to keep it up.`],
     }),
     reset: (to, { name, link }) => send(to, `${brand}: set a new password`, {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",

@@ -328,6 +328,8 @@ renderPaySave();
 { const _s = renderSettings; renderSettings = function(){ _s();
   if (LV.plans) $$("#stPlanSeg button").forEach(b => { const p = LV.plans[b.dataset.v]; if (p) b.textContent = `${p[0]} ${p[1].replace(/ a (month|year)$/, "")}`; });
   $$("#stPlanSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === LV.me.plan));
+  // private beta testers (15 Dec): nothing to switch or cancel until the beta ends
+  if (LV.me.beta) for (const id of ["#stPlanSeg", "#stCancel"]) if ($(id)) $(id).style.display = "none";
   $("#stPwState").textContent = D().hasPassword ? "Set. Forgot it? Tap \"Forgot your password?\" on the sign-in page." : "Not set yet. Choose one so you can sign in on any phone or laptop.";
 }; renderSettings(); }
 

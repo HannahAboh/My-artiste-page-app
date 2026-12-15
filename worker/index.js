@@ -39,6 +39,8 @@
 //   GET  /api/domains/search?q=   free names and our yearly price
 //   POST /api/domains/buy         open Paystack for a domain; it's bought once the payment is confirmed
 //   POST /api/domains/confirm     back from Paystack: check the payment and start buying
+//   GET  /api/beta?code=          is this private beta invite link still open? (the sign-up page asks)
+//   GET|POST /api/owner/beta      the owner's beta page (myartist.page/beta): link on/off, new link, testers, end the beta
 //   POST /api/domains/renew       switch yearly renewal on or off;  POST /api/domains/pay-renewal pays after a failed renewal
 //
 // And the artist pages themselves: name.ROOT_DOMAIN (once the domain is set up), a connected custom
@@ -58,6 +60,7 @@ import { makeSongs } from "./songs.js";
 import { makePayouts, payoutSummary, SCHEDULES } from "./payouts.js";
 import { makeShop, trackView } from "./shop.js";
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
+import { makeBeta, isOwner } from "./beta.js";
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
 import { newNonce, pageCsp, withNonce, allowed, notRobot, sealBankChange, openBankChange, BANK_LINK_HOURS } from "./security.js";
 import { escHtml } from "./render.js";
@@ -77,7 +80,7 @@ export function services(env, fetcher = fetch) {
   const store = makeStore(env, fetcher);
   const paystack = makePaystack(env, fetcher);
   const mail = makeMail(env, fetcher);
-  return { store, paystack, mail, billing: makeBilling({ store, paystack, mail, env }), domains: makeDomains({ store, paystack, mail, env, fetcher }) };
+  return { store, paystack, mail, billing: makeBilling({ store, paystack, mail, env }), domains: makeDomains({ store, paystack, mail, env, fetcher }), beta: makeBeta({ store, mail, env }) };
 }
 
 async function readJson(request) {
@@ -293,7 +296,7 @@ const robot = () => json({ error: "We couldn't check that you're not a robot. Pl
 export async function handle(request, env, fetcher = fetch) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "");
-  const { store, paystack, mail, billing, domains } = services(env, fetcher);
+  const { store, paystack, mail, billing, domains, beta } = services(env, fetcher);
   const site = String(env.SITE_URL || url.origin).replace(/\/$/, "");
   const is = (m, p) => request.method === m && path === p;
 
@@ -325,6 +328,16 @@ export async function handle(request, env, fetcher = fetch) {
       const pageName = b.pageName ? slugify(b.pageName) : "";
       if (pageName && (reservedSlug(pageName) || await store.findAccount({ slug: pageName }))) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
       const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName };
+      // private beta invite link (beta.js): free until the owner ends the beta, no card, no limit for now
+      if (b.invite && !b.renew) {
+        const inv = await beta.check(b.invite);
+        if (!inv.ok) return json({ error: inv.ended ? "The private beta has ended. You can still start with a free month: refresh this page." : "This invite link isn't open any more. You can still start with a free month: refresh this page.", inviteClosed: true }, 400);
+        const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+        const user = token ? await store.userFromToken(token).catch(() => null) : null;
+        const via = user?.id && cleanEmail(user.email) === cleanEmail(b.email) ? user : null;
+        const f = await billing.startFree({ ...args, via, beta: true });
+        return json(f, f.error ? 400 : 200);
+      }
       // new artists: first month free with no card (Joshua, 13 Dec). Renewing or returning artists pay as before.
       if (billing.free.days > 0 && !b.renew && !(await store.findAccount({ email: cleanEmail(b.email) }))) {
         const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -335,6 +348,26 @@ export async function handle(request, env, fetcher = fetch) {
       }
       const r = await billing.startCheckout(args);
       return json(r, r.error ? 400 : 200);
+    }
+
+    // private beta: is this invite link open? Only says yes or no, never the code itself
+    if (is("GET", "/api/beta")) {
+      if (!(await allowed(env, request, "beta"))) return tooFast();
+      const r = await beta.check(url.searchParams.get("code"));
+      return json({ ok: r.ok, ended: !!r.ended, full: !!r.full });
+    }
+
+    // the owner's beta page (web/beta.html): only for an owner account (OWNER_PAGES / OWNER_EMAILS, see beta.js)
+    if (path === "/api/owner/beta") {
+      const { user, acc } = await signedIn(request, store);
+      if (!user) return json({ error: "Please log in." }, 401);
+      if (!isOwner(acc, env)) return json({ error: "This page is only for the site owner." }, 403);
+      if (request.method === "POST") {
+        const r = await beta.act((await readJson(request)).action);
+        if (r.error) return json(r, 400);
+        return json({ ...(await beta.overview()), result: { moved: r.moved || 0, left: r.left || 0, until: r.until || null } });
+      }
+      if (request.method === "GET") return json(await beta.overview());
     }
 
     // "Claim your name": is this page address free? (front page and sign-up check it while the artist types)
@@ -833,6 +866,8 @@ export default {
     // also keeps Supabase's free plan awake (it pauses after a week with no use)
     const s = services(env);
     ctx.waitUntil(s.billing.dailyCheck().then(log => console.log("daily check", log)));
+    // private beta ended with lots of testers: move the ones not moved yet onto their free month
+    ctx.waitUntil(s.beta.moveTesters().then(r => r.moved && console.log("beta", r)).catch(e => console.error("beta daily", e.message)));
     // domains: finish set-ups and collect yearly renewals (does nothing until buying domains is set up)
     // backup email: keep the Brevo key alive and warn if it stops working (1st and 15th of the month only)
     ctx.waitUntil(brevoKeepAlive(env).then(log => console.log("brevo", log)).catch(e => console.error("brevo check", e.message)));

@@ -233,3 +233,17 @@ create index if not exists domains_account_idx on public.domains (account_id, cr
 create index if not exists domains_status_idx on public.domains (status);
 alter table public.domains enable row level security;
 -- no "read their own" rule: the card code stays server-side; the dashboard asks the server instead
+
+-- ---------------------------------------------------------------------------------------------
+-- Private beta (added 15 Dec 2026, see worker/beta.js). Artists who join through the invite link have beta = true:
+-- free until the owner ends the beta at myartist.page/beta, then they move onto the normal free month.
+alter table public.accounts add column if not exists beta boolean not null default false;
+create index if not exists accounts_beta_idx on public.accounts (beta) where beta;
+
+-- Small site-wide settings the owner changes from the website (the beta's on/off switch and invite link).
+create table if not exists public.settings (
+  key         text primary key,
+  value       jsonb not null,
+  updated_at  timestamptz not null default now()
+);
+alter table public.settings enable row level security;   -- no policies: only the website's server reads or writes it

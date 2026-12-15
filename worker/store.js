@@ -31,6 +31,17 @@ export function makeStore(env, fetcher = fetch) {
       if (Object.values(filter).some(v => v == null || v === "")) return null;
       return one(await call(`/rest/v1/accounts?${where(filter)}&limit=1`));
     },
+    // --- private beta (beta.js) ---
+    async betaAccounts(limit = 1000) {
+      return call(`/rest/v1/accounts?beta=eq.true&order=created_at.desc&limit=${Number(limit) || 1000}`);
+    },
+    /** A small saved setting (the settings table), or null. */
+    async getSetting(key) {
+      return one(await call(`/rest/v1/settings?key=eq.${encodeURIComponent(key)}&limit=1`))?.value ?? null;
+    },
+    async setSetting(key, value) {
+      await call("/rest/v1/settings?on_conflict=key", { method: "POST", body: { key, value, updated_at: new Date().toISOString() }, headers: { Prefer: "resolution=merge-duplicates" } });
+    },
     async accountsByStatus(status) {
       return call(`/rest/v1/accounts?status=eq.${status}&limit=1000`);
     },
