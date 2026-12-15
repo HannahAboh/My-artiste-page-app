@@ -1,7 +1,8 @@
 /* Shared look for the front page, sign-up, log-in and account pages.
    BRAND COLOURS: change only the block below to re-colour every one of these pages
    (Joshua, 13 Dec 2026: "Coral" for now, he may pick final brand colours later).
-   The artist dashboard and the artists' own pages have their own colours and are not affected. */
+   The artist dashboard uses these same colours (Joshua, 15 Dec 2026): after changing them, run "npm run dashboard".
+   The artists' own pages have their own colours and are not affected. */
 :root{
   --bg:#f6f6f3;        /* page background */
   --ink:#121216;       /* text and dark buttons */

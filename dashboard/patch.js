@@ -676,11 +676,11 @@ ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.
       ? `Fans see "coming back soon" on your page. Pay ${esc(price)} to bring it back straight away. You can keep using your dashboard, and everything you change is saved.`
       : `Your page stays live until ${esc(longDate(me.graceUntil))}. Pay ${esc(price)} now to keep it up.`;
     const st = document.createElement("style");
-    st.textContent = `.paycard{border:2px solid var(--ink,#1e1814);display:grid;gap:10px}
+    st.textContent = `.paycard{border:2px solid var(--ink);display:grid;gap:10px}
 .paycard h2{margin:0;font:900 clamp(22px,4vw,30px)/1.05 inherit;text-transform:uppercase;letter-spacing:-.02em}
 .paycard p{margin:0;font-size:15px;line-height:1.5}.paycard .btn{justify-self:start}
-.paybar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:#1e1814;color:#f6f1ea;font-size:14px;font-weight:600}
-.paybar a{background:#f6f1ea;color:#1e1814;border-radius:99px;padding:8px 14px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.paybar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600}
+.paybar a{background:var(--bg);color:var(--ink);border-radius:99px;padding:8px 14px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
 body[data-tab="home"] .paybar{display:none}`;
     document.head.appendChild(st);
     const card = document.createElement("div");
