@@ -66,6 +66,7 @@ for (const [dev, opt, apple] of sizes) {
     // photo box
     const th = document.getElementById("photoThumb");
     out.photo = { none: th.classList.contains("none"), label: document.querySelector('label[for="photoIn"]').textContent.trim(), adjHidden: document.getElementById("photoAdj").hidden, src: th.src.slice(0, 30) };
+    out.welcome = document.querySelector('[data-screen="home"] .head .sub').textContent + " | " + document.querySelector("#setup .setup-it b").textContent;
     sc.scrollTo(0, 0); return out;
   });
   ok(r.ios === apple, `${dev}: iPhone/iPad mode is ${r.ios}, expected ${apple}`);
@@ -79,6 +80,7 @@ for (const [dev, opt, apple] of sizes) {
   ok(r.btnsIn, `${dev}: Preview/Publish buttons don't fit in the bar`);
   if (r.rail) ok(r.railOk, `${dev}: side menu doesn't reach top and bottom`);
   ok(r.photo.none && r.photo.label === "Add a photo" && r.photo.adjHidden && !r.photo.src.startsWith("data:image/jpeg"), `${dev}: new artist photo box wrong ${JSON.stringify(r.photo)}`);
+  ok(!/spotify/i.test(r.welcome) && /set up/.test(r.welcome), `${dev}: artist who skipped Spotify is told it came from Spotify: ${r.welcome}`);
   // side menu still opens and its items work; header still on top after switching pages
   const item = await q.$('[data-nav="page:g-profile"]');
   if (item && await item.isVisible()) { await item.click(); await q.waitForTimeout(700); ok(await q.$eval("#g-profile", g => g.open), `${dev}: Profile didn't open from the side menu`); }
@@ -90,12 +92,12 @@ for (const [dev, opt, apple] of sizes) {
 {
   const c = await b.newContext({ ...devices["iPhone 13"], storageState: spot }); await c.route(block, r => r.abort());
   const q = await c.newPage(); await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(700);
-  const r = await q.evaluate(() => { const th = document.getElementById("photoThumb"); return { none: th.classList.contains("none"), src: th.getAttribute("src"), label: document.querySelector('label[for="photoIn"]').textContent.trim(), adj: document.getElementById("photoAdj").hidden }; });
-  ok(!r.none && r.src && !r.src.startsWith("data:image/svg") && r.label === "Change photo" && !r.adj, `artist with a Spotify photo: ${JSON.stringify(r).slice(0, 200)}`);
+  const r = await q.evaluate(() => { const th = document.getElementById("photoThumb"); return { welcome: document.querySelector('[data-screen="home"] .head .sub').textContent + " | " + document.querySelector("#setup .setup-it b").textContent, none: th.classList.contains("none"), src: th.getAttribute("src"), label: document.querySelector('label[for="photoIn"]').textContent.trim(), adj: document.getElementById("photoAdj").hidden }; });
+  ok(!r.none && r.src && !r.src.startsWith("data:image/svg") && r.label === "Change photo" && !r.adj && /built your page from Spotify/.test(r.welcome) && /built from Spotify/.test(r.welcome), `artist with a Spotify photo: ${JSON.stringify(r).slice(0, 200)}`);
   await c.close();
 }
 
 await b.close(); await w.stop?.();
 if (bad.length) { console.log(bad.map(x => "not ok - " + x).join("\n")); process.exit(1); }
-console.log(`All iPhone top bar, Publish bar + empty photo checks passed (${sizes.length} screens).`);
+console.log(`All iPhone top bar, Publish bar, empty photo + Spotify wording checks passed (${sizes.length} screens).`);
 process.exit(0);

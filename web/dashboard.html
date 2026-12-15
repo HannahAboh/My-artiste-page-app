@@ -3278,12 +3278,14 @@ if (FIRST_RUN){
   function renderSetup(){ if (!D()) return;
     const d = D(), need = STEPS.filter(x => !x[5]), done = need.filter(x => x[3](d)).length, all = done === need.length;
     $("#hiName").textContent = (d.name || "").split(" ")[0] || "there";
-    $("[data-screen=\"home\"] .head .sub").textContent = state.live ? "Only you can see this dashboard. Fans only see what you publish." : "Welcome! We built your page from Spotify. A few quick steps and it's ready for fans.";
+    $("[data-screen=\"home\"] .head .sub").textContent = state.live ? "Only you can see this dashboard. Fans only see what you publish." : (d.spotifyArtist || "").trim() ? "Welcome! We built your page from Spotify. A few quick steps and it's ready for fans." : "Welcome! Your page is set up. A few quick steps and it's ready for fans.";
     $("#setup").hidden = false;
     $("#setup").innerHTML = `<div class="spread"><span class="label">${all ? "All set" : "Get your page ready"}</span><span class="small">${done} of ${need.length} done</span></div>
       <div class="setup-bar"><i style="width:${Math.round(done / need.length * 100)}%"></i></div>
       ${all ? `<p class="small">Your page is live. Share your link everywhere: <b>${esc($("#addr").textContent)}</b></p>` : ""}
       <div class="setup-list">${STEPS.map(([id, t, sub, ok, nav, opt]) => { const on = ok(d);
+        // signed up without Spotify (15 Dec): don't say the page came from Spotify
+        if (id === "spotify" && !(d.spotifyArtist || "").trim()) { t = "Your page is set up"; sub = "Add your songs any time in Music links"; }
         return `<button type="button" class="setup-it${on ? " ok" : ""}" ${id === "publish" ? "data-setup-pub" : `data-nav-x="${nav}"`}><span class="tick">${on ? "✓" : ""}</span><span><b>${t}${opt ? ` <i class="opt">Optional</i>` : ""}</b><small>${on && id === "spotify" ? sub : on ? "Done" : sub}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>`; }).join("")}</div>`;
   }
   document.addEventListener("click", e => {
