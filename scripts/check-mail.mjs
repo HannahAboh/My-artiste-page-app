@@ -1,7 +1,7 @@
 // Checks for the backup email sender (worker/mail.js), run with: npm test
 // Uses a pretend Resend and a pretend Brevo: no real emails are sent.
 import assert from "node:assert/strict";
-import { makeMail, resetMailState, parseFrom } from "../worker/mail.js";
+import { makeMail, resetMailState, parseFrom, brevoKeepAlive } from "../worker/mail.js";
 
 let n = 0;
 const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
@@ -119,6 +119,34 @@ for (const why of ["down", "crash"]) {
   await welcome(w3);
   assert.equal(w3.tries.resend + w3.tries.brevo, 0);
   ok("nothing set up (or no EMAIL_FROM): nothing is sent, as before");
+}
+
+{
+  const quietErr = console.error; console.error = () => {};
+  const day = d => new Date(`2027-01-${String(d).padStart(2, "0")}T08:00:00Z`);
+  const w = world({ env: { SUPPORT_EMAIL: "help@example.com" } });
+  for (let d = 2; d <= 14; d++) assert.equal(await brevoKeepAlive(w.env, w.fetcher, day(d)), "not today");
+  assert.equal(w.tries.brevo + w.tries.resend, 0, "quiet on other days");
+  assert.equal(await brevoKeepAlive(w.env, w.fetcher, day(1)), "brevo ok");
+  assert.equal(await brevoKeepAlive(w.env, w.fetcher, day(15)), "brevo ok");
+  assert.equal(w.sent.brevo.length, 2); assert.equal(w.tries.resend, 0);
+  assert.deepEqual(w.sent.brevo[0].to, [{ email: "help@example.com" }]);
+  assert.match(w.sent.brevo[0].subject, /Backup email check: working/);
+  ok("1st and 15th of the month: one check email through Brevo to the support inbox (keeps the key from expiring)");
+  w.brevo = "down";
+  assert.equal(await brevoKeepAlive(w.env, w.fetcher, day(15)), "brevo failed");
+  assert.equal(w.sent.resend.length, 1);
+  assert.deepEqual(w.sent.resend[0].to, ["help@example.com"]);
+  assert.match(w.sent.resend[0].subject, /Brevo\) stopped working/);
+  assert.match(w.sent.resend[0].text, /Generate a new API key/); assert.match(w.sent.resend[0].text, /BREVO_API_KEY/);
+  ok("if Brevo refuses (key expired or deleted), a warning with the fix goes to the support inbox through Resend");
+  w.resend = "down";
+  assert.equal(await brevoKeepAlive(w.env, w.fetcher, day(1)), "brevo failed", "never crashes the daily timer");
+  const off = world({ env: { BREVO_API_KEY: "" } });
+  assert.equal(await brevoKeepAlive(off.env, off.fetcher, day(1)), "off");
+  assert.equal(off.tries.brevo + off.tries.resend, 0);
+  ok("no Brevo key: the check does nothing");
+  console.error = quietErr;
 }
 
 console.warn = quiet;

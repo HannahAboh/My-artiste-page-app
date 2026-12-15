@@ -214,3 +214,31 @@ async function viaBrevo(env, fetcher, { to, subject, html, text, reply }) {
   });
   if (!r.ok) throw new Error(`Brevo ${r.status}: ${await r.text()}`);
 }
+
+/**
+ * Brevo deletes an API key after 90 days without use, and as a backup it may sit unused for months.
+ * So on the 1st and 15th of each month (from the daily timer) we send one short check email through Brevo to the
+ * support inbox. That keeps the key alive and proves backup emails still go out. If Brevo refuses, a warning goes
+ * to the support inbox through Resend instead, saying how to fix it.
+ */
+export async function brevoKeepAlive(env, fetcher = fetch, now = new Date()) {
+  if (!env.BREVO_API_KEY || !env.EMAIL_FROM) return "off";
+  if (![1, 15].includes(now.getUTCDate())) return "not today";
+  const to = env.SUPPORT_EMAIL || "hannah.abo5@gmail.com", brand = env.BRAND_NAME || "My Artiste Page";
+  const msg = (subject, heading, lines) => ({ to, subject, html: emailHtml({ brand, heading, lines }), text: [heading, ...lines].join("\n\n") });
+  try {
+    await viaBrevo(env, fetcher, msg("Backup email check: working", "Backup email works", [
+      "This is the twice-a-month check of Brevo, the backup that sends emails when Resend can't.",
+      "It also keeps the Brevo key from expiring (Brevo removes keys that go unused for 90 days). Nothing to do.",
+    ]));
+    return "brevo ok";
+  } catch (e) {
+    console.error("brevo check failed", e.message);
+    if (env.RESEND_API_KEY) await viaResend(env, fetcher, msg("Backup email (Brevo) stopped working", "Backup email needs a fix", [
+      `Brevo refused our check email: ${e.message.slice(0, 300)}`,
+      "Usually the key expired or was deleted. Fix: in Brevo open Settings > SMTP & API > API keys, tap Generate a new API key, then in Cloudflare open Workers & Pages > my-artiste-page-app > Settings > Variables and Secrets, edit BREVO_API_KEY, paste the new key and tap Deploy.",
+      "Normal emails still go out through Resend. Only the backup is affected.",
+    ])).catch(err => console.error("could not send brevo warning", err.message));
+    return "brevo failed";
+  }
+}

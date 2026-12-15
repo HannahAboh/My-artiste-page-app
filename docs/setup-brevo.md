@@ -29,9 +29,17 @@ Brevo blocks unknown internet addresses by default. Cloudflare's addresses chang
 
 ## 4. Make the API key
 1. Open https://app.brevo.com/settings/keys/api
-2. Tap **Generate a new API key**. Name: `myartist`. Tap **Generate**.
-3. Tap **Copy**. It starts with `xkeysib-`. Brevo shows it only once; if you lose it, just make a new one.
+2. Tap **Generate a new API key**. Key name: `myartist`.
+3. **Expiry**: pick the longest choice (**Never** if offered, otherwise **1 year**).
+4. **Access**: **Restricted**. Under **Permissions**, switch on only sending transactional emails
+   (the row for transactional emails / SMTP, set to **Send** or **Write**). Everything else stays off.
+5. Tap **Generate**, then **Copy**. It starts with `xkeysib-`. Brevo shows it only once; if you lose it, just make a new one.
    (Not an "SMTP key". It must be an **API key**.)
+
+Brevo also removes keys that go unused for 90 days. The app sends one "Backup email check: working" email
+through Brevo to the support inbox on the 1st and 15th of every month, which keeps the key alive. If Brevo ever
+refuses (the key expired after its year, or was deleted), the support inbox gets a "Backup email (Brevo) stopped working"
+email with the fix: make a new key (this step) and paste it over the old one (step 5, tap the pencil on `BREVO_API_KEY`).
 
 ## 5. Give the key to the app (Cloudflare)
 1. Open https://dash.cloudflare.com → **Workers & Pages** → **my-artiste-page-app** → **Settings** → **Variables and Secrets**.
@@ -46,4 +54,4 @@ need it before the first email goes out.
 
 How it works (for Claude): `worker/mail.js`. Resend first; on any Resend error, or when Resend says its daily
 quota is used up (then Resend is skipped for the rest of that UTC day), the same email goes to
-`https://api.brevo.com/v3/smtp/email`. Checks: `node scripts/check-mail.mjs` (part of `npm test`, no real emails).
+`https://api.brevo.com/v3/smtp/email`. Keep-alive: `brevoKeepAlive` from the daily 08:00 UTC timer. Checks: `node scripts/check-mail.mjs` (part of `npm test`, no real emails).

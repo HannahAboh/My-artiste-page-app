@@ -50,7 +50,7 @@ import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currenc
 import { makePaystack, validSignature } from "./paystack.js";
 import { makeBackup, BACKUP_CRON } from "./backup.js";
 import { makeStore, supabaseBase } from "./store.js";
-import { makeMail } from "./mail.js";
+import { makeMail, brevoKeepAlive } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
 import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
 import { withOtherLinks } from "./links.js";
@@ -834,6 +834,8 @@ export default {
     const s = services(env);
     ctx.waitUntil(s.billing.dailyCheck().then(log => console.log("daily check", log)));
     // domains: finish set-ups and collect yearly renewals (does nothing until buying domains is set up)
+    // backup email: keep the Brevo key alive and warn if it stops working (1st and 15th of the month only)
+    ctx.waitUntil(brevoKeepAlive(env).then(log => console.log("brevo", log)).catch(e => console.error("brevo check", e.message)));
     if (s.domains.settings.on) ctx.waitUntil(s.domains.dailyCheck().then(log => console.log("domains", log)).catch(e => console.error("domains daily", e.message)));
   },
 };
