@@ -306,6 +306,11 @@ body.menu-open{overflow:hidden}
 .frame .photo{transform:none}
 .frame .cut{transform:none}
 .frame .photo{z-index:0}
+/* the bottom of the photo fades into the band under it (Read full bio), so the photo never looks cut off (Joshua, 15 Dec) */
+.frame::after{content:"";position:absolute;left:0;right:0;bottom:0;height:18%;z-index:3;pointer-events:none;background:linear-gradient(180deg,transparent,var(--bio-end))}
+.no-under .frame::after{display:none}
+.frame::after,.poster>.side .under{--bio-end:color-mix(in srgb,var(--bio-tone,#1f2617) 65%,rgb(16,20,12))}
+.poster>.side .under{background:var(--bio-end);padding-bottom:28px;margin-bottom:-1px}
 /* fallbacks for older phones without container units; the cqw rules below override where supported */
 .big{font:400 min(25.5vw,158px)/.84 "Anton","Bebas Neue","Impact","Arial Narrow",sans-serif}
 .sig{font:400 min(9.6vw,60px)/1 "Sacramento","Snell Roundhand","Brush Script MT",cursive}
