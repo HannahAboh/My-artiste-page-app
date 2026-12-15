@@ -146,4 +146,34 @@ let code;
 }
 
 assert.deepEqual(w.T.errors, []);
+// --- "Your page link" (last beta step): change the link made from their name, only before the page is live ---
+{
+  const t = person("newlink@example.com", { onboarded: false, beta: true, paid_until: null });
+  let r = await call("/api/onboarding", { method: "POST", body: { spotifyUrl: "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf" }, token: t.token });
+  assert.ok(r.pageUrl); assert.equal(r.beta, true); assert.ok(r.slug && r.slug !== "hannah-aboh", `made from the name, not taking the owner's: ${r.slug}`);
+  assert.equal(typeof r.filled.image, "string");
+  assert.equal((await call("/api/page-name", { method: "POST", body: { name: "x" } })).status, 401);
+  r = await call("/api/page-name", { method: "POST", body: { name: "hannah-aboh" }, token: t.token });
+  assert.equal(r.status, 400); assert.equal(r.taken, true);
+  r = await call("/api/page-name", { method: "POST", body: { name: "admin" }, token: t.token });
+  assert.equal(r.status, 400, "reserved names can't be taken");
+  r = await call("/api/page-name", { method: "POST", body: { name: "  ", }, token: t.token });
+  assert.equal(r.status, 400);
+  r = await call("/api/page-name", { method: "POST", body: { name: "Hannah Sings!" }, token: t.token });
+  assert.equal(r.status, 200); assert.equal(r.slug, "hannah-sings"); assert.equal(acc("newlink@example.com").slug, "hannah-sings");
+  r = await call("/api/page-name", { method: "POST", body: { name: "hannah-sings" }, token: t.token });
+  assert.equal(r.status, 200, "keeping the same link is fine");
+  // once the page has gone live, the link stays (fans may have it)
+  const a = acc("newlink@example.com"); w.T.pages.set(a.id, { ...(w.T.pages.get(a.id) || {}), live: { bio: {} } });
+  r = await call("/api/page-name", { method: "POST", body: { name: "another-one" }, token: t.token });
+  assert.equal(r.status, 400); assert.equal(a.slug, "hannah-sings");
+  // someone who joined on the old screen (address typed first) keeps it after Spotify, and can still change it
+  const ada = w.T.users.find(u => u.email === "ada@example.com") || person("ada@example.com", null);
+  if (!ada.token) ada.token = "tok-" + randomUUID();
+  if (!acc("ada@example.com").user_id) acc("ada@example.com").user_id = ada.id;
+  r = await call("/api/onboarding", { method: "POST", body: { skip: true, artistName: "Ada Sings" }, token: ada.token });
+  assert.equal(r.slug, "ada", JSON.stringify(r));
+  ok("beta testers can change their page link after Spotify, never to a taken or reserved name, and not once the page is live");
+}
+
 console.log(`\n${n} private beta checks passed`);

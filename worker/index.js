@@ -10,6 +10,7 @@
 //   POST /api/forgot              email a "set a new password" link
 //   GET  /api/me                  the signed-in artist's account
 //   POST /api/onboarding          save the artist's Spotify link (first login)
+//   POST /api/page-name           change the page link made from their name (beta sign-up, before the page is live)
 //   POST /api/billing/card        a Paystack link to change the card on file
 //   GET  /api/site-status?slug=   is this artist's page live, or "coming back soon"?
 //   GET  /api/spotify?link=       what a Spotify link would fill in (name, photo, releases), before signing up
@@ -224,7 +225,7 @@ async function firstPage(env, store, acc, b, fetcher = fetch) {
     if (draft.bio.photo && env.PHOTOS) draft.bio.photo = (await copyPhoto(env, store, acc.id, draft.bio.photo, fetcher)) || draft.bio.photo;
     await store.savePage(acc.id, { draft });
   }
-  return { account: updated, filled: found ? { name: found.name, photo: !!found.image, releases: found.releases?.length || 0 } : null };
+  return { account: updated, filled: found ? { name: found.name, photo: !!found.image, image: found.image || "", releases: found.releases?.length || 0 } : null };
 }
 
 // Signing in straight from the "Payment successful" screen, instead of waiting for the email (Joshua, 5 Dec).
@@ -470,6 +471,25 @@ export async function handle(request, env, fetcher = fetch) {
       const r = await firstPage(env, store, acc, await readJson(request), fetcher);
       if (r.error) return json(r, 400);
       return json({ ...accountSummary(r.account, env), pageUrl: pageUrlFor(r.account.slug, env, url.origin), filled: r.filled });
+    }
+
+    // "Your page link" (beta sign-up, last step, Joshua 15 Dec): the link is made from their name after Spotify,
+    // and they can change it here. Only before their page has ever gone live, so no link a fan has seen breaks.
+    if (is("POST", "/api/page-name")) {
+      if (!(await allowed(env, request, "page-name"))) return tooFast();
+      const { user, acc } = await signedIn(request, store);
+      if (!user) return json({ error: "Please sign in." }, 401);
+      if (!acc) return json({ error: "No plan found for this email." }, 404);
+      const want = String((await readJson(request)).name || "").slice(0, 60);
+      const slug = slugify(want);
+      const link = s => ({ slug: s, pageUrl: pageUrlFor(s, env, url.origin) });
+      if (slug === acc.slug) return json(link(slug));
+      if (!want.trim() || slug.length < 2 || (slug === "artist" && !/artist/i.test(want))) return json({ error: "Please type a name for your link: letters, numbers and dashes." }, 400);
+      if (acc.custom_domain || (await store.getPage(acc.id))?.live) return json({ error: "Your page is already live, so its link can't be changed here." }, 400);
+      const taken = { error: "Someone has that one. Try another.", taken: true };
+      if (reservedSlug(slug) || await store.findAccount({ slug })) return json(taken, 400);
+      try { await store.updateAccount(acc.id, { slug }); } catch { return json(taken, 400); } // someone took it a moment ago
+      return json(link(slug));
     }
 
     // A Spotify photo passed through our own address, so the dashboard can read its pixels (for the cut-out

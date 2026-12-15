@@ -9,6 +9,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="/assets/site.css">
+<style>
+/* beta sign-up, last step: "Your page link" (Joshua, 15 Dec) */
+.found{display:flex;align-items:center;gap:14px;padding:14px;border-radius:16px;background:var(--tint);margin-bottom:16px}
+.found .pic{width:58px;height:58px;border-radius:50%;flex:none;background:var(--acc);overflow:hidden;display:grid;place-items:center;color:var(--accink);font:900 20px var(--f)}
+.found .pic img{width:100%;height:100%;object-fit:cover}
+.found .nm{font:900 19px/1.1 var(--f);letter-spacing:-.01em;overflow-wrap:anywhere}
+.found .sub{font-size:13px;color:var(--soft)}
+.link-box{border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center}
+.link-box .lnk{font:800 clamp(15px,4.4vw,20px)/1.3 var(--f);overflow-wrap:anywhere;margin:8px 0 12px}
+.link-box .lnk b,.link-box .lnk em{display:inline-block;max-width:100%}
+#edit{margin-top:14px}
+.link-box .lnk em{font-style:normal;color:var(--soft);font-weight:700}
+#slugHelp.ok{color:var(--ok);font-weight:600}#slugHelp.no{color:var(--warn);font-weight:600}
+.addr input:focus{box-shadow:none}
+</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%2712%27 fill=%27%23121216%27/%3E%3Cpath fill=%27%23f6f6f3%27 d=%27M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z%27/%3E%3C/svg%3E">
 
 </head>
@@ -29,7 +44,7 @@
 </form>
 </main>
 <script type="module">
-import { $, api, busy, showMsg, config, reveals } from "/assets/app.js";
+import { $, api, busy, showMsg, config, reveals, pageAddress, cleanName } from "/assets/app.js";
 reveals();
 const f = $("#f"), msg = $("#msg");
 const me = await api("/api/me", { signedIn: true });
@@ -43,6 +58,13 @@ if (again) {
 } else {
   if (me.artistName) f.artistName.value = me.artistName;
   if (me.spotifyUrl) f.spotify.value = me.spotifyUrl;
+}
+// private beta testers (Joshua, 15 Dec): 1 join, 2 Spotify (this screen), 3 "Your page link". The paid sign-up is unchanged.
+const beta = !!me.beta && !again;
+if (beta) {
+  $(".label").textContent = "Private beta \u00b7 Step 2 of 3";
+  $(".label").insertAdjacentHTML("beforebegin", '<div class="prog"><i class="on"></i><i class="on"></i><i></i></div>');
+  f.artistName.nextElementSibling.textContent = "Leave empty to use the name on Spotify. Your page link is made from it.";
 }
 const kind = $("#kind");
 const KINDS = { artist: "\u2713 Artist profile link. Perfect.", show: "\u2713 Podcast link. Perfect.",
@@ -60,15 +82,68 @@ async function done(body) {
   const btn = $("#go");
   busy(btn, true); showMsg(msg, "");
   try {
-    await api("/api/onboarding", { method: "POST", body, signedIn: true });
+    const r = await api("/api/onboarding", { method: "POST", body, signedIn: true });
+    if (beta && r.slug) return showLink(r);
     location.href = (await config()).dashboardUrl || "/account?welcome=1";
   } catch (err) { busy(btn, false); showMsg(msg, err.message); }
 }
 f.addEventListener("submit", e => {
   e.preventDefault();
+  if (!f.spotify) return; // the "Your page link" step has its own button
   if (!f.spotify.value.trim()) return showMsg(msg, "Paste your Spotify link first, or tap \"I'm not on Spotify yet\"."), f.spotify.focus();
   done({ spotifyUrl: f.spotify.value.trim(), artistName: f.artistName.value.trim(), rebuild: again });
 });
+
+// Step 3: the link we made from their name, with "Change it". It can change only until the page first goes live.
+async function showLink(r) {
+  const c = await config().catch(() => null), addr = pageAddress(c), dash = (c && c.dashboardUrl) || "/account?welcome=1";
+  let slug = r.slug, want = r.slug, ok = true, timer = 0, asked = "";
+  const name = r.artistName || r.filled?.name || "";
+  f.innerHTML = `<div class="prog"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+    <div class="label">Private beta \u00b7 Step 3 of 3</div>
+    <h1 class="title">Your page link</h1>
+    <div class="found"><div class="pic" id="pic"></div><div><div class="nm" id="nm"></div><div class="sub" id="sub"></div></div></div>
+    <div class="link-box" id="view"><div class="label">Fans will visit</div><div class="lnk" id="lnk"></div><button type="button" class="btn line small" id="change">Change it</button></div>
+    <div class="form" id="edit" hidden><label class="field"><span>Your page link</span>
+      <span class="addr"><span class="suf" id="pre" hidden></span><input id="slug" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" aria-describedby="slugHelp"><span class="suf" id="suf"></span></span>
+      <small id="slugHelp" aria-live="polite">Letters, numbers and dashes.</small></label></div>
+    <div class="form" style="margin-top:16px"><div class="msg" id="msg" role="alert" hidden></div><button class="btn wide" id="go">Open my dashboard</button></div>`;
+  $("#nm").textContent = name || "Your page";
+  $("#sub").textContent = r.filled ? `Found on Spotify${r.filled.releases ? ` \u00b7 ${r.filled.releases} release${r.filled.releases === 1 ? "" : "s"}` : ""}` : "Not on Spotify yet \u00b7 add your music later";
+  const pic = $("#pic"), initials = () => { pic.textContent = ((name.match(/(?<![\p{L}\p{N}])[\p{L}\p{N}]/gu) || ["?"]).join("").slice(0, 2)).toUpperCase(); };
+  if (r.filled?.image) { const img = new Image(); img.alt = ""; img.onerror = () => { img.remove(); initials(); }; img.src = r.filled.image; pic.append(img); } else initials();
+  const box = $("#slug"), help = $("#slugHelp");
+  $("#pre").textContent = addr.pre; $("#pre").hidden = !addr.pre; $("#suf").textContent = addr.suf; $("#suf").hidden = !addr.suf;
+  const fit = () => { box.size = Math.max(box.value.length, 4); };
+  const show = () => { const l = $("#lnk"), b = document.createElement("b"), e = document.createElement("em"); b.textContent = addr.pre + (want || "yourname"); e.textContent = addr.suf; l.replaceChildren(b, e); };
+  box.value = slug; fit(); show();
+  $("#change").addEventListener("click", () => { $("#change").hidden = true; $("#edit").hidden = false; box.focus(); }); // the full link stays above as they type
+  async function check() {
+    const n = want;
+    if (!n || n.length < 2) { ok = false; help.className = "no"; help.textContent = "Type a name for your link."; return; }
+    if (n === slug) { ok = true; help.className = "ok"; help.textContent = "\u2713 That's your link."; return; }
+    asked = n;
+    try {
+      const a = await api(`/api/name?name=${encodeURIComponent(n)}`);
+      if (asked !== n) return;
+      ok = a.available; help.className = ok ? "ok" : "no";
+      help.textContent = ok ? "\u2713 It's free. It's yours." : (a.suggest ? `Someone has that one. How about ${a.suggest}?` : "Someone has that one. Try another.");
+    } catch { ok = true; help.className = ""; help.textContent = "Letters, numbers and dashes."; }
+  }
+  box.addEventListener("input", () => {
+    const v = cleanName(box.value); if (v !== box.value) box.value = v;
+    want = v.replace(/-+$/, ""); fit(); show(); clearTimeout(timer); timer = setTimeout(check, 350);
+  });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = $("#go"), m = $("#msg"); showMsg(m, "");
+    if (want === slug) { location.href = dash; return; }
+    if (!ok) { box.focus(); return showMsg(m, "Please pick a link nobody has yet."); }
+    busy(btn, true);
+    try { await api("/api/page-name", { method: "POST", body: { name: want }, signedIn: true }); location.href = dash; }
+    catch (err) { busy(btn, false); showMsg(m, err.message); }
+  };
+}
 $("#skip")?.addEventListener("click", e => { e.preventDefault(); done({ skip: true, artistName: f.artistName.value.trim() }); });
 </script>
 </body>

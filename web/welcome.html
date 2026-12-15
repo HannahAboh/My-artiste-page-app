@@ -47,6 +47,8 @@ let tries = 0;
 async function check() {
   // free first month, signed up with Google or Apple: already signed in, straight to the Spotify step (13 Dec)
   if (new URLSearchParams(location.search).get("free") && await maybeToken()) {
+    // beta testers: the Spotify step and then "Your page link" live on /start (Joshua, 15 Dec)
+    if (new URLSearchParams(location.search).get("beta")) return location.replace("/start");
     signedIn = true; $("#okLabel").textContent = `${new URLSearchParams(location.search).get("beta") ? "Private beta" : "First month free"} · Step 2 of 3`;
     $("#box").hidden = true; f.hidden = false; f.classList.add("in"); return;
   }
