@@ -40,6 +40,10 @@ try {
     const ctx = await browser.newContext({ viewport: { width, height } });
     await ctx.route(/fonts\.(googleapis|gstatic)\.com|youtube\.com\/(embed|iframe)|ytimg|i\.scdn\.co|noembed|bandsintown|itunes|mzstatic|open\.spotify\.com/, r => r.abort());
     const page = await ctx.newPage();
+    // pretend Apple Music search, answered in the artist's browser (Apple turns our server away)
+    await page.route(/itunes\.apple\.com\/search/, r => { const u = new URL(r.request().url()), cb = u.searchParams.get("callback");
+      const hit = /picked song/i.test(u.searchParams.get("term")) ? [{ trackName: "Picked Song", artistName: name, trackViewUrl: "https://music.apple.com/us/album/picked-song/1?i=2&uo=4", artworkUrl100: "https://is1.mzstatic.com/x/100x100bb.jpg" }] : [];
+      r.fulfill({ contentType: "text/javascript", body: `${cb}(${JSON.stringify({ results: hit })})` }); });
     const errors = [];
     page.on("pageerror", e => errors.push(`${page.url()}: ${e.message}`));
     page.on("dialog", d => { errors.push("a pop-up dialog appeared: " + d.message()); d.dismiss(); });
@@ -93,6 +97,7 @@ try {
     await page.fill("#songTitle", "Picked Song"); await page.click("#songAdd");
     await page.waitForFunction(() => document.querySelector("#songList .item .tx b")?.textContent === "Picked Song");
     assert.equal(await page.isHidden("#songTitleBox"), true);
+    assert.match(await page.textContent("#songList .item .song-on"), /Found on: Apple Music, Boomplay/, "Apple Music found from the browser");
     // save both new songs, move one up, delete one of the old ones (asks first)
     const list = await titles();
     for (let i = 0; i < 2 && i < list.length; i++) { const b = page.locator(`#songList [data-sgsave]:not([disabled])`).first(); if (await b.count()) await b.click(); }

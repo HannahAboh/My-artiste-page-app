@@ -116,15 +116,19 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
       const s = split(r.title, artistHint || r.author_name);
       return { title: s.title, artist: s.artist || r.author_name || "", cover: r.thumbnail_url || "", year: "", kind: "track", type: "Single" };
     }
-    // Audiomack, Boomplay, Tidal, Amazon Music: the song's own web page says its name (og:title)
+    // Audiomack: audiomack.com/<artist>/song/<song-name>: the address itself has both names (its page title is
+    // only "Music platform empowering artists & fans" to a server, seen live 15 Dec)
+    if (platform === "Audiomack") {
+      const m = u.pathname.match(/^\/([^/]+)\/(song|album)\/([^/?#]+)/);
+      if (m) return { title: title(decodeURIComponent(m[3])), artist: artistHint || title(decodeURIComponent(m[1])), cover: "", year: "", kind: m[2] === "album" ? "album" : "track", type: m[2] === "album" ? "Album" : "Single" };
+    }
+    // Boomplay, Tidal, Amazon Music: the song's own web page says its name (og:title)
     const p = await page(link);
     const og = p ? meta(p.html, "og:title") || (p.html.match(/<title>([^<]*)<\/title>/i) || [])[1] || "" : "";
+    // a page title that doesn't mention the artist is the app's own slogan, not the song
+    if (artistHint && !norm(og).includes(norm(artistHint))) return null;
     const s = split(og, artistHint);
     let t = s.title, a = s.artist;
-    if (platform === "Audiomack") { // audiomack.com/<artist>/song/<song-name>: the address itself has both names
-      const m = u.pathname.match(/^\/([^/]+)\/(song|album)\/([^/?#]+)/);
-      if (m && !t) { t = title(m[3]); a = a || title(m[1]); }
-    }
     // a page that only says the app's name ("Boomplay", "TIDAL") doesn't tell us the song
     if (!t || /^(boomplay|audiomack|tidal|amazon music|amazoncom|deezer|soundcloud|spotify|apple music|youtube( music)?|music|home)$/.test(String(t).toLowerCase().replace(/[^a-z ]/g, "").trim())) return null;
     return { title: t, artist: a, cover: p ? meta(p.html, "og:image") : "", year: "", kind: /\/album/.test(u.pathname) ? "album" : "track", type: /\/album/.test(u.pathname) ? "Album" : "Single" };
@@ -150,8 +154,11 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
       }
     })());
     if (skip !== "Deezer") jobs.push((async () => {
-      const r = await get(`https://api.deezer.com/search${album ? "/album" : ""}?q=${encodeURIComponent(`artist:"${artist}" ${album ? "album" : "track"}:"${song.title}"`)}&limit=10`);
-      const hit = (r?.data || []).find(x => same(x.title, song.title) && by(x.artist?.name, artist));
+      const kind = album ? "/album" : "";
+      let r = await get(`https://api.deezer.com/search${kind}?q=${encodeURIComponent(`artist:"${artist}" ${album ? "album" : "track"}:"${song.title}"`)}&limit=10`);
+      let hit = (r?.data || []).find(x => same(x.title, song.title) && by(x.artist?.name, artist));
+      // Deezer sometimes refuses the detailed search (403, seen live 15 Dec): try a plain one
+      if (!hit) { r = await get(`https://api.deezer.com/search${kind}?q=${encodeURIComponent(`${artist} ${song.title}`)}&limit=10`); hit = (r?.data || []).find(x => same(x.title, song.title) && by(x.artist?.name, artist)); }
       if (hit?.link) { found.push(["Deezer", hit.link]); extra.deezerCover = album ? hit.cover_xl : hit.album?.cover_xl; }
     })());
     await Promise.race([Promise.all(jobs), new Promise(res => setTimeout(res, 12000))]);

@@ -74,6 +74,8 @@ const apps = r => r.song.links.map(l => l[0]);
   assert.deepEqual(apps(typed), ["Spotify", "Apple Music", "Boomplay", "Deezer"], "with the typed title it's found everywhere");
   assert.match((await add("https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf")).error, /profile or playlist/);
   assert.match((await add("https://example.com/x")).error, /doesn't look like a song link/);
+  const tidal = await add("https://tidal.com/browse/track/777");
+  assert.ok(tidal.needTitle, "a page title that doesn't name the artist (just the app's slogan) isn't taken as the song name");
   const lonely = await add("https://audiomack.com/new-artist/song/first-song", { artistName: "New Artist" });
   assert.deepEqual(apps(lonely), ["Audiomack"], "a song only on Audiomack still works (the page adds search buttons)");
   assert.equal(lonely.song.title, "First Song");
