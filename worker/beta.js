@@ -102,7 +102,8 @@ export function makeBeta({ store, mail, env, now = () => new Date() }) {
       link: s.endedAt ? "" : linkFor(s),
       freeDays: freeDays(),
       // Resend only emails the owner until the email domain is verified (docs/connect-domain.md)
-      emailReady: !!env.EMAIL_FROM && !/@resend\.dev$/i.test(String(env.EMAIL_FROM).replace(/>$/, "")),
+      // (with BREVO_API_KEY set, Brevo sends what Resend refuses, so emails reach testers either way)
+      emailReady: !!env.BREVO_API_KEY || (!!env.EMAIL_FROM && !/@resend\.dev$/i.test(String(env.EMAIL_FROM).replace(/>$/, ""))),
       count: list.length,
       testers: list.slice(0, 200).map(a => ({ name: a.artist_name || a.spotify_name || a.full_name || "", email: a.email, slug: a.slug || "", joined: a.created_at || null })),
     };
