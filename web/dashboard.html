@@ -7,6 +7,9 @@
 <title>Your dashboard</title>
 <style>html:not(.live-ready) body{visibility:hidden}#login{display:none!important}</style>
 <meta name="claude:viewport-fit-sides" content="cover">
+<!-- iPhone/iPad (Safari 26, 15 Dec 2026): the page scrolls behind the clock bar and fixed covers are not drawn there,
+     so on Apple phones and tablets the dashboard scrolls inside its own box that starts below the clock (see .ios-scroll) -->
+<script>(function(){var n=navigator;if(/iP(hone|ad|od)/.test(n.userAgent)||(n.platform==="MacIntel"&&n.maxTouchPoints>1))document.documentElement.classList.add("ios-scroll")})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Sacramento&family=Archivo:wdth,wght@125,800&family=Instrument+Serif:ital@1&display=swap">
 <style>
@@ -113,6 +116,9 @@ a{color:inherit}
 
 /* ---- layout ---- */
 .app{min-height:100%}
+/* iPhone/iPad: the dashboard scrolls in its own box under the clock bar, so nothing ever shows above the DASHBOARD header */
+html.ios-scroll .app{position:fixed;z-index:31;left:0;right:0;bottom:0;top:env(safe-area-inset-top,0px);overflow-x:hidden;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}
+html.ios-scroll .top{top:0}
 .body-wrap{display:block}
 .main{padding:0 max(16px,env(safe-area-inset-right,0px)) calc(120px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));max-width:640px;margin:0 auto;display:grid;gap:16px}
 .screen{display:grid;gap:16px}
@@ -259,6 +265,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .vid-badge::after{content:"";width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7v10l8-5z' fill='%23121216'/%3E%3C/svg%3E") center/14px no-repeat}
 .photo-row{display:flex;gap:16px;align-items:center}
 .photo-row img{width:92px;height:122px;object-fit:cover;border-radius:var(--r);flex:none}
+.photo-row img.none{background:var(--card);border:1.5px dashed color-mix(in srgb,var(--ink) 22%,transparent)}
 .photo-row .stack{display:grid;gap:10px;justify-items:start}
 /* Move your photo (Joshua, 15 Dec): drag the bio photo up or down; the phone and laptop boxes show how it sits */
 .adj{display:grid;gap:10px;margin-top:16px;min-width:0}
@@ -1597,6 +1604,8 @@ const FANS = [
   ["Ruth Adebayo","ruth.adebayo@example.com","London","2026-11-08"],["Samuel Ojo","samuel.ojo@example.com","Lagos","2026-11-03"],
   ["Blessing Nwosu","blessing.n@example.com","Owerri","2026-10-30"],["Joy Akpan","joy.akpan@example.com","Abuja","2026-10-30"],
 ];
+// the box that scrolls: the page itself, or on iPhone/iPad the dashboard's own box (see .ios-scroll)
+const SCR = () => document.documentElement.classList.contains("ios-scroll") ? document.getElementById("app") : (document.scrollingElement || document.documentElement);
 const TODAY = new Date();
 // FIRST_RUN builds the "brand-new artist" version: nothing filled in except what Spotify gives us, and no sample money, orders or fans
 const FIRST_RUN = true;
@@ -1667,7 +1676,7 @@ function go(tab, open){
   $$("[data-screen]").forEach(s => { s.hidden = s.dataset.screen !== tab; s.classList.remove("go"); });
   const cur = document.querySelector(`[data-screen="${tab}"]`); void cur.offsetWidth; cur.classList.add("go");
   if (open && tab !== "page"){ const g = document.getElementById(open); if (g){ g.open = true; setTimeout(() => g.scrollIntoView({ behavior:"smooth", block:"start" }), 30); } }
-  else window.scrollTo({ top:0 });
+  else SCR().scrollTo({ top:0 });
 }
 $$(".sn-links [data-tab], .tabbar [data-tab]").forEach(b => b.addEventListener("click", () => go(b.dataset.tab)));
 $$("[data-go]").forEach(b => b.addEventListener("click", () => { const [t, g] = b.dataset.go.split(":"); go(t, g || undefined); }));
@@ -2220,14 +2229,14 @@ LIST.addEventListener("pointerdown", e => {
   e.preventDefault();
   const row = g.closest(".lay");
   try { g.setPointerCapture(e.pointerId); } catch(err){}
-  drag = { row, id:e.pointerId, y:e.clientY, sy:scrollY, moved:false };
+  drag = { row, id:e.pointerId, y:e.clientY, sy:SCR().scrollTop, moved:false };
   row.classList.add("lift"); document.body.classList.add("dragging");
 });
 LIST.addEventListener("pointermove", e => {
   if (!drag || e.pointerId !== drag.id) return;
-  if (e.clientY < 80) scrollBy(0, -12); else if (e.clientY > innerHeight - 110) scrollBy(0, 12);
+  if (e.clientY < 80) SCR().scrollBy(0, -12); else if (e.clientY > innerHeight - 110) SCR().scrollBy(0, 12);
   const row = drag.row;
-  let dy = e.clientY - drag.y + (scrollY - drag.sy);
+  let dy = e.clientY - drag.y + (SCR().scrollTop - drag.sy);
   for (let guard = 0; guard < 12; guard++){
     const rows = $$("#swList .lay"), i = rows.indexOf(row), n = rows[i + 1], p = rows[i - 1];
     const c = row.offsetTop + dy + row.offsetHeight / 2, t0 = row.offsetTop;
@@ -2504,12 +2513,12 @@ $("#merchCur").addEventListener("change", e => { if (e.target.value === D().merc
     const g = e.target.closest(".grip"); if (!g || e.button > 0) return;
     e.preventDefault(); const row = g.closest(".mx");
     try { g.setPointerCapture(e.pointerId); } catch(err){}
-    dg = { row, id:e.pointerId, y:e.clientY, sy:scrollY, moved:false }; row.classList.add("lift"); document.body.classList.add("dragging");
+    dg = { row, id:e.pointerId, y:e.clientY, sy:SCR().scrollTop, moved:false }; row.classList.add("lift"); document.body.classList.add("dragging");
   });
   L.addEventListener("pointermove", e => {
     if (!dg || e.pointerId !== dg.id) return;
-    if (e.clientY < 80) scrollBy(0, -12); else if (e.clientY > innerHeight - 110) scrollBy(0, 12);
-    const row = dg.row; let dy = e.clientY - dg.y + (scrollY - dg.sy);
+    if (e.clientY < 80) SCR().scrollBy(0, -12); else if (e.clientY > innerHeight - 110) SCR().scrollBy(0, 12);
+    const row = dg.row; let dy = e.clientY - dg.y + (SCR().scrollTop - dg.sy);
     for (let k = 0; k < 12; k++){
       const rows = $$("#merchList .mx"), i = rows.indexOf(row), n = rows[i + 1], p = rows[i - 1];
       const c = row.offsetTop + dy + row.offsetHeight / 2, t0 = row.offsetTop;
@@ -3583,7 +3592,16 @@ document.addEventListener("click", e => {
 
 // The bio photo: "Use the original photo" goes back to the one from Spotify, not the sample
 if (D().origPhoto === undefined) D().origPhoto = LV.base?.bio?.photo || "";
-renderPhoto = function(){ $("#photoThumb").src = D().photo || D().origPhoto || ORIGINAL_THUMB; $("#photoReset").hidden = !D().photo || D().photo === D().origPhoto; };
+// An artist with no photo yet (no Spotify, or Spotify had none) sees an empty box and "Add a photo", never the sample photo (15 Dec)
+const NO_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+renderPhoto = function(){
+  const src = D().photo || D().origPhoto || "", t = $("#photoThumb");
+  t.src = src || NO_PHOTO; t.classList.toggle("none", !src); t.alt = src ? "Your bio photo" : "No photo yet";
+  $('label[for="photoIn"]').textContent = src ? "Change photo" : "Add a photo";
+  $("#photoAdj").hidden = !src;
+  $("#photoReset").hidden = !D().photo || D().photo === D().origPhoto;
+  $("#photoReset").textContent = D().origPhoto ? "Use the original photo" : "Remove this photo";
+};
 $("#photoReset").addEventListener("click", () => { D().photo = D().origPhoto || ""; renderPhoto(); changed(); });
 
 // Their real web address
