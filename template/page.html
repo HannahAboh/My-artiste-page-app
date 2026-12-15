@@ -201,7 +201,7 @@ body:not([data-font]) .hero-name h1, body[data-font="instrument"] .hero-name h1{
 .sp-artist{display:grid;justify-items:center;gap:16px;margin:-20px 0 44px}
 
 /* Side menu: floating button opens a panel from the right */
-.menu-fab{position:fixed;z-index:60;top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));display:flex;align-items:center;gap:10px;height:44px;padding:0 18px 0 14px;border-radius:99px;border:1px solid rgba(243,238,228,.35);background:rgba(22,24,18,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#f3eee4;font:500 11px/1 var(--f-sans);letter-spacing:.2em;text-transform:uppercase;cursor:pointer;box-shadow:0 10px 30px -12px rgba(0,0,0,.45)}
+.menu-fab{position:absolute;z-index:60;top:calc(14px + env(safe-area-inset-top,0px));right:calc(14px + env(safe-area-inset-right,0px));display:flex;align-items:center;gap:10px;height:44px;padding:0 18px 0 14px;border-radius:99px;border:1px solid rgba(243,238,228,.35);background:rgba(22,24,18,.55);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#f3eee4;font:500 11px/1 var(--f-sans);letter-spacing:.2em;text-transform:uppercase;cursor:pointer;box-shadow:0 10px 30px -12px rgba(0,0,0,.45)}
 .menu-fab .bars{display:grid;gap:4px}
 .menu-fab .bars i{display:block;width:16px;height:1.5px;background:currentColor;border-radius:2px}
 .scrim{position:fixed;inset:0;z-index:70;background:rgba(14,12,10,.45);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
@@ -306,10 +306,15 @@ body.menu-open{overflow:hidden}
 .frame .photo{transform:none}
 .frame .cut{transform:none}
 .frame .photo{z-index:0}
+/* "Read full bio" sits ON the photo, at the bottom, so the photo fills the whole screen with no strip under it
+   (Joshua, 15 Dec). Opening it shows the full bio just below the photo. */
+.poster>.side .under{position:relative;z-index:5;margin-top:-64px;padding-top:0;padding-bottom:28px}
+.poster>.side .more summary{background:rgba(14,18,10,.38);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.poster>.side .more[open] summary{margin-bottom:56px}
 /* fallbacks for older phones without container units; the cqw rules below override where supported */
 .big{font:400 min(25.5vw,158px)/.84 "Anton","Bebas Neue","Impact","Arial Narrow",sans-serif}
-.sig{font:400 min(12.5vw,78px)/1 "Sacramento","Snell Roundhand","Brush Script MT",cursive}
-.bio-short{font:italic 400 clamp(13.5px,3.3vw,19px)/1.5 var(--f-serif)}
+.sig{font:400 min(9.6vw,60px)/1 "Sacramento","Snell Roundhand","Brush Script MT",cursive}
+.bio-short{font:400 clamp(13px,3.4vw,15px)/1.55 var(--f-sans)}
 .lower{gap:2.5vw}
 .stars{gap:clamp(12px,4vw,28px)}
 .stars svg{width:clamp(9px,2.2vw,14px)}
@@ -320,11 +325,11 @@ body.menu-open{overflow:hidden}
 .shade{position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(180deg,rgba(14,18,10,.30) 0%,rgba(14,18,10,0) 12%,rgba(14,18,10,0) 46%,rgba(14,18,10,.45) 62%,rgba(14,18,10,.80) 86%,rgba(14,18,10,.88) 100%)}
 .poster-tag{position:absolute;z-index:4;left:5%;top:3.5%;font:500 10px/1 var(--f-sans);letter-spacing:.24em;text-transform:uppercase;color:rgba(246,241,231,.85)}
 .lower{position:absolute;z-index:4;left:6%;right:6%;top:64%;display:grid;justify-items:center;text-align:center;gap:2.5cqw}
-.sig{margin:0;padding:0 .12em .06em;font:400 12.5cqw/1 "Sacramento","Snell Roundhand","Brush Script MT",cursive;-webkit-text-stroke:.006em currentColor;color:#fff;white-space:nowrap;text-shadow:0 2px 18px rgba(0,0,0,.4)}
-/* Name style, picked by each artist in the dashboard (SITE.nameStyle): script (default), bold or classic */
-.name-bold .sig{font-family:"Archivo","Arial Black",sans-serif;font-stretch:125%;font-weight:800;text-transform:uppercase;letter-spacing:.01em;font-size:8.2cqw;-webkit-text-stroke:0;padding:0;white-space:normal;text-wrap:balance;line-height:1.02} /* very long names may take two lines */
-.name-classic .sig{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:12.5cqw;-webkit-text-stroke:0;padding:0 .04em}
-.bio-short{margin:0;max-width:40ch;font:italic 400 clamp(13.5px,3.3cqw,19px)/1.5 var(--f-serif);color:#f3eee4;text-shadow:0 1px 10px rgba(0,0,0,.5)}
+.sig{margin:0;padding:0 .12em .06em;font:400 9.6cqw/1 "Sacramento","Snell Roundhand","Brush Script MT",cursive;-webkit-text-stroke:.006em currentColor;color:#fff;white-space:nowrap;text-shadow:0 2px 18px rgba(0,0,0,.4)}
+/* Name style, picked by each artist in the dashboard (SITE.nameStyle): script (default) or bold.
+   Sized as a refined credit line under the big ABOUT ME word, not a second headline (Joshua, 15 Dec). */
+.name-bold .sig{font-family:"Archivo","Arial Black",sans-serif;font-stretch:125%;font-weight:800;text-transform:uppercase;letter-spacing:.08em;font-size:5.4cqw;-webkit-text-stroke:0;padding:0;white-space:nowrap;line-height:1.1} /* one line; very long names shrink to fit (see fit below) */
+.bio-short{margin:0;max-width:34ch;font:400 clamp(13px,3.4cqw,15px)/1.55 var(--f-sans);letter-spacing:.01em;color:rgba(243,238,228,.86);text-shadow:0 1px 10px rgba(0,0,0,.5)}
 .stars{display:flex;gap:clamp(12px,4cqw,28px)}
 .stars svg{width:clamp(9px,2.2cqw,14px);fill:#f3eee4}
 .under{padding:28px max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px));display:grid;justify-items:center;gap:20px}
@@ -403,19 +408,28 @@ footer{padding-block:100px 48px;display:grid;justify-items:center;gap:22px;text-
 /* No cut-out photo yet (e.g. straight from Spotify, before the dashboard makes one): same full-photo design,
    but ABOUT ME moves up to the top so it never crosses the face. With a cut-out it sits behind the head as usual. */
 .no-cut .big{top:calc(env(safe-area-inset-top,0px) + 84px);font-size:19cqw}
-@media (min-width:900px) and (min-aspect-ratio:1/1){
+/* Wide screens (laptops) and phones held sideways (short and wide, Joshua 15 Dec) use the side-by-side banner */
+@media (min-width:900px) and (min-aspect-ratio:1/1), (min-aspect-ratio:5/4) and (max-height:560px){
+  .poster>.side .under{justify-items:end;padding-right:5%}
+  .poster>.side .more{justify-items:end}
   .poster{max-width:none;padding:0}
   .frame{--bio-y:47%;height:min(100vh, 62.5vw);height:min(100svh, 62.5vw);min-height:460px;box-shadow:none}
   .frame::before{display:none}
   .big{top:6%;font-size:17cqw}
   .lower{top:auto;bottom:15%;left:5%;right:auto;width:36%;justify-items:start;text-align:left;gap:12px}
-  .sig{font-size:5.9cqw}
-  .name-bold .sig{font-size:4cqw}
-  .name-classic .sig{font-size:5.6cqw}
-  .bio-short{font-size:clamp(16px,1.4cqw,22px);max-width:32ch}
+  .sig{font-size:4.3cqw}
+  .name-bold .sig{font-size:2.5cqw}
+  .bio-short{font-size:clamp(14px,1.15cqw,18px);max-width:36ch}
   .poster-tag{left:5%;top:5%}
   .no-cut .big{top:6%;font-size:17cqw}
   .frame .shade{background:radial-gradient(ellipse 62% 70% at 0% 100%,rgba(14,18,10,.82) 0%,rgba(14,18,10,.5) 45%,rgba(14,18,10,0) 100%),linear-gradient(180deg,rgba(14,18,10,.28) 0%,rgba(14,18,10,0) 14%,rgba(14,18,10,0) 66%,rgba(14,18,10,.6) 100%)}
+}
+/* phones held sideways: the banner fits the short screen instead of running past it */
+@media (min-aspect-ratio:5/4) and (max-height:560px){
+  .frame{min-height:320px}
+  .big,.no-cut .big{font-size:13cqw}
+  .lower{width:44%;bottom:7%;gap:6px}
+  .bio-short{font-size:13px;line-height:1.4;max-width:none}
 }
 
 /* Travelling music icon: rests beside each section's title and flies to the next one as you scroll */
@@ -599,6 +613,7 @@ html.no-doodles body::before,html.linkmode body::before{display:none}
 .nr .cover{max-width:420px;width:100%;justify-self:end;background-size:cover;background-position:50% 30%;border-radius:var(--r-lg);overflow:hidden}
 .nr .cover::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,12,10,0) 45%,rgba(14,12,10,.7) 100%);z-index:1}
 .nr .cover .ct b{font-size:clamp(28px,4vw,40px)}
+.nr .cover.real-art{background-position:50% 50%}.nr .cover.real-art::before,.nr .cover.real-art .ct{display:none} /* real cover art already has its own title */
 .nr-text{display:grid;gap:16px;justify-items:start}
 .nr-text .title{text-align:left}
 .nr-song{font:italic 300 clamp(26px,3.4vw,34px)/1.1 var(--f-serif)}
@@ -1201,8 +1216,9 @@ if (!SITE.allDates || SITE.allDates === "#") document.querySelector('#shows [dat
 if (SITE.bio.photo || BIO_IMG.photo) { $('#bioPhoto').src = SITE.bio.photo || BIO_IMG.photo; $('#bioPhoto').alt = SITE.name; }
 else $('#bioPhoto').remove(); // no photo yet (some Spotify profiles have none): a plain band, never a broken-image icon
 if (/^#[0-9a-f]{6}$/i.test(SITE.bio.tone || "")) document.documentElement.style.setProperty('--bio-tone', SITE.bio.tone);
-// Name style the artist picked in the dashboard (Design > Colours and style); anything else stays the script
-if (SITE.nameStyle === "bold" || SITE.nameStyle === "classic") document.documentElement.classList.add("name-" + SITE.nameStyle);
+// Name style the artist picked in the dashboard (Design > Colours and style); anything else (including the
+// retired "classic" style) stays the script
+if (SITE.nameStyle === "bold") document.documentElement.classList.add("name-bold");
 // Long names: shrink the signature line until it fits the photo, instead of running off the screen
 (() => {
   const fit = () => document.querySelectorAll('#bio .sig, #bio .side-sig').forEach(el => {
@@ -1211,19 +1227,64 @@ if (SITE.nameStyle === "bold" || SITE.nameStyle === "classic") document.document
   });
   fit(); document.fonts?.ready.then(fit); addEventListener('resize', fit); addEventListener('load', fit);
 })();
-// Tall photos on a wide screen (laptop): the banner shows a slice of the photo, and with the usual middle slice
-// the head can be cut off at the top (Joshua, 14 Dec). Find the top of the person in the cut-out and, only when
-// it would be cut off, slide the photo down so the whole head shows with a little room above it.
+// Photo framing (Joshua, 14 + 15 Dec). The banner is a different shape on every screen (tall phones, phones held
+// sideways, tablets, laptops), so the photo is slid to keep the person in view. It is never zoomed in further than
+// it takes to fill the banner.
+// With a face box (SITE.bio.face, found by the dashboard when it made the cut-out): the whole face always shows,
+// clear of the top buttons and of the name and short bio; on wide screens the head sits just under ABOUT ME.
+// Without one (cut-outs made before 15 Dec, until the artist next opens the dashboard): the head is never cut off
+// at the top, and on phones held sideways the top of the head is lined up near the top edge.
+function faceBox(){
+  const f = SITE.bio && SITE.bio.face; if (!f || typeof f !== 'object') return null;
+  const b = ['x', 'y', 'w', 'h'].map(k => Number(f[k]));
+  return b.every(Number.isFinite) && b[2] > 0 && b[3] > 0 && b[0] >= 0 && b[1] >= 0 && b[0] + b[2] <= 1.01 && b[1] + b[3] <= 1.01 ? b : null;
+}
 function headFit(cut, fr){
-  fr.style.removeProperty('--bio-y');
+  fr.style.removeProperty('--bio-y'); fr.style.removeProperty('--bio-x');
+  // the artist's own choice in Bio > Move your photo (0 = top of the photo, 100 = bottom) wins over the automatic framing
+  const py = SITE.bio && SITE.bio.posY, px = SITE.bio && SITE.bio.posX, ok = v => typeof v === 'number' && v >= 0 && v <= 100;
+  const manual = ok(py);
+  if (manual) { fr.style.setProperty('--bio-y', py + '%'); fr.style.setProperty('--bio-x', (ok(px) ? px : 50) + '%'); }
+  const lowEl = fr.querySelector('.lower'); if (lowEl) lowEl.style.top = '';
   const iw = cut.naturalWidth, ih = cut.naturalHeight, fw = fr.clientWidth, fh = fr.clientHeight; if (!iw || !fw) return;
-  const k = Math.max(fw / iw, fh / ih), extra = ih * k - fh; if (extra < 2) return; // the whole height shows: nothing to slide
-  const py = (parseFloat(getComputedStyle(cut).objectPosition.split(' ')[1]) || 50) / 100, dy = -extra * py;
+  const k = Math.max(fw / iw, fh / ih), extra = ih * k - fh, extraW = iw * k - fw, wide = fw > fh;
+  const pos = getComputedStyle(cut).objectPosition.split(' ').map(v => (parseFloat(v) || 50) / 100);
+  const face = faceBox();
+  if (face) {
+    const [fx, fy, fW, fH] = [face[0] * iw * k, face[1] * ih * k, face[2] * iw * k, face[3] * ih * k];
+    if (extraW >= 2 && !manual) { // left/right: keep today's crop if the whole face shows with a little room, otherwise centre it
+      let ox = -extraW * pos[0];
+      if (ox + fx < fw * .05 || ox + fx + fW > fw * .95) ox = Math.min(0, Math.max(-extraW, fw * (wide ? .62 : .5) - (fx + fW / 2)));
+      fr.style.setProperty('--bio-x', (-ox / extraW * 100).toFixed(1) + '%');
+    }
+    if (extra >= 2 && !manual) {
+      const big = fr.querySelector('.big'), h = big ? big.offsetHeight : fh * .2, top0 = Math.max(80, fh * .07);
+      const low = fr.querySelector('.lower'), lowTop = !wide && low ? low.offsetTop : fh;
+      const hi = Math.max(56, fh * .06), lo = lowTop - fh * .03; // the face stays between the top buttons and the name
+      let oy = -extra * pos[1];
+      if (wide) oy = top0 + h * .68 - (fy - fH * .35); // head (face plus hair) just under ABOUT ME, like on Hannah's laptop page
+      if (oy + fy + fH > lo) oy = lo - fy - fH;        // chin above the name and short bio (or the bottom edge)
+      if (oy + fy < hi) oy = (lo - fH >= hi) ? hi - fy : (hi + lo) / 2 - fy - fH / 2; // forehead below the top buttons; a very big face is centred
+      oy = Math.min(0, Math.max(-extra, oy));
+      fr.style.setProperty('--bio-y', (-oy / extra * 100).toFixed(1) + '%');
+    }
+    // upright screens, when the photo can't slide far enough (a close-up): move the name and short bio down instead,
+    // below the chin if there's room, or as low as they fit
+    if (!wide && lowEl) {
+      const yv = parseFloat(fr.style.getPropertyValue('--bio-y')), oy2 = extra >= 2 ? -extra * (Number.isFinite(yv) ? yv : pos[1] * 100) / 100 : (fh - ih * k) * pos[1];
+      const chin = oy2 + fy + fH, lt = lowEl.offsetTop, lh = lowEl.offsetHeight;
+      if (chin > lt - fh * .02) lowEl.style.top = Math.round(Math.max(lt, Math.min(chin + fh * .02, fh - (document.querySelector('.poster>.side .under') ? 76 : fh * .04) - lh))) + 'px';
+    }
+    return;
+  }
+  if (extra < 2 || manual) return; // the whole height shows (nothing to slide), or the artist placed it
+  const dy = -extra * pos[1];
   const c = document.createElement('canvas'), sw = 120, sh = Math.max(1, Math.round(120 * ih / iw)); c.width = sw; c.height = sh;
   const g = c.getContext('2d'); g.drawImage(cut, 0, 0, sw, sh); const a = g.getImageData(0, 0, sw, sh).data;
   let top = -1; for (let y = 0; y < sh && top < 0; y++) { let n = 0; for (let x = 0; x < sw; x++) if (a[(y * sw + x) * 4 + 3] > 128) n++; if (n > sw * .02) top = y; }
   if (top < 0) return;
-  const headY = dy + top / sh * ih * k; if (headY >= fh * .03) return; // head already shows: keep today's crop
+  const short = wide && fh < 560, headY = dy + top / sh * ih * k;
+  if (!short && headY >= fh * .03) return; // head already shows: keep today's crop
   const want = Math.min(0, Math.max(-extra, fh * .08 - top / sh * ih * k)); // head top about 8% down from the top edge
   fr.style.setProperty('--bio-y', (-want / extra * 100).toFixed(1) + '%');
 }
@@ -1764,7 +1825,9 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const [noun, cta] = TYPES[String(R.type || "single").toLowerCase()] || TYPES.single, podcast = noun === "episode";
   $('#nrHead').textContent = `New ${noun}`;
   const mi = document.getElementById("nrMenu"); if (mi){ mi.textContent = `New ${noun}`; document.getElementById("nrMenuSmall").textContent = podcast ? "Follow" : "Pre-save"; }
-  paint($('#nrCover'), R.cover || BIO_IMG.photo, 0);
+  // the release's own cover art (added in the dashboard); without one, a coloured cover with the title, never the bio photo
+  const art = /^(\/media\/|https:\/\/|data:image\/)[^"'()\s\\]+$/.test(R.cover || "") ? R.cover : "";
+  paint($('#nrCover'), art, 0); if (art) $('#nrCover').classList.add('real-art');
   $('#nrCoverTitle').textContent = R.title; $('#nrKicker').textContent = SITE.name; $('#nrSong').textContent = `“${R.title}”`;
   const fmt = when.toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long", timeZone:"Africa/Lagos" });
   const btn = (cls, href, label) => href ? `<a class="btn ${cls}" href="${esc(href)}"${out(href)}>${label}</a>` : "";
@@ -2661,7 +2724,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
     const vw = document.documentElement.clientWidth, half = (icon.offsetWidth || 64) / 2, gap = 14, edge = 10 + half;
     const list = [];
     const fab = document.getElementById('menuFab');
-    if (fab){ const r = fab.getBoundingClientRect(); list.push({ k:'bio', fixed:true, x: r.left - gap - half, vy: r.top + r.height / 2 }); }
+    if (fab){ const r = fab.getBoundingClientRect(); list.push({ k:'bio', fixed:true, x: r.left - gap - half, vy: r.top + scrollY + r.height / 2 }); } // where the Menu button sits at the top of the page (it no longer follows the scroll)
     const add = (el, k, obstacle) => {
       if (!el || !el.offsetParent && getComputedStyle(el).position !== 'fixed') return;
       const t = textBox(el); let x = t.right + gap + half, y = t.top + t.height / 2;

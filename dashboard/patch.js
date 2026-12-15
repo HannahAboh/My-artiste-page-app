@@ -169,22 +169,25 @@ $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); l
 // their head like on Hannah's page. Made here in their browser the first time a photo has none.
 {
   let busy = false; const tried = new Set();
-  const needsCut = d => d.photo && !(d.cutout && d.cutoutFor === d.photo) && !tried.has(d.photo);
+  const hasCut = d => d.cutout && d.cutoutFor === d.photo;
+  // a cut-out made before 15 Dec has no face box yet: find the face once (no new upload), so the page can frame the photo
+  const needsCut = d => d.photo && !(hasCut(d) && d.faceFor === d.photo) && !tried.has(d.photo);
   async function makeCut(){
     const d = D(); if (busy || !needsCut(d)) return;
     busy = true; const photo = d.photo; tried.add(photo);
     try {
-      toast("Getting your photo ready so ABOUT ME can sit behind you. The first time can take a minute.");
+      if (!hasCut(d)) toast("Getting your photo ready so ABOUT ME can sit behind you. The first time can take a minute.");
       const img = new Image(); img.crossOrigin = "anonymous"; img.src = /^https?:/.test(photo) && !photo.startsWith(location.origin) ? "/api/img?u=" + encodeURIComponent(photo) : photo; await img.decode();
       const { makeCutout } = await import("/assets/cutout/cut.js");
-      const { canvas, share } = await makeCutout(img);
+      const { canvas, share, face } = await makeCutout(img);
+      if (hasCut(D()) && D().photo === photo) { if (face) { D().face = face; D().faceFor = photo; changed(); } return; }
       // nobody found, or the "person" is the whole picture (a logo or artwork): keep the plain photo
       if (share < 0.04 || share > 0.92) { toast("We couldn't find a person in this photo, so ABOUT ME sits at the top. A clear photo of you puts it behind you."); return; }
       let c = canvas; const max = 1600, k = Math.min(1, max / Math.max(c.width, c.height));
       if (k < 1) { const s = document.createElement("canvas"); s.width = Math.round(c.width * k); s.height = Math.round(c.height * k); s.getContext("2d").drawImage(c, 0, 0, s.width, s.height); c = s; }
       const url = await LV.upload(c, { alpha: true });
       if (D().photo !== photo) return; // they changed photo meanwhile; the new one gets its own
-      D().cutout = url; D().cutoutFor = photo; changed();
+      D().cutout = url; D().cutoutFor = photo; D().face = face; D().faceFor = face ? photo : ""; changed();
       toast("Your photo is ready: ABOUT ME now sits behind you. Publish to show fans.");
     } catch (e) { console.warn("cut-out skipped:", e && e.message); toast("Your photo couldn't be prepared just now (" + ((e && e.message) || "unknown problem").slice(0, 80) + "). Refresh the page to try again."); }
     finally { busy = false; setTimeout(makeCut, 0); }
@@ -376,6 +379,7 @@ PRESETS.photo = { name:"From your photo", ...(D().photoTheme || PRESETS.classic)
 { const _t = toSite; toSite = function(d){ const o = _t(d);
   if (d.theme === "photo" && d.photoTheme) o.theme = { ...d.photoTheme };
   if (d.bioTone) o.bio.tone = d.bioTone;
+  if (d.face && d.faceFor && d.faceFor === o.bio.photo && o.bio.cutout) o.bio.face = d.face; // where the face is, so every screen frames the photo around it
   return o; }; }
 let toned = D().tonedFrom; const PHOTO_V = 2;
 async function matchPhoto(first){
@@ -678,11 +682,11 @@ ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.
       ? `Fans see "coming back soon" on your page. Pay ${esc(price)} to bring it back straight away. You can keep using your dashboard, and everything you change is saved.`
       : `Your page stays live until ${esc(longDate(me.graceUntil))}. Pay ${esc(price)} now to keep it up.`;
     const st = document.createElement("style");
-    st.textContent = `.paycard{border:2px solid var(--ink,#1e1814);display:grid;gap:10px}
+    st.textContent = `.paycard{border:2px solid var(--ink);display:grid;gap:10px}
 .paycard h2{margin:0;font:900 clamp(22px,4vw,30px)/1.05 inherit;text-transform:uppercase;letter-spacing:-.02em}
 .paycard p{margin:0;font-size:15px;line-height:1.5}.paycard .btn{justify-self:start}
-.paybar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:#1e1814;color:#f6f1ea;font-size:14px;font-weight:600}
-.paybar a{background:#f6f1ea;color:#1e1814;border-radius:99px;padding:8px 14px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.paybar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600}
+.paybar a{background:var(--bg);color:var(--ink);border-radius:99px;padding:8px 14px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
 body[data-tab="home"] .paybar{display:none}`;
     document.head.appendChild(st);
     const card = document.createElement("div");

@@ -52,7 +52,7 @@ import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currenc
 import { makePaystack, validSignature } from "./paystack.js";
 import { makeBackup, BACKUP_CRON } from "./backup.js";
 import { makeStore, supabaseBase } from "./store.js";
-import { makeMail } from "./mail.js";
+import { makeMail, brevoKeepAlive } from "./mail.js";
 import { makeSpotify, parseSpotifyLink } from "./spotify.js";
 import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
 import { withOtherLinks } from "./links.js";
@@ -869,6 +869,8 @@ export default {
     // private beta ended with lots of testers: move the ones not moved yet onto their free month
     ctx.waitUntil(s.beta.moveTesters().then(r => r.moved && console.log("beta", r)).catch(e => console.error("beta daily", e.message)));
     // domains: finish set-ups and collect yearly renewals (does nothing until buying domains is set up)
+    // backup email: keep the Brevo key alive and warn if it stops working (1st and 15th of the month only)
+    ctx.waitUntil(brevoKeepAlive(env).then(log => console.log("brevo", log)).catch(e => console.error("brevo check", e.message)));
     if (s.domains.settings.on) ctx.waitUntil(s.domains.dailyCheck().then(log => console.log("domains", log)).catch(e => console.error("domains daily", e.message)));
   },
 };

@@ -1,4 +1,6 @@
 // Sends the account emails through Resend (https://resend.com). Needs RESEND_API_KEY and EMAIL_FROM.
+// Backup: if BREVO_API_KEY is set (https://brevo.com, free 300 a day), an email that Resend can't send
+// (its free 100 a day is used up, or it's down) goes out through Brevo instead, from the same EMAIL_FROM.
 // Every email is short, plain and has one black button.
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -21,14 +23,23 @@ export function makeMail(env, fetcher = fetch) {
   const longDate = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const hi = name => (name ? `Hi ${String(name).split(/\s+/)[0]},` : "Hi,");
   async function send(to, subject, parts, replyTo) {
-    if (!env.RESEND_API_KEY || !env.EMAIL_FROM) { console.warn(`email not sent (Resend not set up): ${subject} -> ${to}`); return; }
+    const brevo = !!env.BREVO_API_KEY;
+    if (!(env.RESEND_API_KEY || brevo) || !env.EMAIL_FROM) { console.warn(`email not sent (Resend not set up): ${subject} -> ${to}`); return; }
     const text = [parts.heading, ...parts.lines, parts.url ? `${parts.button}: ${parts.url}` : "", parts.footer || ""].filter(Boolean).join("\n\n");
-    const r = await fetcher("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, html: emailHtml({ brand, ...parts }), text, ...((replyTo || env.EMAIL_REPLY_TO) && { reply_to: replyTo || env.EMAIL_REPLY_TO }) }),
-    });
-    if (!r.ok) throw new Error(`Resend ${r.status}: ${await r.text()}`);
+    const html = emailHtml({ brand, ...parts }), reply = replyTo || env.EMAIL_REPLY_TO;
+    const msg = { to, subject, html, text, reply };
+    let resendErr = null;
+    if (env.RESEND_API_KEY && !(brevo && resendFull === today())) {
+      try { return await viaResend(env, fetcher, msg); } catch (e) {
+        if (!brevo) throw e;
+        resendErr = e;
+        if (e.dailyLimit) resendFull = today(); // skip Resend for the rest of the day: every email goes straight to Brevo
+        console.warn(`${e.message} -> sending through Brevo instead: ${subject}`);
+      }
+    }
+    try { await viaBrevo(env, fetcher, msg); } catch (e) {
+      throw resendErr ? new Error(`${resendErr.message} | ${e.message}`) : e;
+    }
   }
   const help = "Questions? Just reply to this email.";
   return {
@@ -176,4 +187,66 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), "The card on your plan expires before your next payment.", "Update it now so your page stays live without a break."],
     }),
   };
+}
+
+// --- the two senders ---
+let resendFull = null; // the UTC day Resend said its daily limit was used up
+const today = () => new Date().toISOString().slice(0, 10);
+export function resetMailState() { resendFull = null; } // for tests
+
+async function viaResend(env, fetcher, { to, subject, html, text, reply }) {
+  const r = await fetcher("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, html, text, ...(reply && { reply_to: reply }) }),
+  });
+  if (!r.ok) {
+    const body = await r.text();
+    const e = new Error(`Resend ${r.status}: ${body}`);
+    e.dailyLimit = r.status === 429 && /daily_quota_exceeded|daily/i.test(body);
+    throw e;
+  }
+}
+
+/** "myartist.page <hello@myartist.page>" -> { name: "myartist.page", email: "hello@myartist.page" } */
+export function parseFrom(from) {
+  const m = String(from).match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/);
+  return m ? { ...(m[1] && { name: m[1] }), email: m[2].trim() } : { email: String(from).trim() };
+}
+
+async function viaBrevo(env, fetcher, { to, subject, html, text, reply }) {
+  const r = await fetcher("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": env.BREVO_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ sender: parseFrom(env.EMAIL_FROM), to: [{ email: to }], subject, htmlContent: html, textContent: text, ...(reply && { replyTo: { email: reply } }) }),
+  });
+  if (!r.ok) throw new Error(`Brevo ${r.status}: ${await r.text()}`);
+}
+
+/**
+ * Brevo deletes an API key after 90 days without use, and as a backup it may sit unused for months.
+ * So on the 1st and 15th of each month (from the daily timer) we send one short check email through Brevo to the
+ * support inbox. That keeps the key alive and proves backup emails still go out. If Brevo refuses, a warning goes
+ * to the support inbox through Resend instead, saying how to fix it.
+ */
+export async function brevoKeepAlive(env, fetcher = fetch, now = new Date()) {
+  if (!env.BREVO_API_KEY || !env.EMAIL_FROM) return "off";
+  if (![1, 15].includes(now.getUTCDate())) return "not today";
+  const to = env.SUPPORT_EMAIL || "hannah.abo5@gmail.com", brand = env.BRAND_NAME || "My Artiste Page";
+  const msg = (subject, heading, lines) => ({ to, subject, html: emailHtml({ brand, heading, lines }), text: [heading, ...lines].join("\n\n") });
+  try {
+    await viaBrevo(env, fetcher, msg("Backup email check: working", "Backup email works", [
+      "This is the twice-a-month check of Brevo, the backup that sends emails when Resend can't.",
+      "It also keeps the Brevo key from expiring (Brevo removes keys that go unused for 90 days). Nothing to do.",
+    ]));
+    return "brevo ok";
+  } catch (e) {
+    console.error("brevo check failed", e.message);
+    if (env.RESEND_API_KEY) await viaResend(env, fetcher, msg("Backup email (Brevo) stopped working", "Backup email needs a fix", [
+      `Brevo refused our check email: ${e.message.slice(0, 300)}`,
+      "Usually the key expired or was deleted. Fix: in Brevo open Settings > SMTP & API > API keys, tap Generate a new API key, then in Cloudflare open Workers & Pages > my-artiste-page-app > Settings > Variables and Secrets, edit BREVO_API_KEY, paste the new key and tap Deploy.",
+      "Normal emails still go out through Resend. Only the backup is affected.",
+    ])).catch(err => console.error("could not send brevo warning", err.message));
+    return "brevo failed";
+  }
 }

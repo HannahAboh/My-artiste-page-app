@@ -44,6 +44,7 @@ Keep a note open. You'll copy a few things into it, then paste them all in step 
 | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | developer.spotify.com → **Dashboard** → your app → **Settings** (tap **View client secret**) |
 | `RESEND_API_KEY` | resend.com → **API Keys → Create API key** |
 | `EMAIL_FROM` | For now type `My Artiste Page <onboarding@resend.dev>` |
+| `BREVO_API_KEY` (optional) | Backup sender for days Resend's free 100 emails run out: see docs/setup-brevo.md |
 
 Then in **Paystack → Settings → API Keys & Webhooks**, put your `SITE_URL` followed by `/api/paystack/webhook` into **Test Webhook URL** and tap **Save**.
 
