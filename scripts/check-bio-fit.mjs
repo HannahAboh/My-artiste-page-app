@@ -141,6 +141,20 @@ try {
         await shot.evaluate(() => scrollTo(0, 0));
         if (SHOTS) await shot.locator("#bio").screenshot({ path: join(SHOTS, `${name}-${look.tag}-${label}.png`) });
       }
+      // New release cover art (Joshua, 15 Dec): the release's own picture, and never the bio photo when there's none
+      if (fi === 0) {
+        live.sections = { ...live.sections, release: true };
+        for (const cover of [live.bio.cutout || live.bio.photo, ""]) {
+          live.release = { sample: false, type: "Single", title: "Sunday Light", date: "2030-01-01T00:00:00+01:00", cover, presave: "" };
+          for (const [label, width, height] of [["phone", 390, 844], ["phone-sideways", 844, 390], ["laptop", 1440, 900]]) {
+            await shot.setViewportSize({ width, height }); await shot.goto(`${ORIGIN}/p/${w.accounts[0].slug}`); await shot.waitForTimeout(300);
+            const bg = await shot.evaluate(() => { const c = document.getElementById("nrCover"); return { bg: c.style.backgroundImage, art: c.classList.contains("real-art"), w: c.getBoundingClientRect().width, vw: innerWidth }; });
+            if (cover) check(bg.art && bg.bg.includes(cover), `${name}: New release shows its cover art on ${label}`);
+            else check(!bg.art && !bg.bg.includes(live.bio.photo), `${name}: New release without cover art doesn't use the bio photo on ${label}`);
+            check(bg.w > 100 && bg.w <= bg.vw, `${name}: New release cover fits the screen on ${label}`);
+          }
+        }
+      }
       check(!errors.length, `${name}: no script errors (${errors.join("; ")})`);
       ok(`${name} (${look.tag}): face, name, short bio and Menu checked on ${SCREENS.length} screens`);
     } finally { await ctx.close(); await close(); }

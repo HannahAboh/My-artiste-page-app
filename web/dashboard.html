@@ -1009,6 +1009,11 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
               <span class="hint" id="relHeadHint"></span></div>
             <div class="field"><label for="f-rt" id="relTitleLab">Title</label><input id="f-rt" type="text" data-k="relTitle"></div>
             <div class="field"><label for="f-rd">Release date</label><input id="f-rd" type="date" data-k="relDate"></div>
+            <div class="field"><label for="relCoverIn">Cover art <span class="hint">(optional)</span></label>
+              <div class="photo-row"><img id="relCoverThumb" alt="Your cover art" hidden style="width:92px;height:92px">
+                <div class="stack"><span class="small">The square picture for this release, the same one as on Spotify or Apple Music. At least 1400 × 1400 pixels.</span>
+                  <label class="btn line sm" for="relCoverIn" id="relCoverBtn">Add cover art</label><input id="relCoverIn" type="file" accept="image/*" hidden>
+                  <button type="button" class="link small" id="relCoverRm" hidden>Remove cover art</button></div></div></div>
             <div class="field"><label for="f-rp">Pre-save link</label><input id="f-rp" type="url" inputmode="url" data-k="relPresave" placeholder="https://..."><span class="hint">Paste one link from anywhere: Spotify, Apple Music, or the pre-save link your distributor gave you.</span></div>
             <div class="ev-save" data-gsave="release"><button class="btn sm" type="button" data-gs="release">Save release</button><span class="hint" data-gh="release"></span></div>
             <div class="mx-sure" data-gsure="release" hidden><span>Delete this release? It comes off your page when you publish.</span><button class="btn sm bad" type="button" data-gyes="release">Delete</button><button class="btn line sm" type="button" data-gno="release">Keep it</button></div>
@@ -1420,6 +1425,7 @@ else {
       videos: (s.songs || []).map(x => x.video?.href).filter(Boolean),
       relType: s.release?.type || "Single", relTitle: s.release?.title || "", relDate: String(s.release?.date || "").slice(0, 10),
       relPresave: s.release?.presave && s.release.presave !== "#" ? s.release.presave : "",
+      relCover: s.release?.cover && !/^data:/.test(s.release.cover) ? s.release.cover : "",
       shows: [], events: [], tourName: s.tourName || "", tourFlyer: s.tourFlyer || "", merch: [],
       instagram: so.instagram || "", tiktok: so.tiktok || "", threads: so.threads || "", facebook: so.facebook || "", xlink: so.x || "", linkedin: so.linkedin || "",
       bookEmail: s.contact?.email || "",
@@ -1916,6 +1922,20 @@ function evStatus(){
     el.querySelector(".item-head .ev-st").outerHTML = ST_PILL(st); el.querySelector(".ev-save .hint").innerHTML = ST_HINT(st, "event"); });
   if (!$("#tourCard").hidden){ const st = tourState(); $("#tourPill").innerHTML = ST_PILL(st); $("#tourSaveHint").innerHTML = ST_HINT(st, "tour"); }
 }
+/* New release cover art (Joshua, 15 Dec): the release's own square picture, never the bio photo */
+function renderRelCover(){ const u = D().relCover || ""; $("#relCoverThumb").hidden = !u; if (u) $("#relCoverThumb").src = u; $("#relCoverRm").hidden = !u; $("#relCoverBtn").textContent = u ? "Change cover art" : "Add cover art"; }
+$("#relCoverIn").addEventListener("change", e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return; if (!/^image\//.test(f.type)){ toast("That file isn't a picture. Choose a JPG or PNG."); return; }
+  const r = new FileReader();
+  r.onload = () => { const img = new Image(); img.onload = async () => {
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    try { toast("Adding your cover art…"); D().relCover = await saveFlyer(c); D().relEdited = true; renderRelCover(); renderGroups(); changed(); toast("Cover art added. Press Save release, then check it in the preview."); }
+    catch (err) { toast(err.message || "That picture didn't upload. Please try again."); }
+  }; img.onerror = () => toast("That picture couldn't be opened. Try a JPG or PNG."); img.src = r.result; };
+  r.readAsDataURL(f);
+});
+$("#relCoverRm").addEventListener("click", () => { D().relCover = ""; D().relEdited = true; renderRelCover(); renderGroups(); changed(); });
 function pickPoster(f, done){
   if (!f) return; if (!/^image\//.test(f.type)){ toast("That file isn't a picture. Choose a JPG or PNG."); return; }
   const r = new FileReader();
@@ -2029,7 +2049,7 @@ function toSite(d){
   };
   if (d.photo){ o.bio.photo = d.photo; o.bio.cutout = d.cutout && d.cutoutFor === d.photo ? d.cutout : ""; }
   if (d.relEdited && !(d.relTitle || d.relDate)) o.release = { sample:false, title:"", date:"", presave:"" };
-  else if (d.relEdited) o.release = { sample:false, type:d.relType || "Single", title:d.relTitle || "Untitled", date:(d.relDate || "2026-12-18") + "T00:00:00+01:00", cover:"", presave:d.relPresave || "#", listen:"" };
+  else if (d.relEdited) o.release = { sample:false, type:d.relType || "Single", title:d.relTitle || "Untitled", date:(d.relDate || "2026-12-18") + "T00:00:00+01:00", cover:d.relCover || "", presave:d.relPresave || "#", listen:"" };
   if (d.showsEdited){
     o.showsSample = false;
     // only what's been saved goes on the page (older drafts from before the Save button count as saved when complete)
@@ -2634,7 +2654,7 @@ $("#paySave").addEventListener("click", async () => {
 const GROUPS = {
   profile:{ sec:"#g-profile", label:"Save bio", keys:["photo","name","descriptor","handle","headline","short","long"],
     need: d => !String(d.name || "").trim() ? "Add your artist name, then save." : "", done:"Bio saved. Publish to show it on your page." },
-  release:{ sec:"#g-release", label:"Save release", keys:["relType","relTitle","relDate","relPresave"],
+  release:{ sec:"#g-release", label:"Save release", keys:["relType","relTitle","relDate","relPresave","relCover"],
     need: d => !String(d.relTitle || "").trim() ? "Add the title, then save." : !d.relDate ? "Pick the release date, then save." : "", done:"Release saved. Publish to show the countdown on your page." },
   // Spotify and Apple Music artist profiles moved here from Music links (Joshua, 14 Dec): they are icons at the bottom, like the rest
   social:{ sec:"#g-contact", label:"Save social links", keys:["instagram","tiktok","threads","youtube","facebook","xlink","linkedin","spotifyArtist","artistPage"],
@@ -2678,7 +2698,7 @@ document.addEventListener("click", e => {
   if (dl){ $(`[data-gsure="${dl.dataset.gdel}"]`).hidden = false; renderGroups(); return; }
   if (n){ $(`[data-gsure="${n.dataset.gno}"]`).hidden = true; renderGroups(); return; }
   if (y){ const g = y.dataset.gyes, d = D();
-    Object.assign(d, { relTitle:"", relDate:"", relPresave:"", relEdited:true }); d.sections = { ...d.sections, release:false };
+    Object.assign(d, { relTitle:"", relDate:"", relPresave:"", relCover:"", relEdited:true }); renderRelCover(); d.sections = { ...d.sections, release:false };
     d.saved = { ...d.saved, release: gSnap("release") }; fillFields(); renderSwitches();
     $(`[data-gsure="${g}"]`).hidden = true; renderGroups(); changed(); toast("Release deleted. Publish to take it off your page."); }
 });
@@ -4042,6 +4062,7 @@ body[data-tab="home"] .paybar{display:none}`;
 }
 
 /* ---------- start ---------- */
+renderRelCover();
 if (state.signedIn){ show("#login", false); show("#app", true); renderAll(); go("home"); queuePreview(true); }
 renderStatus();
 })();

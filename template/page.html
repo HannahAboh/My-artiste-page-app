@@ -606,6 +606,7 @@ html.no-doodles body::before,html.linkmode body::before{display:none}
 .nr .cover{max-width:420px;width:100%;justify-self:end;background-size:cover;background-position:50% 30%;border-radius:var(--r-lg);overflow:hidden}
 .nr .cover::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,12,10,0) 45%,rgba(14,12,10,.7) 100%);z-index:1}
 .nr .cover .ct b{font-size:clamp(28px,4vw,40px)}
+.nr .cover.real-art{background-position:50% 50%}.nr .cover.real-art::before,.nr .cover.real-art .ct{display:none} /* real cover art already has its own title */
 .nr-text{display:grid;gap:16px;justify-items:start}
 .nr-text .title{text-align:left}
 .nr-song{font:italic 300 clamp(26px,3.4vw,34px)/1.1 var(--f-serif)}
@@ -1813,7 +1814,9 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const [noun, cta] = TYPES[String(R.type || "single").toLowerCase()] || TYPES.single, podcast = noun === "episode";
   $('#nrHead').textContent = `New ${noun}`;
   const mi = document.getElementById("nrMenu"); if (mi){ mi.textContent = `New ${noun}`; document.getElementById("nrMenuSmall").textContent = podcast ? "Follow" : "Pre-save"; }
-  paint($('#nrCover'), R.cover || BIO_IMG.photo, 0);
+  // the release's own cover art (added in the dashboard); without one, a coloured cover with the title, never the bio photo
+  const art = /^(\/media\/|https:\/\/|data:image\/)[^"'()\s\\]+$/.test(R.cover || "") ? R.cover : "";
+  paint($('#nrCover'), art, 0); if (art) $('#nrCover').classList.add('real-art');
   $('#nrCoverTitle').textContent = R.title; $('#nrKicker').textContent = SITE.name; $('#nrSong').textContent = `“${R.title}”`;
   const fmt = when.toLocaleDateString("en-GB", { weekday:"long", day:"numeric", month:"long", timeZone:"Africa/Lagos" });
   const btn = (cls, href, label) => href ? `<a class="btn ${cls}" href="${esc(href)}"${out(href)}>${label}</a>` : "";
