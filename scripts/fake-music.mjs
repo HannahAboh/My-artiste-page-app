@@ -24,12 +24,21 @@ const SONG_HTML = {
   "tidal.com/browse/track/777": `<html><head><title>TIDAL - High Fidelity Music Streaming</title></head></html>`,
   "www.boomplay.com/songs/123456": `<html><head><meta property="og:title" content="Hannah Aboh - Dream MP3 Download &amp; Lyrics | Boomplay"></head></html>`,
   "www.boomplay.com/songs/999": `<html><head><title>Boomplay</title></head></html>`,
+  // Apple Music's own web pages (what a server gets, 15 Dec): the song page and the artist page
+  [`music.apple.com/us/album/dream/${1700000001}`]: `<html><head><meta property="og:title" content="\u200eDream by Hannah Aboh on Apple Music">
+    <meta property="og:image" content="https://is1-ssl.mzstatic.com/image/thumb/Music221/dream/0.jpg/1200x630wp-60.jpg"><meta property="music:release_date" content="2026-06-26T00:00:00.000Z"></head>
+    <body><a href="https://music.apple.com/us/artist/hannah-aboh/1490827577">Hannah Aboh</a></body></html>`,
+  "music.apple.com/us/artist/hannah-aboh/1490827577": `<html><head><meta property="og:title" content="Hannah Aboh on Apple Music"></head><body>
+    <a href="https://music.apple.com/us/album/reach-for-the-stars/6820880517?i=6820880518">Reach for the Stars</a>
+    <a href="https://music.apple.com/us/album/dream/1700000001?i=1700000011">Dream</a>
+    <a href="https://music.apple.com/us/album/hes-got-you/1799862115?i=1799862116">He’s Got You</a>
+    <a href="/us/album/dream-single/1700000001">Dream - Single</a></body></html>`,
 };
 /** Pretend song pages, YouTube and SoundCloud oEmbed. Null for other addresses. */
 export function fakeSongPages(u) {
   const url = new URL(u), key = url.host + url.pathname;
   if (SONG_HTML[key]) return new Response(SONG_HTML[key], { status: 200, headers: { "Content-Type": "text/html" } });
-  if (/(^|\.)(audiomack|boomplay|tidal|soundcloud)\.com$|^music\.amazon\./.test(url.host)) return new Response("Not Found", { status: 404 });
+  if (/(^|\.)(audiomack|boomplay|tidal|soundcloud)\.com$|^music\.amazon\.|^music\.apple\.com$/.test(url.host)) return new Response("Not Found", { status: 404 });
   if (url.host === "www.youtube.com" && url.pathname === "/oembed") {
     const v = new URL(url.searchParams.get("url")).searchParams.get("v");
     return v === DREAM.yt ? json({ title: "Hannah Aboh - Dream (Official Music Video)", author_name: "Hannah Aboh" }) : new Response("Not Found", { status: 404 });

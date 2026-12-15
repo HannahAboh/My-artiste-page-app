@@ -69,6 +69,50 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
     } catch (e) { log.push(`${url.slice(8, 60)} ${e.message}`); return null; }
   }
 
+  // Apple's look-up service (itunes.apple.com) answers our server "429 too many requests" (Cloudflare's shared
+  // addresses, seen live 15 Dec), but Apple Music's own web pages (music.apple.com) still open. So when the look-up
+  // fails we read the song's page, and find songs on the artist's Apple Music page.
+  /** A pasted Apple Music link, read from its web page: og:title is "Dream by Hannah Aboh on Apple Music". */
+  async function applePage(link, u) {
+    const p = await page(link);
+    if (!p) return null;
+    const og = (meta(p.html, "og:title") || "").replace(/^\u200e/, "").replace(/\s+on Apple\s*Music\s*$/i, "");
+    const at = og.lastIndexOf(" by ");
+    if (at < 1) return null;
+    const name = og.slice(0, at).trim(), track = u.searchParams.has("i") || /\/song\//.test(u.pathname);
+    const kind = (name.match(/\s+-\s+(Single|EP)$/i) || [])[1];
+    const art = p.html.match(/https:\/\/music\.apple\.com\/[a-z]{2}\/artist\/[^"'\s<>?]+\/\d+/);
+    if (art) appleArtistSeen = art[0];
+    return { title: name.replace(/\s+-\s+(Single|EP)$/i, ""), artist: og.slice(at + 4).trim(), cover: meta(p.html, "og:image").replace(/\/\d+x\d+\w*-?\d*\.(jpg|png|webp)$/i, "/600x600bb.$1"),
+      year: year(meta(p.html, "music:release_date")), kind: track ? "track" : "album", type: track ? "Single" : kind ? (/ep/i.test(kind) ? "EP" : "Single") : "Album" };
+  }
+  /** Apple's address name for a title: "He’s Got You" -> "hes-got-you", "The Medley (Cover) [Cover]" -> "the-medley-cover-cover". */
+  const appleSlug = t => String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  /** The song (or album) on an Apple Music web page (the artist's page, or a search), matched by its address name. */
+  function appleLinkIn(html, song, cc) {
+    const want = appleSlug(song.title), album = song.kind === "album";
+    const re = /(?:https:\/\/music\.apple\.com)?\/([a-z]{2})\/(album|song)\/([a-z0-9-]+)\/(\d+)(\?i=\d+)?/g;
+    for (const m of html.matchAll(re)) {
+      const slug = m[3].replace(/-(single|ep)$/, ""), isTrack = m[2] === "song" || !!m[5];
+      if (slug !== want || isTrack === album) continue;
+      return `https://music.apple.com/${m[1] || cc}/${m[2]}/${m[3]}/${m[4]}${m[5] || ""}`;
+    }
+    return "";
+  }
+  async function appleFromPages(song, artist, appleArtist) {
+    const known = String(appleArtist || appleArtistSeen || "").match(/^https:\/\/music\.apple\.com\/([a-z]{2})\/artist\/[^?#]+?\/\d+/);
+    const cc = known?.[1] || "us";
+    const pages = known ? [known[0], `${known[0]}/see-all?section=top-songs`, `${known[0]}/see-all?section=singles`, `${known[0]}/see-all?section=full-albums`]
+      : [`https://music.apple.com/us/search?term=${encodeURIComponent(`${artist} ${song.title}`)}`];
+    for (const url of pages) {
+      const p = await page(url);
+      const hit = p && appleLinkIn(p.html, song, cc);
+      if (hit) return hit;
+    }
+    return "";
+  }
+  let appleArtistSeen = "";
+
   /** What a pasted link says about its song: { title, artist, cover, year, type, kind: "track"|"album" }. */
   async function read(link, platform, artistHint) {
     const u = new URL(/^https?:\/\//i.test(link) ? link : "https://" + link);
@@ -86,7 +130,7 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
       const id = u.searchParams.get("i") || u.pathname.match(/\/(\d+)\/?$/)?.[1];
       if (!id) return null;
       const r = (await get(`https://itunes.apple.com/lookup?id=${id}&country=${cc}`))?.results?.[0];
-      if (!r) return null;
+      if (!r) return applePage(link, u);
       const track = r.wrapperType === "track";
       return { title: (track ? r.trackName : r.collectionName || "").replace(/\s+-\s+(Single|EP)$/i, ""), artist: r.artistName || "", cover: big(r.artworkUrl100), year: year(r.releaseDate),
         kind: track ? "track" : "album", type: track ? "Single" : /-\s*EP$/i.test(r.collectionName) ? "EP" : (r.trackCount || 1) > 1 ? "Album" : "Single" };
@@ -138,7 +182,7 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
   const by = (x, artist) => !artist || norm(x).includes(norm(artist)) || norm(artist).includes(norm(x));
 
   /** The same song on Spotify, Apple Music and Deezer: [[platform, url], ...] plus a cover/year if we were missing one. */
-  async function findElsewhere(song, artist, skip) {
+  async function findElsewhere(song, artist, skip, appleArtist) {
     const album = song.kind === "album", found = [], extra = {};
     const jobs = [];
     if (skip !== "Spotify" && spotify) jobs.push((async () => {
@@ -152,6 +196,8 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
         const hit = (r?.results || []).find(x => same(album ? String(x.collectionName).replace(/\s+-\s+(Single|EP)$/i, "") : x.trackName, song.title) && by(x.artistName, artist));
         if (hit) { found.push(["Apple Music", (album ? hit.collectionViewUrl : hit.trackViewUrl || hit.collectionViewUrl).replace(/[?&]uo=\d+/, "").replace(/\?$/, "")]); extra.appleCover = big(hit.artworkUrl100); extra.year = extra.year || year(hit.releaseDate); return; }
       }
+      const fromPage = await appleFromPages(song, artist, appleArtist);
+      if (fromPage) found.push(["Apple Music", fromPage]);
     })());
     if (skip !== "Deezer") jobs.push((async () => {
       const kind = album ? "/album" : "";
@@ -171,7 +217,7 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
      * Everything for one "Add a song": { song: { title, artist, type, year, cover, links } } or { error }.
      * artistName = the page's name (helps split "Artist - Song" titles); typedTitle = the title the artist typed, when we couldn't read the link.
      */
-    async add(link, { artistName = "", typedTitle = "" } = {}) {
+    async add(link, { artistName = "", typedTitle = "", appleArtist = "" } = {}) {
       link = String(link || "").trim();
       const platform = platformOf(link);
       if (!platform) return { error: `That doesn't look like a song link. Paste a link to one song from ${SONG_APPS}.` };
@@ -182,7 +228,7 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
       const artist = got.artist || artistName;
       const pasted = platform === "YouTube" ? "YouTube Music" : platform;
       const own = got.url || link.split("#")[0];
-      const { found, extra } = await findElsewhere(got, artist, platform);
+      const { found, extra } = await findElsewhere(got, artist, platform, appleArtist);
       const links = [[pasted, own], ...found.filter(([n]) => n !== pasted)];
       const order = ["Spotify", "Apple Music", "YouTube Music", "YouTube", "Audiomack", "Boomplay", "Deezer", "Tidal", "Amazon Music", "SoundCloud"];
       links.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));

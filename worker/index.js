@@ -456,7 +456,7 @@ export async function handle(request, env, fetcher = fetch) {
     if (is("GET", "/api/song-check")) {
       if (!(await allowed(env, request, "song"))) return tooFast();
       const songs = makeSongs(env, fetcher, makeSpotify(env, fetcher));
-      const r = await songs.add(url.searchParams.get("link") || "", { artistName: (url.searchParams.get("artist") || "").slice(0, 80) });
+      const r = await songs.add(url.searchParams.get("link") || "", { artistName: (url.searchParams.get("artist") || "").slice(0, 80), appleArtist: url.searchParams.get("apple") || "" });
       return json({ ...r, log: songs.log }, 200, { "Cache-Control": "public, max-age=600" });
     }
     if (is("GET", "/api/spotify")) {
@@ -566,7 +566,7 @@ export async function handle(request, env, fetcher = fetch) {
       if (is("POST", "/api/page/song")) {
         if (!(await allowed(env, request, "song"))) return tooFast();
         const b = await readJson(request);
-        const r = await makeSongs(env, fetcher, makeSpotify(env, fetcher)).add(b.link, { artistName: String(b.artist || page?.draft?.name || acc.artist_name || "").slice(0, 80), typedTitle: b.title || "" });
+        const r = await makeSongs(env, fetcher, makeSpotify(env, fetcher)).add(b.link, { artistName: String(b.artist || page?.draft?.name || acc.artist_name || "").slice(0, 80), typedTitle: b.title || "", appleArtist: String(b.apple || page?.draft?.artistPage || "") });
         return json(r, r.error ? 400 : 200);
       }
       if (is("POST", "/api/page/spotify")) {
