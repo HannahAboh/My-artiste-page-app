@@ -139,7 +139,16 @@ document.addEventListener("click", e => {
 
 // The bio photo: "Use the original photo" goes back to the one from Spotify, not the sample
 if (D().origPhoto === undefined) D().origPhoto = LV.base?.bio?.photo || "";
-renderPhoto = function(){ $("#photoThumb").src = D().photo || D().origPhoto || ORIGINAL_THUMB; $("#photoReset").hidden = !D().photo || D().photo === D().origPhoto; };
+// An artist with no photo yet (no Spotify, or Spotify had none) sees an empty box and "Add a photo", never the sample photo (15 Dec)
+const NO_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E";
+renderPhoto = function(){
+  const src = D().photo || D().origPhoto || "", t = $("#photoThumb");
+  t.src = src || NO_PHOTO; t.classList.toggle("none", !src); t.alt = src ? "Your bio photo" : "No photo yet";
+  $('label[for="photoIn"]').textContent = src ? "Change photo" : "Add a photo";
+  $("#photoAdj").hidden = !src;
+  $("#photoReset").hidden = !D().photo || D().photo === D().origPhoto;
+  $("#photoReset").textContent = D().origPhoto ? "Use the original photo" : "Remove this photo";
+};
 $("#photoReset").addEventListener("click", () => { D().photo = D().origPhoto || ""; renderPhoto(); changed(); });
 
 // Their real web address
