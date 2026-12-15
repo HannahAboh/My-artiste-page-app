@@ -258,15 +258,8 @@ onLive("#hpSend", async () => {
   catch (x) { toast(x.message); }
   $("#hpSend").disabled = false;
 });
-// Music links: "Update songs from Spotify" really fetches the newest releases
-onLive('[data-toast*="pulls your newest releases"]', async b => {
-  b.disabled = true; toast("Checking Spotify for new releases…");
-  try { await flush(); const r = await LV.api("/api/page/spotify", { method: "POST" }); LV.base = r.draft; queuePreview(true); toast(r.count ? `Done. ${r.count} release${r.count === 1 ? "" : "s"} from Spotify are in your page draft.` : "Spotify has no releases for you yet."); }
-  catch (x) { toast(x.message); }
-  b.disabled = false;
-});
-
-
+// Your songs: the server reads the pasted link and finds the same song on the other apps (worker/songs.js)
+lookUpSong = (link, title) => LV.api("/api/page/song", { method: "POST", body: { link, title, artist: D().name } }).catch(x => ({ error: x.message, needTitle: /type the song title/i.test(x.message || "") }));
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
 if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.schedule || "daily") : "weekly";
 // Donations set up before the Save button existed count as saved (so their page keeps its Support buttons)
