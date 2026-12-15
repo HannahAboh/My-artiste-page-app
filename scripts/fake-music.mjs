@@ -90,6 +90,7 @@ export function fakeMusic(u, T = {}) {
     if (url.pathname === "/search" ) {
       const qq = norm(q.get("q") || "");
       if (qq.includes('artist:"')) return new Response(JSON.stringify({ error: { type: "Forbidden" } }), { status: 403 }); // seen live 15 Dec
+      if (qq.includes("he's got you")) return json({ data: [{ title: "He's Got You", artist: { name: "Hannah Aboh" }, link: "https://www.deezer.com/track/9002", album: {} }] }); // only the plain apostrophe finds it
       return json({ data: qq.includes("hannah aboh") && qq.includes("dream") ? [{ title: "Dream", artist: { name: "Hannah Aboh" }, link: `https://www.deezer.com/track/${DREAM.deezerTrack}`, album: { cover_xl: "https://e-cdns-images.dzcdn.net/dream.jpg" } }] : [] });
     }
     const m = url.pathname.match(/^\/artist\/(\d+)\/albums$/);
