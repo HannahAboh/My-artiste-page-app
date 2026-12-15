@@ -131,7 +131,7 @@ export function makeDomains({ store, paystack, mail, env, fetcher = fetch, now =
     const acc = await store.findAccount({ id: row.account_id });
     try {
       if (acc) await mail.domainFailed(acc.email, { name: acc.artist_name || acc.full_name, domain: row.domain, refunded, dashboardUrl: `${site}/dashboard` });
-      if (!refunded) await mail.support(env.SUPPORT_EMAIL || "hannah.abo5@gmail.com", { artist: acc?.artist_name || "", email: acc?.email || row.email, page: "", topic: "Refund a domain by hand",
+      if (!refunded) await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { artist: acc?.artist_name || "", email: acc?.email || row.email, page: "", topic: "Refund a domain by hand",
         message: `We couldn't buy ${row.domain} (${why}) and the automatic refund failed. Please refund Paystack payment ${row.reference} in the Paystack dashboard (Transactions > find it > Refund).` });
     } catch (e) { console.error("domain failure email", e.message); }
     return updated;
@@ -179,7 +179,7 @@ export function makeDomains({ store, paystack, mail, env, fetcher = fetch, now =
           row = await store.updateDomain(row.id, { status: "connecting", expires_at: exp, updated_at: iso(now()) });
         } else if (st?.state === "failed" || st?.state === "blocked") return refund(row, st.error?.message || "the registry said no");
         else if (st?.state === "action_required" && !row.error) {
-          await mail.support(env.SUPPORT_EMAIL || "hannah.abo5@gmail.com", { artist: "", email: row.email, page: "", topic: "Domain needs a hand",
+          await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { artist: "", email: row.email, page: "", topic: "Domain needs a hand",
             message: `Cloudflare needs something before it can finish buying ${row.domain}. Please open Cloudflare > Domain Registration > Manage Domains.` });
           return store.updateDomain(row.id, { error: "action_required", updated_at: iso(now()) });
         }
@@ -216,7 +216,7 @@ export function makeDomains({ store, paystack, mail, env, fetcher = fetch, now =
     if (!row || row.status !== "live") return { error: "You don't have a domain from us yet." };
     if (on && !row.authorization_code) return { error: "We don't have a card for this domain. Write to us in Help and we'll sort it." };
     const updated = await store.updateDomain(row.id, { renew: !!on, updated_at: iso(now()) });
-    if (!on) await mail.support(env.SUPPORT_EMAIL || "hannah.abo5@gmail.com", { artist: acc.artist_name || "", email: acc.email, page: "", topic: "Domain renewal switched off",
+    if (!on) await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { artist: acc.artist_name || "", email: acc.email, page: "", topic: "Domain renewal switched off",
       message: `${acc.email} switched off renewal for ${row.domain} (expires ${String(row.expires_at).slice(0, 10)}). Please switch off Auto-renew for it in Cloudflare > Domain Registration > Manage Domains, so we aren't charged.` }).catch(e => console.error(e.message));
     return { domain: view(updated) };
   }
@@ -250,7 +250,7 @@ export function makeDomains({ store, paystack, mail, env, fetcher = fetch, now =
       await store.updateDomain(row.id, { renew_failed_at: iso(t), renew_tries: tries, updated_at: iso(now()) });
       try {
         if (acc) await mail.domainRenewFailed(acc.email, { name: acc.artist_name || acc.full_name, domain: row.domain, expires: new Date(row.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), dashboardUrl: `${site}/dashboard` });
-        if (tries >= 3) await mail.support(env.SUPPORT_EMAIL || "hannah.abo5@gmail.com", { artist: acc?.artist_name || "", email: row.email, page: "", topic: "Domain renewal unpaid",
+        if (tries >= 3) await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { artist: acc?.artist_name || "", email: row.email, page: "", topic: "Domain renewal unpaid",
           message: `We couldn't charge ${row.email} for ${row.domain} three times. It expires ${String(row.expires_at).slice(0, 10)}. Switch off Auto-renew for it in Cloudflare > Domain Registration > Manage Domains unless they pay.` });
       } catch (e) { console.error("domain renewal email", e.message); }
       log.push(`renewal failed ${row.domain}`);

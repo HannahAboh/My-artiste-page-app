@@ -92,7 +92,7 @@ export function artistView(o) {
 
 export function makeShop({ store, paystack, mail, env }) {
   const site = String(env.SITE_URL || "").replace(/\/$/, "");
-  const support = env.SUPPORT_EMAIL || "hannah.abo5@gmail.com";
+  const support = env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com";
   const artistName = acc => acc.artist_name || acc.spotify_name || acc.full_name || "the artist";
   const log = (what, e) => console.error(what, e?.message || e);
 

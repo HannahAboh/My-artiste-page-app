@@ -791,7 +791,7 @@ export async function handle(request, env, fetcher = fetch) {
       const message = String(b.message || "").trim().slice(0, 5000);
       if (!message) return json({ error: "Please tell us what happened." }, 400);
       try {
-        await mail.support(env.SUPPORT_EMAIL || "hannah.abo5@gmail.com", { artist: acc.artist_name || acc.spotify_name || acc.full_name, email: acc.email,
+        await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { artist: acc.artist_name || acc.spotify_name || acc.full_name, email: acc.email,
           page: acc.slug ? pageUrlFor(acc.slug, env, url.origin) : "", topic: String(b.topic || "Question").slice(0, 80), message });
       } catch (e) { console.error("support email failed", e.message); return json({ error: "Your message didn't send. Please try again, or email us." }, 502); }
       return json({ ok: true });
