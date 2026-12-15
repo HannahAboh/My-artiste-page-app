@@ -14,7 +14,7 @@ const block = /fonts\.(googleapis|gstatic)\.com|youtube|ytimg|i\.scdn\.co|noembe
 const ready = p => p.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 20000 });
 const DESK = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
 const sizes = [
-  ["iPhone SE", { ...devices["iPhone SE"] }, true], ["iPhone 15 Pro Max", { ...devices["iPhone 15 Pro Max"] }, true],
+  ["iPhone SE", { ...devices["iPhone SE"] }, true], ["iPhone mini", { ...devices["iPhone 12 Mini"] }, true], ["iPhone 13", { ...devices["iPhone 13"] }, true], ["iPhone 15 Pro Max", { ...devices["iPhone 15 Pro Max"] }, true],
   ["iPhone sideways", { ...devices["iPhone 13 landscape"] }, true], ["iPad upright", { ...devices["iPad (gen 7)"] }, true],
   ["iPad sideways", { ...devices["iPad Pro 11 landscape"] }, true], ["small Android sideways", { ...devices["Galaxy S9+ landscape"] }, false],
   ["Android", { ...devices["Pixel 7"] }, false], ["laptop", { viewport: { width: 1366, height: 760 }, userAgent: DESK }, false],
@@ -55,6 +55,10 @@ for (const [dev, opt, apple] of sizes) {
     out.docScroll = H.classList.contains("ios-scroll") ? document.scrollingElement.scrollTop : 0;
     out.sideways = Math.max(document.scrollingElement.scrollWidth, app.scrollWidth) - innerWidth;
     const pb = document.querySelector(".pubbar").getBoundingClientRect(); out.pubbar = pb.height > 0 && pb.bottom <= innerHeight + 1 && pb.top < innerHeight;
+    // the Publish bar's words are readable (not squashed to a letter per line, not cut off) and its buttons fit inside it
+    const st = document.getElementById("pubState"), sr = st.getBoundingClientRect();
+    out.words = { w: Math.round(sr.width), h: Math.round(sr.height), cut: st.scrollWidth > st.clientWidth + 1 };
+    out.btnsIn = [...document.querySelectorAll(".pubbar .btn")].filter(x => x.offsetParent).every(x => { const r = x.getBoundingClientRect(); return r.left >= pb.left - 1 && r.right <= pb.right + 1 && x.scrollWidth <= x.clientWidth + 1; });
     // nothing from the page is drawn above the header's top edge
     const t = top.getBoundingClientRect(); out.above = t.top;
     const rail = document.querySelector(".side-rail"); out.rail = rail ? getComputedStyle(rail).display !== "none" : false;
@@ -62,6 +66,7 @@ for (const [dev, opt, apple] of sizes) {
     // photo box
     const th = document.getElementById("photoThumb");
     out.photo = { none: th.classList.contains("none"), label: document.querySelector('label[for="photoIn"]').textContent.trim(), adjHidden: document.getElementById("photoAdj").hidden, src: th.src.slice(0, 30) };
+    out.welcome = document.querySelector('[data-screen="home"] .head .sub').textContent + " | " + document.querySelector("#setup .setup-it b").textContent;
     sc.scrollTo(0, 0); return out;
   });
   ok(r.ios === apple, `${dev}: iPhone/iPad mode is ${r.ios}, expected ${apple}`);
@@ -71,8 +76,11 @@ for (const [dev, opt, apple] of sizes) {
   ok(r.docScroll === 0, `${dev}: the page behind the dashboard scrolled`);
   ok(r.sideways <= 0, `${dev}: ${r.sideways}px sideways shake`);
   ok(r.pubbar, `${dev}: Publish bar not on screen`);
+  ok(r.words.w >= 80 && r.words.h <= 50 && !r.words.cut, `${dev}: Publish bar words squashed or cut off ${JSON.stringify(r.words)}`);
+  ok(r.btnsIn, `${dev}: Preview/Publish buttons don't fit in the bar`);
   if (r.rail) ok(r.railOk, `${dev}: side menu doesn't reach top and bottom`);
   ok(r.photo.none && r.photo.label === "Add a photo" && r.photo.adjHidden && !r.photo.src.startsWith("data:image/jpeg"), `${dev}: new artist photo box wrong ${JSON.stringify(r.photo)}`);
+  ok(!/spotify/i.test(r.welcome) && /set up/.test(r.welcome), `${dev}: artist who skipped Spotify is told it came from Spotify: ${r.welcome}`);
   // side menu still opens and its items work; header still on top after switching pages
   const item = await q.$('[data-nav="page:g-profile"]');
   if (item && await item.isVisible()) { await item.click(); await q.waitForTimeout(700); ok(await q.$eval("#g-profile", g => g.open), `${dev}: Profile didn't open from the side menu`); }
@@ -84,12 +92,12 @@ for (const [dev, opt, apple] of sizes) {
 {
   const c = await b.newContext({ ...devices["iPhone 13"], storageState: spot }); await c.route(block, r => r.abort());
   const q = await c.newPage(); await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(700);
-  const r = await q.evaluate(() => { const th = document.getElementById("photoThumb"); return { none: th.classList.contains("none"), src: th.getAttribute("src"), label: document.querySelector('label[for="photoIn"]').textContent.trim(), adj: document.getElementById("photoAdj").hidden }; });
-  ok(!r.none && r.src && !r.src.startsWith("data:image/svg") && r.label === "Change photo" && !r.adj, `artist with a Spotify photo: ${JSON.stringify(r).slice(0, 200)}`);
+  const r = await q.evaluate(() => { const th = document.getElementById("photoThumb"); return { welcome: document.querySelector('[data-screen="home"] .head .sub').textContent + " | " + document.querySelector("#setup .setup-it b").textContent, none: th.classList.contains("none"), src: th.getAttribute("src"), label: document.querySelector('label[for="photoIn"]').textContent.trim(), adj: document.getElementById("photoAdj").hidden }; });
+  ok(!r.none && r.src && !r.src.startsWith("data:image/svg") && r.label === "Change photo" && !r.adj && /built your page from Spotify/.test(r.welcome) && /built from Spotify/.test(r.welcome), `artist with a Spotify photo: ${JSON.stringify(r).slice(0, 200)}`);
   await c.close();
 }
 
 await b.close(); await w.stop?.();
 if (bad.length) { console.log(bad.map(x => "not ok - " + x).join("\n")); process.exit(1); }
-console.log(`All iPhone top bar + empty photo checks passed (${sizes.length} screens).`);
+console.log(`All iPhone top bar, Publish bar, empty photo + Spotify wording checks passed (${sizes.length} screens).`);
 process.exit(0);
