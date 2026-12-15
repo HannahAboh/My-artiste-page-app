@@ -184,6 +184,9 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
   /** The same song on Spotify, Apple Music and Deezer: [[platform, url], ...] plus a cover/year if we were missing one. */
   async function findElsewhere(song, artist, skip, appleArtist) {
     const album = song.kind === "album", found = [], extra = {};
+    // Apple writes "He’s Got You" with a curly apostrophe; search services only find the plain one (seen live 15 Dec)
+    const plain = t => String(t || "").replace(/[‘’`´]/g, "'").replace(/[“”]/g, '"');
+    song = { ...song, title: plain(song.title) }; artist = plain(artist);
     const jobs = [];
     if (skip !== "Spotify" && spotify) jobs.push((async () => {
       const r = await spotify.api(`search?type=${album ? "album" : "track"}&limit=10&q=${encodeURIComponent(`${album ? "album" : "track"}:${song.title} artist:${artist}`)}`);
@@ -205,6 +208,8 @@ export function makeSongs(env, fetcher = fetch, spotify = null) {
       let hit = (r?.data || []).find(x => same(x.title, song.title) && by(x.artist?.name, artist));
       // Deezer sometimes refuses the detailed search (403, seen live 15 Dec): try a plain one
       if (!hit) { r = await get(`https://api.deezer.com/search${kind}?q=${encodeURIComponent(`${artist} ${song.title}`)}&limit=10`); hit = (r?.data || []).find(x => same(x.title, song.title) && by(x.artist?.name, artist)); }
+      // and then the title alone, picking the artist's own from the results
+      if (!hit) { r = await get(`https://api.deezer.com/search${kind}?q=${encodeURIComponent(song.title)}&limit=25`); hit = (r?.data || []).find(x => same(x.title, song.title) && by(x.artist?.name, artist)); }
       if (hit?.link) { found.push(["Deezer", hit.link]); extra.deezerCover = album ? hit.cover_xl : hit.album?.cover_xl; }
     })());
     await Promise.race([Promise.all(jobs), new Promise(res => setTimeout(res, 12000))]);
