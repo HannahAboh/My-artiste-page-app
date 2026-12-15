@@ -259,7 +259,29 @@ onLive("#hpSend", async () => {
   $("#hpSend").disabled = false;
 });
 // Your songs: the server reads the pasted link and finds the same song on the other apps (worker/songs.js)
-lookUpSong = (link, title) => LV.api("/api/page/song", { method: "POST", body: { link, title, artist: D().name } }).catch(x => ({ error: x.message, needTitle: /type the song title/i.test(x.message || "") }));
+// Apple Music turns our server away (too many requests from Cloudflare's shared addresses, seen live 15 Dec), so the
+// Apple Music link is looked up here, from the artist's own browser, the same way fans' browsers find Apple previews.
+const appleFind = (artist, title) => new Promise(res => {
+  const norm = t => String(t || "").toLowerCase().replace(/\(.*?\)|\[.*?\]/g, "").replace(/[^a-z0-9]/g, "");
+  const cb = "dashAp" + Math.random().toString(36).slice(2), sc = document.createElement("script");
+  const done = v => { if (!window[cb]) return; delete window[cb]; sc.remove(); res(v); };
+  window[cb] = d => { const hit = (d?.results || []).find(x => x.trackViewUrl && norm(x.trackName) === norm(title) && norm(x.artistName).includes(norm(artist)));
+    done(hit ? { url: hit.trackViewUrl.replace(/[?&]uo=\d+/, ""), cover: String(hit.artworkUrl100 || "").replace(/\/\d+x\d+bb\./, "/600x600bb.") } : null); };
+  sc.onerror = () => done(null); setTimeout(() => done(null), 6000);
+  sc.src = `https://itunes.apple.com/search?term=${encodeURIComponent(artist + " " + title)}&entity=song&limit=15&callback=${cb}`; document.head.append(sc);
+});
+lookUpSong = async (link, title) => {
+  const r = await LV.api("/api/page/song", { method: "POST", body: { link, title, artist: D().name } }).catch(x => ({ error: x.message, needTitle: /type the song title/i.test(x.message || "") }));
+  if (r.song && !r.song.links.some(l => l[0] === "Apple Music")) {
+    const am = await appleFind(r.song.artist || D().name, r.song.title);
+    if (am) {
+      const order = ["Spotify", "Apple Music", "YouTube Music", "YouTube", "Audiomack", "Boomplay", "Deezer", "Tidal", "Amazon Music", "SoundCloud"];
+      r.song.links = [...r.song.links, ["Apple Music", am.url]].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+      if (!r.song.cover) r.song.cover = am.cover;
+    }
+  }
+  return r;
+};
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
 if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.schedule || "daily") : "weekly";
 // Donations set up before the Save button existed count as saved (so their page keeps its Support buttons)

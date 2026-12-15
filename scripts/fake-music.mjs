@@ -19,7 +19,9 @@ const norm = s => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 // Songs for "Add a song": Hannah's "Dream" on each service (ids are made up except Apple's)
 export const DREAM = { apple: 1700000001, appleSong: 1700000011, deezerTrack: 9001, spotifyTrack: "4ecImVEuf5jm9Joc2cqycN", yt: "dreAmVideo1" };
 const SONG_HTML = {
-  "audiomack.com/hannah-aboh/song/dream": `<html><head><meta property="og:title" content="Dream by Hannah Aboh | Audiomack"><meta property="og:image" content="https://assets.audiomack.com/dream.jpg"></head></html>`,
+  // what Audiomack really gives a server (15 Dec): only its slogan
+  "audiomack.com/hannah-aboh/song/dream": `<html><head><meta property="og:title" content="Music platform empowering artists &amp; fans"></head></html>`,
+  "tidal.com/browse/track/777": `<html><head><title>TIDAL - High Fidelity Music Streaming</title></head></html>`,
   "www.boomplay.com/songs/123456": `<html><head><meta property="og:title" content="Hannah Aboh - Dream MP3 Download &amp; Lyrics | Boomplay"></head></html>`,
   "www.boomplay.com/songs/999": `<html><head><title>Boomplay</title></head></html>`,
 };
@@ -78,6 +80,7 @@ export function fakeMusic(u, T = {}) {
     if (url.pathname === "/track/" + DREAM.deezerTrack) return json({ id: DREAM.deezerTrack, title: "Dream", artist: { name: "Hannah Aboh" }, album: { cover_xl: "https://e-cdns-images.dzcdn.net/dream.jpg" }, release_date: "2026-06-26" });
     if (url.pathname === "/search" ) {
       const qq = norm(q.get("q") || "");
+      if (qq.includes('artist:"')) return new Response(JSON.stringify({ error: { type: "Forbidden" } }), { status: 403 }); // seen live 15 Dec
       return json({ data: qq.includes("hannah aboh") && qq.includes("dream") ? [{ title: "Dream", artist: { name: "Hannah Aboh" }, link: `https://www.deezer.com/track/${DREAM.deezerTrack}`, album: { cover_xl: "https://e-cdns-images.dzcdn.net/dream.jpg" } }] : [] });
     }
     const m = url.pathname.match(/^\/artist\/(\d+)\/albums$/);
