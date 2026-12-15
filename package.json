@@ -8,6 +8,7 @@
     "test": "node scripts/check.mjs && node scripts/check-billing.mjs && node scripts/check-live.mjs && node scripts/check-sweep.mjs && node scripts/check-features.mjs && node scripts/check-signup.mjs && node scripts/check-backup.mjs && node scripts/check-security.mjs && node scripts/check-links.mjs && node scripts/check-songs.mjs",
     "test:browser": "node scripts/check-browser.mjs && node scripts/check-browser-features.mjs && node scripts/check-paused-browser.mjs && node scripts/check-browser-songs.mjs",
     "test:cutout": "node scripts/check-cutout.mjs",
+    "test:fit": "node scripts/check-bio-fit.mjs",
     "try": "node scripts/e2e-server.mjs",
     "dev": "node scripts/dev.mjs",
     "dashboard": "node scripts/build-dashboard.mjs"

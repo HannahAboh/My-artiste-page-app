@@ -33,6 +33,7 @@ else {
       name: s.name || "", descriptor: s.descriptor || "", handle: s.handle || "", headline: s.bio?.headline || "ABOUT ME",
       short: s.bio?.short || "", long: (s.bio?.text || []).join("\n\n"), photo: s.bio?.photo || "",
       cutout: s.bio?.cutout || "", cutoutFor: s.bio?.cutout ? s.bio?.photo || "" : "",
+      face: s.bio?.face || null, faceFor: s.bio?.face ? s.bio?.photo || "" : "",
       spotifyArtist: s.spotifyArtist || "", artistPage: s.artistPage || "", youtube: s.youtube || so.youtube || "",
       videos: (s.songs || []).map(x => x.video?.href).filter(Boolean),
       relType: s.release?.type || "Single", relTitle: s.release?.title || "", relDate: String(s.release?.date || "").slice(0, 10),

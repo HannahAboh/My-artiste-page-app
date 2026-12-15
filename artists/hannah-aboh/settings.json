@@ -238,7 +238,7 @@
   "bio": {
     "headline": "ABOUT ME",
     "photo": "photos/bio-photo.webp",
-    "cutout": "photos/bio-cut.webp",
+    "cutout": "photos/bio-cut.webp", "face": {"x": 0.5481, "y": 0.396, "w": 0.1039, "h": 0.1069},
     "short": "Hannah Aboh is a singer-songwriter and gospel artist that makes music to uplift people.",
     "text": [],
     "facts": [],

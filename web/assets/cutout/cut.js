@@ -28,10 +28,19 @@ export async function makeCutout(img, { base = "/assets/cutout/", model = "selfi
   let person = 0;
   for (let i = 0; i < mw * mh; i++) { const a = keep[i] ? 1 - conf[i] : 0; const v = Math.max(0, Math.min(1, (a - 0.35) / 0.3)); md.data[i*4+3] = v * 255; person += v; }
   mc.getContext("2d").putImageData(md, 0, 0);
+  // where the face is (the model's "face skin" class, inside the kept person), as shares of the photo's width and
+  // height, so the page can frame the photo around the face on every screen shape (Joshua, 15 Dec)
+  let face = null;
+  const fm = res.confidenceMasks[3];
+  if (fm && fm.width === mw) {
+    const fc = fm.getAsFloat32Array(); let x0 = mw, y0 = mh, x1 = -1, y1 = -1, n = 0;
+    for (let i = 0; i < mw * mh; i++) if (keep[i] && fc[i] > .5) { const x = i % mw, y = (i / mw) | 0; n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (n > mw * mh * .002) face = { x: +(x0 / mw).toFixed(4), y: +(y0 / mh).toFixed(4), w: +((x1 - x0 + 1) / mw).toFixed(4), h: +((y1 - y0 + 1) / mh).toFixed(4) };
+  }
   res.close && res.close(); seg.close();
   const out = document.createElement("canvas"); out.width = W; out.height = H;
   const c = out.getContext("2d"); c.imageSmoothingQuality = "high";
   c.drawImage(mc, 0, 0, W, H);          // soft upscaled mask
   c.globalCompositeOperation = "source-in"; c.drawImage(img, 0, 0, W, H);
-  return { canvas: out, share: person / (mw * mh) }; // share = how much of the photo is the person
+  return { canvas: out, share: person / (mw * mh), face }; // share = how much of the photo is the person; face = the face box, or null
 }
