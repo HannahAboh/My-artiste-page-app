@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Owner · myartist.page</title>
+<!-- The owner's dashboard (Joshua, 15 Dec 2026): only for an owner account (OWNER_PAGES / OWNER_EMAILS, worker/beta.js).
+     web/owner.html is MADE from this file by "npm run dashboard": it copies in the artist dashboard's own styles
+     (dashboard/prototype.html), so both dashboards always look the same. Edit this file, not web/owner.html. -->
+<!-- dashboard-head -->
+<style>
+/* dashboard-styles */
+</style>
+<style>
+/* ---- owner dashboard: same parts as the artist dashboard, no preview column ---- */
+@media (min-width:1040px){.body-wrap{display:block;max-width:none;padding:0}.main{max-width:720px;margin:0 auto;justify-self:auto;padding-left:32px;padding-right:32px}}
+.main{padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))!important}
+.stats.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+button.stat{cursor:pointer;font:inherit;color:inherit}
+button.stat:hover{border-color:var(--ink)}
+.stat i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 13px var(--f);color:#fff;flex:none}
+.who-t{flex:1;min-width:0;display:grid;gap:3px}
+.who-t b{font:700 16px/1.2 var(--f);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who-t span{font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:99px;font:700 9px/1 var(--f);letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;flex:none}
+.st i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.t-paying{background:rgba(31,138,76,.12);color:#1d7a45}
+.t-free{background:rgba(37,87,201,.1);color:#2557c9}
+.t-beta{background:rgba(109,63,209,.1);color:#6d3fd1}
+.t-late{background:rgba(217,119,6,.14);color:#a85a00}
+.t-paused{background:rgba(192,57,43,.12);color:var(--bad)}
+.you{font:800 9px/1 var(--f);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-left:6px}
+@media (max-width:600px){.rowlink.art{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:14px;row-gap:8px}.rowlink.art .st{grid-column:2;justify-self:start}}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{height:34px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:none;font:700 9.5px/1 var(--f);letter-spacing:.14em;text-transform:uppercase;color:var(--soft);cursor:pointer}
+.chips button.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.facts div{padding:12px 14px;border-radius:12px;border:1px solid var(--line)}
+.facts small{display:block;font:600 9px/1.3 var(--f);letter-spacing:.18em;text-transform:uppercase;color:var(--soft);margin-bottom:5px}
+.facts b{font-size:15px;overflow-wrap:anywhere}
+.facts .full{grid-column:1/-1}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+.btn.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
+.btn.danger.fill{background:var(--bad);color:#fff}
+.btn.good{background:var(--good);border-color:var(--good);color:#fff}
+.ask{border:1.5px solid var(--ink);border-radius:var(--r);padding:16px;display:grid;gap:10px}
+.ask p{color:var(--body);font-size:14.5px}
+.pay{display:flex;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.pay:last-child{border-bottom:0}
+.pay small{display:block;color:var(--soft);font-size:12.5px}
+.pay .r{text-align:right;flex:none}
+.big{font:800 26px/1 var(--f);letter-spacing:-.03em}
+.mrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:0}
+.linkbox{display:block;font:600 15px/1.4 var(--f);background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow-wrap:anywhere}
+.state{display:flex;align-items:center;gap:10px;font-weight:700}
+.sdot{width:10px;height:10px;border-radius:50%;background:var(--good)}
+.back{justify-self:start;font-size:13px}
+.none{color:var(--soft);font-size:14px;padding:10px 2px}
+.toast{top:calc(84px + env(safe-area-inset-top,0px));bottom:auto!important}
+.wait{min-height:60vh;display:grid;place-items:center;color:var(--soft);font-size:14px;text-align:center}
+.msg{font-size:14px;border-radius:12px;padding:12px 14px;background:rgba(192,57,43,.1);color:var(--bad)}
+.btn.busy{opacity:.55;pointer-events:none}
+.st-none{background:var(--line);color:var(--soft)}
+</style>
+</head>
+<body class="rail">
+<div class="app" id="app">
+  <aside class="side-rail" aria-label="Owner dashboard">
+    <div class="sr-brand"><span class="ball sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg></span><span>My Artist Page</span></div>
+    <button type="button" class="sr-it" data-nav="home" title="Overview"><small class="sr-cap">Overview</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span></button>
+    <button type="button" class="sr-it" data-nav="artists" title="Artists"><small class="sr-cap">Artists</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg><span>Artists</span></button>
+    <button type="button" class="sr-it" data-nav="income" title="Income"><small class="sr-cap">Income</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/></svg><span>Income</span></button>
+    <button type="button" class="sr-it" data-nav="beta" title="Private beta"><small class="sr-cap">Beta</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>Private beta</span></button>
+    <div class="sr-foot">
+    <a class="sr-it" href="/dashboard" title="My dashboard" style="text-decoration:none"><small class="sr-cap sr-cap-long">My page</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>My artist dashboard</span></a>
+    <button type="button" class="sr-it" data-so title="Sign out"><small class="sr-cap">Sign out</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg><span>Sign out</span></button>
+    </div>
+  </aside>
+  <header class="top">
+    <div class="who"><span class="label">Dashboard</span><b>OWNER</b></div>
+  </header>
+
+  <div class="body-wrap">
+    <main class="main" id="main"></main>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module">
+import { api, signOut } from "/assets/app.js";
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const DAY = 864e5;
+const day = d => d ? new Date(d).toLocaleDateString("en-GB", { day:"numeric", month:"short", year:"numeric" }) : "";
+const short = d => d ? new Date(d).toLocaleDateString("en-GB", { day:"numeric", month:"short" }) : "";
+const left = d => Math.max(0, Math.ceil((new Date(d) - Date.now()) / DAY));
+const cash = (amount, cur) => { const n = (Number(amount) || 0) / 100; try { return new Intl.NumberFormat("en-GB", { style:"currency", currency:cur, currencyDisplay:"narrowSymbol", maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); } catch { return `${cur} ${n}`; } };
+const flag = cc => /^[A-Z]{2}$/i.test(cc || "") ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1A5 + c.charCodeAt(0))) : "";
+const COUNTRIES = (() => { try { return new Intl.DisplayNames(["en"], { type:"region" }); } catch { return null; } })();
+const countryName = cc => { if (!cc) return "Not given"; try { return COUNTRIES?.of(cc.toUpperCase()) || cc; } catch { return cc; } };
+const COLORS = ["#ff5a36","#121216","#1f8a4c","#2557c9","#6d3fd1","#a85a00","#c0392b","#0e7490"];
+const colorFor = id => COLORS[[...String(id)].reduce((s, c) => s + c.charCodeAt(0), 0) % COLORS.length];
+const ini = n => String(n || "?").replace(/^the /i, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
+const first = a => /^the /i.test(a.name) ? a.name : String(a.name).split(" ")[0];
+const ST = {
+  paying:{ t:"Paying", c:"t-paying", dot:"#1f8a4c" },
+  free:{ t:"Free month", c:"t-free", dot:"#2557c9" },
+  beta:{ t:"Beta", c:"t-beta", dot:"#6d3fd1" },
+  late:{ t:"Payment failed", c:"t-late", dot:"#a85a00" },
+  paused:{ t:"Paused", c:"t-paused", dot:"#c0392b" },
+};
+const ICON = {
+  home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  artists:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/>',
+  income:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/>',
+  beta:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+};
+let D = null, B = null, screen = "home", filter = "all", q = "", cur = null, asking = "", err = "";
+const A = () => D?.artists || [];
+const n = k => A().filter(a => a.status === k).length;
+const SCR = () => document.documentElement.classList.contains("ios-scroll") ? $("#app") : (document.scrollingElement || document.documentElement);
+
+const title = (t, ic, sub) => `<div class="head"><h1 class="title"><span class="rv"><span class="rv-in">${t}</span></span><span class="ball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="fill:none;stroke-width:2" stroke-linecap="round" stroke-linejoin="round">${ICON[ic]}</svg></span></h1><p class="sub">${sub}</p></div>`;
+const tag = a => `<span class="st ${ST[a.status].c}"><i></i>${ST[a.status].t}</span>`;
+const addr = a => a.page ? a.page.replace(/^https?:\/\//, "") : "No page name yet";
+const row = a => `<button class="rowlink art" type="button" data-art="${esc(a.id)}"><span class="av" style="background:${colorFor(a.id)}">${esc(ini(a.name))}</span><span class="who-t"><b>${esc(a.name)}${a.you ? '<span class="you">You</span>' : ""}</b><span>${flag(a.country)} ${esc(addr(a))}</span></span>${tag(a)}</button>`;
+
+function home() {
+  const look = A().filter(a => a.status === "late" || a.status === "paused");
+  const m = D.income.month;
+  return title("Owner", "home", "Only you can see this. Every artist on your site, in one place.") + `
+  <div class="stats six fade"><button class="stat" type="button" data-go-f="all"><b>${A().length}</b><small>Artists</small></button>${["paying","free","beta","late","paused"].map(k => `<button class="stat" type="button" data-go-f="${k}"><b>${n(k)}</b><small><i style="background:${ST[k].dot}"></i>${ST[k].t}</small></button>`).join("")}</div>
+  <div class="card tight fade"><div class="spread"><span class="label">Needs a look</span><span class="chip plain">${look.length}</span></div><div class="rows">${look.map(row).join("") || '<p class="none">Nothing right now.</p>'}</div></div>
+  <div class="card tight fade"><div class="spread"><span class="label">This month</span><button class="link small" type="button" data-go="income">Income</button></div>
+    <div class="mrow"><span class="small">In naira</span><span class="big">${cash(m.NGN, "NGN")}</span></div><div class="mrow"><span class="small">In dollars</span><span class="big">${cash(m.USD, "USD")}</span></div></div>
+  <div class="card tight fade"><div class="spread"><span class="label">Newest artists</span><button class="link small" type="button" data-go-f="all">See all</button></div><div class="rows">${A().slice(0, 3).map(row).join("") || '<p class="none">No artists yet.</p>'}</div></div>`;
+}
+function artists() {
+  const chips = [["all","All"],["paying","Paying"],["free","Free month"],["beta","Beta"],["late","Payment failed"],["paused","Paused"]];
+  return title("Artists", "artists", "Tap an artist to see their details, or to pause or restore their page.") + `
+  <div class="card fade"><div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" id="q" placeholder="Search name, page or email" aria-label="Search artists" value="${esc(q)}"></div>
+  <div class="chips">${chips.map(([k, t]) => `<button type="button" class="${filter === k ? "on" : ""}" data-f="${k}">${t}</button>`).join("")}</div>
+  <span class="small" id="cnt"></span><div class="rows" id="list"></div></div>`;
+}
+function list() {
+  const L = A().filter(a => (filter === "all" || a.status === filter) && (!q || [a.name, a.slug, a.email, countryName(a.country)].join(" ").toLowerCase().includes(q)));
+  $("#cnt").textContent = `${L.length} of ${A().length} · newest first`;
+  $("#list").innerHTML = L.map(row).join("") || '<p class="none">No artists match.</p>';
+}
+function facts(a) {
+  const cs = a.currency === "USD" ? "dollars" : a.currency === "NGN" ? "naira" : "";
+  const plan = `${a.plan === "yearly" ? "Yearly" : "Monthly"}${cs ? ` (${cs})` : ""}`;
+  const f = [["Country", `${flag(a.country)} ${countryName(a.country)}`.trim()], ["Joined", day(a.joined)]];
+  if (a.status === "paying") f.push(["Plan", plan], ["Paid until", day(a.paidUntil)]);
+  if (a.status === "free") f.push(["Free month", `${left(a.freeUntil)} days left`], ["Ends", day(a.freeUntil)]);
+  if (a.status === "beta") f.push(["Pays", "Nothing yet"], ["Free until", "You end the beta"]);
+  if (a.status === "late") f.push(["Plan", plan], ["Page pauses", day(a.graceUntil)]);
+  if (a.status === "paused") f.push(["Paused", a.byYou ? `By you, ${short(a.pausedAt)}` : "Not paid"], ["Since", day(a.byYou ? a.pausedAt : a.paidUntil)]);
+  f.push(["Email", a.email, 1], ["Page", addr(a), 1]);
+  return f.map(([k, v, full]) => `<div class="${full ? "full" : ""}"><small>${k}</small><b>${esc(v)}</b></div>`).join("");
+}
+function artist() {
+  const a = cur, f = esc(first(a));
+  let h = `<div class="head" style="padding-top:20px"><button class="link back" type="button" data-go="artists">&larr; All artists</button></div>
+  <div class="card fade"><div class="spread" style="justify-content:flex-start;gap:14px"><span class="av" style="background:${colorFor(a.id)};width:52px;height:52px;font-size:17px">${esc(ini(a.name))}</span><span class="who-t"><b style="font-size:20px;white-space:normal">${esc(a.name)}</b><span>${tag(a)}</span></span></div>
+  <div class="facts">${facts(a)}</div>`;
+  if (a.status === "late") h += `<p class="small">Their card didn't go through. We've emailed them. If they don't pay by ${short(a.graceUntil)}, the page pauses by itself.</p>`;
+  h += `</div><div class="card fade">`;
+  if (err) h += `<p class="msg" role="alert">${esc(err)}</p>`;
+  if (asking === "pause") h += `<div class="ask"><b>Pause ${f}'s page?</b><p>Fans will see “coming back soon” instead of the page. ${f} can still log in, but fans won't see changes. Nothing is deleted, and you can restore it any time.</p><div class="acts"><button class="btn danger fill" id="yesPause" type="button">Yes, pause the page</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
+  else if (asking === "restore") h += `<div class="ask"><b>Restore ${f}'s page?</b><p>The page goes back up for fans straight away.${a.byYou ? "" : ` ${f} still hasn't paid, so this gives them ${D.restoreDays} more free days. After that it pauses again by itself.`}</p><div class="acts"><button class="btn good" id="yesRestore" type="button">Yes, restore it</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
+  else {
+    h += `<span class="label">What you can do</span><div class="acts">${a.page ? `<a class="btn" href="${esc(a.page)}" target="_blank" rel="noopener">Open their page</a>` : ""}<a class="btn line" href="mailto:${esc(a.email)}">Email ${f}</a>`;
+    h += a.you ? `</div><p class="small">This is your own account, so it can't be paused.</p>` : a.status === "paused" ? `<button class="btn good" id="restore" type="button">Restore page</button></div>` : `<button class="btn danger" id="pause" type="button">Pause page</button></div>`;
+  }
+  return h + `</div>`;
+}
+function income() {
+  const I = D.income;
+  const pays = I.latest.map(p => `<div class="pay"><div><b style="font-weight:700">${esc(p.who)}</b><small>${esc(p.what)}</small></div><div class="r"><b>${cash(p.amount, p.currency)}</b><small>${short(p.at)}</small></div></div>`).join("");
+  return title("Income", "income", "Page plans and domains. This is what you keep: artists pay Paystack's fee on top.") + `
+  <div class="stats fade"><div class="stat"><b>${cash(I.month.NGN, "NGN")}</b><small>This month · naira</small></div><div class="stat"><b>${cash(I.month.USD, "USD")}</b><small>This month · dollars</small></div><div class="stat"><b>${n("paying")}</b><small>Paying artists</small></div></div>
+  <div class="card tight fade"><span class="label">Since launch</span><div class="mrow"><span class="small">In naira</span><span class="big">${cash(I.total.NGN, "NGN")}</span></div><div class="mrow"><span class="small">In dollars</span><span class="big">${cash(I.total.USD, "USD")}</span></div></div>
+  <div class="card tight fade"><span class="label">Latest payments</span><div>${pays || '<p class="none">No payments yet.</p>'}</div></div>`;
+}
+function beta() {
+  let h = title("Beta", "beta", "Your private invite link. Testers use everything free until you end the beta.");
+  if (!B) return h + `<div class="card fade"><p class="none">Loading…</p></div>`;
+  if (B.error) return h + `<div class="card fade"><p class="msg">${esc(B.error)}</p></div>`;
+  if (!B.ready) return h + `<div class="card fade"><p>One database update is needed before the beta can start.</p><a class="btn" href="/beta">Open the beta page</a></div>`;
+  const on = B.open, fresh = !B.startedAt;
+  const state = B.endedAt ? `The beta ended on ${day(B.endedAt)}` : on ? "Invite link is on" : fresh ? "Not started yet" : "Invite link is off";
+  h += `<div class="card fade"><p class="state"><span class="sdot" style="background:${on ? "var(--good)" : "var(--soft)"}"></span>${state}</p>`;
+  if (B.link) h += `<span class="linkbox" id="blink">${esc(B.link)}</span>`;
+  h += `<div class="acts">${B.link ? `<button class="btn" type="button" id="copy">Copy link</button>` : ""}<a class="btn line" href="/beta">${fresh || B.endedAt ? "Start the beta" : "More beta settings"}</a></div></div>`;
+  const T = A().filter(a => a.status === "beta");
+  h += `<div class="card tight fade"><div class="spread"><span class="label">Testers</span><span class="chip plain">${T.length}</span></div><div class="rows">${T.map(row).join("") || '<p class="none">Nobody yet.</p>'}</div></div>`;
+  return h;
+}
+function draw(top = true) {
+  const M = $("#main");
+  if (!D) { M.innerHTML = err ? `<div class="wait"><div><p class="msg">${esc(err)}</p><p style="margin-top:14px"><a class="btn line" href="/dashboard">Go to your dashboard</a></p></div></div>` : `<div class="wait">Loading…</div>`; return; }
+  M.innerHTML = `<section class="screen">${({ home, artists, income, beta, artist })[screen]()}</section>`;
+  document.querySelectorAll("[data-nav]").forEach(b => b.classList.toggle("here", b.dataset.nav === (screen === "artist" ? "artists" : screen)));
+  if (screen === "artists") { list(); $("#q").oninput = e => { q = e.target.value.trim().toLowerCase(); list(); }; }
+  if (top) SCR().scrollTop = 0;
+}
+function go(s) {
+  screen = s; asking = ""; err = "";
+  if (s === "beta") api("/api/owner/beta", { signedIn: true }).then(r => { B = r; if (screen === "beta") draw(false); }, e => { B = { error: e.message }; if (screen === "beta") draw(false); });
+  draw();
+}
+async function act(action, btn) {
+  btn.classList.add("busy"); err = "";
+  try {
+    D = await api("/api/owner/act", { signedIn: true, method: "POST", body: { id: cur.id, action } });
+    cur = A().find(a => a.id === cur.id) || cur; asking = ""; draw(false);
+    toast(action === "pause" ? `${cur.name}'s page is paused.` : `${cur.name}'s page is back up.`);
+  } catch (e) { err = e.message; asking = ""; draw(false); }
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("button,a"); if (!t) return;
+  if (t.hasAttribute("data-so")) { signOut(); location.href = "/login"; return; }
+  if (t.dataset.nav) return go(t.dataset.nav);
+  if (t.dataset.go) return go(t.dataset.go);
+  if (t.dataset.goF) { filter = t.dataset.goF; q = ""; return go("artists"); }
+  if (t.dataset.f) { filter = t.dataset.f; return draw(false); }
+  if (t.dataset.art) { cur = A().find(a => a.id === t.dataset.art); if (cur) go("artist"); return; }
+  if (t.id === "pause") { asking = "pause"; err = ""; return draw(false); }
+  if (t.id === "restore") { asking = "restore"; err = ""; return draw(false); }
+  if (t.id === "no") { asking = ""; return draw(false); }
+  if (t.id === "yesPause") return act("pause", t);
+  if (t.id === "yesRestore") return act("restore", t);
+  if (t.id === "copy") {
+    (async () => { try { await navigator.clipboard.writeText(B.link); } catch { const r = document.createRange(); r.selectNodeContents($("#blink")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); } t.textContent = "Copied"; setTimeout(() => { t.textContent = "Copy link"; }, 1800); })();
+  }
+});
+let tt;
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 2600); }
+draw();
+api("/api/owner", { signedIn: true }).then(r => { D = r; draw(); }, e => { err = e.message; draw(); });
+}
+</script>
+</body>
+</html>

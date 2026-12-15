@@ -1,0 +1,117 @@
+// The owner's dashboard (worker/owner.js, web/owner.html), run with: npm test
+// Only the owner sees it; every artist's status; income in naira and dollars; Pause and Restore.
+// Nigerian and international artists. Uses the pretend world from e2e-server.mjs (no real accounts, no browser).
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { makeWorld } from "./e2e-server.mjs";
+import { makeBilling } from "../worker/billing.js";
+import { services } from "../worker/index.js";
+
+let n = 0;
+const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
+const DAY = 86400000, t0 = Date.now(), at = d => new Date(t0 + d * DAY).toISOString();
+
+const w = makeWorld({ port: 8898 });
+w.env.PLAN_CURRENCIES = "NGN,USD"; w.env.FREE_DAYS = "30"; w.env.ROOT_DOMAIN = "myartist.page";
+const call = async (path, { method = "GET", body, token } = {}) => {
+  const r = await w.handle(new Request(w.origin + path, { method, headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) }, body: body ? JSON.stringify(body) : undefined }));
+  return { status: r.status, ...(await r.json().catch(() => ({}))) };
+};
+const person = (email, acc = {}) => {
+  const user = { id: randomUUID(), email, password: "x", token: "tok-" + randomUUID() };
+  w.T.users.push(user);
+  w.T.accounts.push({ id: randomUUID(), user_id: user.id, email, plan: "monthly", status: "active", onboarded: true, reminders_sent: 0, cancel_at_period_end: false, created_at: at(-20), ...acc });
+  return user;
+};
+const acc = email => w.T.accounts.find(a => a.email === email);
+const owner = person("hannah@example.com", { slug: "hannah-aboh", artist_name: "Hannah Aboh", country: "NG", currency: "NGN", plan: "yearly", paid_until: at(300), subscription_code: "SUB_secret_1", created_at: at(-30) });
+const ada = person("ada@example.com", { slug: "ada", artist_name: "Ada Okafor", country: "NG", currency: "NGN", paid_until: at(20), subscription_code: "SUB_secret_2" });
+person("maya@example.com", { slug: "maya", artist_name: "Maya Brooks", country: "US", currency: "USD", paid_until: at(25), free_until: at(25), created_at: at(-5) });
+person("grace@example.com", { slug: "grace", artist_name: "Grace Ekpo", country: "NG", currency: "NGN", beta: true, created_at: at(-1) });
+person("tobi@example.com", { slug: "tobi", artist_name: "Tobi Lawal", country: "NG", currency: "NGN", status: "past_due", paid_until: at(-2), grace_until: at(5), subscription_code: "SUB_secret_3" });
+person("liam@example.com", { slug: "liam", artist_name: "Liam Carter", country: "GB", currency: "USD", status: "locked", paid_until: at(-4), free_until: at(-4) });
+const stranger = w.T.users.find(u => u.email === "ada@example.com");
+// payments: what Paystack charged (price + fee); the owner keeps the plan price
+w.T.payments.push(
+  { reference: "r1", account_id: acc("ada@example.com").id, email: "ada@example.com", plan: "monthly", amount: 720900, currency: "NGN", paid_at: new Date().toISOString() },
+  { reference: "r2", account_id: owner.id, email: "hannah@example.com", plan: "yearly", amount: 7106800, currency: "NGN", paid_at: "2026-01-01T10:00:00Z" },
+  { reference: "r3", account_id: null, email: "maya@example.com", plan: "yearly", amount: 5203, currency: "USD", paid_at: new Date().toISOString() },
+);
+w.T.domains.push({ id: 1, account_id: acc("hannah@example.com").id, domain: "hannahaboh.com", price: 3800000, amount: 3900000, currency: "NGN", paid_at: new Date().toISOString(), status: "live", authorization_code: "AUTH_secret" });
+
+// --- only the owner ---
+{
+  assert.equal((await call("/api/owner")).status, 401);
+  assert.equal((await call("/api/owner", { token: stranger.token })).status, 403);
+  assert.equal((await call("/api/owner/act", { method: "POST", body: { id: acc("liam@example.com").id, action: "restore" }, token: stranger.token })).status, 403);
+  assert.equal(acc("liam@example.com").status, "locked", "a stranger can't restore a page");
+  assert.equal((await call("/api/me", { token: owner.token })).owner, true);
+  assert.equal((await call("/api/me", { token: stranger.token })).owner, undefined, "artists don't get the Owner button");
+  ok("only the owner's account opens the owner dashboard or presses its buttons; only the owner gets the Owner button");
+}
+
+// --- every artist with the right status; money in what the owner keeps ---
+let D;
+{
+  D = await call("/api/owner", { token: owner.token });
+  assert.equal(D.status, 200);
+  const st = Object.fromEntries(D.artists.map(a => [a.email, a.status]));
+  assert.deepEqual(st, { "hannah@example.com": "paying", "ada@example.com": "paying", "maya@example.com": "free", "grace@example.com": "beta", "tobi@example.com": "late", "liam@example.com": "paused" });
+  assert.equal(D.artists[0].email, "grace@example.com", "newest first");
+  assert.equal(D.artists.find(a => a.you).email, "hannah@example.com");
+  assert.equal(D.artists.find(a => a.email === "maya@example.com").page, "https://maya.myartist.page");
+  assert.equal(D.artists.find(a => a.email === "liam@example.com").byYou, false);
+  assert.deepEqual(D.income.month, { NGN: 700000 + 3800000, USD: 5000 });
+  assert.deepEqual(D.income.total, { NGN: 700000 + 7000000 + 3800000, USD: 5000 });
+  assert.equal(D.income.latest.length, 4);
+  assert.ok(D.income.latest.some(p => p.what === "Domain hannahaboh.com"));
+  const text = JSON.stringify(D);
+  for (const secret of ["SUB_secret", "AUTH_secret", "authorization", "subscription"]) assert.ok(!text.includes(secret), `no ${secret} in the owner's data`);
+  ok("all artists, Nigerian and international: paying, free month, beta, payment failed, paused; income in naira and dollars after Paystack's fee; no card codes");
+}
+
+// --- pause and restore ---
+{
+  const maya = acc("maya@example.com"), before = { paid_until: maya.paid_until, free_until: maya.free_until };
+  let r = await call("/api/owner/act", { method: "POST", body: { id: maya.id, action: "pause" }, token: owner.token });
+  assert.equal(r.ok, true); assert.equal(maya.status, "locked");
+  const a = r.artists.find(x => x.email === "maya@example.com");
+  assert.equal(a.status, "paused"); assert.equal(a.byYou, true);
+  assert.equal((await call("/api/site-status?slug=maya")).live, false, "fans see coming back soon");
+  r = await call("/api/owner/act", { method: "POST", body: { id: maya.id, action: "restore" }, token: owner.token });
+  assert.equal(maya.status, "active"); assert.equal(maya.paid_until, before.paid_until); assert.equal(maya.free_until, before.free_until);
+  assert.equal(r.artists.find(x => x.email === "maya@example.com").status, "free", "back to her free month, days unchanged");
+
+  const tobi = acc("tobi@example.com");
+  await call("/api/owner/act", { method: "POST", body: { id: tobi.id, action: "pause" }, token: owner.token });
+  await call("/api/owner/act", { method: "POST", body: { id: tobi.id, action: "restore" }, token: owner.token });
+  assert.equal(tobi.status, "past_due", "payment failed goes back to payment failed");
+  ok("Pause hides a page from fans; Restore puts it back exactly as it was (free month days, payment failed)");
+}
+{
+  const liam = acc("liam@example.com");
+  const r = await call("/api/owner/act", { method: "POST", body: { id: liam.id, action: "restore" }, token: owner.token });
+  assert.equal(liam.status, "active");
+  const days = (new Date(liam.paid_until) - Date.now()) / DAY;
+  assert.ok(days > 6.9 && days <= 7, "7 free days");
+  assert.equal(liam.free_until, liam.paid_until);
+  assert.equal(r.artists.find(x => x.email === "liam@example.com").status, "free");
+  // the daily check doesn't pause it again straight away, and pauses it once the days run out
+  const billing = makeBilling({ ...services(w.env, w.fetcher), env: w.env });
+  await billing.dailyCheck();
+  assert.equal(liam.status, "active");
+  const later = makeBilling({ ...services(w.env, w.fetcher), env: w.env, now: () => new Date(Date.now() + 8 * DAY) });
+  await later.dailyCheck();
+  assert.equal(liam.status, "locked", "pauses again by itself if still unpaid");
+  ok("Restore on a page paused for not paying gives 7 free days, then it pauses again by itself");
+}
+{
+  const r = await call("/api/owner/act", { method: "POST", body: { id: owner.id, action: "pause" }, token: owner.token });
+  assert.equal(r.status, 400); assert.equal(acc("hannah@example.com").status, "active");
+  assert.equal((await call("/api/owner/act", { method: "POST", body: { id: randomUUID(), action: "pause" }, token: owner.token })).status, 400);
+  assert.equal((await call("/api/owner/act", { method: "POST", body: { id: acc("ada@example.com").id, action: "delete" }, token: owner.token })).status, 400);
+  assert.equal(acc("ada@example.com").status, "active");
+  ok("the owner's own page can't be paused; unknown artists and unknown buttons do nothing");
+}
+assert.deepEqual(w.T.errors, []);
+console.log(`\n${n} owner dashboard checks passed`);
