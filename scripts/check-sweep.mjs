@@ -77,7 +77,7 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   const a = await artist(w);
   assert.equal((await a.me("/api/support", { method: "POST", body: { topic: "Connect my own domain", message: "Please connect hannahaboh.com" } })).ok, true);
   const m = w.T.mail.at(-1);
-  assert.equal(m.to, "hannah.abo5@gmail.com");
+  assert.equal(m.to, "hannah.aboh5@gmail.com");
   assert.equal(m.reply_to, "ada@example.com", "replying answers the artist directly");
   assert.match(m.subject, /Connect my own domain/);
   assert.equal((await a.me("/api/support", { method: "POST", body: { message: " " } })).status, 400);
