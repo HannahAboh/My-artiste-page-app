@@ -70,12 +70,12 @@ function showAddr() {
 // "Is this name free?" check while they type (the name is kept for them once they've paid)
 async function checkName() {
   const n = cleanName(f.name.value).replace(/-+$/, ""), h = $("#nameHelp");
-  if (!h) return; // already signed up (the form has been replaced)
+  if (!h || beta) return; // already signed up (the form has been replaced), or beta (no address on this screen)
   if (!n) { nameOk = true; h.className = ""; h.textContent = "Leave it empty and we'll use your artist name."; return; }
   asked = n;
   try {
     const r = await api(`/api/name?name=${encodeURIComponent(n)}`);
-    if (asked !== n) return;
+    if (asked !== n || beta) return;
     nameOk = r.available;
     h.className = r.available ? "ok" : "no";
 
@@ -125,6 +125,9 @@ function showPrices() {
 function showBeta() {
   $("#kicker").textContent = "Private beta \u00b7 Step 1 of 3";
   $(".title").textContent = "You're invited";
+  // no page address here (Joshua, 15 Dec): we don't know their artist name yet. It's made from their name
+  // after the Spotify step, and they can change it on the last step ("Your page link", /start).
+  $("#nameBox").hidden = true; f.name.value = ""; nameOk = true; fit(); showAddr();
   for (const el of [$(".switch"), $("#sum"), $(".lock"), $("#where")]) el.hidden = true;
   $("#freeNote").innerHTML = "<b>Free while we test.</b> No card needed. When the test ends, you still get your first month free.";
   $("#freeNote").hidden = false;
@@ -187,8 +190,10 @@ f.addEventListener("submit", async e => {
     if (r.checkEmail) {
       busy(btn, false);
       $(".form").innerHTML = `<div class="msg ok" role="status">${r.beta ? "\u2713 You're in the beta." : "\u2713 Your free month has started."} We've emailed <b></b> a link to get in. Tap it to build your page.</div><p class="muted" style="font-size:14px;margin:0">Not there? Look in spam, or <a href="/login?forgot=1">send it again</a>.</p>`;
-      $(".form b").textContent = r.email; $("#kicker").textContent = "Step 2 of 3"; $(".title").textContent = "Check your email";
-      document.querySelectorAll(".prog i")[1].classList.add("on");
+      $(".form b").textContent = r.email; $(".title").textContent = "Check your email";
+      // beta: Spotify is step 2 and the page link step 3, so checking email is still part of step 1
+      if (r.beta) $("#kicker").textContent = "Private beta \u00b7 Step 1 of 3";
+      else { $("#kicker").textContent = "Step 2 of 3"; document.querySelectorAll(".prog i")[1].classList.add("on"); }
       return;
     }
     location.href = r.url;
