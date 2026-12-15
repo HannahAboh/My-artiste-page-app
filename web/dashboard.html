@@ -289,6 +289,9 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
 .sheet{position:fixed;inset:0;z-index:90;background:var(--paper);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
 .sheet .bar{display:flex;align-items:center;gap:10px;padding:12px max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
 .sheet .frame{flex:1;position:relative}
+/* the preview's buttons sit at the bottom, where a thumb reaches them and no app bar or notch can cover them
+   (Joshua, 15 Dec: on his iPhone "Back to editing" at the top couldn't be tapped) */
+.sheet .bar{order:2;border-bottom:0;border-top:1px solid var(--line);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--paper)}
 
 /* ---- sign in ---- */
 .login{min-height:100%;display:grid;align-content:center;gap:22px;padding:40px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px));max-width:480px;margin:0 auto}
@@ -2125,7 +2128,9 @@ function renderPreview(){
 }
 function queuePreview(now){ clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, now ? 0 : 700); }
 $$("[data-preview]").forEach(b => b.addEventListener("click", () => { closeMenu(); $("#sheet").hidden = false; document.body.style.overflow = "hidden"; renderPreview(); }));
-$("#sheetBack").addEventListener("click", () => { $("#sheet").hidden = true; document.body.style.overflow = ""; });
+const closeSheet = () => { $("#sheet").hidden = true; document.body.style.overflow = ""; };
+$("#sheetBack").addEventListener("click", closeSheet);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#sheet").hidden) closeSheet(); });
 let wasWide = matchMedia("(min-width:1040px)").matches;
 addEventListener("resize", () => { const w = matchMedia("(min-width:1040px)").matches; if (w && !wasWide) queuePreview(true); wasWide = w; });
 
