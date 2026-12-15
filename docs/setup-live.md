@@ -62,15 +62,21 @@ Your page will be at `SITE_URL/p/your-name` until the domain is bought. After th
 
 ---
 
-## Later: when you buy your domain
+## The domain: myartist.page (December 2026)
 
-Buy it in Cloudflare (**Domain Registration → Register Domains**). Then tell Claude the name. Claude sets `ROOT_DOMAIN`, and you do three clicks:
+Full guide with every click: https://claude.ai/artifact/Lgmm7q616P1fZXQgQVKC8P. Short version, in this order:
 
-1. **Workers & Pages → my-artiste-page-app → Settings → Domains & Routes → Add → Custom domain**: type `yourdomain.com`.
-2. Same place, **Add → Route**: type `*.yourdomain.com/*`, zone `yourdomain.com`.
-3. **yourdomain.com → DNS → Add record**: type `AAAA`, name `*`, address `100::`, Proxy **on** (orange cloud).
-
-Every artist then lives at `name.yourdomain.com`, and the old `/p/name` links keep working. Resend can then send from `hello@yourdomain.com` to anyone.
+1. **Buy it**: Cloudflare → **Domain Registration → Register Domains** → `myartist.page` → **Purchase**, 1 year, Auto-renew on. About $10.20 a year, charged in dollars (a dollar card works best from Nigeria).
+2. **Point it at the app** (Cloudflare):
+   - **Workers & Pages → my-artiste-page-app → Settings → Domains & Routes → + Add → Custom domain**: `myartist.page`.
+   - Same place, **+ Add → Route**: zone `myartist.page`, route `*.myartist.page/*`.
+   - **myartist.page → DNS → Records → + Add record**: type `AAAA`, name `*`, address `100::`, Proxy **on** (orange cloud).
+   - Check https://myartist.page and https://www.myartist.page open the front page.
+3. **Switch artist pages over**: merge the update that sets `ROOT_DOMAIN = "myartist.page"` in `wrangler.toml` (Cloudflare deploys it by itself). Then **Settings → Variables and Secrets**: change `SITE_URL` to `https://myartist.page` and tap **Deploy**. Pages now live at `name.myartist.page`; old `/p/name` links and the workers.dev address keep working.
+4. **Supabase → Authentication → URL Configuration**: **Site URL** `https://myartist.page`; under **Redirect URLs** add `https://myartist.page/**` (keep the workers.dev one).
+5. **Emails**: Resend → **Domains → Add domain** → `myartist.page` → **Sign in to Cloudflare** (adds the records) → wait for **Verified**. Then in Cloudflare change `EMAIL_FROM` to `myartist.page <hello@myartist.page>` and **Deploy**. Now emails reach every artist, not just you. Optional: Cloudflare **Email Routing** forwards `hello@myartist.page` to your Gmail, and `EMAIL_REPLY_TO` = `hello@myartist.page` sends replies there.
+6. **Only if already set up**: Google log-in (add `https://myartist.page` under **Authorized JavaScript origins**, docs/setup-google-apple.md), Turnstile robot check (add hostname `myartist.page`).
+7. **Paystack**: nothing to change. Payment return pages follow `SITE_URL` by themselves, and the webhook on the workers.dev address keeps working.
 
 ---
 
@@ -121,7 +127,7 @@ After this update is merged, tap **Deploy** in Cloudflare. No database step. Wha
 **Robot check on fan forms (optional, free, 5 minutes).** Stops robots filling the booking, event sign-up and mailing list forms.
 
 1. In Cloudflare, left menu: **Turnstile** (under "Protect & Connect", or search "Turnstile") → **Add widget**.
-2. Widget name: `artist pages`. **Hostname**: add `workers.dev` now (and `myartist.page` once you own it). Widget mode: **Managed**. Tap **Create**.
+2. Widget name: `artist pages`. **Hostname**: add `workers.dev` and `myartist.page`. Widget mode: **Managed**. Tap **Create**.
 3. Copy the **Site Key** and the **Secret Key**.
 4. **Workers & Pages → my-artiste-page-app → Settings → Variables and Secrets → Add**:
    - `TURNSTILE_SITE_KEY` = the Site Key (type **Text**)
