@@ -21,6 +21,9 @@ async function openMenu(page) {
 }
 /** Side menu: pages inside a group (Your page, Money) show once their main button is tapped. */
 async function navTo(page, nav) {
+  if (nav === "settings:" || nav === "help:") { // these sit under the profile picture, top right (Joshua, 16 Dec)
+    if (await page.locator("#meBtn").count()) { await page.keyboard.press("Escape"); await page.click("#meBtn"); await page.click(`[data-me="${nav}"]`); return; }
+  }
   await openMenu(page);
   const it = page.locator(`.side-rail .sr-it[data-nav="${nav}"]`);
   const grp = it.locator("xpath=ancestor::div[contains(@class,'sr-grp')]");

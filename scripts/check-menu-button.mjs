@@ -62,7 +62,9 @@ for (const [dev, opt] of sizes) {
   });
   ok(open.inView, `${dev}: menu didn't slide fully in`);
   ok(!open.cut.length, `${dev}: menu words cut off: ${open.cut.join(", ")}`);
-  for (const wd of ["Home", "Profile", "Music", "Events", "Income", "Design", "Mailing list", "Settings", "Help", "Sign out"]) ok(open.words.includes(wd), `${dev}: menu has no ${wd}`);
+  for (const wd of ["Home", "Profile", "Music", "Events", "Income", "Design", "Mailing list"]) ok(open.words.includes(wd), `${dev}: menu has no ${wd}`);
+  // Settings, Help and Sign out moved under the picture (Joshua, 16 Dec): the Menu holds only the page sections
+  for (const wd of ["Settings", "Help", "Sign out", "Preview"]) ok(!open.words.includes(wd), `${dev}: menu still shows ${wd}`);
   ok(open.sideways <= 0, `${dev}: ${open.sideways}px sideways shake with menu open`);
   await shot(q, dev, "2-open");
 
@@ -72,8 +74,8 @@ for (const [dev, opt] of sizes) {
   await q.locator('[data-nav="page:g-videos"]').scrollIntoViewIfNeeded();
   await shot(q, dev, "3-music");
   // the last item can be reached (scrolls inside the menu on short screens)
-  await q.locator(".side-rail [data-so]").scrollIntoViewIfNeeded();
-  ok(await q.locator(".side-rail [data-so]").isVisible(), `${dev}: Sign out can't be reached in the menu`);
+  await q.locator('.side-rail [data-nav="fans:"]').scrollIntoViewIfNeeded();
+  ok(await q.locator('.side-rail [data-nav="fans:"]').isVisible(), `${dev}: Mailing list can't be reached in the menu`);
   // choosing a page closes the menu and opens that page
   await q.locator('[data-nav="page:g-videos"]').scrollIntoViewIfNeeded(); await q.click('[data-nav="page:g-videos"]'); await q.waitForTimeout(700);
   const after = await q.evaluate(() => ({ open: document.body.classList.contains("hb-open"), vids: document.getElementById("g-videos").open && document.getElementById("g-videos").getBoundingClientRect().height > 0 }));
@@ -91,6 +93,7 @@ for (const [dev, opt] of sizes) {
   await q.click("#meBtn"); await q.waitForTimeout(300);
   const mm = await q.evaluate(() => { const r = document.getElementById("meMenu").getBoundingClientRect(); return { shown: r.height > 100, inView: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, words: [...document.querySelectorAll(".me-it span")].map(x => x.textContent) }; });
   ok(mm.shown && mm.inView, `${dev}: picture menu didn't open fully on screen ${JSON.stringify(mm)}`);
+  ok(JSON.stringify(mm.words.slice(1)) === JSON.stringify(["Settings", "Help", "Sign out"]) && /picture/.test(mm.words[0]), `${dev}: picture menu should be picture, Settings, Help, Sign out: ${mm.words}`);
   await shot(q, dev, "6-me");
   await q.click('[data-me="settings:"]'); await q.waitForTimeout(500);
   ok(await q.evaluate(() => document.body.dataset.tab === "settings" && document.getElementById("meMenu").hidden), `${dev}: Settings from the picture menu didn't open Settings`);
