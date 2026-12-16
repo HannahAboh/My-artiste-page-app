@@ -81,8 +81,20 @@ for (const [size, opt] of Object.entries(sizes)) {
   ok(await crown.count() === 1 && await crown.isVisible(), `${size}: the owner has no Owner button in the dashboard menu`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${size}-0-dashboard-menu.png` });
   await crown.scrollIntoViewIfNeeded(); await crown.click(); await p.waitForURL(/\/owner$/);
-  await p.waitForSelector(".stats.six"); await p.waitForTimeout(900);
+  await p.waitForSelector(".money2"); await p.waitForTimeout(900);
   ok(/Owner/.test(await p.textContent(".title")), `${size}: overview title`);
+  // money first, and on screen straight away, even on a sideways phone (review, 16 Dec)
+  const mb = await p.locator(".money2").boundingBox(), vh = p.viewportSize().height;
+  ok(mb && mb.y + mb.height <= vh, `${size}: this month's money isn't fully on the first screen (bottom ${mb && Math.round(mb.y + mb.height)} of ${vh})`);
+  ok((await p.textContent(".money2")).includes("₦7,000") && /New this month/.test(await p.textContent(".money2")), `${size}: money or change since last month`);
+  // needs a look: why, and a button
+  const needs = await p.textContent(".need >> nth=0").catch(() => "");
+  ok(await p.locator(".need").count() === 2, `${size}: Needs a look should list the failed card and the paused page`);
+  ok(/Card didn't go through/.test(await p.locator(".need").allTextContents().then(x => x.join(" "))), `${size}: no reason for the failed card`);
+  ok(await p.locator(".need [data-restore]").count() === 1 && await p.locator('.need a[href^="mailto:"]').count() === 1, `${size}: Needs a look buttons`);
+  await p.click(".need [data-restore]"); await p.waitForSelector("#yesRestore");
+  ok(/Restore Liam/.test(await p.textContent(".ask")), `${size}: Restore from Needs a look asks first`);
+  await p.click("#no"); await nav(p, "home"); await p.waitForSelector(".money2"); await p.waitForTimeout(700);
   await fits(p, `${size} overview`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${size}-1-overview.png`, fullPage: true });
   // Artists: filter, search, open one, pause and restore

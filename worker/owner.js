@@ -63,10 +63,13 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
     const month = iso(now()).slice(0, 7);
     const sum = (list, cur) => list.filter(m => m.currency === cur).reduce((s, m) => s + m.amount, 0);
     const thisMonth = money.filter(m => String(m.at).slice(0, 7) === month);
+    const d = now(), prev = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+    const lastMonth = money.filter(m => String(m.at).slice(0, 7) === prev);
     return {
       artists, restoreDays: restoreDays(),
       income: {
         month: { NGN: sum(thisMonth, "NGN"), USD: sum(thisMonth, "USD") },
+        lastMonth: { NGN: sum(lastMonth, "NGN"), USD: sum(lastMonth, "USD") },
         total: { NGN: sum(money, "NGN"), USD: sum(money, "USD") },
         latest: money.slice(0, 30),
       },

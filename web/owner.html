@@ -865,6 +865,35 @@ button.stat:hover{border-color:var(--ink)}
 .sdot{width:10px;height:10px;border-radius:50%;background:var(--good)}
 .back{justify-self:start;font-size:13px}
 .none{color:var(--soft);font-size:14px;padding:10px 2px}
+/* compact heading (review, 16 Dec): the numbers show straight away, even on a sideways phone */
+.ohead{padding-block:14px 0;gap:6px}
+.ohead .title{font-size:clamp(26px,6.4vw,32px);gap:10px}
+.ohead .ball{width:34px;height:34px}
+.ohead .sub{font-size:13px;max-width:40ch}
+@media (max-height:520px){.ohead{padding-block:8px 0}.ohead .sub{display:none}}
+/* money first: the biggest thing on the overview */
+.money2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.money2>div{padding:14px 14px 12px;border-radius:14px;border:1px solid var(--line);display:grid;gap:6px;align-content:start}
+.money2 .big{font-size:clamp(24px,6vw,32px)}
+.chg{font-size:12.5px;font-weight:600;color:var(--soft)}
+.chg.up{color:var(--good)}.chg.down{color:var(--bad)}
+@media (max-width:360px){.money2{grid-template-columns:minmax(0,1fr)}}
+/* the artist counts: small, under the money */
+.counts{display:flex;flex-wrap:wrap;gap:6px}
+.counts button{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);font:600 13px/1 var(--f);color:var(--body);cursor:pointer}
+.counts button b{font-weight:800;color:var(--ink)}
+.counts button i{width:7px;height:7px;border-radius:50%}
+.counts button:hover{border-color:var(--ink)}
+/* needs a look: why, and a button to act */
+.need{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 2px;border-bottom:1px solid var(--line)}
+.need:last-child{border-bottom:0}
+.need .who-t{cursor:pointer;text-align:left;background:none;border:0;padding:0;color:inherit}
+.need .why{white-space:normal!important;color:var(--body)!important;font-size:13.5px!important;line-height:1.35}
+.need .why b{font:inherit;font-weight:700}
+.need .nact{justify-self:end;align-self:center;width:auto;height:38px;padding:0 16px;white-space:nowrap}
+.need .btn.line.nact{border-color:var(--ink)}
+@media (max-width:600px){.need{grid-template-columns:40px minmax(0,1fr);row-gap:10px}.need .nact{grid-column:2;justify-self:start}}
+@media (max-height:520px){.ohead .title{font-size:24px}.ohead .ball{width:28px;height:28px}}
 .toast{top:calc(84px + env(safe-area-inset-top,0px));bottom:auto!important}
 .wait{min-height:60vh;display:grid;place-items:center;color:var(--soft);font-size:14px;text-align:center}
 .msg{font-size:14px;border-radius:12px;padding:12px 14px;background:rgba(192,57,43,.1);color:var(--bad)}
@@ -932,19 +961,40 @@ const A = () => D?.artists || [];
 const n = k => A().filter(a => a.status === k).length;
 const SCR = () => document.documentElement.classList.contains("ios-scroll") ? $("#app") : (document.scrollingElement || document.documentElement);
 
-const title = (t, ic, sub) => `<div class="head"><h1 class="title"><span class="rv"><span class="rv-in">${t}</span></span><span class="ball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="fill:none;stroke-width:2" stroke-linecap="round" stroke-linejoin="round">${ICON[ic]}</svg></span></h1><p class="sub">${sub}</p></div>`;
+const title = (t, ic, sub) => `<div class="head ohead"><h1 class="title"><span class="rv"><span class="rv-in">${t}</span></span><span class="ball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="fill:none;stroke-width:2" stroke-linecap="round" stroke-linejoin="round">${ICON[ic]}</svg></span></h1><p class="sub">${sub}</p></div>`;
 const tag = a => `<span class="st ${ST[a.status].c}"><i></i>${ST[a.status].t}</span>`;
 const addr = a => a.page ? a.page.replace(/^https?:\/\//, "") : "No page name yet";
 const row = a => `<button class="rowlink art" type="button" data-art="${esc(a.id)}"><span class="av" style="background:${colorFor(a.id)}">${esc(ini(a.name))}</span><span class="who-t"><b>${esc(a.name)}${a.you ? '<span class="you">You</span>' : ""}</b><span>${flag(a.country)} ${esc(addr(a))}</span></span>${tag(a)}</button>`;
 
+function change(now, before, cur) {
+  if (!now && !before) return `<span class="chg">Nothing yet</span>`;
+  const last = new Date(); last.setDate(1); last.setMonth(last.getMonth() - 1);
+  const mon = last.toLocaleDateString("en-GB", { month:"long" });
+  if (!before) return `<span class="chg up">▲ New this month</span>`;
+  if (now === before) return `<span class="chg">Same as ${mon}</span>`;
+  const up = now > before;
+  return `<span class="chg ${up ? "up" : "down"}">${up ? "▲" : "▼"} ${cash(Math.abs(now - before), cur)} ${up ? "more" : "less"} than ${mon}</span>`;
+}
+// who needs a look, and why (review, 16 Dec): card failed, paused, or free month about to end
+function needs() {
+  const soon = a => a.status === "free" && a.freeUntil && left(a.freeUntil) <= 3;
+  return A().filter(a => !a.you && (a.status === "late" || a.status === "paused" || soon(a))).map(a => {
+    const f = esc(first(a));
+    if (a.status === "late") return { a, why: `<b>Card didn't go through.</b> Page pauses ${short(a.graceUntil)} unless ${f} pays.`, act: `<a class="btn line sm nact" href="mailto:${esc(a.email)}">Email ${f}</a>` };
+    if (a.status === "paused" && a.byYou) return { a, why: `<b>You paused this page</b> on ${short(a.pausedAt)}. Fans see “coming back soon”.`, act: `<button class="btn good sm nact" type="button" data-restore="${esc(a.id)}">Restore</button>` };
+    if (a.status === "paused") return { a, why: `<b>Paused: didn't pay</b> after ${a.freeUntil ? "the free month" : "the plan ended"} (${short(a.paidUntil)}).`, act: `<button class="btn good sm nact" type="button" data-restore="${esc(a.id)}">Restore</button>` };
+    const d = left(a.freeUntil);
+    return { a, why: `<b>Free month ends ${d <= 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`}</b> (${short(a.freeUntil)}). No card yet.`, act: `<a class="btn line sm nact" href="mailto:${esc(a.email)}">Email ${f}</a>` };
+  });
+}
 function home() {
-  const look = A().filter(a => a.status === "late" || a.status === "paused");
-  const m = D.income.month;
-  return title("Owner", "home", "Only you can see this. Every artist on your site, in one place.") + `
-  <div class="stats six fade"><button class="stat" type="button" data-go-f="all"><b>${A().length}</b><small>Artists</small></button>${["paying","free","beta","late","paused"].map(k => `<button class="stat" type="button" data-go-f="${k}"><b>${n(k)}</b><small><i style="background:${ST[k].dot}"></i>${ST[k].t}</small></button>`).join("")}</div>
-  <div class="card tight fade"><div class="spread"><span class="label">Needs a look</span><span class="chip plain">${look.length}</span></div><div class="rows">${look.map(row).join("") || '<p class="none">Nothing right now.</p>'}</div></div>
-  <div class="card tight fade"><div class="spread"><span class="label">This month</span><button class="link small" type="button" data-go="income">Income</button></div>
-    <div class="mrow"><span class="small">In naira</span><span class="big">${cash(m.NGN, "NGN")}</span></div><div class="mrow"><span class="small">In dollars</span><span class="big">${cash(m.USD, "USD")}</span></div></div>
+  const m = D.income.month, l = D.income.lastMonth || { NGN: 0, USD: 0 };
+  const look = needs();
+  return title("Owner", "home", "Only you can see this page.") + `
+  <div class="card tight fade"><div class="spread"><span class="label">Money this month</span><button class="link small" type="button" data-go="income">All income</button></div>
+    <div class="money2"><div><span class="small">Naira</span><span class="big">${cash(m.NGN, "NGN")}</span>${change(m.NGN, l.NGN, "NGN")}</div><div><span class="small">Dollars</span><span class="big">${cash(m.USD, "USD")}</span>${change(m.USD, l.USD, "USD")}</div></div></div>
+  <div class="counts fade"><button type="button" data-go-f="all"><b>${A().length}</b> artists</button>${["paying","free","beta","late","paused"].map(k => `<button type="button" data-go-f="${k}"><i style="background:${ST[k].dot}"></i><b>${n(k)}</b> ${ST[k].t.toLowerCase()}</button>`).join("")}</div>
+  <div class="card tight fade"><div class="spread"><span class="label">Needs a look</span><span class="chip plain">${look.length}</span></div><div>${look.map(x => `<div class="need"><span class="av" style="background:${colorFor(x.a.id)}">${esc(ini(x.a.name))}</span><button class="who-t" type="button" data-art="${esc(x.a.id)}"><b>${esc(x.a.name)}</b><span class="why">${x.why}</span></button>${x.act}</div>`).join("") || '<p class="none">Nothing right now. Every page is fine.</p>'}</div></div>
   <div class="card tight fade"><div class="spread"><span class="label">Newest artists</span><button class="link small" type="button" data-go-f="all">See all</button></div><div class="rows">${A().slice(0, 3).map(row).join("") || '<p class="none">No artists yet.</p>'}</div></div>`;
 }
 function artists() {
@@ -1037,6 +1087,7 @@ document.addEventListener("click", e => {
   if (t.dataset.go) return go(t.dataset.go);
   if (t.dataset.goF) { filter = t.dataset.goF; q = ""; return go("artists"); }
   if (t.dataset.f) { filter = t.dataset.f; return draw(false); }
+  if (t.dataset.restore) { cur = A().find(a => a.id === t.dataset.restore); if (cur) { go("artist"); asking = "restore"; draw(false); } return; }
   if (t.dataset.art) { cur = A().find(a => a.id === t.dataset.art); if (cur) go("artist"); return; }
   if (t.id === "pause") { asking = "pause"; err = ""; return draw(false); }
   if (t.id === "restore") { asking = "restore"; err = ""; return draw(false); }
