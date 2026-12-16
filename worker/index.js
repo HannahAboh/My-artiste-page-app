@@ -314,6 +314,9 @@ export async function handle(request, env, fetcher = fetch) {
         dashboardUrl: env.DASHBOARD_URL || "/dashboard",
         rootDomain: env.ROOT_DOMAIN || "",
         oauth: await oauthProviders(env, fetcher),
+        // Google sign-in straight from myartist.page (not through Supabase's address), so Google's screen says
+        // "myartist.page" instead of the long supabase.co code. Only on the main site, once GOOGLE_CLIENT_ID is set.
+        googleClientId: env.GOOGLE_CLIENT_ID && url.origin === new URL(site).origin ? String(env.GOOGLE_CLIENT_ID).trim() : "",
         country, currency,
         // the price we keep (amount), Paystack's fee added on top (fee), and what the artist pays (total)
         plans: Object.fromEntries(Object.entries(plans).map(([c, set]) => [c, { monthly: view(set.monthly), yearly: view(set.yearly) }])),
