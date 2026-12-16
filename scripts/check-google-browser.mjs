@@ -90,6 +90,33 @@ for (const size of Object.keys(sizes)) {
   }
 }
 
+// 3b. private beta invite link (/join?invite=...): Google keeps the invite, then "Join the beta" works (Nigerian + US)
+{
+  const owner = { id: randomUUID(), email: "owner@example.com", password: "x", token: "tok-owner" };
+  w.T.users.push(owner);
+  w.T.accounts.push({ id: randomUUID(), user_id: owner.id, email: owner.email, slug: "hannah-aboh", plan: "monthly", status: "active", onboarded: true, paid_until: "2027-06-01T00:00:00Z", reminders_sent: 0, cancel_at_period_end: false });
+  const r = await (await w.handle(new Request(`${w.origin}/api/owner/beta`, { method: "POST", headers: { Authorization: "Bearer tok-owner", "Content-Type": "application/json" }, body: JSON.stringify({ action: "open" }) }))).json();
+  const link = r.link.replace(/^https?:\/\/[^/]+/, w.origin);
+  ok(/invite=/.test(link), "beta: invite link made");
+  for (const [size, cur] of [["phone", "NGN"], ["laptop", "USD"], ["tablet-sideways", "NGN"]]) {
+    w.env.PLAN_CURRENCIES = "NGN,USD";
+    const email = `beta-${size}@gmail.com`;
+    const { ctx, p } = await browser(size, { email });
+    await p.goto(`${link}&currency=${cur}`);
+    await p.waitForFunction(() => document.querySelector("#go")?.textContent === "Join the beta", null, { timeout: 10000 }).catch(() => bad.push(`beta (${size}): invite screen didn't show`));
+    await p.click("[data-oauth=google]");
+    await p.waitForSelector("#who:not([hidden])", { timeout: 10000 }).catch(() => bad.push(`beta (${size}): not signed in after Google (at ${p.url()})`));
+    ok(new URL(p.url()).searchParams.get("invite") === link.split("invite=")[1], `beta (${size}): invite kept after Google`);
+    ok(await p.textContent("#go") === "Join the beta", `beta (${size}): still the beta screen after Google`);
+    await fits(p, `beta (${size})`);
+    await p.click("#go");
+    await p.waitForURL(/\/start|\/dashboard|\/welcome/, { timeout: 10000 }).catch(() => {});
+    const a = w.T.accounts.find(x => x.email === email);
+    ok(a && a.beta === true && a.currency === cur, `beta (${size}): joined the beta in ${cur} as ${email} (at ${p.url()})`);
+    await ctx.close();
+  }
+}
+
 // 4. a return that this browser didn't start is refused
 {
   const { ctx, p } = await browser("phone", { email: "someone@gmail.com", forge: true });
@@ -122,5 +149,5 @@ for (const size of Object.keys(sizes)) {
 await b.close();
 w.close?.();
 if (bad.length) { console.error("✗ Google sign-in problems:\n- " + bad.join("\n- ")); process.exit(1); }
-console.log(`✓ Google sign-in straight from the site works on ${Object.keys(sizes).length} screen shapes (log in, join, cancel), forged returns are refused, and the old way still works when it's off`);
+console.log(`✓ Google sign-in straight from the site works on ${Object.keys(sizes).length} screen shapes (log in, join, beta invite, cancel), forged returns are refused, and the old way still works when it's off`);
 process.exit(0);
