@@ -33,7 +33,7 @@ const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly 
 
 export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const origin = `http://localhost:${port}`;
-  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [], settings: [] };
+  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [], settings: [{ key: "signups", value: { open: true } }] }; // tests start with public sign-ups open (live default: paused)
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
   const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|neq|gte|in)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : m[1] === "in" ? m[2].replace(/^\(|\)$/g, "").split(",").includes(String(row[k])) : String(row[k]) >= m[2]; });
