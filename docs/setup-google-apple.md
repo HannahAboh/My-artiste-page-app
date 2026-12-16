@@ -47,8 +47,23 @@ When you move to myartist.page, add that address too (step A4 and step B3).
    It should open your dashboard (if your Google email is the one on your page), or say
    "No page uses ... yet".
 
-Optional, later: in https://console.cloud.google.com/auth/branding add the logo. Google then shows
-"myartist.page" with the logo on its sign-in screen, instead of the Supabase address.
+### B7. Make Google's screen say "myartist.page" (not the supabase.co code) — free
+
+Google's screen names the address people come back to. Through Supabase that's `xxxx.supabase.co`. Brand
+verification didn't help (16 Dec 2026: Google shows no **Verify branding** button for apps that log in through
+Supabase's address). So the site can ask Google itself and come back to `https://myartist.page/login`:
+
+1. Open https://console.cloud.google.com/auth/clients and click your **Web application** client.
+2. Under **Authorized redirect URIs**, click **Add URI** and paste `https://myartist.page/login`.
+   Keep the supabase.co one. Click **Save**.
+3. Copy the **Client ID** at the top right (ends in `.apps.googleusercontent.com`).
+4. In Cloudflare: **Workers & Pages** > **my-artiste-page-app** > **Settings** > **Variables and Secrets** > **+ Add**.
+   Type **Text**, name `GOOGLE_CLIENT_ID`, value = the Client ID. Click **Deploy**.
+5. Test on your phone in a private tab: https://myartist.page/login > **Continue with Google**. Google should say
+   "to continue to myartist.page".
+
+Off switch: delete the `GOOGLE_CLIENT_ID` variable (and Deploy). The button goes back to the Supabase way.
+It only applies on myartist.page itself; the workers.dev address always uses the Supabase way.
 
 ## C. Apple (needs the $99/year Apple Developer account)
 

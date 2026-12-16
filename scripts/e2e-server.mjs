@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { join, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createHmac, randomUUID } from "node:crypto";
+import { createHash, createHmac, randomUUID } from "node:crypto";
 import { handle } from "../worker/index.js";
 import { fakeMusic, fakeSongPages } from "./fake-music.mjs";
 
@@ -76,6 +76,16 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
       return res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 });
     }
     if (p === "/auth/v1/token") {
+      // Google sign-in straight from the site: the pretend Google pass is "gid:<email>:<hashed nonce>"; Supabase checks the nonce
+      if (url.searchParams.get("grant_type") === "id_token") {
+        const [, email, hashed] = String(body.id_token || "").split(":");
+        const want = createHash("sha256").update(String(body.nonce || "")).digest("hex");
+        if (body.provider !== "google" || !email || hashed !== want) return res({ msg: "Bad ID token" }, 400);
+        let user = T.users.find(x => x.email === email);
+        if (!user) { user = { id: randomUUID(), email, password: null, token: "tok-" + randomUUID() }; T.users.push(user); }
+        user.provider = "google"; user.signedInAt = new Date().toISOString(); T.idTokenSignIns = (T.idTokenSignIns || 0) + 1;
+        return res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 });
+      }
       if (url.searchParams.get("grant_type") === "refresh_token") { const user = T.users.find(x => "r-" + x.token === body.refresh_token); return user ? res({ access_token: user.token, refresh_token: body.refresh_token, expires_in: 3600 }) : res({ msg: "Invalid Refresh Token" }, 400); }
       const user = T.users.find(x => x.email === String(body.email).toLowerCase() && x.password && x.password === body.password);
       if (user) user.signedInAt = new Date().toISOString();
