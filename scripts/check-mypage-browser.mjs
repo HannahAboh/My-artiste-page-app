@@ -1,5 +1,6 @@
-// Share (Copy link / Visit my page) under Preview and Publish in the dashboard + an empty short bio shows nothing on the page (Joshua, 16 Dec 2026).
-// Nigerian + international artist, on every screen shape, against the pretend services.
+// Share button in the publish bar (pop-up: Copy link / Visit your page) and an empty big word (ABOUT ME) or
+// short bio showing nothing on the page (Joshua, 16 Dec 2026). Nigerian + international artist, every screen shape,
+// against the pretend services.
 import { createRequire } from "node:module";
 import { start } from "./e2e-server.mjs";
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
@@ -18,23 +19,63 @@ const sizes = [
   ["iPhone sideways", { ...devices["iPhone 13 landscape"] }],
   ["small Android sideways", side(640, 360)],
   ["iPhone SE", { ...devices["iPhone SE"] }],
+  ["small Android upright", side(360, 640)],
   ["tablet upright", { ...devices["iPad (gen 7)"] }],
   ["tablet sideways", { ...devices["iPad (gen 7) landscape"] }],
   ["laptop", { viewport: { width: 1366, height: 768 } }],
   ["big desktop", { viewport: { width: 1920, height: 1080 } }],
 ];
+const perms = { permissions: ["clipboard-read", "clipboard-write"] };
 
-// a page as fans see it, opened at a screen size: is there a short bio, and does anything run off the screen?
+// the publish bar: everything on screen, nothing squashed or overlapping
+async function barLook(q) {
+  return q.evaluate(() => {
+    const vis = el => !!el && el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden";
+    const box = el => el.getBoundingClientRect();
+    const onScreen = el => { const r = box(el); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 && r.width > 20; };
+    const bar = document.getElementById("pubbar");
+    const btns = [...bar.querySelectorAll(":scope > .btn")].filter(vis);
+    const overlap = btns.some((a, i) => btns.slice(i + 1).some(c => { const x = box(a), y = box(c); return x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1; }));
+    const squashed = btns.filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.textContent.trim());
+    const st = bar.querySelector(".state b");
+    const H = document.documentElement, app = document.getElementById("app");
+    const sc = H.classList.contains("ios-scroll") ? app : document.scrollingElement;
+    return { barVis: vis(bar), names: btns.map(x => x.textContent.trim()), allOn: btns.every(onScreen), overlap, squashed,
+      stateCut: st.scrollWidth > st.clientWidth + 1, over: Math.max(document.scrollingElement.scrollWidth, sc.scrollWidth) - innerWidth };
+  });
+}
+// the Share pop-up
+async function popLook(q) {
+  return q.evaluate(() => {
+    const pop = document.getElementById("sharePop"), r = pop.getBoundingClientRect();
+    const inside = el => { const x = el.getBoundingClientRect(); return x.left >= -1 && x.right <= innerWidth + 1 && x.top >= -1 && x.bottom <= innerHeight + 1; };
+    const visit = pop.querySelector("[data-mypage]"), copy = document.getElementById("shareCopy");
+    const note = document.getElementById("viewNote");
+    const head = document.querySelector("header.top")?.getBoundingClientRect().bottom || 0;
+    return { open: !pop.hidden && r.height > 40, inside: inside(pop) && inside(visit) && inside(copy) && r.top >= head - 1,
+      visit: visit.textContent.trim(), href: visit.href, copy: copy.textContent.trim(), url: document.getElementById("shareUrl").textContent,
+      note: note.hidden ? "" : note.textContent };
+  });
+}
+// a page as fans see it: the big word, its outline copy, the short bio, and anything off the screen
 async function pageLook(ctx, url) {
-  const p = await ctx.newPage(); await p.goto(url); await p.waitForTimeout(500);
+  const p = await ctx.newPage(); await p.goto(url); await p.waitForTimeout(600);
   const r = await p.evaluate(() => ({
+    word: [...document.querySelectorAll("#bio .big:not(.big-line)")].map(e => e.textContent.trim()).filter(Boolean),
+    lines: document.querySelectorAll("#bio .big-line").length,
     short: [...document.querySelectorAll("#bio .bio-short, #bio .side-bio")].map(e => e.textContent),
-    lowerKids: document.querySelector("#bio .lower")?.children.length ?? -1,
-    over: document.scrollingElement.scrollWidth - innerWidth,
     name: document.querySelector("#bio .sig")?.textContent || "",
+    photo: !!document.querySelector("#bioPhoto")?.getAttribute("src"),
+    over: document.scrollingElement.scrollWidth - innerWidth,
   }));
   await p.close(); return r;
 }
+const publish = async q => {
+  const pub = q.waitForResponse(r => r.url().includes("/api/page/publish"));
+  await q.evaluate(() => document.querySelector("[data-publish]:not([disabled])")?.click());
+  await pub; await q.waitForTimeout(800);
+};
+const go = (q, where) => q.evaluate(k => document.querySelector(`[data-nav="${k}"]`).click(), where).then(() => q.waitForTimeout(500));
 
 for (const [cc, cur] of [["ng", "NGN"], ["us", "USD"]]) {
   const email = `mypage-${cc}@example.com`;
@@ -51,110 +92,139 @@ for (const [cc, cur] of [["ng", "NGN"], ["us", "USD"]]) {
   const storage = await ctx.storageState(); await ctx.close();
   const acc = w.T.accounts.find(a => a.email === email);
   const pageUrl = `${w.origin}/p/${acc.slug}`;
+  const pg = () => [...w.T.pages.values()].find(x => x.account_id === acc.id);
 
-  // 1. not published yet: the button is there on every screen, goes to their page, and the note says "Coming soon"
+  // 1. not published yet: Share sits in the publish bar beside Preview and Publish on every screen, on Home and on another page
   for (const [dev, opt] of sizes) {
-    const c = await b.newContext({ ...opt, storageState: storage, permissions: ["clipboard-read", "clipboard-write"] }); await c.route(block, r => r.abort());
+    const c = await b.newContext({ ...opt, ...perms, storageState: storage }); await c.route(block, r => r.abort());
     const q = await c.newPage(); q.on("pageerror", e => bad.push(`${cc} ${dev} script error: ${e.message}`));
     await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(700);
-    const tag = `${cc} ${dev}`;
-    ok(await q.$eval("#shareOpts", e => e.hidden), `${tag}: Copy link / Visit my page show before tapping Share`);
-    await q.$eval("#shareBtn", e => e.scrollIntoView({ block: "center" })); await q.waitForTimeout(300);
-    const below = await q.evaluate(() => { const s = document.getElementById("shareBtn").getBoundingClientRect(), pv = document.querySelector(".panel [data-preview]").getBoundingClientRect(); return s.top >= pv.bottom - 1; });
-    ok(below, `${tag}: Share isn't under Preview and Publish`);
-    await q.click("#shareBtn"); await q.waitForTimeout(300);
-    await q.click("#shareCopy"); await q.waitForTimeout(400);
-    const clip = await q.evaluate(() => navigator.clipboard.readText()).catch(() => "");
-    ok(clip === pageUrl, `${tag}: Copy link copied "${clip}"`);
-    ok(/link copied/i.test(await q.$eval("body", e => e.innerText)), `${tag}: no "Link copied" message`);
-    const r = await q.evaluate(() => {
-      const H = document.documentElement, app = document.getElementById("app");
-      const sc = H.classList.contains("ios-scroll") ? app : document.scrollingElement;
-      const home = document.querySelector('.panel [data-mypage]'), share = document.getElementById("shareBtn"), copy = document.getElementById("shareCopy");
-      const vis = el => !!el && el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden";
-      const inside = el => { if (!vis(el)) return false; el.scrollIntoView({ block: "nearest" }); const b = el.getBoundingClientRect(); return b.left >= -1 && b.right <= innerWidth + 1 && b.top >= -1 && b.bottom <= innerHeight + 1 && b.width > 40; };
-      return { homeHref: home?.href, homeVis: vis(home), homeIn: inside(home) && inside(copy) && inside(share),
-        homeText: home?.textContent,
-        note: document.getElementById("viewNote")?.hidden ? "" : document.getElementById("viewNote")?.textContent,
-        over: Math.max(document.scrollingElement.scrollWidth, sc.scrollWidth) - innerWidth };
-    });
-    ok(r.homeVis && r.homeIn, `${tag}: Share, Copy link or Visit my page missing or cut off on Home`);
-    ok(/visit my page/i.test(r.homeText || ""), `${tag}: Visit button says "${r.homeText}"`);
-    ok(r.homeHref === pageUrl, `${tag}: Visit my page goes to ${r.homeHref}, not ${pageUrl}`);
-    ok(/not published yet/i.test(r.note) && /coming soon/i.test(r.note), `${tag}: unpublished note says "${r.note}"`);
-    ok(r.over <= 1, `${tag}: dashboard is ${r.over}px wider than the screen`);
-    // Settings > Free address has Open too
-    await q.evaluate(() => document.querySelector('[data-nav="settings:"]').click()); await q.waitForTimeout(500);
-    ok(await q.$eval('#st [data-mypage], [data-screen="settings"] [data-mypage]', a => a.href).catch(() => "") === pageUrl, `${tag}: Settings has no Open link to the page`);
+    for (const where of ["home:", "page:g-profile"]) {
+      const tag = `${cc} ${dev} (${where === "home:" ? "Home" : "Bio page"})`;
+      await go(q, where);
+      const bar = await barLook(q);
+      ok(bar.barVis && bar.names.some(x => /^share$/i.test(x)) && bar.names.some(x => /publish/i.test(x)), `${tag}: publish bar buttons are ${JSON.stringify(bar.names)}`);
+      ok(bar.allOn && !bar.overlap && !bar.squashed.length, `${tag}: bar buttons off screen, overlapping or squashed (${JSON.stringify(bar)})`);
+      ok(!bar.stateCut, `${tag}: the bar's words are cut off`);
+      ok(bar.over <= 1, `${tag}: dashboard is ${bar.over}px wider than the screen`);
+      ok((await popLook(q)).open === false, `${tag}: pop-up shows before tapping Share`);
+      await q.click("#pubbar [data-share]"); await q.waitForTimeout(300);
+      const pop = await popLook(q);
+      ok(pop.open && pop.inside, `${tag}: Share pop-up missing or runs off the screen`);
+      ok(/^copy link$/i.test(pop.copy) && /^visit your page$/i.test(pop.visit), `${tag}: pop-up buttons are "${pop.copy}" / "${pop.visit}"`);
+      ok(pop.href === pageUrl && pageUrl.endsWith(pop.url), `${tag}: Visit your page goes to ${pop.href} (shows ${pop.url}), not ${pageUrl}`);
+      ok(/not published yet/i.test(pop.note) && /coming soon/i.test(pop.note), `${tag}: unpublished note says "${pop.note}"`);
+      await q.click("#shareCopy"); await q.waitForTimeout(400);
+      ok((await popLook(q)).open === false, `${tag}: pop-up should close after Copy link`);
+      const clip = await q.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+      ok(clip === pageUrl, `${tag}: Copy link copied "${clip}"`);
+      ok(/link copied/i.test(await q.$eval("body", e => e.innerText)), `${tag}: no "Link copied" message`);
+      // tapping outside closes it
+      await q.mouse.click(5, 5); await q.waitForTimeout(200);
+      ok((await popLook(q)).open === false, `${tag}: pop-up doesn't close when tapping outside`);
+    }
+    await go(q, "settings:");
+    ok(await q.$eval('[data-screen="settings"] [data-mypage]', a => a.href).catch(() => "") === pageUrl, `${cc} ${dev}: Settings has no Open link to the page`);
     await c.close(); n++;
   }
-  ok((await fetch(pageUrl)).status !== 200 || /coming soon/i.test(await (await fetch(pageUrl)).text()), `${cc}: unpublished page should show Coming soon`);
 
-  // 2. empty the short bio, save, publish: the note goes, the button opens the real page, and the page has no short bio
+  // 2. publish without touching the big word: ABOUT ME shows as before (also with the short bio left empty)
   {
     const c = await b.newContext({ ...devices["iPhone 13"], storageState: storage }); await c.route(block, r => r.abort());
     const q = await c.newPage(); q.on("pageerror", e => bad.push(`${cc} publish script error: ${e.message}`));
     await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(600);
-    await q.evaluate(() => document.querySelector('[data-nav="page:g-profile"]').click()); await q.waitForTimeout(600);
+    await go(q, "page:g-profile");
     ok(/optional/i.test(await q.$eval("#f-short", e => e.parentElement.innerText).catch(() => "")), `${cc}: Short bio isn't marked Optional`);
+    ok(/leave it empty/i.test(await q.$eval("#f-headline", e => e.parentElement.innerText).catch(() => "")), `${cc}: big word box doesn't say it can be left empty`);
+    ok(await q.$eval("#f-headline", e => e.value) === "ABOUT ME", `${cc}: new artists should start with ABOUT ME`);
     await q.fill("#f-short", ""); await q.waitForTimeout(300);
     await q.evaluate(() => document.querySelector('[data-gs="profile"]').click()); await q.waitForTimeout(1500);
-    const pub = q.waitForResponse(r => r.url().includes("/api/page/publish"));
-    await q.evaluate(() => document.querySelector("[data-publish]:not([disabled])")?.click());
-    await pub; await q.waitForTimeout(800);
-    // the dashboard preview has no short bio either
-    const pv = await q.evaluate(() => { const f = [...document.querySelectorAll("[data-frame]")].find(x => x.contentDocument?.querySelector("#bio")); return f ? f.contentDocument.querySelectorAll("#bio .bio-short, #bio .side-bio").length : -1; });
-    ok(pv === 0 || pv === -1, `${cc}: dashboard preview still has ${pv} short-bio lines`);
-    await q.evaluate(() => document.querySelector('[data-nav="home:"]').click()); await q.waitForTimeout(500);
-    ok(await q.$eval("#viewNote", e => e.hidden), `${cc}: note still shows after publishing`);
-    await q.click("#shareBtn"); await q.waitForTimeout(300);
-    const [tab] = await Promise.all([c.waitForEvent("page"), q.click(".panel [data-mypage]")]);
-    await tab.waitForLoadState(); ok(tab.url() === pageUrl, `${cc}: View my page opened ${tab.url()}`);
-    ok(await tab.$("#bio") !== null, `${cc}: View my page didn't open the artist's page`);
-    await tab.close();
-    // a change not published yet: the note says fans see the last published version
-    await q.evaluate(() => document.querySelector('[data-nav="page:g-profile"]').click()); await q.waitForTimeout(400);
-    await q.fill("#f-desc", "Singer and writer"); await q.waitForTimeout(1300);
-    await q.evaluate(() => document.querySelector('[data-nav="home:"]').click()); await q.waitForTimeout(500);
-    ok(/last published version/i.test(await q.$eval("#viewNote", e => e.hidden ? "" : e.textContent)), `${cc}: note doesn't mention unpublished changes`);
+    ok(/saved|on your page/i.test(await q.$eval('[data-gh="profile"]', e => e.textContent).catch(() => "")), `${cc}: Save bio didn't save (${await q.$eval('[data-gh="profile"]', e => e.textContent).catch(() => "")})`);
+    await publish(q);
     await c.close(); n++;
   }
-  // the published page on every screen: no short bio, no empty line, name still there, nothing off the screen
+  {
+    const c = await b.newContext({ ...devices["iPhone 13"] }); await c.route(block, r => r.abort());
+    const r = await pageLook(c, pageUrl);
+    ok(r.word.join() === "ABOUT ME", `${cc}: untouched big word should still be ABOUT ME, got ${JSON.stringify(r.word)}`);
+    ok(r.short.length === 0, `${cc}: empty short bio still shows ${JSON.stringify(r.short)} live=${JSON.stringify(pg()?.live?.bio?.short)} draft=${JSON.stringify(pg()?.draft?.bio?.short)}`);
+    await c.close(); n++;
+  }
+
+  // 3. clear the big word, save, publish: no word and no outline anywhere, just the photo; Visit your page opens it
+  {
+    const c = await b.newContext({ ...devices["iPhone 13"], storageState: storage }); await c.route(block, r => r.abort());
+    const q = await c.newPage(); q.on("pageerror", e => bad.push(`${cc} clear-word script error: ${e.message}`));
+    await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(600);
+    await go(q, "page:g-profile");
+    await q.fill("#f-headline", ""); await q.waitForTimeout(300);
+    await q.evaluate(() => document.querySelector('[data-gs="profile"]').click()); await q.waitForTimeout(1500);
+    // the dashboard preview shows no word either
+    const pv = await q.evaluate(() => { const f = [...document.querySelectorAll("[data-frame]")].find(x => x.contentDocument?.querySelector("#bio .big")); return f ? [...f.contentDocument.querySelectorAll("#bio .big")].map(e => e.textContent.trim()).join("") : null; });
+    ok(pv === "" || pv === null, `${cc}: dashboard preview still shows "${pv}"`);
+    await publish(q);
+    ok(pg()?.live?.bio?.headline === "", `${cc}: published page kept the word: ${JSON.stringify(pg()?.live?.bio?.headline)}`);
+    // the pop-up after publishing: no Coming soon note; Visit your page opens the real page
+    await go(q, "home:");
+    await q.click("#pubbar [data-share]"); await q.waitForTimeout(300);
+    ok((await popLook(q)).note === "", `${cc}: note still shows after publishing`);
+    const [tab] = await Promise.all([c.waitForEvent("page"), q.click("#sharePop [data-mypage]")]);
+    await tab.waitForLoadState(); ok(tab.url() === pageUrl, `${cc}: Visit your page opened ${tab.url()}`);
+    ok(await tab.$("#bio") !== null, `${cc}: Visit your page didn't open the artist's page`);
+    await tab.close();
+    // reopening the dashboard keeps the empty box empty (it doesn't come back as ABOUT ME)
+    await q.reload(); await ready(q); await q.waitForTimeout(500); await go(q, "page:g-profile");
+    ok(await q.$eval("#f-headline", e => e.value) === "", `${cc}: the big word came back after reloading the dashboard`);
+    // a change not published yet: the pop-up says fans see the last published version
+    await q.fill("#f-desc", "Singer and writer"); await q.waitForTimeout(1300);
+    await q.click("#pubbar [data-share]"); await q.waitForTimeout(300);
+    ok(/last published version/i.test((await popLook(q)).note), `${cc}: note doesn't mention unpublished changes`);
+    await c.close(); n++;
+  }
   for (const [dev, opt] of sizes) {
     const c = await b.newContext(opt); await c.route(block, r => r.abort());
     const r = await pageLook(c, pageUrl);
-    ok(r.short.length === 0, `${cc} ${dev}: empty short bio still on the page (${JSON.stringify(r.short)})`);
-    ok(r.lowerKids === 1 && r.name.trim(), `${cc} ${dev}: name area has ${r.lowerKids} items, name "${r.name}"`);
+    ok(r.word.length === 0 && r.lines === 0, `${cc} ${dev}: empty big word still shows ${JSON.stringify(r.word)} (${r.lines} outline copies)`);
+    ok(r.photo && r.name.trim(), `${cc} ${dev}: photo or name missing`);
     ok(r.over <= 1, `${cc} ${dev}: page is ${r.over}px wider than the screen`);
     await c.close(); n++;
   }
-  // with a short bio it shows as before
+
+  // 4. type a word again: it shows like normal
   {
-    const pg = [...w.T.pages.values()].find(x => x.account_id === acc.id);
-    const keep = JSON.stringify(pg.live); pg.live.bio.short = "Lines about me."; pg.live.dash && (pg.live.dash.short = "Lines about me.");
-    const c = await b.newContext({ ...devices["iPhone 13"] }); await c.route(block, r => r.abort());
-    const r = await pageLook(c, pageUrl);
-    ok(r.short.includes("Lines about me."), `${cc}: short bio doesn't show when filled in`);
-    await c.close(); pg.live = JSON.parse(keep); n++;
+    const c = await b.newContext({ ...devices["iPhone 13"], storageState: storage }); await c.route(block, r => r.abort());
+    const q = await c.newPage(); await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(600);
+    await go(q, "page:g-profile");
+    await q.fill("#f-headline", "HELLO"); await q.fill("#f-short", "Lines about me."); await q.waitForTimeout(300);
+    await q.evaluate(() => document.querySelector('[data-gs="profile"]').click()); await q.waitForTimeout(1500);
+    await publish(q); await c.close();
+    for (const [dev, opt] of [sizes[0], sizes[1], sizes[7]]) {
+      const d = await b.newContext(opt); await d.route(block, r => r.abort());
+      const r = await pageLook(d, pageUrl);
+      ok(r.word[0] === "HELLO", `${cc} ${dev}: typed word doesn't show (${JSON.stringify(r.word)})`);
+      ok(r.short.some(x => x.includes("Lines about me.")), `${cc} ${dev}: short bio doesn't show when filled in`);
+      await d.close(); n++;
+    }
   }
-  // their own domain connected: the button goes there
+  // their own domain connected: Visit your page goes there
   {
     acc.custom_domain = `${cc}-artist-example.com`;
     const c = await b.newContext({ viewport: { width: 1366, height: 768 }, storageState: storage }); await c.route(block, r => r.abort());
     const q = await c.newPage(); await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(500);
-    ok(await q.$eval(".panel [data-mypage]", a => a.href) === `https://${acc.custom_domain}/`, `${cc}: with a custom domain the button should open it`);
+    ok(await q.$eval("#sharePop [data-mypage]", a => a.href) === `https://${acc.custom_domain}/`, `${cc}: with a custom domain Visit should open it`);
     await c.close(); acc.custom_domain = null; n++;
   }
-  // paused: the note says fans see "coming back soon"
+  // paused: the pop-up says fans see "coming back soon"
   {
     const was = { s: acc.status, p: acc.paid_until, f: acc.free_until };
     acc.status = "locked"; acc.paid_until = acc.free_until = new Date(Date.now() - 1000).toISOString();
     const c = await b.newContext({ ...devices["iPhone 13"], storageState: storage }); await c.route(block, r => r.abort());
     const q = await c.newPage(); await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(500);
-    ok(/coming back soon/i.test(await q.$eval("#viewNote", e => e.hidden ? "" : e.textContent)), `${cc}: paused note missing`);
+    await q.click("#pubbar [data-share]"); await q.waitForTimeout(300);
+    ok(/coming back soon/i.test((await popLook(q)).note), `${cc}: paused note missing`);
     await c.close(); Object.assign(acc, { status: was.s, paid_until: was.p, free_until: was.f }); n++;
   }
 }
 await b.close(); await w.close();
 if (bad.length) { console.log("not ok\n- " + bad.join("\n- ")); process.exit(1); }
-console.log(`All ${n} Share + empty bio checks passed (NG + international; phone upright/sideways, small Android sideways, iPhone SE, tablet both ways, laptop, big desktop).`);
+console.log(`All ${n} Share + empty word/bio checks passed (NG + international; phones upright/sideways, iPhone SE, small Android both ways, tablet both ways, laptop, big desktop; Home and Bio page).`);

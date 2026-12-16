@@ -30,7 +30,7 @@ else {
   function fromSite(s) {
     const so = s.socials || {}, custom = s.theme && typeof s.theme === "object";
     return defined({
-      name: s.name || "", descriptor: s.descriptor || "", handle: s.handle || "", headline: s.bio?.headline || "ABOUT ME",
+      name: s.name || "", descriptor: s.descriptor || "", handle: s.handle || "", headline: s.bio?.headline ?? "ABOUT ME",
       short: s.bio?.short || "", long: (s.bio?.text || []).join("\n\n"), photo: s.bio?.photo || "",
       cutout: s.bio?.cutout || "", cutoutFor: s.bio?.cutout ? s.bio?.photo || "" : "",
       face: s.bio?.face || null, faceFor: s.bio?.face ? s.bio?.photo || "" : "",
