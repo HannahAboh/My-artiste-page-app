@@ -41,7 +41,7 @@
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><a class="brand" href="/"><b><svg viewBox="0 0 24 24"><path d="M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z"/></svg></b><span>myartist<em>.page</em></span></a><nav class="pill"><a class="btn line small" href="/dashboard">Dashboard</a></nav></div></header>
+<header class="top"><div class="wrap"><a class="brand" href="/"><b><svg viewBox="0 0 24 24"><path d="M10 6v7.1A2.6 2.6 0 1 0 11.4 15.4V9l5-1.2v3.9a2.6 2.6 0 1 0 1.4 2.3V4.6Z"/></svg></b><span>myartist<em>.page</em></span></a><nav class="pill"><a class="btn line small" href="/owner">Owner</a></nav></div></header>
 <main class="solo">
 <div class="card glass bcard reveal" id="card">
   <div class="label">Only you can see this page</div>
@@ -73,6 +73,7 @@ async function press(action, btn) {
     S = r; asking = "";
     done = action === "end" ? `Done. ${plural(moved, "tester has", "testers have")} moved to their free month.`
       : action === "new-link" ? "New link made. The old one doesn't work any more."
+      : action === "signups-open" ? "Public sign-ups are open. Anyone can sign up now." : action === "signups-pause" ? "Public sign-ups are paused. Only your invite link lets people join."
       : action === "open" ? "The invite link is on. Send it to your testers." : action === "close" ? "The invite link is off. Nobody new can join through it." : "";
     draw();
   } catch (e) { if (btn) busy(btn, false); showMsg($("#msg"), e.message); }
@@ -88,6 +89,9 @@ function draw() {
   const fresh = !S.startedAt;
   const status = S.endedAt ? ["", `The beta ended on ${day(S.endedAt)}`] : S.open ? ["ok", "Invite link is on"] : fresh ? ["", "Not started yet"] : ["warn", "Invite link is off"];
   let h = `<p class="state"><span class="dot ${status[0]}"></span>${status[1]}</p>`;
+  // public sign-ups (Joshua, 16 Dec): paused by default, so only the invite link makes new accounts
+  h += `<div class="box tgl"><div><b>Public sign-ups: ${S.signupsOpen ? "Open" : "Paused"}</b><small>${S.signupsOpen ? "Open: anyone can sign up at myartist.page." : "Paused: new visitors see \u201cOpening soon\u201d. Only your invite link lets people join. Artists already in log in as usual."}</small></div>
+    <button class="sw" id="pub" role="switch" aria-checked="${!!S.signupsOpen}" aria-label="Public sign-ups open or paused"></button></div>`;
   if (done) h += `<div class="msg ok" role="status" style="margin:0 0 14px">${esc(done)}</div>`;
   if (!S.emailReady && !S.endedAt) h += `<p class="note"><b>Before you invite real testers:</b> finish the email domain step. Until then, sign-in emails only reach your own inbox, so testers who sign up with an email (not Google) can't get in.</p>`;
 
@@ -118,6 +122,7 @@ function draw() {
   on("start", e => press("open", e.currentTarget));
   on("again", e => press("open", e.currentTarget));
   on("more", e => press("continue", e.currentTarget));
+  on("pub", e => press(S.signupsOpen ? "signups-pause" : "signups-open", e.currentTarget));
   on("sw", e => press(S.open ? "close" : "open", e.currentTarget));
   on("newLink", () => { asking = "new-link"; done = ""; draw(); });
   on("end", () => { asking = "end"; done = ""; draw(); });

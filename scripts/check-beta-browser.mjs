@@ -52,7 +52,8 @@ async function ownerPage(size) {
   await shot(p, "2-owner-link-on");
   await ctx.close();
 }
-const link = w.T.settings[0] && `${w.origin}/join?invite=${w.T.settings[0].value.code}`;
+const betaRow = w.T.settings.find(s => s.key === "beta");
+const link = betaRow && `${w.origin}/join?invite=${betaRow.value.code}`;
 ok(!!link, "a link was made");
 
 // 2. testers join on every screen size: Nigerian and international
