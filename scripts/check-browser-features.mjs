@@ -13,8 +13,13 @@ catch {
 }
 
 let n = 0;
+/** The dashboard's side menu sits behind the Menu button (Joshua, 16 Dec): open it first. */
+async function openMenu(page) {
+  if (await page.evaluate(() => document.body.classList.contains("hb") && !document.body.classList.contains("hb-open"))) { await page.click("#hbBtn"); await page.waitForTimeout(450); }
+}
 /** Side menu: pages inside a group (Your page, Money) show once their main button is tapped. */
 async function navTo(page, nav) {
+  await openMenu(page);
   const it = page.locator(`.side-rail .sr-it[data-nav="${nav}"]`);
   const grp = it.locator("xpath=ancestor::div[contains(@class,'sr-grp')]");
   if (await grp.count() && !(await grp.evaluate(g => g.classList.contains("open")))) { await grp.locator(".sr-head").click(); await page.waitForTimeout(320); }
@@ -80,6 +85,7 @@ try {
     w.T.fans.push({ id: w.T.fans.length + 1, account_id: acc.id, email: "old.fan@example.com", source: "page", created_at: ago(60 * 24 * 30) }); // a month ago: not new
     await page.reload(); await ready();
     assert.equal(await page.textContent("#bellCount"), "5", "donation, order, booking, registration and the new fan");
+    await openMenu(page);
     const badge = async v => (await page.locator(`.side-rail .sr-it[data-nav="${v}"] .badge`).isVisible()) ? page.textContent(`.side-rail .sr-it[data-nav="${v}"] .badge`) : "";
     const head = async g => { const b = page.locator(`.sr-grp[data-grp="${g}"] .sr-head .badge`); return (await b.isVisible()) ? b.textContent() : ""; };
     assert.equal(await head("events"), "2", "closed Events adds up Tours/Events and Bookings");
@@ -95,6 +101,7 @@ try {
     assert.equal(await badge("page:g-booking"), "1");
     assert.equal(await badge("page:g-shows"), "1", "registrations on Tours/Events");
     await shot("1b-menu-open");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(450); // close the menu again
     await page.click(".bell"); await page.waitForTimeout(500);
     const list = await page.textContent("#actList");
     for (const t of ["Tobi Adeyemi sent you ₦5,000", "New order: Tour tee", "Booking request from Lagos Jazz Café", "Chiamaka Eze registered for Praise Night", "kunle@example.com"]) assert.ok(list.replace(/\s+/g, " ").includes(t), `alerts list shows "${t}"`);
