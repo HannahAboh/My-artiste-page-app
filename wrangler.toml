@@ -57,6 +57,8 @@ FREE_DAYS = "30"         # new artists: first month free, no card. The page paus
 BACKUP_DAYS = "14"       # nightly database backups kept in R2 (bucket artist-photos, folder backups/)
 # "Continue with Google / Apple" buttons show by themselves once switched on in Supabase (docs/setup-google-apple.md).
 # To show only one, add: OAUTH_PROVIDERS = "google"   (or "none" to hide both)
+# GOOGLE_CLIENT_ID (Text variable, added in the Cloudflare dashboard): Google sign-in goes straight from myartist.page,
+# so Google's screen says "myartist.page" instead of the supabase.co code. Delete it to go back. See docs/setup-google-apple.md B7.
 # Artist pages hosted outside this app that may start donations here (Hannah's old Netlify page). Space-separated.
 TIP_ORIGINS = "https://hannahaboh.netlify.app"
 # Merch: fans outside Nigeria see an estimate in their own currency ("about £8") beside naira prices. Today's rates

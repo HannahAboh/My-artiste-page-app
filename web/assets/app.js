@@ -149,6 +149,7 @@ export function cleanName(v) {
 /** Sends the visitor to Google or Apple. They come back to `next` (a path on this site), already signed in. */
 export async function oauthStart(provider, next = location.pathname + location.search) {
   const c = await config();
+  if (provider === "google" && c.googleClientId) return googleStart(c.googleClientId, next);
   const back = new URL(next.startsWith("/") && !next.startsWith("//") ? next : "/", location.origin).href;
   location.href = `${c.supabaseUrl}/auth/v1/authorize?provider=${encodeURIComponent(provider)}&redirect_to=${encodeURIComponent(back)}`;
 }
@@ -185,4 +186,43 @@ export async function myAccount() {
 /** The sign-in token if someone is signed in, for calls that work either way. */
 export async function maybeToken() {
   return (await session())?.access_token || "";
+}
+
+// ---- Google sign-in straight from this site (16 Dec 2026) ----
+// Through Supabase, Google's screen says "Sign in to <code>.supabase.co". Here Google sends people back to
+// myartist.page/login with a signed Google pass (an ID token), which Supabase swaps for a normal sign-in.
+// Same Google client and same accounts as before. On when GOOGLE_CLIENT_ID is set in Cloudflare (main site only).
+const GKEY = "map.google";
+const randomText = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, "0")).join("");
+async function sha256Hex(text) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("");
+}
+function safePath(p) { return typeof p === "string" && p.startsWith("/") && !p.startsWith("//") ? p : "/login"; }
+
+async function googleStart(clientId, next) {
+  const state = randomText(), nonce = randomText();
+  try { localStorage.setItem(GKEY, JSON.stringify({ state, nonce, next: safePath(next), at: Date.now() })); } catch {}
+  const q = new URLSearchParams({
+    client_id: clientId, redirect_uri: `${location.origin}/login`, response_type: "id_token",
+    scope: "openid email profile", state, nonce: await sha256Hex(nonce),
+  });
+  location.href = `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
+}
+
+/** On /login: if Google has just sent someone back, signs them in and returns them to the page they started on.
+ *  Returns null (not a return from Google), { ok: true }, { error }, or { away: true } while moving to another page. */
+export async function googleReturn() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (!h.get("id_token") && !h.get("error")) return null;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(GKEY) || "null"); localStorage.removeItem(GKEY); } catch {}
+  history.replaceState(null, "", location.pathname + location.search);
+  if (!saved || saved.state !== h.get("state")) return { error: "That didn't sign you in. Please try again, or use your email." };
+  const next = safePath(saved.next), here = next.split(/[?#]/)[0] === location.pathname;
+  const go = () => { location.replace(next); return { away: true }; };
+  if (h.get("error")) return h.get("error") === "access_denied" && !here ? go() : { error: "That didn't sign you in. Please try again, or use your email." };
+  try { save(await auth("token?grant_type=id_token", { provider: "google", id_token: h.get("id_token"), nonce: saved.nonce })); }
+  catch { return { error: "That didn't sign you in. Please try again, or use your email." }; }
+  return here ? { ok: true } : go();
 }

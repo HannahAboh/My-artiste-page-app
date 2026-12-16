@@ -83,6 +83,67 @@ let code;
   ok("invite link: Nigerian, US and UK artists join with no card and no end date; Google goes straight in; testers are never paused during the beta");
 }
 
+// --- public sign-ups paused (Joshua, 16 Dec): only the invite link makes new accounts; artists already in carry on ---
+{
+  const setOpen = async open => call("/api/owner/beta", { method: "POST", body: { action: open ? "signups-open" : "signups-pause" }, token: owner.token });
+  assert.equal((await call("/api/owner/beta", { method: "POST", body: { action: "signups-open" }, token: stranger.token })).status, 403, "only the owner can switch it");
+  let r = await setOpen(false);
+  assert.equal(r.signupsOpen, false); assert.equal((await call("/api/config")).signupsOpen, false);
+  // with no saved switch at all (fresh database), sign-ups are paused
+  const keep = w.T.settings.filter(x => x.key === "signups"); w.T.settings = w.T.settings.filter(x => x.key !== "signups");
+  assert.equal((await call("/api/config")).signupsOpen, false, "default is paused");
+  w.T.settings.push(...keep);
+  const before = w.T.accounts.length;
+  // brand-new Nigerian and international artists, by email: refused, no account made, no email sent
+  for (const [email, country] of [["new-ng@example.com", "NG"], ["new-us@example.com", "US"]]) {
+    for (const plan of ["monthly", "yearly"]) {
+      const j = await call("/api/checkout", { method: "POST", body: { email, plan, country, pageName: "newbie" } });
+      assert.equal(j.status, 403); assert.equal(j.paused, true);
+    }
+    // a bad or old invite code doesn't get round it either
+    const j = await call("/api/checkout", { method: "POST", body: { email, plan: "monthly", country, invite: "wrongwrong" } });
+    assert.equal(j.status, 400); assert.equal(j.inviteClosed, true);
+  }
+  // brand-new Google user with no invite: signed in with Google, but still no account
+  const gNew = person("brand-new@gmail.com", null);
+  r = await call("/api/checkout", { method: "POST", body: { email: "brand-new@gmail.com", plan: "monthly", country: "NG" }, token: gNew.token });
+  assert.equal(r.status, 403); assert.equal(r.paused, true);
+  assert.equal((await call("/api/me", { token: gNew.token })).status, 404, "no page for them");
+  assert.equal((await call("/api/onboarding", { method: "POST", body: { skip: true, artistName: "Sneaky" }, token: gNew.token })).status, 404);
+  assert.equal(w.T.accounts.length, before, "no accounts made while paused");
+  assert.ok(!w.T.mail.some(m => /new-(ng|us)@|brand-new@/.test(m.to)));
+  // the invite link still works while paused (Nigerian + international, email and Google)
+  for (const [email, country] of [["inv-ng@example.com", "NG"], ["inv-us@example.com", "US"]]) {
+    const j = await call("/api/checkout", { method: "POST", body: { email, plan: "monthly", country, invite: code } });
+    assert.equal(j.status, 200, JSON.stringify(j)); assert.ok(j.beta && acc(email).beta);
+  }
+  const gInv = person("invited@gmail.com", null);
+  r = await call("/api/checkout", { method: "POST", body: { email: "invited@gmail.com", plan: "monthly", country: "US", invite: code }, token: gInv.token });
+  assert.ok(r.url.endsWith("/welcome?free=1&beta=1")); assert.equal(acc("invited@gmail.com").beta, true);
+  // testers who already joined (and other artists already in) log in and use their dashboard as usual
+  const g = w.T.users.find(u => u.email === "temi@gmail.com");
+  for (const u of [g, stranger, gInv]) {
+    const me = await call("/api/me", { token: u.token });
+    assert.ok(me.email && !me.error, JSON.stringify(me));
+    assert.notEqual((await call("/api/page", { token: u.token })).status, 401);
+  }
+  assert.equal((await call("/api/onboarding", { method: "POST", body: { skip: true, artistName: "Invited Sings" }, token: gInv.token })).beta, true);
+  // an artist already in can still pay to keep their page (renew), Nigerian and international
+  r = await call("/api/checkout", { method: "POST", body: { email: "someone@example.com", plan: "monthly", country: "US", renew: true } });
+  assert.notEqual(r.status, 403, JSON.stringify(r));
+  r = await call("/api/checkout", { method: "POST", body: { email: "ada@example.com", plan: "yearly", country: "NG", renew: true } });
+  assert.notEqual(r.status, 403, JSON.stringify(r));
+  // open again: anyone can sign up
+  r = await setOpen(true);
+  assert.equal(r.signupsOpen, true); assert.equal((await call("/api/config")).signupsOpen, true);
+  r = await call("/api/checkout", { method: "POST", body: { email: "new-ng@example.com", plan: "monthly", country: "NG" } });
+  assert.equal(r.status, 200, JSON.stringify(r)); assert.ok(r.checkEmail);
+  // tidy up so the checks below count the same testers as before
+  const extra = ["inv-ng@example.com", "inv-us@example.com", "invited@gmail.com", "new-ng@example.com"];
+  w.T.accounts = w.T.accounts.filter(a => !extra.includes(a.email));
+  ok("public sign-ups paused: new email and Google sign-ups refused (NG + US), invite link still works, artists already in log in and renew; Open lets everyone in");
+}
+
 // --- off switch, new link, normal sign-up unchanged ---
 {
   let r = await call("/api/owner/beta", { method: "POST", body: { action: "close" }, token: owner.token });

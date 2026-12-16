@@ -34,11 +34,12 @@
 </main>
 <script src="/assets/pw-eye.js" defer></script>
 <script type="module">
-import { $, api, busy, showMsg, signIn, session, homeFor, reveals, oauthFinish, myAccount, signedInAs } from "/assets/app.js";
+import { $, api, busy, showMsg, signIn, session, homeFor, reveals, oauthFinish, googleReturn, myAccount, signedInAs } from "/assets/app.js";
 import { drawArt } from "/assets/art.js";
 import { socialButtons } from "/assets/social.js";
 reveals(); drawArt();
-const back = oauthFinish();
+const back = oauthFinish() || await googleReturn();
+if (back?.away) await new Promise(() => {}); // on the way back to the page they started on
 const f = $("#f"), msg = $("#msg"), q = new URLSearchParams(location.search);
 const safeNext = () => { const n = q.get("next"); return n && n.startsWith("/") && !n.startsWith("//") ? n : ""; };
 socialButtons($("#soc"));

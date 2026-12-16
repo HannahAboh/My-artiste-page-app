@@ -317,13 +317,18 @@ export async function handle(request, env, fetcher = fetch) {
         dashboardUrl: env.DASHBOARD_URL || "/dashboard",
         rootDomain: env.ROOT_DOMAIN || "",
         oauth: await oauthProviders(env, fetcher),
+        // Google sign-in straight from myartist.page (not through Supabase's address), so Google's screen says
+        // "myartist.page" instead of the long supabase.co code. Only on the main site, once GOOGLE_CLIENT_ID is set.
+        googleClientId: env.GOOGLE_CLIENT_ID && url.origin === new URL(site).origin ? String(env.GOOGLE_CLIENT_ID).trim() : "",
         country, currency,
         // the price we keep (amount), Paystack's fee added on top (fee), and what the artist pays (total)
         plans: Object.fromEntries(Object.entries(plans).map(([c, set]) => [c, { monthly: view(set.monthly), yearly: view(set.yearly) }])),
         prices: { monthly: view(plans[currency].monthly), yearly: view(plans[currency].yearly) },
         // first month free for new artists: how many days (no card needed)
         free: { days: billing.free.days },
-      }, 200, { "Cache-Control": "private, max-age=300" });
+        // public sign-ups paused (owner switch on /beta, default paused): /join shows "Coming soon" without an invite
+        signupsOpen: await beta.signupsOpen(),
+      }, 200, { "Cache-Control": "private, max-age=60" });
     }
 
     if (is("POST", "/api/checkout")) {
@@ -342,8 +347,12 @@ export async function handle(request, env, fetcher = fetch) {
         const f = await billing.startFree({ ...args, via, beta: true });
         return json(f, f.error ? 400 : 200);
       }
+      // public sign-ups paused (Joshua, 16 Dec): no new accounts without the invite link. Artists who already
+      // have an account (renewing, paying after their free month) carry on as before.
+      const known = await store.findAccount({ email: cleanEmail(b.email) });
+      if (!known && !(await beta.signupsOpen())) return json({ error: "We're not open to everyone yet. myartist.page is opening soon.", paused: true }, 403);
       // new artists: first month free with no card (Joshua, 13 Dec). Renewing or returning artists pay as before.
-      if (billing.free.days > 0 && !b.renew && !(await store.findAccount({ email: cleanEmail(b.email) }))) {
+      if (billing.free.days > 0 && !b.renew && !known) {
         const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
         const user = token ? await store.userFromToken(token).catch(() => null) : null;
         const via = user?.id && cleanEmail(user.email) === cleanEmail(b.email) ? user : null;

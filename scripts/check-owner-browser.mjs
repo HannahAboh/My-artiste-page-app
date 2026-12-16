@@ -27,6 +27,9 @@ const sizes = {
   desktop: { viewport: { width: 1920, height: 1080 } },
 };
 const ready = p => p.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 20000 });
+// the side menu hides behind the Menu button (Joshua, 16 Dec): open it, then tap the item
+const menu = async p => { await p.click("#hbBtn"); await p.waitForFunction(() => document.body.classList.contains("hb-open")); await p.waitForTimeout(450); };
+const nav = async (p, to) => { await menu(p); await p.click(`.side-rail .sr-it[data-nav="${to}"]`); };
 const fits = async (p, what) => {
   const r = await p.evaluate(() => {
     const wide = document.documentElement.scrollWidth > innerWidth + 1;
@@ -73,15 +76,17 @@ for (const [size, opt] of Object.entries(sizes)) {
   const p = await ctx.newPage(); p.on("pageerror", e => bad.push(`owner page (${size}): ${e.message}`));
   // from the artist dashboard: the crown Owner button
   await p.goto(`${w.origin}/dashboard`); await ready(p); await p.waitForTimeout(500);
-  const crown = p.locator(".sr-owner");
-  ok(await crown.count() === 1 && await crown.isVisible(), `${size}: the owner has no Owner button in the dashboard`);
+  await menu(p);
+  const crown = p.locator(".side-rail .sr-owner");
+  ok(await crown.count() === 1 && await crown.isVisible(), `${size}: the owner has no Owner button in the dashboard menu`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/${size}-0-dashboard-menu.png` });
   await crown.scrollIntoViewIfNeeded(); await crown.click(); await p.waitForURL(/\/owner$/);
   await p.waitForSelector(".stats.six"); await p.waitForTimeout(900);
   ok(/Owner/.test(await p.textContent(".title")), `${size}: overview title`);
   await fits(p, `${size} overview`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${size}-1-overview.png`, fullPage: true });
   // Artists: filter, search, open one, pause and restore
-  await p.click('.sr-it[data-nav="artists"]'); await p.waitForSelector("#list .rowlink"); await p.waitForTimeout(700);
+  await nav(p, "artists"); await p.waitForSelector("#list .rowlink"); await p.waitForTimeout(700);
   ok(await p.locator("#list .rowlink").count() === 8, `${size}: should list all 8 artists`);
   await fits(p, `${size} artists`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${size}-2-artists.png` });
@@ -100,14 +105,16 @@ for (const [size, opt] of Object.entries(sizes)) {
   await p.click("#restore"); await p.click("#yesRestore"); await p.waitForSelector("#pause");
   ok(kojo.status === "active" && kojo.free_until === kojo.paid_until, `${size}: restore didn't put the free month back`);
   // Income and Beta
-  await p.click('.sr-it[data-nav="income"]'); await p.waitForSelector(".pay"); await p.waitForTimeout(700);
+  await nav(p, "income"); await p.waitForSelector(".pay"); await p.waitForTimeout(700);
   ok((await p.textContent("#main")).includes("₦7,000"), `${size}: income shows what the owner keeps`);
   await fits(p, `${size} income`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${size}-4-income.png`, fullPage: true });
-  await p.click('.sr-it[data-nav="beta"]'); await p.waitForSelector(".state"); await p.waitForTimeout(700);
+  await nav(p, "beta"); await p.waitForSelector(".state"); await p.waitForTimeout(700);
   await fits(p, `${size} beta`);
   ok(await p.locator('a[href="/beta"]').count() === 1, `${size}: link to the full beta page`);
   // back to the artist dashboard from the side menu
+  ok(!(await p.evaluate(() => document.body.classList.contains("hb-open"))), `${size}: the menu stays open after choosing a page`);
+  await menu(p);
   const back = p.locator('.sr-foot a[href="/dashboard"]'); await back.scrollIntoViewIfNeeded();
   ok(await back.isVisible(), `${size}: no way back to the artist dashboard`);
   await ctx.close(); i++;
@@ -118,6 +125,7 @@ for (const [size, opt] of Object.entries(sizes)) {
   const ctx = await b.newContext({ ...devices["iPhone 13"], storageState: artistState }); await ctx.route(block, r => r.abort());
   const p = await ctx.newPage();
   await p.goto(`${w.origin}/dashboard`); await ready(p); await p.waitForTimeout(500);
+  await menu(p);
   ok(!(await p.locator(".sr-owner").isVisible()), "an ordinary artist sees the Owner button");
   await p.goto(`${w.origin}/owner`); await p.waitForSelector(".msg");
   ok(/only for the site owner/.test(await p.textContent(".msg")), "an ordinary artist can open /owner");
