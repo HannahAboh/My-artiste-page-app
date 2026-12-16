@@ -156,6 +156,10 @@ const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }
 { const _s = renderSettings; renderSettings = function(){ _s(); $("#stSub").textContent = shortUrl(); }; }
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
+// View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
+myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";
+{ const _v = viewNote; viewNote = () => LV.me?.locked ? "Your page is paused, so your link shows \u201ccoming back soon\u201d until you pay." : _v(); }
+renderMyPage();
 $("#signOut").addEventListener("click", () => { LV.signOut(); location.href = "/login"; });
 $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); location.href = "/login"; }));
 

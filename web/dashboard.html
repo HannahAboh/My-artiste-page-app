@@ -523,6 +523,14 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 
 .st-now{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:14px}
 .st-now b{font-weight:600;overflow-wrap:anywhere}
+.st-acts{display:inline-flex;gap:16px;align-items:center}
+/* View my page (16 Dec): a note under the buttons when fans would see Coming soon or an older version */
+.view-note{margin:0;max-width:44ch;color:color-mix(in srgb,var(--cream) 78%,transparent)}
+/* Share (Joshua, 16 Dec): under Preview and Publish on Home; opens Copy link and Visit my page */
+.share{display:grid;justify-items:center;gap:10px;width:100%}
+.share-opts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.share-opts[hidden]{display:none}
+.panel .share-opts .btn{background:var(--cream);color:var(--umber);border-color:var(--cream)}
 .st-form{display:grid;gap:14px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .st-form[hidden],.st-steps[hidden]{display:none}
 .st-steps{display:grid;gap:10px;padding:16px;border-radius:16px;border:1px dashed var(--line)}
@@ -939,6 +947,14 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
             <button class="btn brass" type="button" data-publish id="panelPublish">Publish changes</button>
             <button class="btn ghost-dark" type="button" data-preview>Preview</button>
           </div>
+          <div class="share">
+            <button class="btn ghost-dark" type="button" id="shareBtn" aria-expanded="false" aria-controls="shareOpts"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
+            <div class="share-opts" id="shareOpts" hidden>
+              <button class="btn" type="button" id="shareCopy">Copy link</button>
+              <a class="btn" data-mypage href="#" target="_blank" rel="noopener">Visit my page ↗</a>
+            </div>
+          </div>
+          <p class="small view-note" id="viewNote" hidden></p>
         </div></div>
 
         <div class="stats fade">
@@ -1014,7 +1030,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
               <div class="field"><label for="f-handle">Handle</label><input id="f-handle" type="text" data-k="handle"></div>
             </div>
             <div class="field"><label for="f-headline">Big word behind your photo</label><input id="f-headline" type="text" data-k="headline" maxlength="12"><span class="hint">Short works best, for example ABOUT ME or HANNAH.</span></div>
-            <div class="field"><label for="f-short">Short bio</label><textarea id="f-short" data-k="short" maxlength="220" rows="3"></textarea><span class="count" id="c-short"></span></div>
+            <div class="field"><label for="f-short">Short bio</label><textarea id="f-short" data-k="short" maxlength="220" rows="3"></textarea><span class="count" id="c-short"></span><span class="hint">Optional. Leave it empty and nothing shows under your name.</span></div>
             <div class="field"><label for="f-long">Full bio</label><textarea id="f-long" data-k="long" rows="5" placeholder="Shown when fans tap Read full bio. Leave a blank line between paragraphs."></textarea></div>
             <div class="ev-save" data-gsave="profile"><button class="btn sm" type="button" data-gs="profile">Save bio</button><span class="hint" data-gh="profile"></span></div>
           </div>
@@ -1294,7 +1310,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
 
         <div class="card fade" id="st-domain">
           <span class="label">Your web address</span>
-          <div class="field"><span class="lab">Free address</span><div class="st-now"><b id="stSub"></b><button class="link small" type="button" id="stCopySub">Copy</button></div></div>
+          <div class="field"><span class="lab">Free address</span><div class="st-now"><b id="stSub"></b><span class="st-acts"><button class="link small" type="button" id="stCopySub">Copy</button><a class="link small" data-mypage href="#" target="_blank" rel="noopener">Open</a></span></div></div>
           <div class="dm-live" id="dmLive" hidden></div>
           <div class="field"><span class="lab">Want your own .com? <small class="opt">Optional</small></span>
             <div class="seg dm-tabs" id="dmTabs" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="new">Get a new domain</button><button type="button" data-v="own">Use one I own</button></div></div>
@@ -1495,7 +1511,7 @@ else {
   const renews = me.paidUntil ? new Date(me.paidUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
 
   window.LIVE = {
-    me, slug: page.slug, pageUrl: page.pageUrl, payout: p, merge,
+    me, slug: page.slug, pageUrl: page.pageUrl, liveUrl: page.liveUrl || page.pageUrl, payout: p, merge,
     base: page.draft,
     fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
@@ -3268,7 +3284,7 @@ if (FIRST_RUN){
   const STEPS = [
     ["spotify", "Your page is built from Spotify", "Your name, photo and songs are already in", () => true, "page:g-music"],
     ["password", "Set up your password", "So you can sign in on any phone or laptop", d => !!d.hasPassword, "settings:pw"],
-    ["bio", "Write a short bio", "Two or three lines about you", d => (d.short || "").trim().length > 0, "page:g-profile"],
+    ["bio", "Write a short bio", "Two or three lines about you", d => (d.short || "").trim().length > 0, "page:g-profile", true],
     ["social", "Add your social links", "Instagram, TikTok, YouTube and more", anySocial, "page:g-contact", true],
     ["money", usesPaystack() ? "Add your bank so fans can pay you" : "Add a payment link so fans can pay you", usesPaystack() ? "For donations and merch" : "PayPal, Stripe, Cash App or Ko-fi", d => !!d.payName || [d.linkStripe, d.linkPaypal, d.linkCashapp, d.linkKofi].some(x => (x || "").trim()), "page:g-payouts"],
     ["video", "Add a video", "Paste a YouTube link", d => (d.videos || []).length > 0, "page:g-videos"],
@@ -3460,6 +3476,38 @@ $$("[data-adj]").forEach(box => {
 setTimeout(renderAdj, 0);
 if (window.ResizeObserver) new ResizeObserver(() => renderAdj()).observe($(".adj-phone")); // boxes measure 0 while Bio is closed
 
+/* ---------- View my page (Joshua, 16 Dec): a clear way to open their own live page ----------
+   Home: a Share button under Preview and Publish (Copy link / Visit my page), and Open in Settings > Free address. When the page isn't
+   published yet the note says fans see "Coming soon"; with changes waiting it says fans see the last published version. */
+let myPageUrl = () => "https://" + $("#addr").textContent;
+let viewNote = () => !state.live ? "Not published yet. Until you tap Publish, your link shows \u201cComing soon\u201d."
+  : changes() ? "Your link shows your last published version. Publish to show your new changes." : "";
+function renderMyPage(){
+  const u = myPageUrl(); $$("[data-mypage]").forEach(a => { a.href = u; });
+  const n = $("#viewNote"), t = viewNote(); n.textContent = t; n.hidden = !t;
+}
+{ const _st = renderStatus; renderStatus = function(){ _st(); renderMyPage(); }; }
+{ const _s = renderSummaries; renderSummaries = function(){ _s(); renderMyPage(); }; }
+$("#shareBtn").addEventListener("click", () => {
+  const o = $("#shareOpts"), open = o.hidden; o.hidden = !open; $("#shareBtn").setAttribute("aria-expanded", String(open));
+});
+$("#shareCopy").addEventListener("click", () => {
+  const u = myPageUrl(), done = () => toast(`Link copied: ${u.replace(/^https?:\/\//, "")}`);
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(u).then(done, () => copyOld(u, done)); else copyOld(u, done);
+});
+// older phones without the clipboard API
+function copyOld(u, done){
+  const t = document.createElement("textarea"); t.value = u; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} t.remove();
+  ok ? done() : toast(`Couldn't copy. Your link is ${u}`);
+}
+// the sample has no real address, so it shows the page in the preview instead
+if (!window.LIVE) document.addEventListener("click", e => {
+  if (!e.target.closest("[data-mypage]")) return; e.preventDefault(); closeMenu();
+  toast(state.live ? `Sample: in your real dashboard this opens ${$("#addr").textContent} in a new tab.` : `Sample: your page isn't published yet, so ${$("#addr").textContent} shows \u201cComing soon\u201d.`);
+  if (state.live){ $("#sheet").hidden = false; document.body.style.overflow = "hidden"; renderPreview(); }
+});
+
 /* ---------- LIVE: connected to the real server (added by scripts/build-dashboard.mjs) ---------- */
 const LV = window.LIVE;
 // Only Nigeria has automatic payouts for now (our Paystack account is Nigerian). Artists elsewhere use their own links.
@@ -3618,6 +3666,10 @@ const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }
 { const _s = renderSettings; renderSettings = function(){ _s(); $("#stSub").textContent = shortUrl(); }; }
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
+// View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
+myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";
+{ const _v = viewNote; viewNote = () => LV.me?.locked ? "Your page is paused, so your link shows \u201ccoming back soon\u201d until you pay." : _v(); }
+renderMyPage();
 $("#signOut").addEventListener("click", () => { LV.signOut(); location.href = "/login"; });
 $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); location.href = "/login"; }));
 

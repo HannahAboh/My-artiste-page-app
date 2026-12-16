@@ -1209,6 +1209,8 @@ function paint(el, img, t){
 
 // Text and links
 document.querySelectorAll('[data-t]').forEach(el => el.textContent = get(el.dataset.t) ?? "");
+// short bio left empty (Joshua, 16 Dec): nothing shows under the name, no empty line or gap
+if (!String(SITE.bio?.short || "").trim()) document.querySelectorAll('#bio .bio-short, #bio .side-bio').forEach(el => el.remove());
 document.querySelectorAll('[data-href]').forEach(el => { const u = get(el.dataset.href) || "#"; el.href = u; if (out(u)) { el.target = "_blank"; el.rel = "noopener"; } });
 if (!SITE.allDates || SITE.allDates === "#") document.querySelector('#shows [data-href="allDates"]')?.parentElement.remove(); // no "All tour dates" link: no button going nowhere
 
