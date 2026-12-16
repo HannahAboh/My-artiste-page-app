@@ -302,6 +302,9 @@ import { world, ACC } from "./test-world.mjs";
   assert.equal(made, await rf(new URL("../web/dashboard.html", import.meta.url), "utf8"), "run: npm run dashboard");
   assert.ok(!made.includes('fetch("template.txt")') || made.includes("loadTemplate = function"), "the preview uses the real template");
   ok("web/dashboard.html is built from the prototype and connected to the server");
+  const { buildOwner } = await import("./build-dashboard.mjs");
+  assert.equal(await buildOwner(), await rf(new URL("../web/owner.html", import.meta.url), "utf8"), "run: npm run dashboard (owner page)");
+  ok("web/owner.html has the artist dashboard's styles");
 }
 
 // --- the draft check ---
