@@ -84,6 +84,16 @@ for (const [dev, opt] of sizes) {
   ok(!(await q.evaluate(() => document.body.classList.contains("hb-open"))), `${dev}: tapping beside the menu didn't close it`);
   await q.click("#hbBtn"); await q.waitForTimeout(400); await q.keyboard.press("Escape"); await q.waitForTimeout(400);
   ok(!(await q.evaluate(() => document.body.classList.contains("hb-open"))), `${dev}: Esc didn't close the menu`);
+  // your picture, top right beside the bell: a round photo (or initials), its small menu fits on screen and works
+  const me = await q.evaluate(() => { const r = document.getElementById("meBtn").getBoundingClientRect(), bl = document.querySelector(".top .bell").getBoundingClientRect(), top = document.querySelector(".top").getBoundingClientRect();
+    const img = document.getElementById("meImg"); return { right: innerWidth - r.right, size: Math.round(r.width), inTop: r.top >= top.top && r.bottom <= top.bottom + 1, bellLeft: bl.right <= r.left, pic: !img.hidden && img.naturalWidth > 0 || !!document.getElementById("meIni").textContent }; });
+  ok(me.inTop && me.right >= 0 && me.right < 40 && me.size >= 40 && me.bellLeft && me.pic, `${dev}: profile picture not top right beside the bell ${JSON.stringify(me)}`);
+  await q.click("#meBtn"); await q.waitForTimeout(300);
+  const mm = await q.evaluate(() => { const r = document.getElementById("meMenu").getBoundingClientRect(); return { shown: r.height > 100, inView: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, words: [...document.querySelectorAll(".me-it span")].map(x => x.textContent) }; });
+  ok(mm.shown && mm.inView, `${dev}: picture menu didn't open fully on screen ${JSON.stringify(mm)}`);
+  await shot(q, dev, "6-me");
+  await q.click('[data-me="settings:"]'); await q.waitForTimeout(500);
+  ok(await q.evaluate(() => document.body.dataset.tab === "settings" && document.getElementById("meMenu").hidden), `${dev}: Settings from the picture menu didn't open Settings`);
   await c.close();
 }
 
