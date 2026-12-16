@@ -12,7 +12,7 @@ const read = f => readFile(join(ROOT, f), "utf8");
 
 // Brand colours live in one place: the :root block of web/assets/site.css (front page, sign-up, log-in).
 // The dashboard uses the same ones (Joshua, 15 Dec 2026), copied into the prototype between brand:start and brand:end.
-const BRAND = ["bg", "ink", "body", "soft", "card", "acc", "accink", "band", "bandink"];
+const BRAND = ["bg", "ink", "body", "soft", "card", "acc", "accink", "band", "bandink", "fd"]; // fd = heading font (Paper and ink, 16 Dec)
 export async function brandBlock() {
   const css = await read("web/assets/site.css"), root = css.slice(css.indexOf(":root{"), css.indexOf("}", css.indexOf(":root{")));
   return BRAND.map(n => {
