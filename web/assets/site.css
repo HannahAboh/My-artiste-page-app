@@ -59,7 +59,7 @@ button{font-family:inherit}
 /* top bar */
 .top{position:sticky;top:0;z-index:30;padding:12px 0;padding-top:max(12px,env(safe-area-inset-top));background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.brand{display:flex;white-space:nowrap;align-items:center;gap:10px;font:800 15px/1 var(--f);letter-spacing:-.02em;text-decoration:none}
+.brand{display:flex;white-space:nowrap;align-items:center;gap:10px;font:900 15px/1 var(--f);letter-spacing:-.02em;text-decoration:none}
 .brand em{font-style:normal;font-weight:700;color:var(--soft)}
 .brand b{width:30px;height:30px;border-radius:50%;background:var(--ink);display:grid;place-items:center;flex:none}
 .brand b svg{width:15px;height:15px;fill:var(--bg)}
