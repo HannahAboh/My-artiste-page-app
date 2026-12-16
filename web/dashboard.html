@@ -6,6 +6,9 @@
 <meta name="robots" content="noindex">
 <title>Your dashboard</title>
 <style>html:not(.live-ready) body{visibility:hidden}#login{display:none!important}</style>
+<link rel="icon" href="/assets/logo-icon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="claude:viewport-fit-sides" content="cover">
 <!-- iPhone/iPad (Safari 26, 15 Dec 2026): the page scrolls behind the clock bar and fixed covers are not drawn there,
      so on Apple phones and tablets the dashboard scrolls inside its own box that starts below the clock (see .ios-scroll) -->
@@ -374,6 +377,14 @@ body.rail{--railw:248px}
 body.rail .tabbar{display:none!important}
 body.rail .side-rail{position:fixed;left:0;top:0;bottom:0;width:var(--railw);z-index:45;display:flex;flex-direction:column;gap:2px;padding:20px 16px 16px;background:var(--paper);border-right:1px solid var(--line);overflow-y:auto}
 .sr-brand{display:flex;align-items:center;gap:12px;padding:0 6px 18px;font:700 11.5px/1 var(--f);letter-spacing:.2em;text-transform:uppercase}
+/* logo (Joshua, 16 Dec 2026): paper cut-out icon + "myartist" with the i as a mic + ".page" on a torn strip */
+.sr-logo,.rail-logo{flex:none;border-radius:9px;box-shadow:0 3px 8px -3px rgba(0,0,0,.35)}
+.sr-brand .sr-logo{width:36px;height:36px}
+img.rail-logo{width:40px;height:40px}
+.sr-wm{font:800 17px/1 var(--f);letter-spacing:-.01em;text-transform:none;white-space:nowrap;color:var(--ink);filter:drop-shadow(.5px 1px .7px rgba(0,0,0,.22))}
+.sr-wm .mic-i{display:inline-block;width:.38em;height:1.2em;vertical-align:-.25em;overflow:visible}
+.sr-wm em{display:inline-block;font-style:normal;font-weight:800;color:var(--accink);background:var(--acc);padding:.13em .22em .17em .1em;margin-left:.06em;transform:rotate(-4deg);
+  clip-path:polygon(0 4%,9% 0,18% 6%,29% 1%,40% 5%,52% 0,63% 4%,74% 1%,86% 6%,100% 2%,98% 30%,100% 62%,97% 100%,85% 95%,72% 100%,60% 96%,47% 100%,35% 95%,22% 100%,11% 94%,0 99%,2% 66%,0 34%)}
 .sr-label{padding:16px 10px 6px}
 .sr-it{display:flex;align-items:center;gap:12px;width:100%;padding:9px 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:600 14px/1.2 var(--f);cursor:pointer;text-align:left}
 .sr-it svg{width:18px;height:18px;flex:none;color:var(--soft)}
@@ -400,7 +411,7 @@ details.group.one .inner{border-top:0;margin:0;padding:24px 22px 26px}
   body.rail .app{padding-left:calc(var(--railw) + env(safe-area-inset-left,0px))}
   body.rail .dock{left:calc(var(--railw) + env(safe-area-inset-left,0px))}
   body.rail .sr-brand{justify-content:center;padding:0 0 8px}
-  body.rail .sr-brand .ball{width:34px;height:34px}
+  body.rail .sr-brand .sr-logo{width:36px;height:36px}
   body.rail .sr-brand span:last-child,body.rail .sr-it>span,body.rail .sr-label{display:none}
   body.rail .sr-label+.sr-it{margin-top:10px}
   body.rail .sr-label+.sr-it::before{content:"";position:absolute;left:12px;right:12px;top:-6px;border-top:1px solid var(--line)}
@@ -837,7 +848,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
 <!-- ================= DASHBOARD ================= -->
 <div class="app" id="app" hidden>
   <aside class="side-rail" aria-label="Dashboard">
-    <div class="sr-brand"><span class="ball sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg></span><span>My Artist Page</span></div>
+    <div class="sr-brand" aria-label="myartist.page"><img class="sr-logo" src="/assets/logo-icon.svg" alt="" width="36" height="36"><span class="sr-wm">myart<svg class="mic-i" viewBox="0 -950 380 1200" aria-hidden="true"><rect x="112" y="-480" width="156" height="480" fill="currentColor"/><path d="M100 -540H280L262 -470H118Z" fill="currentColor"/><circle cx="190" cy="-690" r="150" fill="currentColor"/><path d="M60 -760H320M42 -690H338M60 -620H320" stroke="var(--bg)" stroke-width="18" opacity=".55"/><path d="M-15 -800A230 230 0 0 0 -15 -580M395 -800A230 230 0 0 1 395 -580" fill="none" stroke="var(--acc)" stroke-width="44" stroke-linecap="round"/></svg>st<em>.page</em></span></div>
     <button type="button" class="sr-it" data-nav="home:" title="Home"><small class="sr-cap">Home</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
     <!-- grouped (Joshua, 10 Dec): Home, Profile, Music, Events, Income, Design, Mailing list; each main button opens its pages -->
     <div class="sr-grp" data-grp="profile">
@@ -1382,7 +1393,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
     <button class="btn sm" type="button" data-publish>Publish</button>
   </div>
   <nav class="tabbar" aria-label="Dashboard">
-    <span class="ball rail-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg></span>
+    <img class="rail-logo" src="/assets/logo-icon.svg" alt="" width="40" height="40">
     <button type="button" data-tab="home" class="here"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span>Home</span></button>
     <button type="button" data-tab="page"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/></svg></span><span>Page</span></button>
     <button type="button" data-tab="look"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></span><span>Look</span></button>
