@@ -649,6 +649,43 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
   body.rail .side-rail .sr-sub .sr-it.here .sr-cap{color:var(--ink)}
 }
 @media (prefers-reduced-motion:reduce){.sr-grp,.sr-sub,.sr-grp.open .sr-sub,.sr-chev,.sr-sub .sr-it,.sr-grp.open .sr-sub .sr-it,body.rail .sr-head .sr-cap::after{transition:none}}
+/* ---- Menu button (Joshua, 16 Dec): the side menu hides behind a three-line Menu button, like the one on the artist's page.
+   Tapping it slides the same grouped menu in from the left (laptop look on every screen); choosing a page closes it. ---- */
+.hb-btn,.hb-close,.hb-scrim{display:none}
+body.rail.hb .hb-btn{display:flex;align-items:center;gap:10px;flex:none;height:44px;padding:0 18px 0 14px;border-radius:99px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);font:700 10.5px/1 var(--f);letter-spacing:.2em;text-transform:uppercase;cursor:pointer;position:relative}
+.hb-btn .bars{display:grid;gap:4px}
+.hb-btn .bars i{display:block;width:16px;height:1.5px;background:currentColor;border-radius:2px}
+.hb-btn .badge{right:-5px;top:-5px}
+body.rail.hb .app{padding-left:0}
+body.rail.hb .dock{left:0}
+body.rail.hb .hb-scrim{display:block;position:fixed;inset:0;z-index:88;background:rgba(10,10,18,.45);opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s linear .3s}
+body.rail.hb.hb-open .hb-scrim{opacity:1;visibility:visible;transition:opacity .3s}
+body.rail.hb .side-rail{z-index:90;width:calc(min(300px,86vw) + env(safe-area-inset-left,0px));align-items:stretch;gap:2px;padding:calc(14px + env(safe-area-inset-top,0px)) 14px calc(16px + env(safe-area-inset-bottom,0px)) calc(14px + env(safe-area-inset-left,0px));border-right:0;box-shadow:20px 0 60px -20px rgba(10,10,18,.35);overscroll-behavior:contain;transform:translateX(-105%);visibility:hidden;transition:transform .4s cubic-bezier(.22,.7,.25,1),visibility 0s linear .4s}
+body.rail.hb.hb-open .side-rail{transform:none;visibility:visible;transition:transform .4s cubic-bezier(.22,.7,.25,1)}
+html.ios-scroll body.rail.hb .side-rail{top:env(safe-area-inset-top,0px);padding-top:14px}
+body.rail.hb .side-rail .sr-brand{display:flex;justify-content:flex-start;padding:0 0 14px 6px}
+body.rail.hb .side-rail .sr-brand span:last-of-type{display:inline;margin-right:auto}
+body.rail.hb .hb-close{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);font:300 24px/1 var(--f);cursor:pointer}
+body.rail.hb .side-rail .sr-it{flex-direction:row;justify-content:flex-start;gap:12px;padding:9px 10px;border-radius:12px;min-height:44px}
+body.rail.hb .side-rail .sr-it>span{display:inline}
+body.rail.hb .side-rail .sr-it svg{width:18px;height:18px}
+body.rail.hb .side-rail .sr-cap{display:none}
+body.rail.hb .side-rail .sr-foot{padding-top:12px;gap:2px}
+body.rail.hb .side-rail .sr-head .sr-chev{display:grid}
+body.rail.hb .side-rail .sr-head .badge{right:38px;top:50%;transform:translateY(-50%)}
+body.rail.hb .side-rail .sr-grp.open{background:var(--card);padding-bottom:6px}
+body.rail.hb .side-rail .sr-sub-in{gap:2px;padding:0;margin-left:19px;padding-left:13px;margin-right:6px;background:linear-gradient(var(--line),var(--line)) 0 0/1.5px 100% no-repeat}
+body.rail.hb .side-rail .sr-sub .sr-it{min-height:40px;font-size:13.5px;font-weight:500;color:var(--soft);padding-block:8px}
+body.rail.hb .side-rail .sr-sub .sr-it svg{width:16px;height:16px}
+body.rail.hb .side-rail .sr-sub .sr-it.here{font-weight:700;color:var(--ink)}
+body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute;left:-13px;top:7px;bottom:7px;width:1.5px;border-radius:2px;background:var(--brass)}
+@media (hover:hover){body.rail.hb .side-rail .sr-sub .sr-it:not(.here):hover{background:rgba(255,255,255,.6);color:var(--ink)}}
+@media (max-width:1039px){
+  body.rail.hb .main{padding-left:max(14px,env(safe-area-inset-left,0px))}
+  body.rail.hb .dock .pubbar{padding-left:max(14px,env(safe-area-inset-left,0px))}
+}
+@media (max-width:380px){body.rail.hb .hb-btn{padding:0 14px 0 12px;gap:8px}body.rail.hb .top{gap:10px}}
+@media (prefers-reduced-motion:reduce){body.rail.hb .side-rail,body.rail.hb .hb-scrim{transition:none}}
 
 .earn-sched{padding:18px 22px}
 .earn-sched[hidden]{display:none}
@@ -837,7 +874,7 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
 <!-- ================= DASHBOARD ================= -->
 <div class="app" id="app" hidden>
   <aside class="side-rail" aria-label="Dashboard">
-    <div class="sr-brand"><span class="ball sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg></span><span>My Artist Page</span></div>
+    <div class="sr-brand"><span class="ball sm" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg></span><span>My Artist Page</span><button type="button" class="hb-close" id="hbClose" aria-label="Close menu">&times;</button></div>
     <button type="button" class="sr-it" data-nav="home:" title="Home"><small class="sr-cap">Home</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
     <!-- grouped (Joshua, 10 Dec): Home, Profile, Music, Events, Income, Design, Mailing list; each main button opens its pages -->
     <div class="sr-grp" data-grp="profile">
@@ -885,7 +922,9 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
     <button type="button" class="sr-it" data-so title="Sign out"><small class="sr-cap">Sign out</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg><span>Sign out</span></button>
     </div>
   </aside>
+  <div class="hb-scrim" id="hbScrim"></div>
   <header class="top">
+    <button class="hb-btn" id="hbBtn" type="button" aria-expanded="false" aria-label="Open menu"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Menu<b class="badge" id="hbCount" hidden></b></button>
     <div class="who"><span class="label">Dashboard</span><b id="topName">HANNAH ABOH</b></div>
     <button class="bell" type="button" data-nav="activity:" aria-label="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><b class="badge" id="bellCount" hidden></b></button>
     <button class="link signout" type="button" data-so>Sign out</button>
@@ -3414,6 +3453,27 @@ $$("[data-grp-btn]").forEach(b => b.addEventListener("click", () => { const g = 
     bd.textContent = n > 9 ? "9+" : n; bd.hidden = !n || gr.classList.contains("open");
   });
 }; }
+
+/* ---------- Menu button (Joshua, 16 Dec): the side menu stays hidden until the three-line Menu button is tapped ---------- */
+const HAMBURGER = true; // false = the side menu shows all the time again, as before
+if (HAMBURGER){
+  const hbBtn = $("#hbBtn"), rail = $(".side-rail");
+  document.body.classList.add("hb");
+  const hbSet = on => { document.body.classList.toggle("hb-open", on); hbBtn.setAttribute("aria-expanded", on); rail.setAttribute("aria-hidden", !on); rail.inert = !on; };
+  hbSet(false);
+  hbBtn.addEventListener("click", () => { hbSet(true); setTimeout(() => (rail.querySelector(".sr-it.here") || $("#hbClose")).focus({ preventScroll:true }), 60); });
+  $("#hbClose").addEventListener("click", () => { hbSet(false); hbBtn.focus({ preventScroll:true }); });
+  $("#hbScrim").addEventListener("click", () => hbSet(false));
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("hb-open")) { hbSet(false); hbBtn.focus({ preventScroll:true }); } });
+  // choosing a page (or Preview, or Sign out) closes the menu; opening a group keeps it open so its pages can be picked
+  $$(".side-rail [data-nav], .side-rail [data-preview], .side-rail [data-so]").forEach(b => b.addEventListener("click", () => hbSet(false)));
+  // the red numbers inside the menu are added together on the Menu button
+  const _rbh = renderBadges; renderBadges = function(){ _rbh();
+    const n = [...$$(".side-rail .sr-it:not(.sr-head) .badge:not([hidden])")].reduce((t, b) => t + (parseInt(b.textContent) || 0), 0);
+    const bd = $("#hbCount"); bd.textContent = n > 9 ? "9+" : n; bd.hidden = !n;
+  };
+  renderBadges();
+}
 
 /* ---------- Move your photo: drag it to choose what shows (Joshua, 15 Dec) ----------
    D().photoX / D().photoY are 0 to 100 (0 = the left / top of the photo shows, 100 = the right / bottom), or "" for
