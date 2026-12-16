@@ -247,3 +247,10 @@ create table if not exists public.settings (
   updated_at  timestamptz not null default now()
 );
 alter table public.settings enable row level security;   -- no policies: only the website's server reads or writes it
+
+-- ---------------------------------------------------------------------------------------------
+-- Renewal heads-up email (added 17 Dec 2026, see dailyCheck in worker/billing.js).
+-- next_charge_at: the day Paystack will next charge their card (Paystack tells us; the daily check asks if unknown).
+-- renew_notice: which heads-up was already sent, for example "2027-01-15:3", so each one goes out once.
+alter table public.accounts add column if not exists next_charge_at timestamptz;
+alter table public.accounts add column if not exists renew_notice text;
