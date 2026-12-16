@@ -1,5 +1,5 @@
-// Dashboard Menu button (Joshua, 16 Dec 2026): the side menu hides behind a three-line Menu button, like the one on
-// the artist's page. Tapping it slides the same grouped menu in; a group opens its pages; choosing a page closes it.
+// Dashboard Menu button (Joshua, 16 Dec 2026): the slim side column with its divider stays, with a three-line Menu button
+// at the top. Menu, or a group icon, slides the full grouped menu in; a group opens its pages; choosing a page closes it.
 // Checked on every screen shape: phones upright and sideways, small Android sideways, tablets both ways, laptop, big desktop.
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -41,14 +41,17 @@ for (const [dev, opt] of sizes) {
   const q = await c.newPage(); q.on("pageerror", e => bad.push(`${dev} script error: ${e.message}`));
   await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(700);
   const closed = await q.evaluate(() => {
-    const btn = document.getElementById("hbBtn"), r = btn.getBoundingClientRect(), top = document.querySelector(".top").getBoundingClientRect();
+    const btn = document.getElementById("hbBtn"), r = btn.getBoundingClientRect(), col = document.getElementById("hbCol"), cr = col.getBoundingClientRect();
     const rail = document.querySelector(".side-rail").getBoundingClientRect(), main = document.querySelector(".main").getBoundingClientRect();
-    return { btn: r.width > 40 && r.height >= 44 && r.top >= top.top && r.bottom <= top.bottom + 1 && r.left >= 0, text: btn.textContent.trim(),
-      railGone: rail.right <= 0, mainLeft: main.left, sideways: Math.max(document.scrollingElement.scrollWidth, document.getElementById("app").scrollWidth) - innerWidth };
+    const icons = [...col.querySelectorAll("button:not(.hb-btn)")].map(b => b.title), cs = getComputedStyle(col);
+    return { btn: r.width > 40 && r.height >= 44 && r.left >= 0 && r.right <= cr.right && r.top < 120, text: btn.textContent.trim(), col: cr.left >= -1 && cr.width >= 60 && cr.width < 140 && parseFloat(cs.borderRightWidth) >= 1,
+      icons, railGone: rail.right <= 0, mainLeft: main.left, colRight: cr.right, sideways: Math.max(document.scrollingElement.scrollWidth, document.getElementById("app").scrollWidth) - innerWidth };
   });
-  ok(closed.btn && /^menu/i.test(closed.text), `${dev}: Menu button missing or not inside the header ${JSON.stringify(closed)}`);
-  ok(closed.railGone, `${dev}: side menu still showing before Menu is tapped`);
-  ok(closed.mainLeft >= 0 && closed.mainLeft < 600, `${dev}: page content not using the freed space (left ${closed.mainLeft})`);
+  ok(closed.btn && /^menu/i.test(closed.text), `${dev}: Menu button missing or not at the top of the side column ${JSON.stringify(closed)}`);
+  ok(closed.col, `${dev}: slim side column with its divider line missing`);
+  for (const t of ["Home", "Profile", "Music", "Events", "Income", "Design", "Mailing list", "Settings", "Help", "Sign out"]) ok(closed.icons.includes(t), `${dev}: side column has no ${t} icon`);
+  ok(closed.railGone, `${dev}: full menu showing before Menu is tapped`);
+  ok(closed.mainLeft >= closed.colRight - 1, `${dev}: page content hidden under the side column (left ${closed.mainLeft}, column ends ${closed.colRight})`);
   ok(closed.sideways <= 0, `${dev}: ${closed.sideways}px sideways shake`);
   await shot(q, dev, "1-closed");
 
@@ -80,6 +83,15 @@ for (const [dev, opt] of sizes) {
   ok(!after.open && after.vids, `${dev}: choosing Videos didn't close the menu and open Videos ${JSON.stringify(after)}`);
   await shot(q, dev, "4-videos");
   // the backdrop and Esc close it too
+  // the Income icon in the slim column opens the full menu with Income's pages showing
+  await q.click('#hbCol button[title="Income"]'); await q.waitForTimeout(600);
+  ok(await q.evaluate(() => document.body.classList.contains("hb-open") && document.querySelector('[data-grp="money"]').classList.contains("open")), `${dev}: Income icon didn't open the menu at Income`);
+  await shot(q, dev, "5-income");
+  await q.click('[data-nav="page:g-merch"]'); await q.waitForTimeout(600);
+  ok(await q.evaluate(() => !document.body.classList.contains("hb-open") && document.querySelector('#hbCol button[title="Income"]').classList.contains("here")), `${dev}: after Merch, the Income icon isn't marked`);
+  // Home in the column goes straight to Home
+  await q.click('#hbCol button[title="Home"]'); await q.waitForTimeout(500);
+  ok(await q.evaluate(() => !document.body.classList.contains("hb-open") && document.body.dataset.tab === "home"), `${dev}: Home icon didn't go Home`);
   await q.click("#hbBtn"); await q.waitForTimeout(500); await q.mouse.click((opt.viewport?.width || 400) - 10, 200); await q.waitForTimeout(500);
   ok(!(await q.evaluate(() => document.body.classList.contains("hb-open"))), `${dev}: tapping beside the menu didn't close it`);
   await q.click("#hbBtn"); await q.waitForTimeout(400); await q.keyboard.press("Escape"); await q.waitForTimeout(400);
