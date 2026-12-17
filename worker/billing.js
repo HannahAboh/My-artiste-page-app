@@ -47,6 +47,17 @@ export function freeSettings(env) {
   return { days, remindAt: [10, 3] }; // days left when the reminder emails go out
 }
 
+/**
+ * Renewal heads-up (Joshua, 17 Dec 2026): before Paystack charges a paying artist's card again, they get one short
+ * email saying the date and the amount, with a link to change the card or cancel. Monthly plans: 3 days before.
+ * Yearly plans: 7 days before and again 3 days before. Each email goes out once per renewal.
+ */
+export const RENEW_NOTICE = { monthly: [3], yearly: [7, 3] };
+
+/** 720900, "NGN" -> "₦7,209"; 521, "USD" -> "$5.21" */
+export const planMoney = (minor, currency = "NGN") =>
+  new Intl.NumberFormat(currency === "NGN" ? "en-NG" : "en-US", { style: "currency", currency, maximumFractionDigits: minor % 100 ? 2 : 0 }).format(minor / 100);
+
 // Prices before the Paystack fee, in kobo / cents. ₦7,000 and ₦70,000 = $5 and $50 at about ₦1,400 to $1.
 const DEFAULT_PRICES = { NGN: { MONTHLY: 700000, YEARLY: 7000000 }, USD: { MONTHLY: 500, YEARLY: 5000 } };
 
@@ -255,7 +266,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       cancel_at_period_end: false,
       paid_until: later(acc.paid_until, data.next_payment_date || null),
     });
-    return { account: updated };
+    return { account: (await rememberChargeDate(updated, data.next_payment_date)) || updated };
   }
 
   async function paymentFailed(data) {
@@ -288,7 +299,60 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       paid_until: later(acc.paid_until, data.subscription?.next_payment_date || null),
     });
     if (wasDown) await mail.restored(acc.email, { name: acc.full_name, site });
-    return { account: updated };
+    return { account: (await rememberChargeDate(updated, data.subscription?.next_payment_date)) || updated };
+  }
+
+  /**
+   * The day Paystack will next charge the card, for the renewal heads-up email. Saved on its own, so that if the
+   * new columns aren't in the database yet (schema.sql not re-run) nothing else stops working.
+   */
+  async function rememberChargeDate(acc, date) {
+    if (!acc || !date || isNaN(new Date(date)) || (acc.next_charge_at && new Date(acc.next_charge_at).getTime() === new Date(date).getTime())) return null;
+    try { return await store.updateAccount(acc.id, { next_charge_at: iso(date) }); }
+    catch (e) { console.warn("next_charge_at not saved (run supabase/schema.sql)", e.message); return null; }
+  }
+
+  /** Paystack makes the next invoice about 3 days before it charges: it carries the exact charge date. */
+  async function invoiceCreated(data) {
+    const acc = await findBySubscription(data);
+    if (!acc) return { ignored: "unknown account" };
+    return { account: (await rememberChargeDate(acc, data.subscription?.next_payment_date)) || acc };
+  }
+
+  /**
+   * Daily: "Your plan renews on DATE for AMOUNT". Only for artists with a Paystack plan that is still set to renew.
+   * If we don't know the next charge date yet (or it has passed), we ask Paystack, a few accounts per day at most.
+   */
+  async function renewalHeadsUp(acc, t, budget, log) {
+    let when = acc.next_charge_at, amount = null;
+    if ((!when || new Date(when).getTime() <= t) && budget.asks > 0) {
+      budget.asks--;
+      try {
+        const sub = await paystack.fetchSubscription(acc.subscription_code);
+        // "non-renewing"/"cancelled"/"complete" = no charge coming; "attention" = the last charge failed (those emails handle it)
+        if (!sub || sub.status !== "active") return;
+        when = sub.next_payment_date || null;
+        amount = Number(sub.amount) || null;
+        if (when) await rememberChargeDate(acc, when);
+      } catch (e) { console.error("could not ask Paystack for the next charge date", acc.email, e.message); return; }
+    }
+    if (!when) return;
+    const left = Math.ceil((new Date(when).getTime() - t) / DAY);
+    if (left < 1) return;
+    const due = (RENEW_NOTICE[acc.plan] || RENEW_NOTICE.monthly).filter(d => left <= d).sort((a, b) => a - b)[0];
+    if (!due) return;
+    const day = iso(when).slice(0, 10), [sentDay, sentStage] = String(acc.renew_notice || "").split(":");
+    if (sentDay === day && Number(sentStage) <= due) return; // this one (or a later one) already went out
+    // mark it first: if that can't be saved, send nothing (better no email than the same email every day)
+    try { await store.updateAccount(acc.id, { renew_notice: `${day}:${due}` }); }
+    catch (e) { console.warn("renew_notice not saved (run supabase/schema.sql)", e.message); return; }
+    const currency = acc.currency || "NGN", plan = plans[currency]?.[acc.plan];
+    const minor = plan?.amount || amount;
+    await mail.renewing(acc.email, {
+      name: acc.full_name, date: when, days: left, plan: acc.plan,
+      amount: minor ? planMoney(minor, currency) : null, accountUrl: `${site}/account`, site,
+    });
+    log.push(`renewal heads-up ${acc.email} (${left} days, ${day})`);
   }
 
   async function cardsExpiring(list) {
@@ -307,6 +371,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       case "subscription.create": return subscriptionCreated(d);
       case "invoice.payment_failed": return paymentFailed(d);
       case "invoice.update": return invoicePaid(d);
+      case "invoice.create": return invoiceCreated(d);
       case "subscription.not_renew": return subscriptionStopped(d, "not_renew");
       case "subscription.disable": return subscriptionStopped(d, "disabled");
       case "subscription.expiring_cards": return cardsExpiring(d);
@@ -366,7 +431,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
   /** Runs once a day: reminders, grace periods and locking. */
   async function dailyCheck() {
     const t = now().getTime();
-    const log = [];
+    const log = [], budget = { asks: 10 }; // at most 10 questions to Paystack per day (the free plan allows 50 web calls per run)
     for (const acc of await store.accountsByStatus("past_due")) {
       if (acc.grace_until && t >= new Date(acc.grace_until).getTime()) {
         await store.updateAccount(acc.id, { status: "locked" });
@@ -406,6 +471,8 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
         // The renewal never came through (and no failure news either): treat it as a failed payment.
         log.push(`overdue ${acc.email}`);
         await paymentFailed({ subscription_code: acc.subscription_code, customer: { email: acc.email } });
+      } else if (!acc.cancel_at_period_end && acc.subscription_code) {
+        try { await renewalHeadsUp(acc, t, budget, log); } catch (e) { console.error("renewal heads-up", acc.email, e.message); }
       }
     }
     return log;
