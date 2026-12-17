@@ -29,7 +29,7 @@ export function planSettings(env) {
     const rules = feeRules(env, currency);
     const make = (key, interval, days, label) => {
       const f = withFee(priceOf(key.toUpperCase()), rules, currency === "NGN" ? 100 : 1);
-      return { key, interval, days, currency, price: f.price, fee: f.fee, amount: f.total, feeIncluded: feeIncluded(env, currency), name: `Artist page, ${label} (${currency})` };
+      return { key, interval, days, currency, price: f.price, fee: f.fee, amount: f.total, name: `Artist page, ${label} (${currency})` };
     };
     out[currency] = { monthly: make("monthly", "monthly", 31, "monthly"), yearly: make("yearly", "annually", 366, "yearly") };
   }
@@ -47,15 +47,9 @@ export function freeSettings(env) {
   return { days, remindAt: [10, 3] }; // days left when the reminder emails go out
 }
 
-// Prices before the Paystack fee, in kobo / cents (Joshua, 17 Dec 2026; yearly = 11 months).
-// Naira: ₦5,810 + ₦190 fee = ₦6,000 a month, ₦64,910 + ₦1,090 fee = ₦66,000 a year (shown as the round total).
-// Dollars: we keep $4 / $44, the fee goes on top ($4.17 / $45.79).
-const DEFAULT_PRICES = { NGN: { MONTHLY: 581000, YEARLY: 6491000 }, USD: { MONTHLY: 400, YEARLY: 4400 } };
-
-/** True when this currency's prices are shown with Paystack's fee already in (PRICES_INCLUDE_FEE, default "NGN"). */
-export function feeIncluded(env, currency) {
-  return String(env.PRICES_INCLUDE_FEE ?? "NGN").toUpperCase().split(/[\s,]+/).includes(String(currency).toUpperCase());
-}
+// Prices before the Paystack fee, in kobo / cents (Joshua, 17 Dec 2026): ₦5,000 / $5 a month,
+// ₦50,000 / $50 a year (10 months, so 2 months free). The fee is added on top, so we receive the full price.
+const DEFAULT_PRICES = { NGN: { MONTHLY: 500000, YEARLY: 5000000 }, USD: { MONTHLY: 500, YEARLY: 5000 } };
 
 /** Which currency an artist pays in: naira in Nigeria, dollars elsewhere when dollars are switched on. */
 export function currencyFor(plans, country) {

@@ -12,19 +12,9 @@ export function config() {
 
 export function money({ amount, currency }) {
   const n = amount / 100;
-  // narrowSymbol: "₦6,000" everywhere, not "NGN 6,000" on phones set to US or UK English
+  // narrowSymbol: "₦5,000" everywhere, not "NGN 5,000" on phones set to US or UK English
   try { return new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); }
   catch { return `${currency} ${n}`; }
-}
-
-/** A plan's price as artists see it (17 Dec 2026): naira shows the round total with the fee in ("₦6,000"),
- *  dollars show what we keep ("$4") with the fee beside it. `p` is one plan from /api/config. */
-export function planPrice(p) {
-  return money({ amount: p.feeIncluded ? p.total : p.amount, currency: p.currency });
-}
-/** "Paystack fee included" or "+ $0.17 Paystack fee". */
-export function feeNote(p) {
-  return p.feeIncluded ? "Paystack fee included" : `+ ${money({ amount: p.fee, currency: p.currency })} Paystack fee`;
 }
 
 export function niceDate(d) {

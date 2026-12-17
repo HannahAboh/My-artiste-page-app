@@ -50,7 +50,7 @@ try {
     await page.goto(w.origin + "/");
     await page.goto(w.origin + "/join?plan=monthly");
     await page.waitForFunction(() => document.querySelector("#sum") && !document.querySelector("#sum").hidden);
-    assert.equal(await page.textContent("#sP"), "₦7,000", "prices show with the ₦ sign"); assert.equal(await page.textContent("#sF"), "₦209", "the Paystack fee is added on top");
+    assert.equal(await page.textContent("#sP"), "₦5,000", "prices show with the ₦ sign"); assert.equal(await page.textContent("#sF"), "₦178", "the Paystack fee is added on top");
     await page.fill("[name=email]", email);
     await page.click("#go"); await page.waitForURL(/__paystack/);
     await page.click("#pay"); await page.waitForURL(/welcome/);

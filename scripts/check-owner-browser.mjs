@@ -68,7 +68,7 @@ for (const [name, cc, cur, extra] of [
   ["The Morning Walk Podcast", "CA", "USD", { status: "active", beta: true }],
   ["Kojo Mensah", "GH", "USD", { status: "active", paid_until: day(24), free_until: day(24) }],
 ]) w.T.accounts.push({ id: randomUUID(), email: `${name.split(" ")[0].toLowerCase()}@example.com`, artist_name: name, slug: name.split(" ")[0].toLowerCase() + "-page", country: cc, currency: cur, plan: "monthly", onboarded: true, reminders_sent: 0, cancel_at_period_end: false, created_at: day(-Math.random() * 20), ...extra });
-w.T.payments.push({ reference: "p1", account_id: null, email: "ada@example.com", plan: "monthly", amount: 720900, currency: "NGN", paid_at: new Date().toISOString() });
+w.T.payments.push({ reference: "p1", account_id: null, email: "ada@example.com", plan: "monthly", amount: 517800, currency: "NGN", paid_at: new Date().toISOString() });
 
 let i = 0;
 for (const [size, opt] of Object.entries(sizes)) {
@@ -86,7 +86,7 @@ for (const [size, opt] of Object.entries(sizes)) {
   // money first, and on screen straight away, even on a sideways phone (review, 16 Dec)
   const mb = await p.locator(".money2").boundingBox(), vh = p.viewportSize().height;
   ok(mb && mb.y + mb.height <= vh, `${size}: this month's money isn't fully on the first screen (bottom ${mb && Math.round(mb.y + mb.height)} of ${vh})`);
-  ok((await p.textContent(".money2")).includes("₦7,000") && /New this month/.test(await p.textContent(".money2")), `${size}: money or change since last month`);
+  ok((await p.textContent(".money2")).includes("₦5,000") && /New this month/.test(await p.textContent(".money2")), `${size}: money or change since last month`);
   // needs a look: why, and a button
   const needs = await p.textContent(".need >> nth=0").catch(() => "");
   ok(await p.locator(".need").count() === 2, `${size}: Needs a look should list the failed card and the paused page`);
@@ -118,7 +118,7 @@ for (const [size, opt] of Object.entries(sizes)) {
   ok(kojo.status === "active" && kojo.free_until === kojo.paid_until, `${size}: restore didn't put the free month back`);
   // Income and Beta
   await nav(p, "income"); await p.waitForSelector(".pay"); await p.waitForTimeout(700);
-  ok((await p.textContent("#main")).includes("₦7,000"), `${size}: income shows what the owner keeps`);
+  ok((await p.textContent("#main")).includes("₦5,000"), `${size}: income shows what the owner keeps`);
   await fits(p, `${size} income`);
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/${size}-4-income.png`, fullPage: true });
   await nav(p, "beta"); await p.waitForSelector(".state"); await p.waitForTimeout(700);

@@ -33,8 +33,8 @@ person("liam@example.com", { slug: "liam", artist_name: "Liam Carter", country: 
 const stranger = w.T.users.find(u => u.email === "ada@example.com");
 // payments: what Paystack charged (price + fee); the owner keeps the plan price
 w.T.payments.push(
-  { reference: "r1", account_id: acc("ada@example.com").id, email: "ada@example.com", plan: "monthly", amount: 720900, currency: "NGN", paid_at: new Date().toISOString() },
-  { reference: "r2", account_id: owner.id, email: "hannah@example.com", plan: "yearly", amount: 7106800, currency: "NGN", paid_at: "2026-01-01T10:00:00Z" },
+  { reference: "r1", account_id: acc("ada@example.com").id, email: "ada@example.com", plan: "monthly", amount: 517800, currency: "NGN", paid_at: new Date().toISOString() },
+  { reference: "r2", account_id: owner.id, email: "hannah@example.com", plan: "yearly", amount: 5086300, currency: "NGN", paid_at: "2026-01-01T10:00:00Z" },
   { reference: "r4", account_id: null, email: "kofi@example.com", plan: "monthly", amount: 521, currency: "USD", paid_at: (() => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 15)).toISOString(); })() },
   { reference: "r3", account_id: null, email: "maya@example.com", plan: "yearly", amount: 5203, currency: "USD", paid_at: new Date().toISOString() },
 );
@@ -62,9 +62,9 @@ let D;
   assert.equal(D.artists.find(a => a.you).email, "hannah@example.com");
   assert.equal(D.artists.find(a => a.email === "maya@example.com").page, "https://maya.myartist.page");
   assert.equal(D.artists.find(a => a.email === "liam@example.com").byYou, false);
-  assert.deepEqual(D.income.month, { NGN: 700000 + 3800000, USD: 5000 });
+  assert.deepEqual(D.income.month, { NGN: 500000 + 3800000, USD: 5000 });
   assert.deepEqual(D.income.lastMonth, { NGN: 0, USD: 500 }, "last month, to compare");
-  assert.deepEqual(D.income.total, { NGN: 700000 + 7000000 + 3800000, USD: 5500 });
+  assert.deepEqual(D.income.total, { NGN: 500000 + 5000000 + 3800000, USD: 5500 });
   assert.equal(D.income.latest.length, 5);
   assert.ok(D.income.latest.some(p => p.what === "Domain hannahaboh.com"));
   const text = JSON.stringify(D);
