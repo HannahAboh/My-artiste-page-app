@@ -739,6 +739,23 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
   body.rail.hb .dock .pubbar{padding-left:max(14px,env(safe-area-inset-left,0px))}
 }
 @media (max-width:380px){body.rail.hb .hb-btn{padding:0 14px 0 12px;gap:8px}body.rail.hb .top{gap:10px}}
+/* Phones held sideways and other short screens (Joshua, 17 Dec): the top bar scrolls away with the page and is slimmer,
+   and the bottom bar is one slim row, so most of the screen shows the page itself. Same look, just tighter. */
+@media (max-height:500px) and (orientation:landscape){
+  .top,html.ios-scroll .top{position:relative;top:auto;min-height:0;padding-top:6px;padding-bottom:6px}
+  body.rail.hb .hb-btn{height:36px;padding:0 14px 0 12px}
+  .bell,.me-btn{width:36px;height:36px}
+  .bell svg{width:18px;height:18px}
+  .who{gap:3px}
+  .who .label{font-size:9px}
+  .who b{font-size:12.5px}
+  body.rail .dock .pubbar,body.rail.hb .dock .pubbar{padding-top:6px;padding-bottom:max(6px,env(safe-area-inset-bottom,0px));gap:8px}
+  body.rail .dock .pubbar .label{display:none}
+  body.rail .dock .pubbar .state b{font-size:12.5px}
+  body.rail .dock .pubbar .btn{height:34px}
+  body.rail .main{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(58px + env(safe-area-inset-bottom,0px))!important}
+}
 @media (prefers-reduced-motion:reduce){body.rail.hb .side-rail,body.rail.hb .hb-scrim{transition:none}}
 
 .earn-sched{padding:18px 22px}

@@ -20,6 +20,7 @@ const sizes = [
   ["small Android sideways", side(640, 360)],
   ["iPhone SE", { ...devices["iPhone SE"] }],
   ["small Android upright", side(360, 640)],
+  ["iPhone sideways inside an app (short)", side(844, 320)],
   ["tablet upright", { ...devices["iPad (gen 7)"] }],
   ["tablet sideways", { ...devices["iPad (gen 7) landscape"] }],
   ["laptop", { viewport: { width: 1366, height: 768 } }],
@@ -125,6 +126,18 @@ for (const [cc, cur] of [["ng", "NGN"], ["us", "USD"]]) {
       // tapping outside closes it
       await q.mouse.click(5, 5); await q.waitForTimeout(200);
       ok((await popLook(q)).open === false, `${tag}: pop-up doesn't close when tapping outside`);
+    }
+    // sideways and short screens: once scrolled, most of the screen shows the page, not the bars (Joshua, 17 Dec)
+    if (q.viewportSize().height < 500) {
+      await go(q, "home:");
+      const r = await q.evaluate(async () => {
+        const H = document.documentElement, sc = H.classList.contains("ios-scroll") ? document.getElementById("app") : document.scrollingElement;
+        sc.scrollTop = 400; await new Promise(f => setTimeout(f, 300));
+        const top = Math.max(0, document.querySelector("header.top").getBoundingClientRect().bottom);
+        const bar = document.getElementById("pubbar").getBoundingClientRect().top;
+        return { share: (bar - top) / innerHeight, barH: innerHeight - bar };
+      });
+      ok(r.share >= 0.7, `${cc} ${dev}: only ${Math.round(r.share * 100)}% of the screen shows the page once scrolled (bottom bar ${Math.round(r.barH)}px)`);
     }
     await go(q, "settings:");
     ok(await q.$eval('[data-screen="settings"] [data-mypage]', a => a.href).catch(() => "") === pageUrl, `${cc} ${dev}: Settings has no Open link to the page`);
