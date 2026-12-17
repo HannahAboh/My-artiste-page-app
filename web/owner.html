@@ -538,6 +538,11 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .share-pop .btn{width:100%}
 .pubbar [data-share] svg{width:14px;height:14px;flex:none}
 .dock:has(.share-pop:not([hidden])){z-index:50}
+/* the bar sits clear of the phone's bottom edge, and on phones the Share pop-up spans the screen just above the bar (17 Dec) */
+body.rail .dock .pubbar{padding-bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 12px))}
+@media (max-width:700px){
+  .share-pop{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;bottom:calc(var(--barh,120px) + 10px)}
+}
 /* short screens (phones held sideways): a compact pop-up, the two buttons side by side */
 @media (max-height:500px){
   .share-pop{padding:12px 14px;gap:8px;grid-template-columns:1fr 1fr;width:min(460px,calc(100% - 24px))}

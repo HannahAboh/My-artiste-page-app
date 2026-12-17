@@ -106,6 +106,9 @@ for (const [cc, cur] of [["ng", "NGN"], ["us", "USD"]]) {
       ok(bar.barVis && bar.names.some(x => /^share$/i.test(x)) && bar.names.some(x => /publish/i.test(x)), `${tag}: publish bar buttons are ${JSON.stringify(bar.names)}`);
       ok(bar.allOn && !bar.overlap && !bar.squashed.length, `${tag}: bar buttons off screen, overlapping or squashed (${JSON.stringify(bar)})`);
       ok(!bar.stateCut, `${tag}: the bar's words are cut off`);
+      // order left to right (Joshua, 17 Dec): Preview, Publish, Share; laptops have no Preview in the bar
+      const order = bar.names.map(x => x.toLowerCase()).filter(x => /^(preview|publish|share)/.test(x)).map(x => x.split(" ")[0]);
+      ok(JSON.stringify(order) === JSON.stringify(order.includes("preview") ? ["preview", "publish", "share"] : ["publish", "share"]), `${tag}: bar order is ${JSON.stringify(bar.names)}`);
       ok(bar.over <= 1, `${tag}: dashboard is ${bar.over}px wider than the screen`);
       ok((await popLook(q)).open === false, `${tag}: pop-up shows before tapping Share`);
       await q.click("#pubbar [data-share]"); await q.waitForTimeout(300);

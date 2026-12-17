@@ -539,6 +539,11 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 .share-pop .btn{width:100%}
 .pubbar [data-share] svg{width:14px;height:14px;flex:none}
 .dock:has(.share-pop:not([hidden])){z-index:50}
+/* the bar sits clear of the phone's bottom edge, and on phones the Share pop-up spans the screen just above the bar (17 Dec) */
+body.rail .dock .pubbar{padding-bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 12px))}
+@media (max-width:700px){
+  .share-pop{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;bottom:calc(var(--barh,120px) + 10px)}
+}
 /* short screens (phones held sideways): a compact pop-up, the two buttons side by side */
 @media (max-height:500px){
   .share-pop{padding:12px 14px;gap:8px;grid-template-columns:1fr 1fr;width:min(460px,calc(100% - 24px))}
@@ -1480,8 +1485,8 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
   <div class="pubbar" id="pubbar">
     <div class="state"><span class="label" id="pubLabel">All changes published</span><b id="pubState">Your page is up to date</b></div>
     <button class="btn line sm phone-only" type="button" data-preview>Preview</button>
-    <button class="btn line sm" type="button" data-share aria-expanded="false" aria-controls="sharePop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
     <button class="btn sm" type="button" data-publish>Publish</button>
+    <button class="btn line sm" type="button" data-share aria-expanded="false" aria-controls="sharePop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
     <div class="share-pop" id="sharePop" role="dialog" aria-label="Share your page" hidden>
       <div class="sp-head"><b>Share your page</b><button class="sp-x" type="button" id="shareClose" aria-label="Close">&times;</button></div>
       <span class="sp-url" id="shareUrl"></span>
@@ -3627,7 +3632,7 @@ function renderMyPage(){
 { const _st = renderStatus; renderStatus = function(){ _st(); renderMyPage(); }; }
 { const _s = renderSummaries; renderSummaries = function(){ _s(); renderMyPage(); }; }
 const sharePop = $("#sharePop"), shareBtn = $("[data-share]");
-function shareOpen(open){ sharePop.hidden = !open; shareBtn.setAttribute("aria-expanded", String(open)); if (open) renderMyPage(); }
+function shareOpen(open){ document.documentElement.style.setProperty("--barh", ($("#pubbar").getBoundingClientRect().height | 0) + "px"); sharePop.hidden = !open; shareBtn.setAttribute("aria-expanded", String(open)); if (open) renderMyPage(); }
 shareBtn.addEventListener("click", e => { e.stopPropagation(); shareOpen(sharePop.hidden); });
 $("#shareClose").addEventListener("click", () => shareOpen(false));
 document.addEventListener("click", e => { if (!sharePop.hidden && !e.target.closest("#sharePop")) shareOpen(false); });
