@@ -20,6 +20,7 @@ ${footer ? `<tr><td style="font-size:12px;line-height:1.5;color:#7a6c5f;padding-
 
 export function makeMail(env, fetcher = fetch) {
   const brand = env.BRAND_NAME || "My Artiste Page";
+  const shortDate = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
   const longDate = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const hi = name => (name ? `Hi ${String(name).split(/\s+/)[0]},` : "Hi,");
   async function send(to, subject, parts, replyTo) {
@@ -181,6 +182,13 @@ export function makeMail(env, fetcher = fetch) {
     domainRenewFailed: (to, { name, domain, expires, dashboardUrl }) => send(to, `Your payment for ${domain} didn't go through`, {
       heading: "Domain renewal failed", button: "Pay now", url: dashboardUrl, footer: help,
       lines: [hi(name), `We tried to renew ${domain} for another year but your card was declined.`, `It expires on ${expires}. Open Settings in your dashboard and tap Pay now to keep it.`],
+    }),
+    // a few days before Paystack charges the plan again (billing.js dailyCheck): date, amount, change card or cancel
+    renewing: (to, { name, date, days, amount, plan, accountUrl }) => send(to, `Your plan renews on ${shortDate(date)}`, {
+      heading: days <= 1 ? "Your plan renews tomorrow" : `Your plan renews in ${days} days`, button: "Change card or cancel", url: accountUrl,
+      footer: "Nothing to do if you're happy: your page stays live. " + help,
+      lines: [hi(name), `Just a heads-up: your ${plan === "yearly" ? "yearly" : "monthly"} plan renews on ${longDate(date)}${amount ? `. We'll charge ${amount} to the card you used before` : ", on the card you used before"}.`,
+        "Want to use a different card, or stop your plan? Tap the button below before then."],
     }),
     cardExpiring: (to, { name, accountUrl }) => send(to, "Your card expires soon", {
       heading: "Card expiring soon", button: "Update your card", url: accountUrl, footer: help,

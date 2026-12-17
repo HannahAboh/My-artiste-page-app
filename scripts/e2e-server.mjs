@@ -169,6 +169,8 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (p === "/subscription" && m === "POST") { T.subs = (T.subs || []).concat({ start: body.start_date, plan: body.plan, customer: body.customer }); return ok({ subscription_code: "SUB_" + (T.subs.length) }); }
     if (p === "/subscription/disable") { T.subs = (T.subs || []).concat({ off: body.code }); return ok({}); }
     if (p === "/subscription/enable") { T.subs = (T.subs || []).concat({ on: body.code }); return ok({}); }
+    // renewal heads-up (PR 65) asks Paystack when a subscription next charges
+    if (p.startsWith("/subscription/") && m === "GET") return ok((T.subInfo || {})[decodeURIComponent(p.split("/").pop())] || { status: "active" });
     if (p === "/refund") { T.refunds = (T.refunds || []).concat(body.transaction); return ok({ status: "pending" }); }
     if (p === "/transaction/charge_authorization") { T.charges = (T.charges || []).concat(body); return ok({ status: T.cardDeclined ? "failed" : "success", reference: body.reference }); }
     T.errors.push("pretend Paystack doesn't know " + m + " " + p);

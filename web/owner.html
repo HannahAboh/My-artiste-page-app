@@ -1007,7 +1007,7 @@ const left = d => Math.max(0, Math.ceil((new Date(d) - Date.now()) / DAY));
 const cash = (amount, cur) => { const n = (Number(amount) || 0) / 100; try { return new Intl.NumberFormat("en-GB", { style:"currency", currency:cur, currencyDisplay:"narrowSymbol", maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); } catch { return `${cur} ${n}`; } };
 const flag = cc => /^[A-Z]{2}$/i.test(cc || "") ? String.fromCodePoint(...[...cc.toUpperCase()].map(c => 0x1F1A5 + c.charCodeAt(0))) : "";
 const COUNTRIES = (() => { try { return new Intl.DisplayNames(["en"], { type:"region" }); } catch { return null; } })();
-const countryName = cc => { if (!cc) return "Not given"; try { return COUNTRIES?.of(cc.toUpperCase()) || cc; } catch { return cc; } };
+const countryName = cc => { if (!cc) return "Not given"; try { return esc(COUNTRIES?.of(cc.toUpperCase()) || cc); } catch { return esc(cc); } };
 const COLORS = ["#ff5a36","#121216","#1f8a4c","#2557c9","#6d3fd1","#a85a00","#c0392b","#0e7490"];
 const colorFor = id => COLORS[[...String(id)].reduce((s, c) => s + c.charCodeAt(0), 0) % COLORS.length];
 const ini = n => String(n || "?").replace(/^the /i, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";

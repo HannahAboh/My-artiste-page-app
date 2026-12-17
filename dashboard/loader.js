@@ -66,14 +66,14 @@ else {
     fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
     domain, domainReturn: !!back,
-    // what bringing the page back costs, fee included ("Pay ₦7,209")
+    // what bringing the page back costs, fee included ("Pay ₦5,178")
     planTotal: pc ? money({ amount: pc[me.plan || "monthly"].total, currency: pc[me.plan || "monthly"].currency }) : "",
     // private beta tester (15 Dec): free until the beta ends, nothing to pay yet
     plans: me.beta ? {
       monthly: ["Beta", "Free during the beta", "· free until the beta ends"],
       yearly: ["Beta", "Free during the beta", "· free until the beta ends"],
     } : pc ? {
-      // free first month (13 Dec): "Free month, then ₦7,000 a month · free until 12 January 2027" (no card, nothing renews by itself)
+      // free first month (13 Dec): "Free month, then ₦5,000 a month · free until 12 January 2027" (no card, nothing renews by itself)
       monthly: ["Monthly", `${me.freeUntil ? "Free month, then " : ""}${money(pc.monthly)} a month`, renews ? `· ${me.freeUntil ? "free until" : "renews"} ${renews}` : ""],
       yearly: ["Yearly", `${me.freeUntil ? "Free month, then " : ""}${money(pc.yearly)} a year`, renews ? `· ${me.freeUntil ? "free until" : "renews"} ${renews}` : ""],
     } : null,
@@ -91,10 +91,10 @@ else {
       return { signedIn: true, draft, published: pub, live: !!page.live };
     },
     /** Shrinks happen in the dashboard; this sends the photo to our photo storage and returns its address. */
-    async upload(canvas, { alpha = false } = {}) {
-      const blob = await new Promise(res => canvas.toBlob(res, "image/webp", 0.82));
+    async upload(canvas, { alpha = false, quality = 0.82 } = {}) {
+      const blob = await new Promise(res => canvas.toBlob(res, "image/webp", quality));
       // a cut-out needs its see-through background, which JPEG can't keep, so it falls back to PNG
-      const b = blob && blob.type === "image/webp" ? blob : await new Promise(res => canvas.toBlob(res, alpha ? "image/png" : "image/jpeg", 0.82));
+      const b = blob && blob.type === "image/webp" ? blob : await new Promise(res => canvas.toBlob(res, alpha ? "image/png" : "image/jpeg", quality));
       const s = await session();
       const r = await fetch("/api/photos", { method: "POST", headers: { "Content-Type": b.type, Authorization: `Bearer ${s?.access_token}` }, body: b });
       const j = await r.json().catch(() => ({}));

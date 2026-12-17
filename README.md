@@ -36,7 +36,7 @@ Each finished page lands in `dist/<name>/`, with its photos beside it, ready for
 
 The sales site runs on Cloudflare Workers (`wrangler.toml`), with Supabase for logins and Paystack for payments.
 
-1. An artist picks monthly ($5) or yearly ($50) and pays on Paystack.
+1. An artist picks monthly (₦5,000 / $5) or yearly (₦50,000 / $50, so two months free), with Paystack's fee added on top, and pays on Paystack.
 2. Once Paystack confirms the payment (signed webhook), the account is created and a "set your password" email goes out (Resend).
 3. First login asks for their Spotify artist or podcast link.
 4. Paystack renews the plan by itself. If a renewal fails, the artist gets an email and the page stays live for 7 days, with reminders. After that the page shows "coming back soon" and the account shows a pay-now screen, until they pay.

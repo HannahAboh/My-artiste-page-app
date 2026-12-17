@@ -52,7 +52,7 @@ Then in **Paystack → Settings → API Keys & Webhooks**, put your `SITE_URL` f
 
 ## 5. Try it
 
-1. Open your `SITE_URL`, tap **Get started**. Pick **I'm in Nigeria**, Monthly. You'll see **₦7,000 + ₦209 Paystack fee**.
+1. Open your `SITE_URL`, tap **Get started**. Pick **I'm in Nigeria**, Monthly. You'll see **₦5,000 + ₦178 Paystack fee**.
 2. Use the email you signed up to Resend with. On Paystack's test page pick the pretend card marked **Success**. No real money moves.
 3. Set your password from the email, then paste a Spotify link (try Hannah's: `https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf`).
 4. You land in your dashboard. Change the bio, add your bank under **Donations** (the real name on the account appears), and tap **Publish**.
@@ -138,7 +138,7 @@ After this update is merged, tap **Deploy** in Cloudflare. No database step. Wha
 
 To switch the robot check off again, delete those two and tap **Deploy**.
 
-**Supabase: stop strangers making logins.** Every real login is made by the app after payment, so nobody should be able to sign up on Supabase directly.
+**Supabase: logins need a real email.** Keep **Allow new users to sign up** ON: "Continue with Google" needs it to make a new artist's login (changed 17 Dec; the earlier advice to switch it off is wrong now). Instead make sure nobody can use an email address they don't own:
 
-1. Supabase → your project → **Authentication** → **Sign In / Providers**.
-2. Under **User Signups**, switch **Allow new users to sign up** OFF. Tap **Save changes**.
+1. Supabase → your project → **Authentication** → **Sign In / Providers** → **Email**.
+2. **Confirm email** must be ON. Tap **Save** if you changed it.

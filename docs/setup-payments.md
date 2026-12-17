@@ -12,7 +12,7 @@ Keep a note open on your laptop. You'll copy 6 things into it as you go, then pa
 
 1. Go to **paystack.com** and tap **Create a free account**. Choose **Nigeria**.
 2. Fill in your business details and upload your ID. Paystack checks them in 1 to 3 working days. You can do steps 2 to 5 while you wait.
-3. Plans are charged in naira by default (₦7,000 a month, ₦70,000 a year, with Paystack's fee added on top). For dollars, open **Support** in Paystack and ask them to *"enable USD for my account"*; once they do, Claude switches dollar plans on.
+3. Plans are charged in naira by default (₦5,000 a month, ₦50,000 a year, with Paystack's fee added on top). For dollars, open **Support** in Paystack and ask them to *"enable USD for my account"*; once they do, Claude switches dollar plans on.
 4. Open **Settings → API Keys & Webhooks**. Copy the **Test Secret Key** (starts `sk_test_`) into your note as **PAYSTACK_SECRET_KEY**.
 
 You don't need to create plans. The site makes the monthly and yearly plans in Paystack by itself the first time someone buys.

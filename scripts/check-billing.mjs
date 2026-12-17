@@ -30,13 +30,15 @@ function world(start = "2026-12-01T09:00:00Z", { freeDays = "0" } = {}) {
     async disableSubscription(code) { disabled.push(code); },
     async createSubscription(body) { subs.push(body); return { subscription_code: "SUB_T" }; },
     async refund(ref) { refunds.push(ref); },
+    async fetchSubscription(code) { asked.push(code); return subInfo[code] || null; },
   };
+  const subInfo = {}, asked = [];
   const subs = [], refunds = [], r2 = new Map();
   const mail = new Proxy({}, { get: (_, kind) => async (to, data) => { sent.push({ kind, to, ...data }); } });
   const env = { SITE_URL: "https://myartistepage.com", PLAN_CURRENCIES: "NGN,USD", PRICE_USD_MONTHLY: "500", PRICE_USD_YEARLY: "5000", GRACE_DAYS: "7", FREE_DAYS: freeDays,
     PHOTOS: { async get(k) { return r2.get(k) || null; }, async put(k, v) { r2.set(k, v); } } };
   const billing = makeBilling({ store, paystack, mail, env, now: () => new Date(clock) });
-  return { billing, accounts, payments, sent, disabled, env, subs, refunds, r2, tick: days => { clock += days * DAY; }, now: () => clock };
+  return { billing, accounts, payments, sent, disabled, env, subs, refunds, r2, subInfo, asked, store, tick: days => { clock += days * DAY; }, now: () => clock };
 }
 
 const charge = (over = {}) => ({
@@ -58,7 +60,7 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   // the Paystack fee is added on top of the price (Joshua, 30 Nov)
   assert.deepEqual([r.price, r.fee, r.amount, r.currency], [500, 21, 521, "USD"]);
   const ng = await w.billing.startCheckout({ email: "b@b.co", fullName: "B", plan: "monthly", country: "NG" });
-  assert.deepEqual([ng.price, ng.fee, ng.amount, ng.currency], [700000, 20900, 720900, "NGN"]);
+  assert.deepEqual([ng.price, ng.fee, ng.amount, ng.currency], [500000, 17800, 517800, "NGN"]);
   assert.match(ng.url, /PLN_NGN_monthly/);
   assert.equal((await w.billing.startCheckout({ email: "nope", plan: "monthly" })).error, "Please check your email address.");
   assert.ok((await w.billing.startCheckout({ email: "a@b.co", plan: "weekly" })).error);
@@ -163,6 +165,105 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   ok("a renewal paid on a retry clears the reminders and keeps the page live");
 }
 
+// --- renewal heads-up: "Your plan renews on DATE for AMOUNT", once per renewal (17 Dec 2026) ---
+{
+  // international artist, monthly in dollars: one email 3 days before each charge
+  const w = world();
+  await w.billing.handleEvent(charge());
+  await w.billing.handleEvent(subCreate()); // Paystack: next charge 1 Jan 2027
+  assert.equal(w.accounts[0].next_charge_at, "2027-01-01T09:00:00.000Z");
+  const heads = () => w.sent.filter(s => s.kind === "renewing");
+  for (let d = 0; d < 27; d++) { w.tick(1); await w.billing.dailyCheck(); }
+  assert.equal(heads().length, 0, "nothing until 3 days before");
+  w.tick(1); await w.billing.dailyCheck(); // 29 Dec
+  assert.equal(heads().length, 1);
+  assert.deepEqual([heads()[0].to, heads()[0].days, heads()[0].amount, heads()[0].plan, heads()[0].date, heads()[0].accountUrl],
+    ["ada@example.com", 3, "$5.21", "monthly", "2027-01-01T09:00:00.000Z", "https://myartistepage.com/account"]);
+  w.tick(1); await w.billing.dailyCheck(); w.tick(1); await w.billing.dailyCheck();
+  assert.equal(heads().length, 1, "sent once, not every day");
+  assert.equal(w.asked.length, 0, "Paystack wasn't asked: the date came with the subscription news");
+  // 1 Jan: Paystack charges, then sends the paid invoice with the next date
+  w.tick(1);
+  await w.billing.handleEvent(charge({ reference: "ref-renew1", paid_at: new Date(w.now()).toISOString() }));
+  await w.billing.handleEvent({ event: "invoice.update", data: { paid: true, status: "success", subscription: { subscription_code: "SUB_1", next_payment_date: "2027-02-01T09:00:00Z" }, customer: { email: "ada@example.com" } } });
+  for (let d = 0; d < 28; d++) { w.tick(1); await w.billing.dailyCheck(); } // to 29 Jan
+  assert.equal(heads().length, 2, "next month's heads-up goes out too");
+  assert.equal(heads()[1].date, "2027-02-01T09:00:00.000Z");
+  assert.equal(w.accounts[0].status, "active");
+  assert.equal(w.sent.filter(s => !["welcome", "renewing"].includes(s.kind)).length, 0, "no other emails");
+  ok("monthly (US, dollars): one heads-up 3 days before each renewal with date and amount");
+}
+{
+  // Nigerian artist, yearly in naira: 7 days before and 3 days before
+  const w = world();
+  await w.billing.handleEvent(charge({ amount: 5086300, currency: "NGN", plan: { plan_code: "PLN_NGN_yearly" }, metadata: { kind: "artist-plan", plan: "yearly", currency: "NGN", full_name: "Tolu Ade" } }));
+  await w.billing.handleEvent({ event: "subscription.create", data: { subscription_code: "SUB_NG", email_token: "t", next_payment_date: "2027-12-01T09:00:00Z", plan: { plan_code: "PLN_NGN_yearly" }, customer: { email: "ada@example.com" } } });
+  const heads = () => w.sent.filter(s => s.kind === "renewing");
+  w.tick(360); await w.billing.dailyCheck(); // 26 Nov 2027, 5 days left
+  assert.equal(heads().length, 1);
+  assert.deepEqual([heads()[0].days, heads()[0].amount, heads()[0].plan], [5, `₦${(w.billing.plans.NGN.yearly.amount / 100).toLocaleString("en-NG")}`, "yearly"], "the 7-day one (late start = sent at 5 days)");
+  w.tick(1); await w.billing.dailyCheck();
+  assert.equal(heads().length, 1);
+  w.tick(1); await w.billing.dailyCheck(); // 3 days left
+  assert.equal(heads().length, 2);
+  assert.equal(heads()[1].days, 3);
+  w.tick(1); await w.billing.dailyCheck();
+  assert.equal(heads().length, 2);
+  // a fresh yearly account gets the 7-day one exactly at 7 days
+  const w2 = world();
+  await w2.billing.handleEvent(charge({ amount: 5086300, currency: "NGN", plan: { plan_code: "PLN_NGN_yearly" }, metadata: { kind: "artist-plan", plan: "yearly", currency: "NGN" } }));
+  await w2.billing.handleEvent({ event: "subscription.create", data: { subscription_code: "SUB_NG", email_token: "t", next_payment_date: "2027-12-01T09:00:00Z", plan: { plan_code: "PLN_NGN_yearly" }, customer: { email: "ada@example.com" } } });
+  for (let d = 0; d < 365; d++) { w2.tick(1); await w2.billing.dailyCheck(); }
+  assert.deepEqual(w2.sent.filter(s => s.kind === "renewing").map(s => s.days), [7, 3]);
+  ok("yearly (Nigeria, naira): heads-up 7 days and 3 days before, each once");
+}
+{
+  // accounts from before this change have no saved date: the daily check asks Paystack, a few a day
+  const w = world();
+  await w.billing.handleEvent(charge());
+  await w.billing.handleEvent(subCreate());
+  delete w.accounts[0].next_charge_at;
+  w.subInfo.SUB_1 = { status: "active", amount: 521, next_payment_date: "2027-01-01T09:00:00Z" };
+  await w.billing.dailyCheck();
+  assert.equal(w.asked.length, 1);
+  assert.equal(w.accounts[0].next_charge_at, "2027-01-01T09:00:00.000Z", "remembered, so Paystack isn't asked every day");
+  w.tick(1); await w.billing.dailyCheck();
+  assert.equal(w.asked.length, 1);
+  w.tick(27); await w.billing.dailyCheck();
+  assert.equal(w.sent.filter(s => s.kind === "renewing").length, 1);
+  // Paystack's invoice news (about 3 days before) also carries the date
+  const w2 = world();
+  await w2.billing.handleEvent(charge());
+  await w2.billing.handleEvent(subCreate());
+  await w2.billing.handleEvent({ event: "invoice.create", data: { paid: false, subscription: { subscription_code: "SUB_1", next_payment_date: "2027-01-03T09:00:00Z" }, customer: { email: "ada@example.com" } } });
+  assert.equal(w2.accounts[0].next_charge_at, "2027-01-03T09:00:00.000Z");
+  assert.equal(w2.accounts[0].status, "active");
+  ok("unknown charge date: asked from Paystack once and remembered; invoice news updates it");
+}
+{
+  // no heads-up when nothing will be charged
+  const none = async (setup, why) => {
+    const w = world();
+    await w.billing.handleEvent(charge());
+    await w.billing.handleEvent(subCreate());
+    await setup(w);
+    for (let d = 0; d < 30; d++) { w.tick(1); await w.billing.dailyCheck(); }
+    assert.equal(w.sent.filter(s => s.kind === "renewing").length, 0, why);
+  };
+  await none(async w => { await w.billing.cancelPlan(w.accounts[0]); }, "cancelled plan");
+  await none(async w => { await w.billing.handleEvent({ event: "subscription.not_renew", data: { subscription_code: "SUB_1", customer: { email: "ada@example.com" } } }); }, "set to not renew at Paystack");
+  await none(async w => { delete w.accounts[0].next_charge_at; w.subInfo.SUB_1 = { status: "non-renewing", next_payment_date: "2027-01-01T09:00:00Z" }; }, "Paystack says non-renewing");
+  // database without the new columns (schema.sql not re-run): no email at all rather than one every day
+  await none(async w => { const up = w.store.updateAccount; w.store.updateAccount = async (id, p) => { if ("renew_notice" in p) throw new Error('column "renew_notice" does not exist'); return up(id, p); }; }, "renew_notice can't be saved");
+  // free month (no card yet) and beta testers: no Paystack plan, so only the free-month emails
+  const w = world("2026-12-01T09:00:00Z", { freeDays: "30" });
+  await w.billing.startFree({ email: "free@example.com", plan: "monthly", country: "NG" });
+  for (let d = 0; d < 29; d++) { w.tick(1); await w.billing.dailyCheck(); }
+  assert.equal(w.sent.filter(s => s.kind === "renewing").length, 0);
+  assert.deepEqual(w.sent.filter(s => s.kind === "freeEnding").map(s => s.days), [10, 3], "free-month reminders unchanged");
+  ok("no heads-up for cancelled plans, plans set not to renew, free months, or a database without the new columns");
+}
+
 // --- a missing renewal (no news at all from Paystack) is caught by the daily check ---
 {
   const w = world();
@@ -230,8 +331,8 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   const text = await res.text();
   assert.ok(!/SECRET/.test(text));
   const pub = JSON.parse(text);
-  assert.equal(pub.prices.monthly.amount, 700000);
-  assert.equal(pub.prices.monthly.total, 720900);
+  assert.equal(pub.prices.monthly.amount, 500000);
+  assert.equal(pub.prices.monthly.total, 517800);
   ok("the public settings never reveal a secret key");
 }
 
@@ -262,7 +363,7 @@ for (const [label, country, currency, code] of [["Nigerian", "NG", "NGN", "PLN_N
   assert.deepEqual(kinds(), ["welcome", "freeEnding", "freeEnding", "freeEnded"]);
   assert.match(w.sent[3].payUrl, /renew=1/);
   // they pay: everything comes back, normal renewals from then on
-  await w.billing.handleEvent(charge({ reference: "pay1", currency, amount: 720900, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: code }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
+  await w.billing.handleEvent(charge({ reference: "pay1", currency, amount: 517800, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: code }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
   assert.equal(a().status, "active");
   assert.ok(new Date(a().paid_until) > new Date("2027-01-30T00:00:00Z"));
   assert.equal(accountSummary(a(), w.env, new Date(w.now())).freeUntil, null);
@@ -275,7 +376,7 @@ for (const [label, country, currency, code] of [["Nigerian", "NG", "NGN", "PLN_N
   const early = await w.billing.startCheckout({ email: "ada@example.com", plan: "monthly", country: "NG" });
   assert.match(early.url, /PLN_NGN_monthly/);
   w.tick(5);
-  await w.billing.handleEvent(charge({ reference: "pay2", currency: "NGN", amount: 720900, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: "PLN_NGN_monthly" }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
+  await w.billing.handleEvent(charge({ reference: "pay2", currency: "NGN", amount: 517800, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: "PLN_NGN_monthly" }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
   assert.equal(w.accounts[0].paid_until, "2027-01-31T09:00:00.000Z", "31 paid days start after the free month");
   await w.billing.handleEvent(subCreate("SUB_9"));
   w.tick(40); await w.billing.dailyCheck();

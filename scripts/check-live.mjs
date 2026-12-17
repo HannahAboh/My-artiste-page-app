@@ -28,12 +28,12 @@ import { world, ACC } from "./test-world.mjs";
 // --- fees on top ---
 {
   const ng = feeRules({}, "NGN");
-  for (const price of [100000, 250000, 700000, 7000000, 50000000]) {
+  for (const price of [100000, 250000, 500000, 5000000, 50000000]) {
     const f = withFee(price, ng);
     assert.ok(f.total - paystackFee(f.total, ng) >= price, `we keep the full ₦${price / 100}`);
     assert.ok(f.fee <= 200000 + 100, "never more than the ₦2,000 cap");
   }
-  assert.deepEqual(withFee(700000, ng), { price: 700000, fee: 20900, total: 720900 });
+  assert.deepEqual(withFee(500000, ng), { price: 500000, fee: 17800, total: 517800 });
   ok("Paystack's fee is added on top, so the full price always reaches us");
 }
 

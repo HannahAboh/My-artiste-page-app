@@ -886,6 +886,11 @@ export async function handle(request, env, fetcher = fetch) {
 
     // An artist's page: name.ROOT_DOMAIN, /p/name, or a custom domain they connected
     let target = slugFromRequest(url, env);
+    // Once pages live at name.ROOT_DOMAIN, an old /p/name link on the main site moves there. That keeps every
+    // artist page on its own address, away from the dashboard's login (security review, 17 Dec).
+    const root = String(env.ROOT_DOMAIN || "").toLowerCase();
+    if (target && root && request.method === "GET" && url.pathname.startsWith("/p/") && !url.hostname.toLowerCase().endsWith(`.${root}`) && !reservedSlug(target.slug))
+      return Response.redirect(`https://${target.slug}.${root}${target.rest === "/" ? "/" : target.rest}${url.search}`, 301);
     let acc = target && (await store.findAccount({ slug: target.slug }));
     if (!target && !isOwnHost(url.hostname, env)) {
       acc = await store.findAccountByDomain(url.hostname.toLowerCase().replace(/^www\./, ""));

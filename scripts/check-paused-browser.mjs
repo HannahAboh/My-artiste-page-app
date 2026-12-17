@@ -16,7 +16,7 @@ const ready = p => p.waitForFunction(() => document.documentElement.classList.co
 const fansStatus = async slug => (await fetch(`${w.origin}/p/${slug}`)).status;
 const sizes = [["phone", { ...devices["iPhone 13"] }], ["tablet", { ...devices["iPad (gen 7)"] }], ["laptop", { viewport: { width: 1366, height: 860 } }]];
 
-for (const [cc, cur, price] of [["ng", "NGN", "₦7,209"], ["us", "USD", "$5.21"]]) {
+for (const [cc, cur, price] of [["ng", "NGN", "₦5,178"], ["us", "USD", "$5.21"]]) {
   const email = `paused-${cc}@example.com`;
   const ctx = await b.newContext({ ...devices["iPhone 13"] });
   await ctx.route(block, r => r.abort());

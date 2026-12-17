@@ -46,10 +46,11 @@ enabled = true
 BRAND_NAME = "My Artiste Page"
 # Plan prices BEFORE Paystack's fee, in kobo (naira) or cents (dollars). Paystack's fee is added on top at checkout.
 PLAN_CURRENCIES = "NGN"         # add USD once Paystack approves dollar payments: "NGN,USD"
-PRICE_NGN_MONTHLY = "700000"    # ₦7,000 a month (+ about ₦209 Paystack fee)
-PRICE_NGN_YEARLY = "7000000"    # ₦70,000 a year (+ about ₦1,068 fee)
-PRICE_USD_MONTHLY = "500"       # $5.00 a month (+ about $0.21 fee)
-PRICE_USD_YEARLY = "5000"       # $50.00 a year (+ about $2.03 fee)
+# Joshua, 17 Dec 2026: ₦5,000 / $5 a month, ₦50,000 / $50 a year (2 months free), fee on top.
+PRICE_NGN_MONTHLY = "500000"    # ₦5,000 a month (+ ₦178 Paystack fee = ₦5,178)
+PRICE_NGN_YEARLY = "5000000"    # ₦50,000 a year (+ ₦863 fee = ₦50,863)
+PRICE_USD_MONTHLY = "500"       # $5.00 a month (+ $0.21 fee = $5.21)
+PRICE_USD_YEARLY = "5000"       # $50.00 a year (+ $2.03 fee = $52.03)
 ROOT_DOMAIN = "myartist.page"   # artist pages live at name.myartist.page (needs the route + wildcard DNS in docs/setup-live.md); /p/name keeps working
 SUPPORT_EMAIL = "hannah.aboh5@gmail.com"   # Help messages and domain requests from the dashboard go here
 GRACE_DAYS = "7"         # days a page stays live after a failed renewal

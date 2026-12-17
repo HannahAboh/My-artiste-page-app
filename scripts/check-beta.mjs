@@ -169,7 +169,7 @@ let code;
 {
   for (let i = 0; i < 18; i++) assert.equal((await call("/api/checkout", { method: "POST", body: { email: `t${i}@example.com`, plan: "monthly", country: i % 2 ? "US" : "NG", invite: code } })).status, 200);
   // a tester who pays during the beta becomes a normal paying artist
-  const paid = await services(w.env, w.fetcher).billing.paymentConfirmed({ status: "success", reference: "beta-pay", amount: 720900, currency: "NGN", paid_at: new Date().toISOString(), customer: { email: "t0@example.com" }, metadata: { kind: "artist-plan", plan: "monthly", currency: "NGN" } });
+  const paid = await services(w.env, w.fetcher).billing.paymentConfirmed({ status: "success", reference: "beta-pay", amount: 517800, currency: "NGN", paid_at: new Date().toISOString(), customer: { email: "t0@example.com" }, metadata: { kind: "artist-plan", plan: "monthly", currency: "NGN" } });
   assert.equal(paid.account.beta, false); assert.ok(new Date(paid.account.paid_until) > new Date(Date.now() + 30 * DAY));
   let r = await call("/api/owner/beta", { token: owner.token });
   assert.equal(r.count, 21);
