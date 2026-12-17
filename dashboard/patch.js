@@ -237,9 +237,40 @@ const askSupport = (topic, message) => LV.api("/api/support", { method: "POST", 
 
 // Settings > password: really changes it (it used to only say "Password saved")
 // Artists who signed in from the "Payment successful" screen have no password yet: it's on their to-do list.
-D().hasPassword = !LV.me.needsPassword;
+if (!LV.me.viewAs) D().hasPassword = !LV.me.needsPassword;
 // the site owner: the crown "Owner" button in the side menu opens the owner's dashboard (/owner)
 if (LV.me.owner) document.querySelectorAll(".sr-owner").forEach(a => { a.hidden = false; });
+
+// The owner editing as an artist (Joshua, 17 Dec 2026; /dashboard?as=<id>, see worker/owner.js): a pink bar says
+// so on every screen, the crown row says "Back to owner", and bank/donation settings and the password are view-only.
+if (LV.me.viewAs) {
+  const who = LV.me.viewAs.name || D().name || "this artist", back = "/owner?artist=" + encodeURIComponent(LV.me.viewAs.id);
+  const css = document.createElement("style");
+  css.textContent = `.owner-bar{position:absolute;left:0;right:0;top:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));background:var(--acc);color:var(--accink);font:500 13px/1.3 var(--f)}
+.owner-bar b{font-weight:800}
+.owner-bar a{flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:99px;background:var(--accink);color:var(--ink);font:800 9.5px/1 var(--f);letter-spacing:.16em;text-transform:uppercase;text-decoration:none}
+body.as-owner .main{padding-top:52px}
+body.as-owner #stPwBtn,body.as-owner #stPwForm{display:none!important}
+.payout-lock{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:var(--tint,rgba(0,0,0,.05));font-size:13.5px}
+@media (max-height:520px){.owner-bar{padding-block:5px}body.as-owner .main{padding-top:40px}}`;
+  document.head.appendChild(css);
+  document.body.classList.add("as-owner");
+  const lab = document.querySelector(".top .who .label"); if (lab) lab.textContent = "Owner view";
+  const bar = document.createElement("div"); bar.className = "owner-bar"; bar.setAttribute("role", "status");
+  bar.innerHTML = `<span>You're editing <b></b> as the owner. Every change is recorded.</span><a>Back to owner</a>`;
+  bar.querySelector("b").textContent = who + (/s$/i.test(who) ? "'" : "'s") + " page";
+  bar.querySelector("a").href = back;
+  document.querySelector(".top")?.appendChild(bar);
+  document.querySelectorAll(".sr-owner").forEach(a => { a.hidden = false; a.href = back; a.title = "Back to owner"; const c = a.querySelector(".sr-cap"); if (c) c.textContent = "Back to owner"; });
+  const pay = document.getElementById("g-payouts");
+  if (pay) {
+    const n = document.createElement("p"); n.className = "payout-lock";
+    n.textContent = `Bank and donation settings are view-only in owner view. Only ${who.split(" ")[0]} can change them.`;
+    pay.querySelector(".inner")?.prepend(n);
+    const inner = pay.querySelector(".inner"), lock = () => inner.querySelectorAll("input, select, textarea, button").forEach(el => { if (!el.disabled) el.disabled = true; });
+    lock(); new MutationObserver(lock).observe(inner, { childList: true, subtree: true });
+  }
+}
 onLive('[data-nav-x="settings:pw"]', () => {
   goTo("settings:");
   $("#stPwBtn").click();

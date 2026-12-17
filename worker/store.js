@@ -82,6 +82,33 @@ export function makeStore(env, fetcher = fetch) {
         headers: { Prefer: "return=representation,resolution=merge-duplicates" },
       }));
     },
+    // --- earlier versions of a page + what the owner changed (owner "open an artist's dashboard", 17 Dec 2026) ---
+    async addVersion(row) {
+      return one(await call("/rest/v1/page_versions", { method: "POST", body: row, headers: { Prefer: "return=representation" } }));
+    },
+    /** Newest first, without the page settings themselves (they're big). */
+    async versions(accountId, limit = 40) {
+      const rows = await call(`/rest/v1/page_versions?account_id=eq.${encodeURIComponent(accountId)}&select=id,by_owner,note,created_at&order=created_at.desc&limit=${limit}`);
+      return (rows || []).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    },
+    async latestVersion(accountId) {
+      const rows = await call(`/rest/v1/page_versions?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=1`);
+      return (rows || []).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0] || null;
+    },
+    async getVersion(accountId, id) {
+      return one(await call(`/rest/v1/page_versions?account_id=eq.${encodeURIComponent(accountId)}&id=eq.${encodeURIComponent(id)}&limit=1`));
+    },
+    async deleteVersions(ids) {
+      if (!ids.length) return;
+      await call(`/rest/v1/page_versions?id=in.(${ids.map(encodeURIComponent).join(",")})`, { method: "DELETE" });
+    },
+    async addOwnerLog(row) {
+      await call("/rest/v1/owner_log", { method: "POST", body: row });
+    },
+    async ownerLog(accountId, limit = 40) {
+      const rows = await call(`/rest/v1/owner_log?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=${limit}`);
+      return (rows || []).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    },
     async findAccountByDomain(host) {
       return one(await call(`/rest/v1/accounts?custom_domain=eq.${encodeURIComponent(host)}&limit=1`));
     },

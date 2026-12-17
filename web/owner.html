@@ -945,6 +945,17 @@ button.stat:hover{border-color:var(--ink)}
 .btn.danger{background:transparent;color:var(--bad);border-color:var(--bad)}
 .btn.danger.fill{background:var(--bad);color:#fff}
 .btn.good{background:var(--good);border-color:var(--good);color:#fff}
+/* open an artist's dashboard + History (Joshua, 17 Dec 2026) */
+.hist{display:grid;border-top:0;padding-top:0}
+.hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 2px;border-top:0;border-bottom:1px solid var(--line)}
+.hrow:last-child{border-bottom:0}
+.hrow b{font-size:14.5px;display:block}
+.hrow small{font-size:12.5px;color:var(--soft)}
+.hrow .you2{font:800 9px/1 var(--f);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-left:6px}
+.hrow .btn{height:36px;padding:0 14px}
+.hrow.now{background:color-mix(in srgb,var(--good) 7%,transparent);border-radius:10px;padding-inline:10px}
+@media (max-width:600px){.hrow{grid-template-columns:minmax(0,1fr)}.hrow .btn{justify-self:start}}
+.big-open{display:flex;width:100%}
 .ask{border:1.5px solid var(--ink);border-radius:var(--r);padding:16px;display:grid;gap:10px}
 .ask p{color:var(--body);font-size:14.5px}
 .pay{display:flex;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);font-size:14px}
@@ -1050,7 +1061,8 @@ const ICON = {
   income:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/>',
   beta:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
 };
-let D = null, B = null, screen = "home", filter = "all", q = "", cur = null, asking = "", err = "";
+const QS = new URLSearchParams(location.search), unfinished = QS.has("unfinished") ? QS.get("artist") : "";
+let D = null, B = null, H = null, screen = "home", filter = "all", q = "", cur = null, asking = "", err = "";
 const A = () => D?.artists || [];
 const n = k => A().filter(a => a.status === k).length;
 const SCR = () => document.documentElement.classList.contains("ios-scroll") ? $("#app") : (document.scrollingElement || document.documentElement);
@@ -1126,10 +1138,44 @@ function artist() {
   if (asking === "pause") h += `<div class="ask"><b>Pause ${f}'s page?</b><p>Fans will see “coming back soon” instead of the page. ${f} can still log in, but fans won't see changes. Nothing is deleted, and you can restore it any time.</p><div class="acts"><button class="btn danger fill" id="yesPause" type="button">Yes, pause the page</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
   else if (asking === "restore") h += `<div class="ask"><b>Restore ${f}'s page?</b><p>The page goes back up for fans straight away.${a.byYou ? "" : ` ${f} still hasn't paid, so this gives them ${D.restoreDays} more free days. After that it pauses again by itself.`}</p><div class="acts"><button class="btn good" id="yesRestore" type="button">Yes, restore it</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
   else {
-    h += `<span class="label">What you can do</span><div class="acts">${a.page ? `<a class="btn" href="${esc(a.page)}" target="_blank" rel="noopener">Open their page</a>` : ""}<a class="btn line" href="mailto:${esc(a.email)}">Email ${f}</a>`;
+    if (a.onboarded && !a.you) h += `<span class="label">What you can do</span><a class="btn brass big-open" href="/dashboard?as=${encodeURIComponent(a.id)}">Open ${f}'s dashboard</a><p class="small" style="margin-top:-6px">Edit, save and publish for ${f}. Everything you change is recorded below. Bank details stay view-only.</p>`;
+    else if (unfinished === a.id) h += `<p class="small">${f} hasn't finished setting up their page yet, so there's no dashboard to open.</p>`;
+    h += `${a.onboarded && !a.you ? "" : '<span class="label">What you can do</span>'}<div class="acts">${a.page ? `<a class="btn" href="${esc(a.page)}" target="_blank" rel="noopener">Open their page</a>` : ""}<a class="btn line" href="mailto:${esc(a.email)}">Email ${f}</a>`;
     h += a.you ? `</div><p class="small">This is your own account, so it can't be paused.</p>` : a.status === "paused" ? `<button class="btn good" id="restore" type="button">Restore page</button></div>` : `<button class="btn danger" id="pause" type="button">Pause page</button></div>`;
   }
-  return h + `</div>`;
+  h += `</div>`;
+  if (!a.you) h += historyCard(a);
+  return h;
+}
+// History (17 Dec 2026): every Publish is kept, newest first; "Put this back" makes an earlier one live again
+const when = d => `${day(d)}, ${new Date(d).toLocaleTimeString("en-GB", { hour:"2-digit", minute:"2-digit" })}`;
+function historyCard(a) {
+  let h = `<div class="card fade" id="history"><div class="spread"><span class="label">History</span>${H?.id === a.id && !H.error ? `<span class="chip plain">${H.items.length}</span>` : ""}</div>`;
+  if (H?.id !== a.id) return h + `<p class="none">Loading…</p></div>`;
+  if (H.error) return h + `<p class="msg">${esc(H.error)}</p></div>`;
+  if (H.needsDb) return h + `<p class="small">History needs one database update. Until then, changes still work but earlier versions aren't kept.</p></div>`;
+  if (asking.startsWith("back:")) {
+    const v = H.versions.find(x => x.id === asking.slice(5));
+    if (v) h += `<div class="ask"><b>Put back the page from ${esc(when(v.at))}?</b><p>Fans see that version straight away, and it's what ${esc(first(a))} sees in their dashboard too. Today's version is kept here, so you can undo this.</p><div class="acts"><button class="btn good" id="yesBack" type="button">Yes, put it back</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
+  }
+  if (H.unpublished) h += `<p class="small">${esc(first(a))} has changes that aren't published yet.</p>`;
+  h += `<div class="hist">${H.items.map(x => x.v
+    ? `<div class="hrow ${x.v.current ? "now" : ""}"><div><b>${esc(x.v.note || "Published the page")}${x.v.byOwner ? '<span class="you2">By you</span>' : ""}</b><small>${esc(when(x.at))}${x.v.current ? " · what fans see now" : ""}</small></div>${x.v.current ? "" : `<button class="btn line" type="button" data-back="${esc(x.v.id)}">Put this back</button>`}</div>`
+    : `<div class="hrow"><div><b>${esc(x.action)}<span class="you2">By you</span></b><small>${esc(when(x.at))}</small></div></div>`).join("") || `<p class="none">Nothing yet. A copy is kept each time the page is published.</p>`}</div></div>`;
+  return h;
+}
+function loadHistory(a, r) {
+  const set = x => { H = { id: a.id, ...x, items: [...(x.versions || []).map(v => ({ at: v.at, v })), ...(x.log || []).map(l => ({ at: l.at, action: l.action }))].sort((p, q) => String(q.at).localeCompare(String(p.at))) }; if (screen === "artist" && cur?.id === a.id) draw(false); };
+  if (r) return set(r);
+  api(`/api/owner/history?id=${encodeURIComponent(a.id)}`, { signedIn: true }).then(set, e => { H = { id: a.id, error: e.message, items: [] }; if (screen === "artist" && cur?.id === a.id) draw(false); });
+}
+async function putBack(btn) {
+  const id = asking.slice(5); btn.classList.add("busy");
+  try {
+    const r = await api("/api/owner/restore", { signedIn: true, method: "POST", body: { id: cur.id, version: id } });
+    const v = H.versions.find(x => x.id === id); asking = ""; loadHistory(cur, r);
+    toast(`Done. Fans now see the ${v ? short(v.at) : "earlier"} version.`);
+  } catch (e) { err = e.message; asking = ""; draw(false); }
 }
 function income() {
   const I = D.income;
@@ -1181,8 +1227,10 @@ document.addEventListener("click", e => {
   if (t.dataset.go) return go(t.dataset.go);
   if (t.dataset.goF) { filter = t.dataset.goF; q = ""; return go("artists"); }
   if (t.dataset.f) { filter = t.dataset.f; return draw(false); }
-  if (t.dataset.restore) { cur = A().find(a => a.id === t.dataset.restore); if (cur) { go("artist"); asking = "restore"; draw(false); } return; }
-  if (t.dataset.art) { cur = A().find(a => a.id === t.dataset.art); if (cur) go("artist"); return; }
+  if (t.dataset.restore) { cur = A().find(a => a.id === t.dataset.restore); if (cur) { loadHistory(cur); go("artist"); asking = "restore"; draw(false); } return; }
+  if (t.dataset.art) { cur = A().find(a => a.id === t.dataset.art); if (cur) { if (!cur.you) loadHistory(cur); go("artist"); } return; }
+  if (t.dataset.back) { asking = "back:" + t.dataset.back; err = ""; draw(false); $("#history")?.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+  if (t.id === "yesBack") return putBack(t);
   if (t.id === "pause") { asking = "pause"; err = ""; return draw(false); }
   if (t.id === "restore") { asking = "restore"; err = ""; return draw(false); }
   if (t.id === "no") { asking = ""; return draw(false); }
@@ -1204,7 +1252,14 @@ rail.addEventListener("click", e => { if (e.target.closest("[data-nav],[data-so]
 let tt;
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 2600); }
 draw();
-api("/api/owner", { signedIn: true }).then(r => { D = r; draw(); }, e => { err = e.message; draw(); });
+// "Back to owner" from an artist's dashboard opens that artist again (/owner?artist=<id>)
+api("/api/owner", { signedIn: true }).then(r => {
+  D = r;
+  const back = QS.get("artist") && A().find(a => a.id === QS.get("artist"));
+  if (back) { cur = back; if (!back.you) loadHistory(back); screen = "artist"; }
+  if (QS.has("artist")) history.replaceState(null, "", location.pathname);
+  draw();
+}, e => { err = e.message; draw(); });
 }
 </script>
 </body>
