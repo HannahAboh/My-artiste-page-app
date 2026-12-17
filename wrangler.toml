@@ -44,12 +44,16 @@ enabled = true
 # Safe, non-secret settings. Change them here or in the Cloudflare dashboard.
 [vars]
 BRAND_NAME = "My Artiste Page"
-# Plan prices BEFORE Paystack's fee, in kobo (naira) or cents (dollars). Paystack's fee is added on top at checkout.
+# Plan prices BEFORE Paystack's fee (what we keep), in kobo (naira) or cents (dollars). Paystack's fee is added on top at checkout.
+# Yearly = 11 months (Joshua, 17 Dec 2026): one month free.
 PLAN_CURRENCIES = "NGN"         # add USD once Paystack approves dollar payments: "NGN,USD"
-PRICE_NGN_MONTHLY = "700000"    # ₦7,000 a month (+ about ₦209 Paystack fee)
-PRICE_NGN_YEARLY = "7000000"    # ₦70,000 a year (+ about ₦1,068 fee)
-PRICE_USD_MONTHLY = "500"       # $5.00 a month (+ about $0.21 fee)
-PRICE_USD_YEARLY = "5000"       # $50.00 a year (+ about $2.03 fee)
+PRICE_NGN_MONTHLY = "581000"    # ₦5,810 + ₦190 Paystack fee = ₦6,000 a month
+PRICE_NGN_YEARLY = "6491000"    # ₦64,910 + ₦1,090 Paystack fee = ₦66,000 a year
+PRICE_USD_MONTHLY = "400"       # $4.00 a month + $0.17 Paystack fee = $4.17
+PRICE_USD_YEARLY = "4400"       # $44.00 a year + $1.79 Paystack fee = $45.79
+# Currencies whose prices are SHOWN with the fee already in ("₦6,000, Paystack fee included").
+# The others show "price + fee" ("$4 + $0.17 Paystack fee"). Joshua, 17 Dec 2026.
+PRICES_INCLUDE_FEE = "NGN"
 ROOT_DOMAIN = "myartist.page"   # artist pages live at name.myartist.page (needs the route + wildcard DNS in docs/setup-live.md); /p/name keeps working
 SUPPORT_EMAIL = "hannah.aboh5@gmail.com"   # Help messages and domain requests from the dashboard go here
 GRACE_DAYS = "7"         # days a page stays live after a failed renewal

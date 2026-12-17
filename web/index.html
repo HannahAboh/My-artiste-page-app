@@ -107,7 +107,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
     </form>
     <div class="under">
       <span data-free><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><b>First month free</b></span>
-      <span><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><b data-price="monthly">$5</b>&nbsp;a month</span>
+      <span><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg><b data-price="monthly">$4</b>&nbsp;a month</span>
       <span><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Live in 2 minutes</span>
       <span><svg viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></svg>Cancel any time</span>
     </div>
@@ -136,9 +136,9 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
   <div class="price">
     <div>
       <div class="label">One simple price<span data-free> · First month free</span></div>
-      <div class="amt"><span data-amt>$5</span><small data-per> / month</small></div>
+      <div class="amt"><span data-amt>$4</span><small data-per> / month</small></div>
       <p class="fee-t" data-fee>+ Paystack fee</p>
-      <div class="seg" role="group" aria-label="Plan"><button type="button" data-p="monthly" aria-pressed="true">Monthly</button><button type="button" data-p="yearly" aria-pressed="false">Yearly<em>2 months free</em></button></div>
+      <div class="seg" role="group" aria-label="Plan"><button type="button" data-p="monthly" aria-pressed="true">Monthly</button><button type="button" data-p="yearly" aria-pressed="false">Yearly<em>1 month free</em></button></div>
     </div>
     <div>
       <ul>
@@ -207,10 +207,10 @@ $$(".claim").forEach(f => {
 function showPrice() {
   if (!c) return;
   const p = c.prices[plan];
-  $$("[data-price=monthly]").forEach(e => e.textContent = money(c.prices.monthly));
-  document.querySelector("[data-amt]").textContent = money(p);
+  $$("[data-price=monthly]").forEach(e => e.textContent = planPrice(c.prices.monthly));
+  document.querySelector("[data-amt]").textContent = planPrice(p);
   document.querySelector("[data-per]").textContent = plan === "monthly" ? " / month" : " / year";
-  document.querySelector("[data-fee]").textContent = `+ ${money({ amount: p.fee, currency: p.currency })} Paystack fee`;
+  document.querySelector("[data-fee]").textContent = feeNote(p);
   document.querySelector("[data-planlink]").href = `/join?plan=${plan}`;
   $$(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === plan));
 }

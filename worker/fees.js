@@ -1,5 +1,7 @@
 // Paystack's fee is added ON TOP of the plan price, so the artist pays price + fee and
 // we receive the full price. (Joshua, 30 Nov 2026: "the $5 they're paying doesn't include the Paystack charge".)
+// 17 Dec 2026: naira prices are picked so price + fee lands on a round total (₦6,000) and are SHOWN as that total
+// (PRICES_INCLUDE_FEE in wrangler.toml); dollar prices still show "$4 + fee".
 //
 // Paystack Nigeria pricing (checked 30 Nov 2026, change in wrangler.toml if Paystack changes it):
 //   naira cards and transfers: 1.5% + ₦100, the ₦100 is waived under ₦2,500, the fee is capped at ₦2,000

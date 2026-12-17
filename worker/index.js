@@ -309,7 +309,8 @@ export async function handle(request, env, fetcher = fetch) {
       const plans = billing.plans;
       const country = String(request.cf?.country || url.searchParams.get("country") || "").toUpperCase();
       const currency = currencyFor(plans, country);
-      const view = p => ({ amount: p.price, fee: p.fee, total: p.amount, currency: p.currency });
+      // feeIncluded: show the total as the price ("₦6,000, Paystack fee included") instead of "price + fee"
+      const view = p => ({ amount: p.price, fee: p.fee, total: p.amount, currency: p.currency, feeIncluded: !!p.feeIncluded });
       return json({
         brand: env.BRAND_NAME || "My Artiste Page",
         supabaseUrl: supabaseBase(env),
