@@ -1,23 +1,24 @@
 /* Shared look for the front page, sign-up, log-in and account pages.
    BRAND COLOURS: change only the block below to re-colour every one of these pages
    (Joshua, 13 Dec 2026: "Coral" for now, he may pick final brand colours later).
-   16 Dec 2026: Joshua picked the "Paper and ink" look: warm paper, ink, coral used sparingly,
+   17 Dec 2026: colours = "Adire" (indigo + hibiscus pink), Joshua's pick. Fonts and finish from the
+   16 Dec "Paper and ink" look: the bright colour used sparingly,
    an elegant serif (--fd) for big headings, normal capitals (no ALL CAPS), thin lines instead of shadows.
    The artist dashboard uses these same colours (Joshua, 15 Dec 2026): after changing them, run "npm run dashboard".
    The artists' own pages have their own colours and are not affected. */
 :root{
-  --bg:#f3efe6;        /* page background (paper) */
-  --ink:#1c1a17;       /* text and dark buttons (ink) */
-  --body:#3f3b35;      /* paragraph text */
-  --soft:#6f6a62;      /* small grey text */
-  --card:#fbf9f4;      /* cards and boxes */
-  --line:rgba(28,26,23,.13);
-  --tint:rgba(28,26,23,.06);
-  --acc:#e9502d;       /* the one bright colour: main buttons only, mostly */
+  --bg:#f4f3f8;        /* page background (lilac white) */
+  --ink:#17173d;       /* text and dark buttons (deep indigo) */
+  --body:#35355c;      /* paragraph text */
+  --soft:#64648a;      /* small grey text */
+  --card:#ffffff;      /* cards and boxes */
+  --line:rgba(23,23,61,.12);
+  --tint:rgba(23,23,61,.06);
+  --acc:#e02d66;       /* the one bright colour (hibiscus): main buttons, mostly */
   --accink:#ffffff;    /* text on the bright colour */
-  --band:#1c1a17;      /* dark panels (price card) */
-  --bandink:#f3efe6;   /* text on dark panels */
-  --acct:#b83c1e;      /* the bright colour as small text on paper (readable) */
+  --band:#1d2267;      /* dark panels (adire indigo: price card) */
+  --bandink:#f4f3f8;   /* text on dark panels */
+  --acct:#c02358;      /* the bright colour as small text on paper (readable) */
   --fd:"Instrument Serif",Georgia,"Times New Roman",serif; /* big headings */
   --ok:#1f8a4c;--warn:#c2410c;
   --r:14px;--f:"Figtree","Helvetica Neue",Arial,system-ui,sans-serif;
