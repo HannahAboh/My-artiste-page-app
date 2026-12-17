@@ -124,6 +124,28 @@ for (const [size, opt] of Object.entries(sizes)) {
   await nav(p, "beta"); await p.waitForSelector(".state"); await p.waitForTimeout(700);
   await fits(p, `${size} beta`);
   ok(await p.locator('a[href="/beta"]').count() === 1, `${size}: link to the full beta page`);
+  // open an artist's dashboard (17 Dec 2026): edit as them with a pink bar, bank view-only, then History
+  const us = w.T.accounts.find(a => a.email === "artist-us@example.com");
+  await nav(p, "artists"); await p.waitForSelector("#list .rowlink"); await p.fill("#q", "artist-us");
+  await p.click("#list .rowlink"); await p.waitForSelector(".big-open");
+  ok(await p.locator("#history").count() === 1, `${size}: no History on the artist screen`);
+  await p.click(".big-open"); await p.waitForURL(/\/dashboard\?as=/); await ready(p); await p.waitForTimeout(900);
+  const barBox = await p.locator(".owner-bar").boundingBox();
+  ok(barBox && barBox.y >= 0 && barBox.y + barBox.height <= p.viewportSize().height / 2, `${size}: the "editing as the owner" bar isn't showing at the top`);
+  ok(/You're editing .+ as the owner/.test(await p.textContent(".owner-bar").catch(() => "")), `${size}: owner bar words`);
+  ok(!(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), `${size}: owner view is wider than the screen`);
+  const en = await p.evaluate(() => [...document.querySelectorAll("#g-payouts .inner input, #g-payouts .inner select")].filter(e => !e.disabled).map(e => e.id || e.name || e.type));
+  ok(!en.length, `${size}: bank details can be changed in owner view ${en.join(",")}`);
+  const words = `Fixed by the owner on ${size}`;
+  await p.evaluate(w => { const t = document.querySelector('[data-k="short"]'); t.value = w; t.dispatchEvent(new Event("input", { bubbles: true })); }, words);
+  await p.waitForTimeout(2200);
+  ok(w.T.pages.get(us.id)?.draft?.dash?.short === words, `${size}: the change wasn't saved to the artist's page (${JSON.stringify(w.T.pages.get(us.id)?.draft?.dash?.short)})`);
+  ok(w.T.pages.get(w.T.accounts.find(a => a.email === "owner-ng@example.com").id)?.draft?.dash?.short !== words, `${size}: the change went to the owner's own page`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/${size}-5-owner-view.png` });
+  await p.click(".owner-bar a"); await p.waitForSelector("#history .hrow"); await p.waitForTimeout(700);
+  ok(/Saved changes/.test(await p.textContent("#history")), `${size}: History doesn't show the change`);
+  await fits(p, `${size} artist with History`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/${size}-6-history.png`, fullPage: true });
   // back to the artist dashboard from the side menu
   ok(!(await p.evaluate(() => document.body.classList.contains("hb-open"))), `${size}: the menu stays open after choosing a page`);
   await menu(p);

@@ -64,7 +64,7 @@ import { makePayouts, payoutSummary, SCHEDULES } from "./payouts.js";
 import { makeShop, trackView } from "./shop.js";
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
 import { makeBeta, isOwner } from "./beta.js";
-import { makeOwner } from "./owner.js";
+import { makeOwner, VIEW_AS_WRITES, keepVersion, logOwner, samePage } from "./owner.js";
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
 import { newNonce, pageCsp, withNonce, allowed, notRobot, sealBankChange, openBankChange, BANK_LINK_HOURS } from "./security.js";
 import { escHtml } from "./render.js";
@@ -91,7 +91,7 @@ async function readJson(request) {
   try { return await request.json(); } catch { return {}; }
 }
 
-async function signedIn(request, store) {
+async function whoIsSignedIn(request, store) {
   const auth = request.headers.get("Authorization") || "";
   const user = await store.userFromToken(auth.replace(/^Bearer\s+/i, ""));
   if (!user?.id) return {};
@@ -297,9 +297,36 @@ const hideEmail = e => String(e || "").replace(/^(.)[^@]*(@.*)$/, (_, a, b) => `
 const tooFast = () => json({ error: "That's a lot of tries in a short time. Please wait a minute and try again." }, 429);
 const robot = () => json({ error: "We couldn't check that you're not a robot. Please refresh the page and try again." }, 403);
 
-export async function handle(request, env, fetcher = fetch) {
+/**
+ * The owner editing as an artist (17 Dec 2026, see worker/owner.js): the dashboard sends X-View-As: <artist id>.
+ * Only the owner's login gets in; reading is fine, changing only what VIEW_AS_WRITES lists, and each change is logged.
+ */
+async function viewAs(request, env, fetcher, id, path) {
+  const { store } = services(env, fetcher);
+  const { user, acc } = await whoIsSignedIn(request, store);
+  if (!user) return json({ error: "Please log in." }, 401);
+  if (!isOwner(acc, env)) return json({ error: "Only the site owner can open another artist's dashboard." }, 403);
+  const target = await store.findAccount({ id }).catch(() => null);
+  if (!target) return json({ error: "That artist wasn't found. Go back to the owner page and try again." }, 404);
+  const key = `${request.method} ${path}`, write = !["GET", "HEAD"].includes(request.method);
+  if (write && !(key in VIEW_AS_WRITES)) return json({ error: "That's view-only while you're editing as the owner. Only the artist can change it." }, 403);
+  // "Saved changes" only when the page really changed (the dashboard also saves by itself when it opens)
+  const before = key === "PUT /api/page" ? await store.getPage(target.id).catch(() => null) : null;
+  const res = await handle(request, env, fetcher, { user, acc: target, owner: acc });
+  if (write && res.ok) {
+    const after = before ? await store.getPage(target.id).catch(() => null) : null;
+    if (!before || !samePage(before.draft, after?.draft)) await logOwner(store, target.id, VIEW_AS_WRITES[key]);
+  }
+  return res;
+}
+
+export async function handle(request, env, fetcher = fetch, as = null) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "");
+  // editing as an artist: every "who is signed in" below answers with that artist
+  const signedIn = as ? async () => as : whoIsSignedIn;
+  const viewAsId = request.headers.get("X-View-As");
+  if (viewAsId && !as && path.startsWith("/api/")) return viewAs(request, env, fetcher, viewAsId.trim(), path);
   const { store, paystack, mail, billing, domains, beta } = services(env, fetcher);
   const site = String(env.SITE_URL || url.origin).replace(/\/$/, "");
   const is = (m, p) => request.method === m && path === p;
@@ -384,7 +411,7 @@ export async function handle(request, env, fetcher = fetch) {
     }
 
     // the owner's dashboard (web/owner.html, owner.js): only for an owner account, like the beta page
-    if (path === "/api/owner" || path === "/api/owner/act") {
+    if (path === "/api/owner" || path === "/api/owner/act" || path === "/api/owner/history" || path === "/api/owner/restore") {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please log in." }, 401);
       if (!isOwner(acc, env)) return json({ error: "This page is only for the site owner." }, 403);
@@ -394,6 +421,13 @@ export async function handle(request, env, fetcher = fetch) {
         const b = await readJson(request);
         const r = await owner.act(String(b.id || ""), b.action);
         return r.error ? json(r, 400) : json({ ok: true, ...(await owner.overview()) });
+      }
+      // History on an artist's screen, and "Put this back" (17 Dec 2026)
+      if (is("GET", "/api/owner/history")) { const r = await owner.history(String(url.searchParams.get("id") || "")); return json(r, r.error ? 404 : 200); }
+      if (is("POST", "/api/owner/restore")) {
+        const b = await readJson(request);
+        const r = await owner.restore(String(b.id || ""), String(b.version || ""));
+        return r.error ? json(r, 400) : json({ ok: true, ...(await owner.history(String(b.id))) });
       }
     }
 
@@ -487,7 +521,8 @@ export async function handle(request, env, fetcher = fetch) {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please sign in." }, 401);
       if (!acc) return json({ error: "No plan found for this email." }, 404);
-      return json({ ...accountSummary(acc, env), needsPassword: user.user_metadata?.needs_password === true, ...(isOwner(acc, env) && { owner: true }) });
+      return json({ ...accountSummary(acc, env), needsPassword: user.user_metadata?.needs_password === true, ...(isOwner(acc, env) && { owner: true }),
+        ...(as && { viewAs: { id: acc.id, name: acc.artist_name || acc.spotify_name || acc.slug || "" }, needsPassword: false }) });
     }
 
     if (is("POST", "/api/onboarding")) {
@@ -638,6 +673,8 @@ export async function handle(request, env, fetcher = fetch) {
         if (!page?.draft) return json({ error: "There's nothing to publish yet." }, 400);
         // draft goes along too: the database checks the row as a new one before updating it, and draft can't be empty
         const saved = await store.savePage(acc.id, { draft: page.draft, live: page.draft, published_at: new Date().toISOString() });
+        // a copy for History on the owner's page, so an earlier version can be put back (17 Dec 2026)
+        await keepVersion(store, acc.id, page.draft, { byOwner: !!as });
         // paused (not paid): saved as the live version, but fans keep seeing "coming back soon" until they pay (14 Dec)
         return json({ ok: true, pageUrl, publishedAt: saved?.published_at, ...(acc.status === "locked" && { paused: true }) });
       }

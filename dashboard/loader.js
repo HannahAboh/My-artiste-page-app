@@ -2,9 +2,21 @@
 // earnings and bookings from the server, then starts the dashboard (the prototype's script) with them.
 import { api, session, signOut, config, money, changePassword } from "/assets/app.js";
 
-const me = await api("/api/me", { signedIn: true });
+// The owner editing as an artist (17 Dec 2026): /dashboard?as=<artist id> sends X-View-As with every call to our
+// server, which checks it's really the owner signed in (worker/index.js viewAs).
+const VIEW_AS = new URLSearchParams(location.search).get("as") || "";
+if (VIEW_AS) {
+  const send = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    const u = typeof input === "string" ? input : input.url;
+    if (u.startsWith("/api/") || u.startsWith(location.origin + "/api/")) init = { ...init, headers: { ...(init.headers || {}), "X-View-As": VIEW_AS } };
+    return send(input, init);
+  };
+}
+
+const me = await api("/api/me", { signedIn: true }).catch(e => { if (VIEW_AS) location.replace("/owner"); throw e; });
 // a paused page (free month over / plan not paid) still opens the dashboard; a "pay to bring it back" card shows instead (Joshua, 14 Dec)
-if (!me.onboarded) location.replace("/start");
+if (!me.onboarded) location.replace(me.viewAs ? `/owner?artist=${encodeURIComponent(me.viewAs.id)}&unfinished=1` : "/start");
 else {
   const safe = p => p.catch(() => null);
   const [page, fans, earn, book, conf, ords] = await Promise.all([
@@ -15,7 +27,7 @@ else {
     safe(config()),
     safe(api("/api/orders", { signedIn: true })),
   ]);
-  if (!page.draft) { location.replace("/start"); throw new Error("no page yet"); }
+  if (!page.draft) { location.replace(me.viewAs ? `/owner?artist=${encodeURIComponent(me.viewAs.id)}&unfinished=1` : "/start"); throw new Error("no page yet"); }
   const banks = await safe(api("/api/payout/banks", { signedIn: true }));
   // their own domain; coming back from paying for one on Paystack, check the payment straight away
   const q = new URLSearchParams(location.search), back = q.get("domain"), ref = q.get("reference") || q.get("trxref");
