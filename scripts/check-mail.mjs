@@ -152,11 +152,11 @@ for (const why of ["down", "crash"]) {
 // renewal heads-up (17 Dec 2026): date, amount, and the change-card-or-cancel button
 {
   const w = world();
-  await w.mail.renewing("ada@example.com", { name: "Ada Lovelace", date: "2027-01-15T09:00:00Z", days: 3, amount: "₦7,209", plan: "monthly", accountUrl: "https://myartist.page/account" });
+  await w.mail.renewing("ada@example.com", { name: "Ada Lovelace", date: "2027-01-15T09:00:00Z", days: 3, amount: "₦5,178", plan: "monthly", accountUrl: "https://myartist.page/account" });
   const m = w.sent.resend[0];
   assert.equal(m.subject, "Your plan renews on 15 January");
   assert.match(m.text, /Your plan renews in 3 days/);
-  assert.match(m.text, /your monthly plan renews on 15 January 2027\. We'll charge ₦7,209 to the card you used before\./);
+  assert.match(m.text, /your monthly plan renews on 15 January 2027\. We'll charge ₦5,178 to the card you used before\./);
   assert.match(m.text, /Change card or cancel: https:\/\/myartist\.page\/account/);
   assert.match(m.html, /Hi Ada,/);
   await w.mail.renewing("b@example.com", { date: "2027-12-01T09:00:00Z", days: 1, amount: "$52.03", plan: "yearly", accountUrl: "https://myartist.page/account" });

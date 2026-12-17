@@ -60,7 +60,7 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   // the Paystack fee is added on top of the price (Joshua, 30 Nov)
   assert.deepEqual([r.price, r.fee, r.amount, r.currency], [500, 21, 521, "USD"]);
   const ng = await w.billing.startCheckout({ email: "b@b.co", fullName: "B", plan: "monthly", country: "NG" });
-  assert.deepEqual([ng.price, ng.fee, ng.amount, ng.currency], [700000, 20900, 720900, "NGN"]);
+  assert.deepEqual([ng.price, ng.fee, ng.amount, ng.currency], [500000, 17800, 517800, "NGN"]);
   assert.match(ng.url, /PLN_NGN_monthly/);
   assert.equal((await w.billing.startCheckout({ email: "nope", plan: "monthly" })).error, "Please check your email address.");
   assert.ok((await w.billing.startCheckout({ email: "a@b.co", plan: "weekly" })).error);
@@ -196,7 +196,7 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
 {
   // Nigerian artist, yearly in naira: 7 days before and 3 days before
   const w = world();
-  await w.billing.handleEvent(charge({ amount: 7209000, currency: "NGN", plan: { plan_code: "PLN_NGN_yearly" }, metadata: { kind: "artist-plan", plan: "yearly", currency: "NGN", full_name: "Tolu Ade" } }));
+  await w.billing.handleEvent(charge({ amount: 5086300, currency: "NGN", plan: { plan_code: "PLN_NGN_yearly" }, metadata: { kind: "artist-plan", plan: "yearly", currency: "NGN", full_name: "Tolu Ade" } }));
   await w.billing.handleEvent({ event: "subscription.create", data: { subscription_code: "SUB_NG", email_token: "t", next_payment_date: "2027-12-01T09:00:00Z", plan: { plan_code: "PLN_NGN_yearly" }, customer: { email: "ada@example.com" } } });
   const heads = () => w.sent.filter(s => s.kind === "renewing");
   w.tick(360); await w.billing.dailyCheck(); // 26 Nov 2027, 5 days left
@@ -211,7 +211,7 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   assert.equal(heads().length, 2);
   // a fresh yearly account gets the 7-day one exactly at 7 days
   const w2 = world();
-  await w2.billing.handleEvent(charge({ amount: 7209000, currency: "NGN", plan: { plan_code: "PLN_NGN_yearly" }, metadata: { kind: "artist-plan", plan: "yearly", currency: "NGN" } }));
+  await w2.billing.handleEvent(charge({ amount: 5086300, currency: "NGN", plan: { plan_code: "PLN_NGN_yearly" }, metadata: { kind: "artist-plan", plan: "yearly", currency: "NGN" } }));
   await w2.billing.handleEvent({ event: "subscription.create", data: { subscription_code: "SUB_NG", email_token: "t", next_payment_date: "2027-12-01T09:00:00Z", plan: { plan_code: "PLN_NGN_yearly" }, customer: { email: "ada@example.com" } } });
   for (let d = 0; d < 365; d++) { w2.tick(1); await w2.billing.dailyCheck(); }
   assert.deepEqual(w2.sent.filter(s => s.kind === "renewing").map(s => s.days), [7, 3]);
@@ -331,8 +331,8 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   const text = await res.text();
   assert.ok(!/SECRET/.test(text));
   const pub = JSON.parse(text);
-  assert.equal(pub.prices.monthly.amount, 700000);
-  assert.equal(pub.prices.monthly.total, 720900);
+  assert.equal(pub.prices.monthly.amount, 500000);
+  assert.equal(pub.prices.monthly.total, 517800);
   ok("the public settings never reveal a secret key");
 }
 
@@ -363,7 +363,7 @@ for (const [label, country, currency, code] of [["Nigerian", "NG", "NGN", "PLN_N
   assert.deepEqual(kinds(), ["welcome", "freeEnding", "freeEnding", "freeEnded"]);
   assert.match(w.sent[3].payUrl, /renew=1/);
   // they pay: everything comes back, normal renewals from then on
-  await w.billing.handleEvent(charge({ reference: "pay1", currency, amount: 720900, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: code }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
+  await w.billing.handleEvent(charge({ reference: "pay1", currency, amount: 517800, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: code }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
   assert.equal(a().status, "active");
   assert.ok(new Date(a().paid_until) > new Date("2027-01-30T00:00:00Z"));
   assert.equal(accountSummary(a(), w.env, new Date(w.now())).freeUntil, null);
@@ -376,7 +376,7 @@ for (const [label, country, currency, code] of [["Nigerian", "NG", "NGN", "PLN_N
   const early = await w.billing.startCheckout({ email: "ada@example.com", plan: "monthly", country: "NG" });
   assert.match(early.url, /PLN_NGN_monthly/);
   w.tick(5);
-  await w.billing.handleEvent(charge({ reference: "pay2", currency: "NGN", amount: 720900, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: "PLN_NGN_monthly" }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
+  await w.billing.handleEvent(charge({ reference: "pay2", currency: "NGN", amount: 517800, paid_at: new Date(w.now()).toISOString(), plan: { plan_code: "PLN_NGN_monthly" }, customer: { email: "ada@example.com", customer_code: "CUS_1" }, metadata: {} }));
   assert.equal(w.accounts[0].paid_until, "2027-01-31T09:00:00.000Z", "31 paid days start after the free month");
   await w.billing.handleEvent(subCreate("SUB_9"));
   w.tick(40); await w.billing.dailyCheck();

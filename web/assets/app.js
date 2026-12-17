@@ -12,7 +12,7 @@ export function config() {
 
 export function money({ amount, currency }) {
   const n = amount / 100;
-  // narrowSymbol: "₦7,000" everywhere, not "NGN 7,000" on phones set to US or UK English
+  // narrowSymbol: "₦5,000" everywhere, not "NGN 5,000" on phones set to US or UK English
   try { return new Intl.NumberFormat(undefined, { style: "currency", currency, currencyDisplay: "narrowSymbol", maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); }
   catch { return `${currency} ${n}`; }
 }

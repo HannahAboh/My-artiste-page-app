@@ -54,12 +54,13 @@ export function freeSettings(env) {
  */
 export const RENEW_NOTICE = { monthly: [3], yearly: [7, 3] };
 
-/** 720900, "NGN" -> "₦7,209"; 521, "USD" -> "$5.21" */
+/** 517800, "NGN" -> "₦5,178"; 521, "USD" -> "$5.21" */
 export const planMoney = (minor, currency = "NGN") =>
   new Intl.NumberFormat(currency === "NGN" ? "en-NG" : "en-US", { style: "currency", currency, maximumFractionDigits: minor % 100 ? 2 : 0 }).format(minor / 100);
 
-// Prices before the Paystack fee, in kobo / cents. ₦7,000 and ₦70,000 = $5 and $50 at about ₦1,400 to $1.
-const DEFAULT_PRICES = { NGN: { MONTHLY: 700000, YEARLY: 7000000 }, USD: { MONTHLY: 500, YEARLY: 5000 } };
+// Prices before the Paystack fee, in kobo / cents (Joshua, 17 Dec 2026): ₦5,000 / $5 a month,
+// ₦50,000 / $50 a year (10 months, so 2 months free). The fee is added on top, so we receive the full price.
+const DEFAULT_PRICES = { NGN: { MONTHLY: 500000, YEARLY: 5000000 }, USD: { MONTHLY: 500, YEARLY: 5000 } };
 
 /** Which currency an artist pays in: naira in Nigeria, dollars elsewhere when dollars are switched on. */
 export function currencyFor(plans, country) {
