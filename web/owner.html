@@ -648,6 +648,28 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
   body.rail .side-rail .sr-sub .sr-it.here .sr-cap{color:var(--ink)}
 }
 @media (prefers-reduced-motion:reduce){.sr-grp,.sr-sub,.sr-grp.open .sr-sub,.sr-chev,.sr-sub .sr-it,.sr-grp.open .sr-sub .sr-it,body.rail .sr-head .sr-cap::after{transition:none}}
+/* ---- your picture, top right beside the bell (Joshua, 16 Dec): the Spotify photo, or the one they added; initials if none.
+   Tapping it opens a small menu. ---- */
+.me{position:relative;flex:none}
+.me-btn{width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--ink);color:var(--paper);display:grid;place-items:center;overflow:hidden;cursor:pointer;font:700 14px/1 var(--f);letter-spacing:.02em}
+.me-btn img{width:100%;height:100%;object-fit:cover;display:block}
+.me-btn img[hidden]{display:none}
+.me-btn[aria-expanded="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.me-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:60;max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain;width:min(260px,calc(100vw - 24px));padding:8px;border-radius:16px;background:var(--paper);border:1px solid var(--line);box-shadow:0 18px 50px -18px rgba(10,10,18,.4);display:grid;gap:2px}
+.me-menu[hidden]{display:none}
+.me-head{display:flex;align-items:center;gap:12px;padding:8px 8px 12px;margin-bottom:4px;border-bottom:1px solid var(--line);min-width:0}
+.me-pic{width:40px;height:40px;flex:none;border-radius:50%;background:var(--ink) center/cover no-repeat;color:var(--paper);display:grid;place-items:center;font:700 14px/1 var(--f)}
+.me-who{display:grid;gap:3px;min-width:0}
+.me-who b{font:700 14px/1.2 var(--f);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-who small{font-size:12px;color:var(--soft)}
+.me-it{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:600 14px/1.2 var(--f);text-align:left;cursor:pointer}
+.me-it svg{width:18px;height:18px;flex:none;color:var(--soft)}
+.me-it[data-me="signout"]{border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:4px}
+/* Settings, Help and Sign out live under the picture now (Joshua, 16 Dec), so the Menu holds only the page sections */
+body.rail.hb .side-rail .dash-foot{display:none}
+body.rail.hb .side-rail>.sr-owner{margin-top:auto;border-top:1px solid var(--line);border-radius:0;padding-top:14px}
+@media (hover:hover){.me-it:hover{background:var(--card)}}
+.top .bell{margin-left:auto}
 /* ---- Menu button (Joshua, 16 Dec): the side menu hides behind a three-line Menu button, like the one on the artist's page.
    Tapping it slides the same grouped menu in from the left (laptop look on every screen); choosing a page closes it. ---- */
 .hb-btn,.hb-close,.hb-scrim{display:none}
