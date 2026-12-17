@@ -42,6 +42,17 @@ export function makeStore(env, fetcher = fetch) {
     async setSetting(key, value) {
       await call("/rest/v1/settings?on_conflict=key", { method: "POST", body: { key, value, updated_at: new Date().toISOString() }, headers: { Prefer: "resolution=merge-duplicates" } });
     },
+    // --- the owner's dashboard (owner.js): everyone, without card or subscription secrets ---
+    async allAccounts() {
+      const cols = "id,email,full_name,artist_name,spotify_name,slug,plan,status,paid_until,grace_until,free_until,subscription_code,cancel_at_period_end,country,currency,beta,onboarded,created_at";
+      return call(`/rest/v1/accounts?select=${cols}&order=created_at.desc&limit=5000`);
+    },
+    async allPayments() {
+      return call("/rest/v1/payments?select=reference,account_id,email,plan,amount,currency,paid_at&order=paid_at.desc&limit=5000");
+    },
+    async paidDomains() {
+      return call("/rest/v1/domains?select=account_id,domain,price,currency,email,paid_at,status&paid_at=not.is.null&order=paid_at.desc&limit=2000");
+    },
     async accountsByStatus(status) {
       return call(`/rest/v1/accounts?status=eq.${status}&limit=1000`);
     },

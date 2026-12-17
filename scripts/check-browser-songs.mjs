@@ -20,7 +20,15 @@ const SHOTS = process.env.SHOTS; if (SHOTS) await mkdir(SHOTS, { recursive: true
 const w = await start(8797);
 const browser = await chromium.launch();
 
+/** The dashboard's side menu sits behind the Menu button (Joshua, 16 Dec): open it first. */
+async function openMenu(page) {
+  if (await page.evaluate(() => document.body.classList.contains("hb") && !document.body.classList.contains("hb-open"))) { await page.click("#hbBtn"); await page.waitForTimeout(450); }
+}
 async function navTo(page, nav) {
+  if (nav === "settings:" || nav === "help:") { // these sit under the profile picture, top right (Joshua, 16 Dec)
+    if (await page.locator("#meBtn").count()) { await page.keyboard.press("Escape"); await page.click("#meBtn"); await page.click(`[data-me="${nav}"]`); return; }
+  }
+  await openMenu(page);
   const it = page.locator(`.side-rail .sr-it[data-nav="${nav}"]`);
   const grp = it.locator("xpath=ancestor::div[contains(@class,'sr-grp')]");
   if (await grp.count() && !(await grp.evaluate(g => g.classList.contains("open")))) { await grp.locator(".sr-head").click(); await page.waitForTimeout(320); }

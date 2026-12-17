@@ -222,6 +222,8 @@ const askSupport = (topic, message) => LV.api("/api/support", { method: "POST", 
 // Settings > password: really changes it (it used to only say "Password saved")
 // Artists who signed in from the "Payment successful" screen have no password yet: it's on their to-do list.
 D().hasPassword = !LV.me.needsPassword;
+// the site owner: the crown "Owner" button in the side menu opens the owner's dashboard (/owner)
+if (LV.me.owner) document.querySelectorAll(".sr-owner").forEach(a => { a.hidden = false; });
 onLive('[data-nav-x="settings:pw"]', () => {
   goTo("settings:");
   $("#stPwBtn").click();
