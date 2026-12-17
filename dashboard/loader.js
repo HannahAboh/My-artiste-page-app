@@ -30,7 +30,7 @@ else {
   function fromSite(s) {
     const so = s.socials || {}, custom = s.theme && typeof s.theme === "object";
     return defined({
-      name: s.name || "", descriptor: s.descriptor || "", handle: s.handle || "", headline: s.bio?.headline || "ABOUT ME",
+      name: s.name || "", descriptor: s.descriptor || "", handle: s.handle || "", headline: s.bio?.headline ?? "ABOUT ME",
       short: s.bio?.short || "", long: (s.bio?.text || []).join("\n\n"), photo: s.bio?.photo || "",
       cutout: s.bio?.cutout || "", cutoutFor: s.bio?.cutout ? s.bio?.photo || "" : "",
       face: s.bio?.face || null, faceFor: s.bio?.face ? s.bio?.photo || "" : "",
@@ -61,7 +61,7 @@ else {
   const renews = me.paidUntil ? new Date(me.paidUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
 
   window.LIVE = {
-    me, slug: page.slug, pageUrl: page.pageUrl, payout: p, merge,
+    me, slug: page.slug, pageUrl: page.pageUrl, liveUrl: page.liveUrl || page.pageUrl, payout: p, merge,
     base: page.draft,
     fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
@@ -91,10 +91,10 @@ else {
       return { signedIn: true, draft, published: pub, live: !!page.live };
     },
     /** Shrinks happen in the dashboard; this sends the photo to our photo storage and returns its address. */
-    async upload(canvas, { alpha = false } = {}) {
-      const blob = await new Promise(res => canvas.toBlob(res, "image/webp", 0.82));
+    async upload(canvas, { alpha = false, quality = 0.82 } = {}) {
+      const blob = await new Promise(res => canvas.toBlob(res, "image/webp", quality));
       // a cut-out needs its see-through background, which JPEG can't keep, so it falls back to PNG
-      const b = blob && blob.type === "image/webp" ? blob : await new Promise(res => canvas.toBlob(res, alpha ? "image/png" : "image/jpeg", 0.82));
+      const b = blob && blob.type === "image/webp" ? blob : await new Promise(res => canvas.toBlob(res, alpha ? "image/png" : "image/jpeg", quality));
       const s = await session();
       const r = await fetch("/api/photos", { method: "POST", headers: { "Content-Type": b.type, Authorization: `Bearer ${s?.access_token}` }, body: b });
       const j = await r.json().catch(() => ({}));

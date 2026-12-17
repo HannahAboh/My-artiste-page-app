@@ -517,6 +517,39 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 
 .st-now{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:14px}
 .st-now b{font-weight:600;overflow-wrap:anywhere}
+.st-acts{display:inline-flex;gap:16px;align-items:center}
+/* View my page (16 Dec): a note under the buttons when fans would see Coming soon or an older version */
+/* Share (Joshua, 16 Dec): a third button in the publish bar, beside Preview and Publish. It opens a small pop-up
+   above the bar with Copy link and Visit your page. On narrow screens the bar's words sit on their own line, so the three buttons fit. */
+.pubbar,.dock .pubbar{position:relative}
+.share-pop{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(100% + 10px);z-index:60;width:min(340px,calc(100% - 24px));background:var(--card,#fff);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 12px 40px color-mix(in srgb,var(--ink) 18%,transparent);display:grid;gap:10px}
+.share-pop[hidden]{display:none}
+.share-pop .sp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.share-pop .sp-head b{font:700 15px/1.2 var(--f)}
+.share-pop .sp-x{border:0;background:none;color:var(--soft);font-size:22px;line-height:1;width:36px;height:36px;margin:-8px -8px -8px 0;cursor:pointer}
+.share-pop .sp-url{font:600 13.5px/1.35 var(--f);overflow-wrap:anywhere;color:var(--soft)}
+.share-pop .sp-note{margin:0;font-size:13px;line-height:1.4;color:var(--ink);background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:10px;padding:8px 10px}
+.share-pop .sp-note[hidden]{display:none}
+.share-pop .btn{width:100%}
+.pubbar [data-share] svg{width:14px;height:14px;flex:none}
+.dock:has(.share-pop:not([hidden])){z-index:50}
+/* the bar sits clear of the phone's bottom edge, and on phones the Share pop-up spans the screen just above the bar (17 Dec) */
+body.rail .dock .pubbar{padding-bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 12px))}
+@media (max-width:700px){
+  .share-pop{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;bottom:calc(var(--barh,120px) + 10px)}
+}
+/* short screens (phones held sideways): a compact pop-up, the two buttons side by side */
+@media (max-height:500px){
+  .share-pop{padding:12px 14px;gap:8px;grid-template-columns:1fr 1fr;width:min(460px,calc(100% - 24px))}
+  .share-pop .sp-head,.share-pop .sp-url,.share-pop .sp-note{grid-column:1/-1}
+  .share-pop .sp-note{padding:6px 10px;font-size:12.5px}
+}
+@media (max-width:600px){
+  body.rail .dock .pubbar{flex-wrap:wrap;row-gap:8px}
+  body.rail .dock .pubbar .state{flex:1 0 100%}
+  body.rail .dock .pubbar .state b{white-space:nowrap}
+  body.rail .dock .pubbar .btn{flex:1 1 0;min-width:0;padding:0 8px;letter-spacing:.14em}
+}
 .st-form{display:grid;gap:14px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .st-form[hidden],.st-steps[hidden]{display:none}
 .st-steps{display:grid;gap:10px;padding:16px;border-radius:16px;border:1px dashed var(--line)}
@@ -701,6 +734,20 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
   body.rail.hb .dock .pubbar{padding-left:max(14px,env(safe-area-inset-left,0px))}
 }
 @media (max-width:380px){body.rail.hb .hb-btn{padding:0 14px 0 12px;gap:8px}body.rail.hb .top{gap:10px}}
+/* Phones held sideways and other short screens (Joshua, 17 Dec): a slimmer top bar (it stays put, buttons keep their
+   44px tap size) and a one-row bottom bar, so most of the screen shows the page itself. Same look, just tighter. */
+@media (max-height:500px) and (orientation:landscape){
+  .top{min-height:0;padding-top:4px;padding-bottom:4px}
+  .who{gap:3px}
+  .who .label{font-size:9px}
+  .who b{font-size:12.5px}
+  body.rail .dock .pubbar,body.rail.hb .dock .pubbar{padding-top:5px;padding-bottom:max(5px,env(safe-area-inset-bottom,0px));gap:8px}
+  body.rail .dock .pubbar .label{display:none}
+  body.rail .dock .pubbar .state b{font-size:12.5px}
+  body.rail .dock .pubbar .btn{height:34px}
+  body.rail .main{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(58px + env(safe-area-inset-bottom,0px))!important}
+}
 @media (prefers-reduced-motion:reduce){body.rail.hb .side-rail,body.rail.hb .hb-scrim{transition:none}}
 
 .earn-sched{padding:18px 22px}
@@ -1080,8 +1127,8 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
               <div class="field"><label for="f-desc">What you do</label><input id="f-desc" type="text" data-k="descriptor"></div>
               <div class="field"><label for="f-handle">Handle</label><input id="f-handle" type="text" data-k="handle"></div>
             </div>
-            <div class="field"><label for="f-headline">Big word behind your photo</label><input id="f-headline" type="text" data-k="headline" maxlength="12"><span class="hint">Short works best, for example ABOUT ME or HANNAH.</span></div>
-            <div class="field"><label for="f-short">Short bio</label><textarea id="f-short" data-k="short" maxlength="220" rows="3"></textarea><span class="count" id="c-short"></span></div>
+            <div class="field"><label for="f-headline">Big word behind your photo</label><input id="f-headline" type="text" data-k="headline" maxlength="12"><span class="hint">Short works best, for example ABOUT ME or HANNAH. Leave it empty for no word, just your photo.</span></div>
+            <div class="field"><label for="f-short">Short bio</label><textarea id="f-short" data-k="short" maxlength="220" rows="3"></textarea><span class="count" id="c-short"></span><span class="hint">Optional. Leave it empty and nothing shows under your name.</span></div>
             <div class="field"><label for="f-long">Full bio</label><textarea id="f-long" data-k="long" rows="5" placeholder="Shown when fans tap Read full bio. Leave a blank line between paragraphs."></textarea></div>
             <div class="ev-save" data-gsave="profile"><button class="btn sm" type="button" data-gs="profile">Save bio</button><span class="hint" data-gh="profile"></span></div>
           </div>
@@ -1361,7 +1408,7 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 
         <div class="card fade" id="st-domain">
           <span class="label">Your web address</span>
-          <div class="field"><span class="lab">Free address</span><div class="st-now"><b id="stSub"></b><button class="link small" type="button" id="stCopySub">Copy</button></div></div>
+          <div class="field"><span class="lab">Free address</span><div class="st-now"><b id="stSub"></b><span class="st-acts"><button class="link small" type="button" id="stCopySub">Copy</button><a class="link small" data-mypage href="#" target="_blank" rel="noopener">Open</a></span></div></div>
           <div class="dm-live" id="dmLive" hidden></div>
           <div class="field"><span class="lab">Want your own .com? <small class="opt">Optional</small></span>
             <div class="seg dm-tabs" id="dmTabs" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="new">Get a new domain</button><button type="button" data-v="own">Use one I own</button></div></div>
@@ -1447,6 +1494,14 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
     <div class="state"><span class="label" id="pubLabel">All changes published</span><b id="pubState">Your page is up to date</b></div>
     <button class="btn line sm phone-only" type="button" data-preview>Preview</button>
     <button class="btn sm" type="button" data-publish>Publish</button>
+    <button class="btn line sm" type="button" data-share aria-expanded="false" aria-controls="sharePop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>Share</button>
+    <div class="share-pop" id="sharePop" role="dialog" aria-label="Share your page" hidden>
+      <div class="sp-head"><b>Share your page</b><button class="sp-x" type="button" id="shareClose" aria-label="Close">&times;</button></div>
+      <span class="sp-url" id="shareUrl"></span>
+      <p class="sp-note" id="viewNote" hidden></p>
+      <button class="btn" type="button" id="shareCopy">Copy link</button>
+      <a class="btn line" data-mypage href="#" target="_blank" rel="noopener">Visit your page</a>
+    </div>
   </div>
   <nav class="tabbar" aria-label="Dashboard">
     <span class="ball rail-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6.5" cy="18" r="2.6"/><circle cx="17.5" cy="16" r="2.6"/></svg></span>
@@ -1682,16 +1737,21 @@ $$("[data-k]").forEach(el => {
 function fillFields(){ $$("[data-k]").forEach(el => { el.value = D()[el.dataset.k] ?? ""; }); $("#c-short").textContent = `${(D().short || "").length} / 220`; }
 
 /* ---------- photo ---------- */
+// The bio photo fills the whole screen, so it's kept big enough to stay sharp on laptops (Joshua, 17 Dec).
+// The live dashboard (patch.js) sends it to photo storage; samples keep it in the page.
+let PHOTO_MAX = 1400;
+let savePhoto = c => Promise.resolve(c.toDataURL("image/jpeg", .85));
 const ORIGINAL_THUMB = $("#photoThumb").src;
 $("#photoIn").addEventListener("change", e => {
   const f = e.target.files[0]; if (!f) return;
   if (!/^image\//.test(f.type)){ toast("That file isn't a photo. Choose a JPG or PNG."); return; }
   const r = new FileReader();
-  r.onload = () => { const img = new Image(); img.onload = () => {
-    const s = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  r.onload = () => { const img = new Image(); img.onload = async () => {
+    const s = Math.min(1, PHOTO_MAX / Math.max(img.width, img.height)), c = document.createElement("canvas");
     c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    D().photo = c.toDataURL("image/jpeg", .85); renderPhoto(); changed(); toast("Photo added. Check it in the preview.");
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, c.width, c.height);
+    try { const url = await savePhoto(c); D().photo = url; renderPhoto(); renderGroups(); changed(); toast("Photo added. Press Save bio, then check it in the preview."); }
+    catch (err) { toast((err && err.message) || "That photo didn't upload. Please try again."); }
   }; img.onerror = () => toast("That photo couldn't be opened. Try a JPG or PNG."); img.src = r.result; };
   r.readAsDataURL(f); e.target.value = "";
 });
@@ -2050,7 +2110,7 @@ function toSite(d){
     spotifyArtist:d.spotifyArtist, artistPage:d.artistPage, youtube:d.youtube,
     sections:d.sections, order:d.order, corners:+d.corners, doodles:!!d.doodles, flyingNote:!!d.flyingNote, nameStyle:NAME_STYLES.some(x => x[0] === d.nameStyle) ? d.nameStyle : "script",
     theme: d.theme === "custom" ? { ...d.custom } : d.theme,
-    bio:{ headline:d.headline || "ABOUT ME", short:d.short, text:(d.long || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean) },
+    bio:{ headline:d.headline ?? "ABOUT ME", short:d.short, text:(d.long || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean) },
     socials:{ instagram:d.instagram || "", tiktok:d.tiktok || "", threads:d.threads || "", youtube:d.youtube || "", facebook:d.facebook || "", x:d.xlink || "", linkedin:d.linkedin || "", spotify:d.spotifyArtist, apple:d.artistPage },
   };
   if (d.photo){ o.bio.photo = d.photo; o.bio.cutout = d.cutout && d.cutoutFor === d.photo ? d.cutout : ""; }
@@ -3219,7 +3279,7 @@ if (FIRST_RUN){
   const anySocial = d => ["instagram", "tiktok", "threads", "facebook", "xlink", "linkedin", "youtube"].some(k => (d[k] || "").trim());
   const STEPS = [
     ["spotify", "Your page is built from Spotify", "Your name, photo and songs are already in", () => true, "page:g-music"],
-    ["bio", "Write a short bio", "Two or three lines about you", d => (d.short || "").trim().length > 0, "page:g-profile"],
+    ["bio", "Write a short bio", "Two or three lines about you", d => (d.short || "").trim().length > 0, "page:g-profile", true],
     ["social", "Add your social links", "Instagram, TikTok, YouTube and more", anySocial, "page:g-contact", true],
     ["money", usesPaystack() ? "Add your bank so fans can pay you" : "Add a payment link so fans can pay you", usesPaystack() ? "For donations and merch" : "PayPal, Stripe, Cash App or Ko-fi", d => !!d.payName || [d.linkStripe, d.linkPaypal, d.linkCashapp, d.linkKofi].some(x => (x || "").trim()), "page:g-payouts"],
     ["video", "Add a video", "Paste a YouTube link", d => (d.videos || []).length > 0, "page:g-videos"],
@@ -3456,6 +3516,41 @@ $$("[data-adj]").forEach(box => {
 { const _c = changed; changed = function(){ _c(); renderAdj(); }; }
 setTimeout(renderAdj, 0);
 if (window.ResizeObserver) new ResizeObserver(() => renderAdj()).observe($(".adj-phone")); // boxes measure 0 while Bio is closed
+
+/* ---------- View my page (Joshua, 16 Dec): a clear way to open their own live page ----------
+   A Share button in the publish bar beside Preview and Publish (pop-up: Copy link / Visit your page), and Open in Settings > Free address. When the page isn't
+   published yet the note says fans see "Coming soon"; with changes waiting it says fans see the last published version. */
+let myPageUrl = () => "https://" + $("#addr").textContent;
+let viewNote = () => !state.live ? "Not published yet. Until you tap Publish, your link shows \u201cComing soon\u201d."
+  : changes() ? "Your link shows your last published version. Publish to show your new changes." : "";
+function renderMyPage(){
+  const u = myPageUrl(); $$("[data-mypage]").forEach(a => { a.href = u; }); $("#shareUrl").textContent = u.replace(/^https?:\/\//, "");
+  const n = $("#viewNote"), t = viewNote(); n.textContent = t; n.hidden = !t;
+}
+{ const _st = renderStatus; renderStatus = function(){ _st(); renderMyPage(); }; }
+{ const _s = renderSummaries; renderSummaries = function(){ _s(); renderMyPage(); }; }
+const sharePop = $("#sharePop"), shareBtn = $("[data-share]");
+function shareOpen(open){ document.documentElement.style.setProperty("--barh", ($("#pubbar").getBoundingClientRect().height | 0) + "px"); sharePop.hidden = !open; shareBtn.setAttribute("aria-expanded", String(open)); if (open) renderMyPage(); }
+shareBtn.addEventListener("click", e => { e.stopPropagation(); shareOpen(sharePop.hidden); });
+$("#shareClose").addEventListener("click", () => shareOpen(false));
+document.addEventListener("click", e => { if (!sharePop.hidden && !e.target.closest("#sharePop")) shareOpen(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !sharePop.hidden) shareOpen(false); });
+$("#shareCopy").addEventListener("click", () => {
+  const u = myPageUrl(), done = () => { shareOpen(false); toast(`Link copied: ${u.replace(/^https?:\/\//, "")}`); };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(u).then(done, () => copyOld(u, done)); else copyOld(u, done);
+});
+// older phones without the clipboard API
+function copyOld(u, done){
+  const t = document.createElement("textarea"); t.value = u; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.appendChild(t); t.select(); let ok = false; try { ok = document.execCommand("copy"); } catch (e) {} t.remove();
+  ok ? done() : toast(`Couldn't copy. Your link is ${u}`);
+}
+// the sample has no real address, so it shows the page in the preview instead
+if (!window.LIVE) document.addEventListener("click", e => {
+  if (!e.target.closest("[data-mypage]")) return; e.preventDefault(); closeMenu(); shareOpen(false);
+  toast(state.live ? `Sample: in your real dashboard this opens ${$("#addr").textContent} in a new tab.` : `Sample: your page isn't published yet, so ${$("#addr").textContent} shows \u201cComing soon\u201d.`);
+  if (state.live){ $("#sheet").hidden = false; document.body.style.overflow = "hidden"; renderPreview(); }
+});
 
 /* ---------- start ---------- */
 renderRelCover();

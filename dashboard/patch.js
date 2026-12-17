@@ -69,6 +69,7 @@ async function livePublish(){
     const r = await LV.api("/api/page/publish", { method: "POST" });
     state.live = true; renderStatus();
     toast(r.paused ? "Saved. Fans will see it as soon as you pay." : "Published. Fans can see it now.");
+    tidyBioMedia().catch(() => {});
   } catch (e) { toast(e.message || "Couldn't publish. Please try again."); }
 }
 
@@ -137,6 +138,21 @@ document.addEventListener("click", e => {
   LV.api("/api/bookings/status", { method: "POST", body: { id: r.bid, status: "Replied" } }).catch(() => {});
 });
 
+// The bio photo fills the whole screen, so uploads are kept at up to 2048 pixels (was 1400 and stored inside the page's
+// text, which looked soft on laptops: Joshua, 17 Dec). It goes to photo storage like posters do; the cut-out matches it.
+PHOTO_MAX = 2048; const PHOTO_Q = 0.9;
+savePhoto = async c => { toast("Uploading your photo…"); const url = await LV.upload(c, { quality: PHOTO_Q }); bioUp(url); return url; };
+// Bio photos and cut-outs that were replaced are deleted from photo storage once a Publish no longer uses them,
+// so changing photo many times doesn't fill the free storage (the page fans see keeps its photo until Publish).
+const bioUp = url => { const d = D(); if (/^\/media\//.test(url || "")) d.bioMedia = [...(d.bioMedia || []), url].slice(-40); };
+async function tidyBioMedia(){
+  const d = D(), list = d.bioMedia || []; if (!list.length) return;
+  const skip = (k, v) => k === "bioMedia" ? undefined : v; // the list itself doesn't count as using a photo
+  const used = JSON.stringify(liveSite(d), skip) + JSON.stringify(state.published || {}, skip);
+  const gone = list.filter(u => !used.includes(u));
+  for (const u of gone) { try { await LV.api("/api/photos?key=" + encodeURIComponent(u.slice(7)), { method: "DELETE" }); } catch (e) { return; } }
+  d.bioMedia = list.filter(u => !gone.includes(u)); save();
+}
 // The bio photo: "Use the original photo" goes back to the one from Spotify, not the sample
 if (D().origPhoto === undefined) D().origPhoto = LV.base?.bio?.photo || "";
 // An artist with no photo yet (no Spotify, or Spotify had none) sees an empty box and "Add a photo", never the sample photo (15 Dec)
@@ -156,6 +172,10 @@ const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }
 { const _s = renderSettings; renderSettings = function(){ _s(); $("#stSub").textContent = shortUrl(); }; }
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
+// View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
+myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";
+{ const _v = viewNote; viewNote = () => LV.me?.locked ? "Your page is paused, so your link shows \u201ccoming back soon\u201d until you pay." : _v(); }
+renderMyPage();
 $("#signOut").addEventListener("click", () => { LV.signOut(); location.href = "/login"; });
 $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); location.href = "/login"; }));
 
@@ -192,9 +212,9 @@ $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); l
       if (hasCut(D()) && D().photo === photo) { if (face) { D().face = face; D().faceFor = photo; changed(); } return; }
       // nobody found, or the "person" is the whole picture (a logo or artwork): keep the plain photo
       if (share < 0.04 || share > 0.92) { toast("We couldn't find a person in this photo, so ABOUT ME sits at the top. A clear photo of you puts it behind you."); return; }
-      let c = canvas; const max = 1600, k = Math.min(1, max / Math.max(c.width, c.height));
+      let c = canvas; const max = PHOTO_MAX, k = Math.min(1, max / Math.max(c.width, c.height));
       if (k < 1) { const s = document.createElement("canvas"); s.width = Math.round(c.width * k); s.height = Math.round(c.height * k); s.getContext("2d").drawImage(c, 0, 0, s.width, s.height); c = s; }
-      const url = await LV.upload(c, { alpha: true });
+      const url = await LV.upload(c, { alpha: true, quality: PHOTO_Q }); bioUp(url);
       if (D().photo !== photo) return; // they changed photo meanwhile; the new one gets its own
       D().cutout = url; D().cutoutFor = photo; D().face = face; D().faceFor = face ? photo : ""; changed();
       toast("Your photo is ready: ABOUT ME now sits behind you. Publish to show fans.");

@@ -522,6 +522,39 @@ body.dragging,body.dragging *{user-select:none;-webkit-user-select:none}
 
 .st-now{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-height:44px;padding:10px 14px;border:1px solid var(--line);border-radius:14px}
 .st-now b{font-weight:600;overflow-wrap:anywhere}
+.st-acts{display:inline-flex;gap:16px;align-items:center}
+/* View my page (16 Dec): a note under the buttons when fans would see Coming soon or an older version */
+/* Share (Joshua, 16 Dec): a third button in the publish bar, beside Preview and Publish. It opens a small pop-up
+   above the bar with Copy link and Visit your page. On narrow screens the bar's words sit on their own line, so the three buttons fit. */
+.pubbar,.dock .pubbar{position:relative}
+.share-pop{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(100% + 10px);z-index:60;width:min(340px,calc(100% - 24px));background:var(--card,#fff);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 12px 40px color-mix(in srgb,var(--ink) 18%,transparent);display:grid;gap:10px}
+.share-pop[hidden]{display:none}
+.share-pop .sp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.share-pop .sp-head b{font:700 15px/1.2 var(--f)}
+.share-pop .sp-x{border:0;background:none;color:var(--soft);font-size:22px;line-height:1;width:36px;height:36px;margin:-8px -8px -8px 0;cursor:pointer}
+.share-pop .sp-url{font:600 13.5px/1.35 var(--f);overflow-wrap:anywhere;color:var(--soft)}
+.share-pop .sp-note{margin:0;font-size:13px;line-height:1.4;color:var(--ink);background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:10px;padding:8px 10px}
+.share-pop .sp-note[hidden]{display:none}
+.share-pop .btn{width:100%}
+.pubbar [data-share] svg{width:14px;height:14px;flex:none}
+.dock:has(.share-pop:not([hidden])){z-index:50}
+/* the bar sits clear of the phone's bottom edge, and on phones the Share pop-up spans the screen just above the bar (17 Dec) */
+body.rail .dock .pubbar{padding-bottom:max(16px,calc(env(safe-area-inset-bottom,0px) + 12px))}
+@media (max-width:700px){
+  .share-pop{position:fixed;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));width:auto;bottom:calc(var(--barh,120px) + 10px)}
+}
+/* short screens (phones held sideways): a compact pop-up, the two buttons side by side */
+@media (max-height:500px){
+  .share-pop{padding:12px 14px;gap:8px;grid-template-columns:1fr 1fr;width:min(460px,calc(100% - 24px))}
+  .share-pop .sp-head,.share-pop .sp-url,.share-pop .sp-note{grid-column:1/-1}
+  .share-pop .sp-note{padding:6px 10px;font-size:12.5px}
+}
+@media (max-width:600px){
+  body.rail .dock .pubbar{flex-wrap:wrap;row-gap:8px}
+  body.rail .dock .pubbar .state{flex:1 0 100%}
+  body.rail .dock .pubbar .state b{white-space:nowrap}
+  body.rail .dock .pubbar .btn{flex:1 1 0;min-width:0;padding:0 8px;letter-spacing:.14em}
+}
 .st-form{display:grid;gap:14px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .st-form[hidden],.st-steps[hidden]{display:none}
 .st-steps{display:grid;gap:10px;padding:16px;border-radius:16px;border:1px dashed var(--line)}
@@ -706,6 +739,20 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
   body.rail.hb .dock .pubbar{padding-left:max(14px,env(safe-area-inset-left,0px))}
 }
 @media (max-width:380px){body.rail.hb .hb-btn{padding:0 14px 0 12px;gap:8px}body.rail.hb .top{gap:10px}}
+/* Phones held sideways and other short screens (Joshua, 17 Dec): a slimmer top bar (it stays put, buttons keep their
+   44px tap size) and a one-row bottom bar, so most of the screen shows the page itself. Same look, just tighter. */
+@media (max-height:500px) and (orientation:landscape){
+  .top{min-height:0;padding-top:4px;padding-bottom:4px}
+  .who{gap:3px}
+  .who .label{font-size:9px}
+  .who b{font-size:12.5px}
+  body.rail .dock .pubbar,body.rail.hb .dock .pubbar{padding-top:5px;padding-bottom:max(5px,env(safe-area-inset-bottom,0px));gap:8px}
+  body.rail .dock .pubbar .label{display:none}
+  body.rail .dock .pubbar .state b{font-size:12.5px}
+  body.rail .dock .pubbar .btn{height:34px}
+  body.rail .main{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .toast{bottom:calc(58px + env(safe-area-inset-bottom,0px))!important}
+}
 @media (prefers-reduced-motion:reduce){body.rail.hb .side-rail,body.rail.hb .hb-scrim{transition:none}}
 
 .earn-sched{padding:18px 22px}

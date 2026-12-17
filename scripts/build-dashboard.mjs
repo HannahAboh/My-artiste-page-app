@@ -37,8 +37,7 @@ export async function buildDashboard() {
   swap("let state = { signedIn:false, draft:clone(START), published:clone(START) };", "let state = window.LIVE.state(START, clone);");
   swap('try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.draft) state = { ...state, ...s, draft:{ ...clone(START), ...s.draft }, published:{ ...clone(START), ...s.published } }; } catch(e){}', "");
   swap("const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} };", "const save = () => { if (window.LIVE_SAVE) window.LIVE_SAVE(); };");
-  swap('D().photo = c.toDataURL("image/jpeg", .85); renderPhoto(); changed(); toast("Photo added. Check it in the preview.");',
-    'toast("Uploading your photo…"); window.LIVE.upload(c).then(u => { D().photo = u; renderPhoto(); changed(); toast("Photo added. Check it in the preview."); }, err => toast(err.message));');
+  // the bio photo goes to photo storage through savePhoto (dashboard/patch.js), at up to 2048 pixels
   swap('res(c.toDataURL("image/jpeg", .78));', "window.LIVE.upload(c).then(res, err => { toast(err.message); res(null); });");
   swap('toast("Published. In the real version fans would see it now.");', "livePublish();", 2);
   swap("const fanWhen = f => {", "const fanWhen = f => { if (f[4]) return fmtWhen(f[4]);");
