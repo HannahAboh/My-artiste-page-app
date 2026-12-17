@@ -130,9 +130,9 @@ button{font-family:inherit}
 .where{font-size:13px;color:var(--soft);text-align:center;margin:0}
 .link{background:none;border:0;padding:0;font:700 inherit var(--f);font-size:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 
-/* artwork: a real artist's photo (Paper and ink look, 16 Dec). The old drawing (art.js) is kept but hidden. */
-.art{position:absolute;inset:0;overflow:hidden;background:var(--band) url(/assets/hero-artist.webp) center 18%/cover no-repeat}
-.art svg{display:none!important}
+/* artwork (no photos, Joshua 17 Dec: no photos of real people on our own pages for now):
+   retro sun, sound waves and a record drawn by art.js; follows the brand colours */
+.art{position:absolute;inset:0;overflow:hidden;background:var(--band)}
 .art svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 .art .spin{transform-box:fill-box;transform-origin:center;animation:spin 18s linear infinite}
 .art .wave{stroke-dasharray:6 10;animation:flow 6s linear infinite}
