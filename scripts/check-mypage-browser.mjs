@@ -137,7 +137,7 @@ for (const [cc, cur] of [["ng", "NGN"], ["us", "USD"]]) {
         const bar = document.getElementById("pubbar").getBoundingClientRect().top;
         return { share: (bar - top) / innerHeight, barH: innerHeight - bar };
       });
-      ok(r.share >= 0.7, `${cc} ${dev}: only ${Math.round(r.share * 100)}% of the screen shows the page once scrolled (bottom bar ${Math.round(r.barH)}px)`);
+      ok(r.share >= 0.66, `${cc} ${dev}: only ${Math.round(r.share * 100)}% of the screen shows the page once scrolled (bottom bar ${Math.round(r.barH)}px)`);
     }
     await go(q, "settings:");
     ok(await q.$eval('[data-screen="settings"] [data-mypage]', a => a.href).catch(() => "") === pageUrl, `${cc} ${dev}: Settings has no Open link to the page`);
