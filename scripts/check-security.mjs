@@ -123,4 +123,37 @@ async function artist({ bank = false } = {}) {
   ok("fan forms: robot check once it's set up, and a speed limit per visitor");
 }
 
+// --- 4. second review (17 Dec): pages on their own address, our own names kept back, song links read only from music apps ---
+{
+  const w = await artist();
+  const got = await (await w.call("/api/page")).json();
+  await w.call("/api/page", { method: "PUT", body: { draft: got.draft } });
+  await w.call("/api/page/publish", { method: "POST" });
+  assert.equal((await w.call("/p/hannah-aboh", { token: "" })).status, 200, "without the domain, /p/name still shows the page");
+  w.env.ROOT_DOMAIN = "myartist.page";
+  const r = await w.call("/p/hannah-aboh?ref=ig", { token: "", host: "myartist.page" });
+  assert.equal(r.status, 301, "on the main site, /p/name moves to the artist's own address");
+  assert.equal(r.headers.get("Location"), "https://hannah-aboh.myartist.page/?ref=ig");
+  const own = await w.call("/", { token: "", host: "hannah-aboh.myartist.page" });
+  assert.equal(own.status, 200, "the page itself is on name.myartist.page");
+  assert.match(own.headers.get("Content-Security-Policy") || "", /'nonce-/);
+  const { reservedSlug } = await import("../worker/pages.js");
+  for (const s of ["owner", "beta", "account", "security", "official", "payments"]) assert.ok(reservedSlug(s), `${s} can't be an artist's page name`);
+  const { platformOf } = await import("../worker/songs.js");
+  assert.equal(platformOf("https://evil.example/music.apple.com/us/song/x/1"), "", "a music app's name in the path isn't enough");
+  assert.equal(platformOf("https://evil.example/amazon.com/music"), "");
+  assert.equal(platformOf("https://music.apple.com/us/song/x/1"), "Apple Music");
+  assert.equal(platformOf("https://www.amazon.com/music/player/albums/x"), "Amazon Music");
+  ok("pages move to their own address, our own names are kept back, and song links are only read from music apps");
+  // a normal artist (not the owner) can't reach the owner's pages
+  w.env.OWNER_PAGES = "someone-else"; w.env.OWNER_EMAILS = "";
+  for (const [path, method] of [["/api/owner", "GET"], ["/api/owner/act", "POST"], ["/api/owner/beta", "GET"], ["/api/owner/beta", "POST"]]) {
+    const res = await w.call(path, { method, ...(method === "POST" && { body: { id: ACC, action: "pause" } }) });
+    assert.equal(res.status, 403, `${method} ${path} is refused for a normal artist`);
+  }
+  assert.equal((await w.call("/api/owner", { token: "" })).status, 401, "and for someone not signed in");
+  assert.equal(w.accounts[0].status, "active", "nothing was paused");
+  ok("owner pages: a normal artist or a stranger gets nothing");
+}
+
 console.log(`\nAll ${n} security checks passed.`);

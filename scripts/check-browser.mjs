@@ -15,8 +15,16 @@ catch {
 
 const SIDE = ["home:", "page:g-sections", "page:g-profile", "page:g-music", "page:g-videos", "page:g-release", "page:g-shows", "page:g-booking", "page:g-contact", "page:g-payouts", "page:g-merch", "earnings:", "look:", "fans:", "settings:", "help:"];
 let n = 0;
+/** The dashboard's side menu sits behind the Menu button (Joshua, 16 Dec): open it first. */
+async function openMenu(page) {
+  if (await page.evaluate(() => document.body.classList.contains("hb") && !document.body.classList.contains("hb-open"))) { await page.click("#hbBtn"); await page.waitForTimeout(450); }
+}
 /** Side menu: pages inside a group (Your page, Money) show once their main button is tapped. */
 async function navTo(page, nav) {
+  if (nav === "settings:" || nav === "help:") { // these sit under the profile picture, top right (Joshua, 16 Dec)
+    if (await page.locator("#meBtn").count()) { await page.keyboard.press("Escape"); await page.click("#meBtn"); await page.click(`[data-me="${nav}"]`); return; }
+  }
+  await openMenu(page);
   const it = page.locator(`.side-rail .sr-it[data-nav="${nav}"]`);
   const grp = it.locator("xpath=ancestor::div[contains(@class,'sr-grp')]");
   if (await grp.count() && !(await grp.evaluate(g => g.classList.contains("open")))) { await grp.locator(".sr-head").click(); await page.waitForTimeout(320); }
@@ -51,14 +59,14 @@ try {
     await page.click("#go"); await page.waitForURL(/dashboard/);
     await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
     // "Set up your password" is on the to-do list; tapping it opens Settings with the password boxes ready
-    await page.click('.sr-it[data-nav="home:"]').catch(() => {});
+    await navTo(page, "home:").catch(() => {});
     const pwStep = page.locator('.setup-it[data-nav-x="settings:pw"]');
     await pwStep.waitFor(); assert.doesNotMatch(await pwStep.getAttribute("class"), /\bok\b/, "the password step isn't ticked yet");
     await pwStep.click(); await page.waitForSelector("#stPwForm:not([hidden])");
     await page.fill("#f-pw1", "password123"); await page.fill("#f-pw2", "password123"); await page.click("#stPwSave");
     await page.waitForFunction(() => document.querySelector("#stPwForm").hidden);
     assert.equal(w.T.users.find(u => u.email === email).password, "password123", "the password is really saved");
-    await page.click('.sr-it[data-nav="home:"]');
+    await navTo(page, "home:");
     await page.waitForFunction(() => document.querySelector('.setup-it[data-nav-x="settings:pw"]')?.classList.contains("ok"));
     clean("during sign-up");
     ok(`${label}: pay, paste the Spotify link on the success screen, land in the dashboard, and set the password from the to-do list`);

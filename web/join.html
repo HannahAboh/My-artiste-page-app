@@ -134,10 +134,27 @@ function showBeta() {
   $("#go").textContent = "Join the beta";
   $("#emailBox small").textContent = "You'll log in with this.";
 }
-if (invite) api(`/api/beta?code=${encodeURIComponent(invite)}`).then(r => {
-  if (r.ok) { beta = true; showBeta(); return; }
-  showMsg($("#msg"), r.ended ? "The private beta has ended. You can still start with a free month below." : "This invite link isn't open any more. You can still start with a free month below.");
-}).catch(() => {});
+// public sign-ups paused (owner switch on /beta, Joshua 16 Dec): without a working invite link, new visitors see
+// "Opening soon" instead of the form. Renewing artists (?renew=1) and invite links are not affected.
+function showSoon(note) {
+  $("#kicker").textContent = "Coming soon";
+  $(".title").textContent = "Opening soon";
+  $(".prog").hidden = true;
+  const n = cleanName(f.name.value).replace(/-+$/, "");
+  $(".form").innerHTML = `${note ? `<div class="msg" role="status"></div>` : ""}<p style="margin:0 0 12px;font-size:16px;line-height:1.55">myartist.page is being tested by a small group of artists right now. Sign-ups open to everyone very soon${n ? ", so check back to claim <b></b>" : ""}.</p><p class="muted" style="margin:0;font-size:14px;line-height:1.55">Got an invite link? Open it to join.</p>`;
+  if (note) $(".form .msg").textContent = note;
+  if (n) $(".form p b").textContent = addr.pre + n + addr.suf;
+  $(".form").dataset.soon = "1";
+}
+$(".form").style.visibility = "hidden"; // until we know which screen to show (no flash of the form)
+const inviteCheck = invite ? api(`/api/beta?code=${encodeURIComponent(invite)}`).catch(() => ({})) : Promise.resolve(null);
+inviteCheck.then(async r => {
+  if (r?.ok) { beta = true; showBeta(); return; }
+  const closed = r ? (r.ended ? "The private beta has ended." : "This invite link isn't open any more.") : "";
+  const conf = await config().catch(() => ({}));
+  if (!q.get("renew") && conf.signupsOpen === false) return showSoon(closed);
+  if (closed) showMsg($("#msg"), closed + " You can still start with a free month below.");
+}).finally(() => { $(".form").style.visibility = ""; });
 document.addEventListener("click", e => {
   if (e.target.id !== "swap") return;
   const curs = Object.keys(c.plans || {}); cur = curs.find(x => x !== cur) || cur; showPrices();
@@ -199,6 +216,7 @@ f.addEventListener("submit", async e => {
     location.href = r.url;
   } catch (err) {
     busy(btn, false);
+    if (err.data?.paused) return showSoon("");
     showMsg(msg, err.message);
     if (err.data?.signIn) msg.insertAdjacentHTML("beforeend", ' <a href="/login">Log in</a>');
   }

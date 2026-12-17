@@ -57,10 +57,25 @@ export async function buildDashboard() {
   return html.replace(/<\/body>\s*<\/html>\s*$/, "") + "\n<script src=\"/assets/pw-eye.js\" defer></script>\n</body>\n</html>\n";
 }
 
+// The owner's dashboard (web/owner.html) is made from dashboard/owner.html with the artist dashboard's own
+// styles copied in, so the two always look the same (Joshua, 15 Dec 2026: "like the normal dashboard").
+export async function buildOwner() {
+  const proto = withBrand(await read("dashboard/prototype.html"), await brandBlock());
+  const css = proto.slice(proto.indexOf("<style>") + 7, proto.indexOf("</style>"));
+  const ios = (proto.match(/<script>\(function\(\)\{var n=navigator;[^\n]*<\/script>/) || [])[0];
+  const fonts = (proto.match(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^\n]*>/) || [])[0];
+  if (!css.includes(".side-rail") || !ios || !fonts) throw new Error("owner: the prototype changed; update buildOwner in scripts/build-dashboard.mjs.");
+  const page = await read("dashboard/owner.html");
+  for (const mark of ["<!-- dashboard-head -->", "/* dashboard-styles */"]) if (page.split(mark).length !== 2) throw new Error(`dashboard/owner.html needs ${mark} once`);
+  return page.replace("<!-- dashboard-head -->", () => `${ios}\n<link rel="preconnect" href="https://fonts.googleapis.com">\n${fonts}`).replace("/* dashboard-styles */", () => css.trim());
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // keep the prototype's copy of the brand colours in step too
   const proto = await read("dashboard/prototype.html"), synced = withBrand(proto, await brandBlock());
   if (synced !== proto) { await writeFile(join(ROOT, "dashboard", "prototype.html"), synced); console.log("Copied brand colours into dashboard/prototype.html"); }
   await writeFile(join(ROOT, "web", "dashboard.html"), await buildDashboard());
   console.log("Made web/dashboard.html");
+  await writeFile(join(ROOT, "web", "owner.html"), await buildOwner());
+  console.log("Made web/owner.html");
 }

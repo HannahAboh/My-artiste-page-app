@@ -48,6 +48,15 @@ export function makeBeta({ store, mail, env, now = () => new Date() }) {
   const save = async s => { const { ready, limit, savedLimit, ...keep } = s; if (savedLimit) keep.limit = savedLimit; await store.setSetting("beta", keep); return state(); };
   const linkFor = s => (s.code ? `${site}/join?invite=${s.code}` : "");
 
+  /** Public sign-ups (Joshua, 16 Dec): Paused (the default) or Open. While paused, only the invite link makes new
+   *  accounts; everyone else sees "Coming soon" on /join and /api/checkout refuses them. Existing artists are never
+   *  affected: they log in, pay and renew as usual. Saved in the settings table under "signups". */
+  async function signupsOpen() {
+    try { return (await store.getSetting("signups"))?.open === true; }
+    catch { return false; } // settings table not there yet: stay paused
+  }
+  async function setSignups(open) { await store.setSetting("signups", { open: !!open, at: iso(now()) }); return signupsOpen(); }
+
   /** Is this invite code good for a new sign-up right now? */
   async function check(code) {
     const s = await state();
@@ -81,6 +90,7 @@ export function makeBeta({ store, mail, env, now = () => new Date() }) {
   async function act(action) {
     const s = await state();
     if (!s.ready) return { error: "Run the database update first (supabase/schema.sql), then try again." };
+    if (action === "signups-open" || action === "signups-pause") { await setSignups(action === "signups-open"); return { state: s }; }
     const t = iso(now());
     if (action === "open") return { state: await save({ ...s, open: true, endedAt: null, code: s.code && !s.endedAt ? s.code : newCode(), startedAt: s.endedAt || !s.startedAt ? t : s.startedAt, moved: s.endedAt ? 0 : s.moved }) };
     if (action === "close") return { state: await save({ ...s, open: false }) };
@@ -98,7 +108,7 @@ export function makeBeta({ store, mail, env, now = () => new Date() }) {
     const s = await state();
     const list = s.ready ? await testers() : [];
     return {
-      ready: s.ready, open: s.open, startedAt: s.startedAt, endedAt: s.endedAt, moved: s.moved, limit: s.limit,
+      ready: s.ready, open: s.open, signupsOpen: await signupsOpen(), startedAt: s.startedAt, endedAt: s.endedAt, moved: s.moved, limit: s.limit,
       link: s.endedAt ? "" : linkFor(s),
       freeDays: freeDays(),
       // Resend only emails the owner until the email domain is verified (docs/connect-domain.md)
@@ -109,5 +119,5 @@ export function makeBeta({ store, mail, env, now = () => new Date() }) {
     };
   }
 
-  return { state, check, act, overview, moveTesters, linkFor };
+  return { state, check, act, overview, moveTesters, linkFor, signupsOpen };
 }

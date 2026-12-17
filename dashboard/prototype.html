@@ -644,6 +644,28 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
   body.rail .side-rail .sr-sub .sr-it.here .sr-cap{color:var(--ink)}
 }
 @media (prefers-reduced-motion:reduce){.sr-grp,.sr-sub,.sr-grp.open .sr-sub,.sr-chev,.sr-sub .sr-it,.sr-grp.open .sr-sub .sr-it,body.rail .sr-head .sr-cap::after{transition:none}}
+/* ---- your picture, top right beside the bell (Joshua, 16 Dec): the Spotify photo, or the one they added; initials if none.
+   Tapping it opens a small menu. ---- */
+.me{position:relative;flex:none}
+.me-btn{width:44px;height:44px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--ink);color:var(--paper);display:grid;place-items:center;overflow:hidden;cursor:pointer;font:700 14px/1 var(--f);letter-spacing:.02em}
+.me-btn img{width:100%;height:100%;object-fit:cover;display:block}
+.me-btn img[hidden]{display:none}
+.me-btn[aria-expanded="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.me-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:60;max-height:calc(100vh - 110px);max-height:calc(100dvh - 110px);overflow-y:auto;overscroll-behavior:contain;width:min(260px,calc(100vw - 24px));padding:8px;border-radius:16px;background:var(--paper);border:1px solid var(--line);box-shadow:0 18px 50px -18px rgba(10,10,18,.4);display:grid;gap:2px}
+.me-menu[hidden]{display:none}
+.me-head{display:flex;align-items:center;gap:12px;padding:8px 8px 12px;margin-bottom:4px;border-bottom:1px solid var(--line);min-width:0}
+.me-pic{width:40px;height:40px;flex:none;border-radius:50%;background:var(--ink) center/cover no-repeat;color:var(--paper);display:grid;place-items:center;font:700 14px/1 var(--f)}
+.me-who{display:grid;gap:3px;min-width:0}
+.me-who b{font:700 14px/1.2 var(--f);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-who small{font-size:12px;color:var(--soft)}
+.me-it{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:600 14px/1.2 var(--f);text-align:left;cursor:pointer}
+.me-it svg{width:18px;height:18px;flex:none;color:var(--soft)}
+.me-it[data-me="signout"]{border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:4px}
+/* Settings, Help and Sign out live under the picture now (Joshua, 16 Dec), so the Menu holds only the page sections */
+body.rail.hb .side-rail .dash-foot{display:none}
+body.rail.hb .side-rail>.sr-owner{margin-top:auto;border-top:1px solid var(--line);border-radius:0;padding-top:14px}
+@media (hover:hover){.me-it:hover{background:var(--card)}}
+.top .bell{margin-left:auto}
 /* ---- Menu button (Joshua, 16 Dec): the side menu hides behind a three-line Menu button, like the one on the artist's page.
    Tapping it slides the same grouped menu in from the left (laptop look on every screen); choosing a page closes it. ---- */
 .hb-btn,.hb-close,.hb-scrim{display:none}
@@ -934,7 +956,9 @@ body.rail .dock .pubbar .btn{letter-spacing:0}
     </div></div>
     </div>
     <button type="button" class="sr-it" data-nav="fans:" title="Mailing list"><small class="sr-cap">Mailing</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.2A6 6 0 0 1 21 20"/></svg><span>Mailing list</span></button>
-    <div class="sr-foot">
+    <!-- the site owner only (Joshua, 15 Dec 2026; kept in the Menu when Settings/Help/Sign out moved under the picture, 16 Dec): back to the owner's dashboard. Shown by dashboard/patch.js when /api/me says owner -->
+    <a class="sr-it sr-owner" href="/owner" title="Owner" hidden style="text-decoration:none"><small class="sr-cap">Owner</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg><span>Owner</span></a>
+    <div class="sr-foot dash-foot">
     <button type="button" class="sr-it" data-nav="settings:" title="Settings"><small class="sr-cap">Settings</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <button type="button" class="sr-it" data-nav="help:" title="Help"><small class="sr-cap">Help</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17.2h.01"/></svg><span>Help</span></button>
     <button type="button" class="sr-it" data-preview title="Preview"><small class="sr-cap">Preview</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Preview your page</span></button>
@@ -946,6 +970,16 @@ body.rail .dock .pubbar .btn{letter-spacing:0}
     <button class="hb-btn" id="hbBtn" type="button" aria-expanded="false" aria-label="Open menu"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Menu<b class="badge" id="hbCount" hidden></b></button>
     <div class="who"><span class="label">Dashboard</span><b id="topName">HANNAH ABOH</b></div>
     <button class="bell" type="button" data-nav="activity:" aria-label="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg><b class="badge" id="bellCount" hidden></b></button>
+    <div class="me" id="me">
+      <button class="me-btn" id="meBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="meMenu" aria-label="Your profile"><img id="meImg" alt="" hidden><span id="meIni" aria-hidden="true"></span></button>
+      <div class="me-menu" id="meMenu" hidden>
+        <div class="me-head"><span class="me-pic" id="mePic"></span><span class="me-who"><b id="meName"></b><small>Your page</small></span></div>
+        <button type="button" class="me-it" data-me="page:g-profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="mePhotoWord">Change picture</span></button>
+        <button type="button" class="me-it" data-me="settings:"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><span>Settings</span></button>
+        <button type="button" class="me-it" data-me="help:"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17.2h.01"/></svg><span>Help</span></button>
+        <button type="button" class="me-it" data-me="signout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg><span>Sign out</span></button>
+      </div>
+    </div>
     <button class="link signout" type="button" data-so>Sign out</button>
     <button class="menu-fab" id="menuFab" type="button" aria-expanded="false" aria-controls="sideNav"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Menu</button>
   </header>
@@ -3377,6 +3411,30 @@ if (HAMBURGER){
     const bd = $("#hbCount"); bd.textContent = n > 9 ? "9+" : n; bd.hidden = !n;
   };
   renderBadges();
+}
+
+/* ---------- your picture in the top right (Joshua, 16 Dec) ---------- */
+{
+  const btn = $("#meBtn"), menu = $("#meMenu"), thumb = $("#photoThumb");
+  const ini = () => (D()?.name || "").trim().split(/\s+/).slice(0, 2).map(w => w[0] || "").join("").toUpperCase() || "?";
+  const meSync = () => {
+    const src = thumb.getAttribute("src") || "", has = !!src && !thumb.classList.contains("none") && !src.startsWith("data:image/svg");
+    $("#meImg").hidden = !has; if (has && $("#meImg").src !== thumb.src) $("#meImg").src = thumb.src;
+    $("#meIni").textContent = has ? "" : ini();
+    $("#mePic").style.backgroundImage = has ? `url("${thumb.src}")` : ""; $("#mePic").textContent = has ? "" : ini();
+    $("#meName").textContent = D()?.name || "Your page";
+    $("#mePhotoWord").textContent = has ? "Change picture" : "Add your picture";
+  };
+  new MutationObserver(meSync).observe(thumb, { attributes:true, attributeFilter:["src", "class"] });
+  const meSet = on => { menu.hidden = !on; btn.setAttribute("aria-expanded", on); };
+  btn.addEventListener("click", e => { e.stopPropagation(); meSync(); meSet(menu.hidden); });
+  document.addEventListener("click", e => { if (!menu.hidden && !e.target.closest("#me")) meSet(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !menu.hidden) { meSet(false); btn.focus(); } });
+  menu.addEventListener("click", e => { const it = e.target.closest("[data-me]"); if (!it) return; meSet(false); const k = it.dataset.me;
+    if (k === "signout") $(".side-rail [data-so]").click();
+    else { const [t, g] = k.split(":"); go(t, g || undefined); } });
+  const _rn = renderAll; renderAll = function(){ _rn(); meSync(); };
+  meSync();
 }
 
 /* ---------- Move your photo: drag it to choose what shows (Joshua, 15 Dec) ----------

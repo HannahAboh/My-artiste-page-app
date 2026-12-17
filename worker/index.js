@@ -42,6 +42,8 @@
 //   POST /api/domains/confirm     back from Paystack: check the payment and start buying
 //   GET  /api/beta?code=          is this private beta invite link still open? (the sign-up page asks)
 //   GET|POST /api/owner/beta      the owner's beta page (myartist.page/beta): link on/off, new link, testers, end the beta
+//   GET  /api/owner               the owner's dashboard (myartist.page/owner): every artist, status, income
+//   POST /api/owner/act           the owner pauses or restores an artist's page { id, action: "pause" | "restore" }
 //   POST /api/domains/renew       switch yearly renewal on or off;  POST /api/domains/pay-renewal pays after a failed renewal
 //
 // And the artist pages themselves: name.ROOT_DOMAIN (once the domain is set up), a connected custom
@@ -62,6 +64,7 @@ import { makePayouts, payoutSummary, SCHEDULES } from "./payouts.js";
 import { makeShop, trackView } from "./shop.js";
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
 import { makeBeta, isOwner } from "./beta.js";
+import { makeOwner } from "./owner.js";
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
 import { newNonce, pageCsp, withNonce, allowed, notRobot, sealBankChange, openBankChange, BANK_LINK_HOURS } from "./security.js";
 import { escHtml } from "./render.js";
@@ -323,7 +326,9 @@ export async function handle(request, env, fetcher = fetch) {
         prices: { monthly: view(plans[currency].monthly), yearly: view(plans[currency].yearly) },
         // first month free for new artists: how many days (no card needed)
         free: { days: billing.free.days },
-      }, 200, { "Cache-Control": "private, max-age=300" });
+        // public sign-ups paused (owner switch on /beta, default paused): /join shows "Coming soon" without an invite
+        signupsOpen: await beta.signupsOpen(),
+      }, 200, { "Cache-Control": "private, max-age=60" });
     }
 
     if (is("POST", "/api/checkout")) {
@@ -342,8 +347,12 @@ export async function handle(request, env, fetcher = fetch) {
         const f = await billing.startFree({ ...args, via, beta: true });
         return json(f, f.error ? 400 : 200);
       }
+      // public sign-ups paused (Joshua, 16 Dec): no new accounts without the invite link. Artists who already
+      // have an account (renewing, paying after their free month) carry on as before.
+      const known = await store.findAccount({ email: cleanEmail(b.email) });
+      if (!known && !(await beta.signupsOpen())) return json({ error: "We're not open to everyone yet. myartist.page is opening soon.", paused: true }, 403);
       // new artists: first month free with no card (Joshua, 13 Dec). Renewing or returning artists pay as before.
-      if (billing.free.days > 0 && !b.renew && !(await store.findAccount({ email: cleanEmail(b.email) }))) {
+      if (billing.free.days > 0 && !b.renew && !known) {
         const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
         const user = token ? await store.userFromToken(token).catch(() => null) : null;
         const via = user?.id && cleanEmail(user.email) === cleanEmail(b.email) ? user : null;
@@ -372,6 +381,20 @@ export async function handle(request, env, fetcher = fetch) {
         return json({ ...(await beta.overview()), result: { moved: r.moved || 0, left: r.left || 0, until: r.until || null } });
       }
       if (request.method === "GET") return json(await beta.overview());
+    }
+
+    // the owner's dashboard (web/owner.html, owner.js): only for an owner account, like the beta page
+    if (path === "/api/owner" || path === "/api/owner/act") {
+      const { user, acc } = await signedIn(request, store);
+      if (!user) return json({ error: "Please log in." }, 401);
+      if (!isOwner(acc, env)) return json({ error: "This page is only for the site owner." }, 403);
+      const owner = makeOwner({ store, env, plans: billing.plans, isOwner });
+      if (is("GET", "/api/owner")) return json(await owner.overview());
+      if (is("POST", "/api/owner/act")) {
+        const b = await readJson(request);
+        const r = await owner.act(String(b.id || ""), b.action);
+        return r.error ? json(r, 400) : json({ ok: true, ...(await owner.overview()) });
+      }
     }
 
     // "Claim your name": is this page address free? (front page and sign-up check it while the artist types)
@@ -464,7 +487,7 @@ export async function handle(request, env, fetcher = fetch) {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please sign in." }, 401);
       if (!acc) return json({ error: "No plan found for this email." }, 404);
-      return json({ ...accountSummary(acc, env), needsPassword: user.user_metadata?.needs_password === true });
+      return json({ ...accountSummary(acc, env), needsPassword: user.user_metadata?.needs_password === true, ...(isOwner(acc, env) && { owner: true }) });
     }
 
     if (is("POST", "/api/onboarding")) {
@@ -863,6 +886,11 @@ export async function handle(request, env, fetcher = fetch) {
 
     // An artist's page: name.ROOT_DOMAIN, /p/name, or a custom domain they connected
     let target = slugFromRequest(url, env);
+    // Once pages live at name.ROOT_DOMAIN, an old /p/name link on the main site moves there. That keeps every
+    // artist page on its own address, away from the dashboard's login (security review, 17 Dec).
+    const root = String(env.ROOT_DOMAIN || "").toLowerCase();
+    if (target && root && request.method === "GET" && url.pathname.startsWith("/p/") && !url.hostname.toLowerCase().endsWith(`.${root}`) && !reservedSlug(target.slug))
+      return Response.redirect(`https://${target.slug}.${root}${target.rest === "/" ? "/" : target.rest}${url.search}`, 301);
     let acc = target && (await store.findAccount({ slug: target.slug }));
     if (!target && !isOwnHost(url.hostname, env)) {
       acc = await store.findAccountByDomain(url.hostname.toLowerCase().replace(/^www\./, ""));
