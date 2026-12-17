@@ -9,7 +9,10 @@ export const MAX_SETTINGS_BYTES = 300000; // about 300 KB of text: far more than
 const SECTION_KEYS = ["videos", "listen", "release", "tour", "store", "support", "mailingList", "booking"];
 const HEX = /^#[0-9a-f]{6}$/i;
 const cur = c => (/^[A-Za-z]{3}$/.test(String(c || "")) ? String(c).toUpperCase() : "NGN");
-const RESERVED = new Set(["www", "app", "api", "admin", "dashboard", "mail", "email", "help", "support", "join", "login", "media", "static", "assets", "p", "blog", "status"]);
+const RESERVED = new Set(["www", "app", "api", "admin", "dashboard", "mail", "email", "help", "support", "join", "login", "media", "static", "assets", "p", "blog", "status",
+  // our own pages and words a fake "official" page could hide behind (security review, 17 Dec)
+  "owner", "beta", "account", "start", "welcome", "privacy", "terms", "set-password", "coming-soon", "billing", "pay",
+  "payment", "payments", "secure", "security", "verify", "myartist", "myartistpage", "staff", "team", "official"]);
 
 export const reservedSlug = s => RESERVED.has(String(s || "").toLowerCase());
 

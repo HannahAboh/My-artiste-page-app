@@ -24,8 +24,9 @@ export const SONG_APPS = "Spotify, Apple Music, Audiomack, Boomplay, YouTube Mus
 export function platformOf(link) {
   let u; try { u = new URL(/^https?:\/\//i.test(link) ? link : "https://" + link); } catch { return ""; }
   if (!/^https?:$/.test(u.protocol)) return "";
-  const host = u.hostname.toLowerCase(), full = host + u.pathname;
-  return (PLATFORMS.find(([, re]) => re.test(host) || re.test(full)) || [""])[0];
+  // the app's name must be in the address's host, not just its path (so evil.com/music.apple.com isn't read)
+  const host = u.hostname.toLowerCase(), first = host + "/" + (u.pathname.split("/")[1] || "");
+  return (PLATFORMS.find(([, re]) => re.test(host) || (/^(?:www\.)?amazon\.[a-z.]+\/music$/.test(first) && re.test(first))) || [""])[0];
 }
 
 const title = s => String(s || "").replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().replace(/\b\w/g, c => c.toUpperCase());
