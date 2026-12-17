@@ -1682,16 +1682,21 @@ $$("[data-k]").forEach(el => {
 function fillFields(){ $$("[data-k]").forEach(el => { el.value = D()[el.dataset.k] ?? ""; }); $("#c-short").textContent = `${(D().short || "").length} / 220`; }
 
 /* ---------- photo ---------- */
+// The bio photo fills the whole screen, so it's kept big enough to stay sharp on laptops (Joshua, 17 Dec).
+// The live dashboard (patch.js) sends it to photo storage; samples keep it in the page.
+let PHOTO_MAX = 1400;
+let savePhoto = c => Promise.resolve(c.toDataURL("image/jpeg", .85));
 const ORIGINAL_THUMB = $("#photoThumb").src;
 $("#photoIn").addEventListener("change", e => {
   const f = e.target.files[0]; if (!f) return;
   if (!/^image\//.test(f.type)){ toast("That file isn't a photo. Choose a JPG or PNG."); return; }
   const r = new FileReader();
-  r.onload = () => { const img = new Image(); img.onload = () => {
-    const s = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+  r.onload = () => { const img = new Image(); img.onload = async () => {
+    const s = Math.min(1, PHOTO_MAX / Math.max(img.width, img.height)), c = document.createElement("canvas");
     c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    D().photo = c.toDataURL("image/jpeg", .85); renderPhoto(); changed(); toast("Photo added. Check it in the preview.");
+    const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, c.width, c.height);
+    try { const url = await savePhoto(c); D().photo = url; renderPhoto(); renderGroups(); changed(); toast("Photo added. Press Save bio, then check it in the preview."); }
+    catch (err) { toast((err && err.message) || "That photo didn't upload. Please try again."); }
   }; img.onerror = () => toast("That photo couldn't be opened. Try a JPG or PNG."); img.src = r.result; };
   r.readAsDataURL(f); e.target.value = "";
 });

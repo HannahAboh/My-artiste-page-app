@@ -91,10 +91,10 @@ else {
       return { signedIn: true, draft, published: pub, live: !!page.live };
     },
     /** Shrinks happen in the dashboard; this sends the photo to our photo storage and returns its address. */
-    async upload(canvas, { alpha = false } = {}) {
-      const blob = await new Promise(res => canvas.toBlob(res, "image/webp", 0.82));
+    async upload(canvas, { alpha = false, quality = 0.82 } = {}) {
+      const blob = await new Promise(res => canvas.toBlob(res, "image/webp", quality));
       // a cut-out needs its see-through background, which JPEG can't keep, so it falls back to PNG
-      const b = blob && blob.type === "image/webp" ? blob : await new Promise(res => canvas.toBlob(res, alpha ? "image/png" : "image/jpeg", 0.82));
+      const b = blob && blob.type === "image/webp" ? blob : await new Promise(res => canvas.toBlob(res, alpha ? "image/png" : "image/jpeg", quality));
       const s = await session();
       const r = await fetch("/api/photos", { method: "POST", headers: { "Content-Type": b.type, Authorization: `Bearer ${s?.access_token}` }, body: b });
       const j = await r.json().catch(() => ({}));

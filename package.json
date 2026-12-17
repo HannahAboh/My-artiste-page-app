@@ -9,6 +9,7 @@
     "test:browser": "node scripts/check-browser.mjs && node scripts/check-browser-features.mjs && node scripts/check-paused-browser.mjs && node scripts/check-browser-songs.mjs && node scripts/check-beta-browser.mjs && node scripts/check-owner-browser.mjs && node scripts/check-signups-paused-browser.mjs && node scripts/check-ios-top.mjs && node scripts/check-menu-button.mjs && node scripts/check-google-browser.mjs",
     "test:cutout": "node scripts/check-cutout.mjs",
     "test:fit": "node scripts/check-bio-fit.mjs",
+    "test:photo": "node scripts/check-photo-quality.mjs",
     "try": "node scripts/e2e-server.mjs",
     "dev": "node scripts/dev.mjs",
     "dashboard": "node scripts/build-dashboard.mjs"
