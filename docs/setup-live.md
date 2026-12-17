@@ -138,7 +138,7 @@ After this update is merged, tap **Deploy** in Cloudflare. No database step. Wha
 
 To switch the robot check off again, delete those two and tap **Deploy**.
 
-**Supabase: stop strangers making logins.** Every real login is made by the app after payment, so nobody should be able to sign up on Supabase directly.
+**Supabase: logins need a real email.** Keep **Allow new users to sign up** ON: "Continue with Google" needs it to make a new artist's login (changed 17 Dec; the earlier advice to switch it off is wrong now). Instead make sure nobody can use an email address they don't own:
 
-1. Supabase → your project → **Authentication** → **Sign In / Providers**.
-2. Under **User Signups**, switch **Allow new users to sign up** OFF. Tap **Save changes**.
+1. Supabase → your project → **Authentication** → **Sign In / Providers** → **Email**.
+2. **Confirm email** must be ON. Tap **Save** if you changed it.
