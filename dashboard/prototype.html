@@ -661,7 +661,8 @@ body.rail .side-rail .sr-it .badge{left:auto;right:4px;top:3px}
 .me-it svg{width:18px;height:18px;flex:none;color:var(--soft)}
 .me-it[data-me="signout"]{border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:4px}
 /* Settings, Help and Sign out live under the picture now (Joshua, 16 Dec), so the Menu holds only the page sections */
-body.rail.hb .side-rail .sr-foot{display:none}
+body.rail.hb .side-rail .dash-foot{display:none}
+body.rail.hb .side-rail>.sr-owner{margin-top:auto;border-top:1px solid var(--line);border-radius:0;padding-top:14px}
 @media (hover:hover){.me-it:hover{background:var(--card)}}
 .top .bell{margin-left:auto}
 /* ---- Menu button (Joshua, 16 Dec): the side menu hides behind a three-line Menu button, like the one on the artist's page.
@@ -930,9 +931,9 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
     </div></div>
     </div>
     <button type="button" class="sr-it" data-nav="fans:" title="Mailing list"><small class="sr-cap">Mailing</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.6a3.2 3.2 0 0 1 0 6.3M18 14.2A6 6 0 0 1 21 20"/></svg><span>Mailing list</span></button>
-    <div class="sr-foot">
-    <!-- the site owner only (Joshua, 15 Dec 2026): back to the owner's dashboard. Shown by dashboard/patch.js when /api/me says owner -->
+    <!-- the site owner only (Joshua, 15 Dec 2026; kept in the Menu when Settings/Help/Sign out moved under the picture, 16 Dec): back to the owner's dashboard. Shown by dashboard/patch.js when /api/me says owner -->
     <a class="sr-it sr-owner" href="/owner" title="Owner" hidden style="text-decoration:none"><small class="sr-cap">Owner</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg><span>Owner</span></a>
+    <div class="sr-foot dash-foot">
     <button type="button" class="sr-it" data-nav="settings:" title="Settings"><small class="sr-cap">Settings</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <button type="button" class="sr-it" data-nav="help:" title="Help"><small class="sr-cap">Help</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17.2h.01"/></svg><span>Help</span></button>
     <button type="button" class="sr-it" data-preview title="Preview"><small class="sr-cap">Preview</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Preview your page</span></button>
