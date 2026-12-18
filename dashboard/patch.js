@@ -470,6 +470,9 @@ let fillOrders = () => {};
     if (STATE[o.status]) Object.assign(r, { state: STATE[o.status], plan: o.plan || "", acceptedAt: String(o.acceptedAt || "").slice(0, 16), why: o.closed?.why || "", when: String(o.createdAt || "").slice(0, 16) });
     // how they said they'd send it on Accept: Mark as sent starts on that (paid orders too)
     r.plan = o.plan || "";
+    // the way the fan asked for at checkout (18 Dec): Accept starts on it
+    r.driverPays = !!o.delivery?.driverPays;
+    r.want = o.delivery?.way && o.delivery.way !== "pickup" ? o.delivery.way : "";
     r.phone = o.phone || ""; r.payUrl = o.payUrl || "";
     // the delivery price: added by the artist on Accept ("each"), or their fixed price (18 Dec)
     Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
@@ -514,7 +517,7 @@ let fillOrders = () => {};
   });
   // accept, decline and "I've been paid" go to the server; the fan is emailed from there
   const fresh = res => { const i = LV.orders.findIndex(x => x.id === res.order.id); if (i >= 0) LV.orders[i] = res.order; else LV.orders.unshift(res.order); fillOrders(); };
-  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...(payLink && { payLink }) } }));
+  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...(payLink && { payLink }), ...(ordChangeWhy(r, plan) && { changeWhy: ordChangeWhy(r, plan) }) } }));
   // pickup: "Mark as collected", with the handover photo shrunk on the phone and uploaded
   collectFn = async (r, file) => {
     let photo = "";

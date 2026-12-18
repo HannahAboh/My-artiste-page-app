@@ -192,12 +192,29 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.ok(w.T.mail.some(m => m.subject === "Your store is open" && /one-time check/.test(m.text)), "approval says it was a one-time check");
   // no fixed prices: the artist adds the delivery price to each order when they accept it (18 Dec)
   await publish(shopOf({ delivery: [{ id: "pickup", name: "Pick up", price: 0, pickup: true }] }));
-  assert.match(await html(), /"id":"deliver","name":"Delivery to you"/, "fans choose delivery without a price");
-  const e1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "deliver" });
+  // the fan picks HOW it comes from the ways the artist ticked in the store check, with no price (18 Dec)
+  assert.match(await html(), /"id":"way-bolt","name":"Bolt or inDrive"/, "fans pick Bolt without a price");
+  assert.match(await html(), /"id":"way-courier","name":"Courier \(like GIG or DHL\)"/, "and courier");
+  assert.doesNotMatch(await html(), /"id":"deliver"/, "no plain 'Delivery to you' once the ways are known");
+  // Bolt / inDrive / rider: the fan pays the driver when it arrives, so the order is the merch price only
+  const d1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "way-bolt" });
+  const dRow = () => w.T.orders.find(o => o.id === d1.id);
+  assert.equal(dRow().delivery.way, "bolt");
+  assert.equal((await a.me("/api/orders/accept", { method: "POST", body: { id: d1.id, plan: "bolt", fee: "3,500" } })).ok, true, "no delivery price needed");
+  assert.equal(dRow().delivery_fee, 0); assert.equal(dRow().total, 8000 * 100, "the fan pays the driver, not us");
+  assert.equal(dRow().delivery.driverPays, true); assert.equal((await view(d1)).order.driverPays, true);
+  assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /You pay the driver for delivery when it arrives/.test(m.text)), "the fan is told to pay the driver");
+  assert.equal((await view(d1)).order.whatsapp, undefined, "no WhatsApp button unless the artist added a number");
+  await fan("cancel", d1, {});
+  // the fan asked for Bolt, but the artist sends it by courier: they say why, add the courier's price, and the fan is told
+  const e1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "way-bolt" });
   const eRow = () => w.T.orders.find(o => o.id === e1.id);
   assert.equal(eRow().total, 8000 * 100, "no delivery price yet"); assert.equal((await view(e1)).order.feeLater, true);
-  assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: e1.id, plan: "bolt" } })).error, /delivery price/, "the artist must add it");
-  assert.equal((await a.me("/api/orders/accept", { method: "POST", body: { id: e1.id, plan: "bolt", fee: "3,500" } })).ok, true);
+  assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: e1.id, plan: "courier" } })).error, /delivery price/, "the artist must add the courier's price");
+  assert.equal((await a.me("/api/orders/accept", { method: "POST", body: { id: e1.id, plan: "courier", fee: "3,500", changeWhy: "Too far for that" } })).ok, true);
+  assert.deepEqual(eRow().delivery.changed, { from: "bolt", why: "Too far for that" });
+  assert.deepEqual((await view(e1)).order.changed, { from: "bolt", why: "Too far for that" });
+  assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /You asked for Bolt or inDrive, but .* will send it by courier instead \(Too far for that\)/.test(m.text) && /cancel for free/.test(m.text)), "the fan is told about the change");
   assert.equal(eRow().delivery_fee, 350000); assert.equal(eRow().total, (8000 + 3500) * 100, "the total now includes delivery");
   assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /Delivery \(added by[^)]*\): ₦3,500/.test(m.text) && /Total: ₦11,500/.test(m.text) && /you can cancel/.test(m.text)), "the fan sees the delivery price before paying, and can cancel");
   assert.equal(w.T.tx.get((await fan("pay", e1, {})).reference).amount, 1150000, "Paystack charges items + delivery");

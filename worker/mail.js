@@ -152,12 +152,13 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), `${fan} wants to buy ${items} (${total}).`, `Order ${id}`, `Send to: ${address}`, `Check you have it, then accept it and say how you'll send it. If it's out of stock, decline it.`],
     }),
     // to the fan: accepted, pay now
-    orderAccepted: (to, { name, artist, id, items, total, itemsTotal, delivery, how, url, hours, link }) => send(to, `Pay for your order from ${artist}`, {
+    orderAccepted: (to, { name, artist, id, items, total, itemsTotal, delivery, driverPays, changed, how, url, hours, link }) => send(to, `Pay for your order from ${artist}`, {
       heading: "Ready to pay", button: link ? "Pay now" : `Pay ${total}`, url,
       footer: `If it isn't paid within ${hours} hours, the order is cancelled. Buyer protection: if it never arrives or comes damaged, report it and ${artist} must show proof it was sent or refund you.`,
-      lines: [hi(name), `Good news: ${artist} has your ${items} and will send it ${how}.`, `Pay within ${hours} hours to keep it.`, `Order number: ${id}`,
-        ...(itemsTotal && delivery ? [`Items: ${itemsTotal}`, `Delivery (added by ${artist}): ${delivery}`] : []), `Total: ${total}`,
-        `If the delivery price is more than you expected, you can cancel on your order page. You haven't paid anything.`],
+      lines: [hi(name), `Good news: ${artist} has your ${items} and will send it ${how}.`, ...(changed ? [`${changed} If that doesn't suit you, you can cancel for free on your order page.`] : []), `Pay within ${hours} hours to keep it.`, `Order number: ${id}`,
+        ...(driverPays ? [`Delivery: ${artist} will book a driver to bring it to you. You pay the driver for delivery when it arrives. It isn't part of this payment.`]
+          : itemsTotal && delivery ? [`Items: ${itemsTotal}`, `Delivery (added by ${artist}): ${delivery}`] : []), `Total: ${total}`,
+        driverPays ? `Changed your mind? You can cancel on your order page. You haven't paid anything.` : `If the delivery price is more than you expected, you can cancel on your order page. You haven't paid anything.`],
     }),
     // to the fan: the artist declined
     orderDeclined: (to, { name, artist, id, items, why, url }) => send(to, `${artist} couldn't take your order`, {

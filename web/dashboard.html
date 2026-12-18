@@ -843,6 +843,8 @@ html.os-on,html.os-on body{overflow:hidden}
 .sf-list li.ok i{background:#e7f5ec;color:#17603a;border-color:#bfe3cc}
 .sf-multi{margin:0 0 4px;font-weight:700;color:var(--acc-ink,var(--acc))}
 .sf-ticks{display:grid;gap:8px}
+.ord-chg{display:grid;gap:6px;margin-top:6px}
+.ord-chg .ord-opts button{font-size:13px}
 .sf-ticks button{appearance:none;display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card,#fff);border-radius:12px;padding:10px 12px;font:inherit;font-weight:700;color:inherit;cursor:pointer;min-height:46px}
 .sf-ticks i{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid currentColor;opacity:.6;display:grid;place-items:center;font-style:normal;font-size:14px}
 .sf-ticks button.on{border-color:currentColor}.sf-ticks button.on i{opacity:1;background:var(--acc);border-color:var(--acc);color:#fff}.sf-ticks button.on i::after{content:"✓"}
@@ -2417,13 +2419,13 @@ function toSite(d){
       products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
         options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
         stock: p.stock === "" || p.stock == null ? null : +p.stock, stockAt:p.stockAt || "", left: p.stock === "" || p.stock == null ? null : +p.stock, soldOut:!!p.soldOut })),
-      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed" };
+      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed", whatsapp: (d.deliverySaved || {}).wa || "", ways: (d.deliverySaved || {}).ways || [] };
     // artists outside Nigeria: the same product view on the page, and Buy opens their own Stripe or PayPal link
     else o.shop = { mode:"links", currency:d.merchCurrency || "USD", endpoint:"",
       products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
         options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
         link: mxLink(p, d), stock:null, left:null, soldOut:!!p.soldOut })).filter(p => p.link),
-      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed" };
+      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed", whatsapp: (d.deliverySaved || {}).wa || "", ways: (d.deliverySaved || {}).ways || [] };
   }
   if (d.bookEmail) o.contact = { sample:false, email:d.bookEmail, cards:[["Bookings", d.bookEmail]] };
   return o;
@@ -3341,7 +3343,7 @@ function ordSendBox(r, f){
   const url = ordPayUrl(r), num = waNum(ordPhone(r)), artist = D()?.name || "the artist";
   const msg = `Hi ${String(r.who || "").split(" ")[0]}, ${artist} here. I've accepted your order ${r.id}. You can pay here: ${url}`;
   return `<div class="ord-box ord-send"><b>Make sure ${f} gets the pay link</b><p class="small">We've emailed it to ${f}. You can also send it yourself, in case the email went to spam.</p>
-    <div class="row">${num ? `<a class="btn line sm" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Send on WhatsApp</a><a class="btn line sm" href="sms:${num ? "+" + num : ""}?&body=${encodeURIComponent(msg)}">Send by text</a>` : ""}<button class="btn line sm" type="button" data-ord-copy="${esc(url)}">Copy link</button></div></div>`; }
+    <div class="row">${num ? `<a class="btn line sm" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ""}<button class="btn line sm" type="button" data-ord-copy="${esc(url)}">Copy link</button></div></div>`; }
 document.addEventListener("click", async e => { const b = e.target.closest("[data-ord-copy]"); if (!b) return;
   try { await navigator.clipboard.writeText(b.dataset.ordCopy); toast("Link copied. Paste it in a message to your fan."); }
   catch (er) { window.prompt("Copy this link:", b.dataset.ordCopy); } });
@@ -3979,6 +3981,62 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && ordOpen &&
       if (r || ++tries > 60){ clearInterval(t); try { history.replaceState(null, "", location.pathname); } catch (e) {} }
       if (!r) return; earnTab = "order"; ordSub = ordGroup(r); ordOpen = r.id; go("earnings"); renderEarn(); }, 300); } }
 
+/* ---------- Who pays for delivery (Joshua, 18 Dec) ----------
+   Nigeria: Bolt / inDrive and dispatch riders: the fan pays the driver when it arrives, so the order is the merch price only.
+   Couriers (GIG, DHL, UPS…), everywhere: the artist pays the courier when they send it, and adds the courier's price on Accept.
+   Fans get a "Chat on WhatsApp" button once the artist accepts, if the artist added a WhatsApp number under Delivery. */
+const DRIVER_WAYS = ["bolt", "rider"];
+// only when the artist prices delivery per order ("each"); artists with fixed prices keep charging their price
+const driverPays = (way, r) => usesPaystack() && DRIVER_WAYS.includes(way) && (!r || !!r.each || r.fee === undefined || !!r.want || r.driverPays);
+{ const _f = ordFeeOf; ordFeeOf = (r, way) => driverPays(way, r) ? 0 : _f(r, way); }
+{ const _b = ordFeeBox; ordFeeBox = function(r, pick){
+    const f = first(r), who = pick === "bolt" ? "driver" : "rider";
+    if (driverPays(pick, r) && !(r.pickup || r.opt === "Pickup")) return `<div class="ord-box ord-drv"><b>Delivery: ${f} pays the ${who}</b>
+      <p class="small">You book the ${pick === "bolt" ? "Bolt or inDrive driver" : "rider"} to take it to ${f}. ${f} pays them for delivery when it arrives. You don't add a delivery price: ${f} pays you ${mxMoney(r.sub ?? r.amt)} for the merch only.</p>
+      <p class="small">When you book, tell the ${who} the receiver pays on arrival.</p></div>`;
+    let h = _b(r, pick);
+    if (pick === "courier") h = h.replace('<p class="small ord-warn">', `<p class="small ord-paycourier"><b>You pay the courier.</b> You pay ${usesPaystack() ? "GIG, DHL or whichever courier you use" : "the courier"} when you drop it off. Add their price here, so ${f} pays it back to you with the merch.</p><p class="small ord-warn">`);
+    return h; }; }
+{ const _h = histRow; histRow = function(k, r){ let h = _h(k, r);
+    if (k === "order" && r.state === "await" && r.driverPays) h = h.replace("Don't send it yet.</p>", `Don't send it yet. ${first(r)} pays the ${r.plan === "bolt" ? "driver" : "rider"} for delivery when it arrives.</p>`);
+    if (k === "order" && !UNPAID(r) && r.driverPays && ordState(r) === "To send") h = h.replace('<p class="hrow-meta">', `<p class="small ord-drvnote">Delivery: ${first(r)} pays the ${(r.plan || shipOf(r)?.method) === "bolt" ? "driver" : "rider"} when it arrives.</p><p class="hrow-meta">`);
+    return h; }; }
+// the artist's WhatsApp for buyers (optional), saved with Delivery
+{
+  $("#merchDelBox .ev-save").insertAdjacentHTML("beforebegin", `<div class="field" id="merchWaF"><label for="f-shopWa">WhatsApp number for buyers <small class="opt">Optional</small></label><input id="f-shopWa" type="tel" autocomplete="off" maxlength="30" placeholder="e.g. 0803 000 0000"><span class="hint" id="merchWaHint"></span></div>`);
+  const _snap = delSnap; delSnap = d => { const s = _snap(d), w = String(d.shopWa || "").trim(); return w ? { ...s, wa: w } : s; };
+  const _r = renderDelivery; renderDelivery = function(){ _r(); const d = D(), el = $("#f-shopWa");
+    if (document.activeElement !== el) el.value = d.shopWa || "";
+    el.placeholder = usesPaystack() ? "e.g. 0803 000 0000" : "With country code, e.g. +1 512 555 0100";
+    $("#merchWaHint").textContent = "Fans see a \"Chat on WhatsApp\" button only after you accept their order, so they can talk to you about delivery. Leave it empty to keep your number private."; };
+  $("#f-shopWa").addEventListener("input", e => { D().shopWa = e.target.value; delStatus(); mxChanged(); });
+}
+// The fan picks HOW it comes (no price shown); the artist keeps it on Accept, or switches it and says why (Joshua, 18 Dec)
+const ORD_CHG = ["Not possible today (traffic or weather)", "Too far for that", "Safer or cheaper this way"], ordChg = {};
+function ordChangeWhy(r, way){ return r.want && way && way !== r.want && way !== "pickup" ? ordChg[r.id] || ORD_CHG[0] : ""; }
+{ const _h = histRow; histRow = function(k, r){
+    if (k !== "order" || r.state !== "request" || !r.want) return _h(k, r);
+    if (!ordPick[r.id]) ordPick[r.id] = r.want;
+    let h = _h(k, r); const f = first(r), pick = ordPick[r.id];
+    const i = h.indexOf("<b>How will you send it?</b>"); if (i < 0) return h;
+    h = h.replace("<b>How will you send it?</b>", `<b>How will you send it?</b><p class="small">${f} asked for <b>${esc(wayName(r.want))}</b>. Keep it, or pick another way if that won't work.</p>`);
+    const j = h.indexOf("</div></div>", h.indexOf('class="ord-opts"', i));
+    if (j > 0 && pick !== r.want) h = h.slice(0, j) + `</div><div class="ord-chg"><b class="small">Why the change?</b><div class="ord-opts">${ORD_CHG.map(x => `<button type="button" data-ord-chg="${r.id}" data-v="${esc(x)}" class="${(ordChg[r.id] || ORD_CHG[0]) === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div><p class="small">We'll tell ${f}. If they don't like the change, they can cancel for free before paying.</p></div></div>` + h.slice(j + 12);
+    return h; }; }
+document.addEventListener("click", e => { const b = e.target.closest("[data-ord-chg]"); if (!b) return; ordChg[b.dataset.ordChg] = b.dataset.v; const y = SCR().scrollTop; renderEarn(); SCR().scrollTop = y; });
+{ const _a = ordAccept; ordAccept = (r, way, fee, link) => { const w = ordChangeWhy(r, way); if (w) r.changed = { from: r.want, why: w }; if (driverPays(way, r)) r.driverPays = true; return _a(r, way, fee, link); }; }
+// Delivery settings, "add it for each order": tick the ways you send, and fans pick one at checkout
+{
+  $("#merchDelEach").insertAdjacentHTML("afterend", `<div class="field" id="merchWays"><span class="lab">Ways fans can choose</span><p class="small" id="merchWaysHint"></p><div class="sf-ticks" id="merchWaysT"></div></div>`);
+  const WAYS_OF = () => usesPaystack() ? [["bolt", "Bolt / inDrive"], ["rider", "Dispatch rider"], ["courier", "Courier (GIG, DHL…)"]] : [["courier", "Courier (USPS, UPS…)"], ["rider", "Local delivery"]];
+  const _snap = delSnap; delSnap = d => { const s = _snap(d), w = (d.sendWays || []).filter(x => WAYS_OF().some(y => y[0] === x)); return w.length ? { ...s, ways: w } : s; };
+  const _r = renderDelivery; renderDelivery = function(){ _r(); const d = D(), each = delModeOf(d) === "each", w = d.sendWays || [];
+    $("#merchWays").hidden = !each;
+    $("#merchWaysHint").textContent = usesPaystack() ? "Fans pick one of these at checkout, with no price. With Bolt, inDrive or a rider, the fan pays the driver when it arrives. With a courier, you pay the courier and add their price when you accept." : "Fans pick one of these at checkout, with no price. You add the delivery price when you accept.";
+    $("#merchWaysT").innerHTML = WAYS_OF().map(([v, l]) => `<button type="button" role="checkbox" aria-checked="${w.includes(v)}" data-mway="${v}" class="${w.includes(v) ? "on" : ""}"><i></i>${l}</button>`).join(""); };
+  $("#merchWaysT").addEventListener("click", e => { const b = e.target.closest("[data-mway]"); if (!b) return; const d = D(), v = b.dataset.mway, w = d.sendWays || [];
+    d.sendWays = w.includes(v) ? w.filter(x => x !== v) : [...w, v]; renderDelivery(); mxChanged(); });
+}
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,
     linkStripe:"", linkPaypal:"", linkCashapp:"", linkKofi:"", merchCurrency:"NGN" });
@@ -4760,6 +4818,9 @@ let fillOrders = () => {};
     if (STATE[o.status]) Object.assign(r, { state: STATE[o.status], plan: o.plan || "", acceptedAt: String(o.acceptedAt || "").slice(0, 16), why: o.closed?.why || "", when: String(o.createdAt || "").slice(0, 16) });
     // how they said they'd send it on Accept: Mark as sent starts on that (paid orders too)
     r.plan = o.plan || "";
+    // the way the fan asked for at checkout (18 Dec): Accept starts on it
+    r.driverPays = !!o.delivery?.driverPays;
+    r.want = o.delivery?.way && o.delivery.way !== "pickup" ? o.delivery.way : "";
     r.phone = o.phone || ""; r.payUrl = o.payUrl || "";
     // the delivery price: added by the artist on Accept ("each"), or their fixed price (18 Dec)
     Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
@@ -4804,7 +4865,7 @@ let fillOrders = () => {};
   });
   // accept, decline and "I've been paid" go to the server; the fan is emailed from there
   const fresh = res => { const i = LV.orders.findIndex(x => x.id === res.order.id); if (i >= 0) LV.orders[i] = res.order; else LV.orders.unshift(res.order); fillOrders(); };
-  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...(payLink && { payLink }) } }));
+  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...(payLink && { payLink }), ...(ordChangeWhy(r, plan) && { changeWhy: ordChangeWhy(r, plan) }) } }));
   // pickup: "Mark as collected", with the handover photo shrunk on the phone and uploaded
   collectFn = async (r, file) => {
     let photo = "";

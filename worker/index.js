@@ -190,7 +190,7 @@ async function shopOpts(env, store, acc, site, fetcher = fetch) {
   let orders = [];
   if (counted) try { orders = await store.listOrders(acc.id, { statuses: ["paid", "accepted", "pending"] }); } catch (e) { console.error("orders for stock failed", e.message); }
   const fx = merchCheckout && site?.shop && String(site.shop.currency || "NGN").toUpperCase() === "NGN" ? await fxRates(env, fetcher) : null;
-  return { merchCheckout, orders, fx, storeOpen: storeOpen(acc) };
+  return { merchCheckout, orders, fx, storeOpen: storeOpen(acc), sendWays: acc.store_apply?.ways || [] };
 }
 
 async function servePage(env, store, acc, target, url, fetcher = fetch) {

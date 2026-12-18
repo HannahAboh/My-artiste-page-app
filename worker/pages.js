@@ -69,7 +69,7 @@ export function checkDraft(input, { slug }) {
 }
 
 /** The live settings as fans get them: the page's own address, and the mailing list saving to our database. */
-export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false, orders = [], fx = null, botKey = "", storeOpen = true }) {
+export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false, orders = [], fx = null, botKey = "", storeOpen = true, sendWays = [] }) {
   const site = structuredClone(live);
   // Artists with a connected bank take donations of any amount through our checkout (see payouts.js)
   if (site.support && typeof site.support === "object") {
@@ -90,7 +90,7 @@ export function publicSite(live, { slug, pageUrl, donations = false, merchChecko
   const links = site.shop?.mode === "links";
   // A store only opens once the owner has checked it, and pauses while a problem report is open (storeOpen).
   // Both kinds take orders through /api/order: the fan orders first and pays once the artist accepts (17 Dec).
-  const shop = site.shop && storeOpen && (links || merchCheckout) ? publicShop(site, orders, { endpoint: "/api/order" }) : null;
+  const shop = site.shop && storeOpen && (links || merchCheckout) ? publicShop(site, orders, { endpoint: "/api/order", sendWays }) : null;
   if (shop && links && shop.products.length) site.shop = shop;
   else if (shop && shop.products.length && shop.delivery.length) site.shop = { ...shop, ...(fx && shop.currency === "NGN" && { fx }) };
   else {

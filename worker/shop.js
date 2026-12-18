@@ -42,7 +42,7 @@ export const HOLDS_STOCK = ["paid", "accepted", "pending"];
 export const storeOpen = acc => !!acc && acc.store_status === "approved" && !acc.merch_frozen && acc.status !== "locked";
 
 /** The store as the artist set it up in their live page settings. */
-export function shopOf(site) {
+export function shopOf(site, { sendWays = [] } = {}) {
   const s = site?.shop;
   if (!s || typeof s !== "object") return null;
   const products = (Array.isArray(s.products) ? s.products : []).filter(p => p && p.id && p.name && +p.price > 0).map(p => ({
@@ -59,11 +59,23 @@ export function shopOf(site) {
   // "each": the artist adds the delivery price to each order when they accept it (it depends on where the fan lives);
   // "fixed": one price per delivery option, set in advance. Stores set up before December 2026 with priced options stay "fixed".
   const deliveryMode = s.deliveryMode === "each" || s.deliveryMode === "fixed" ? s.deliveryMode : delivery.some(d => !d.pickup) ? "fixed" : "each";
-  return { mode: s.mode === "links" ? "links" : "checkout", currency: String(s.currency || "NGN").toUpperCase(), products, delivery, deliveryMode };
+  // the ways the artist sends ("each" mode): fans pick one at checkout, without a price (Joshua, 18 Dec)
+  const ways = (Array.isArray(s.ways) && s.ways.length ? s.ways : Array.isArray(sendWays) ? sendWays : []).map(w => (w === "local" ? "rider" : w)).filter(w => SEND_WAYS.includes(w) && w !== "pickup").filter((w, i, a) => a.indexOf(w) === i);
+  return { mode: s.mode === "links" ? "links" : "checkout", currency: String(s.currency || "NGN").toUpperCase(), products, delivery, deliveryMode, whatsapp: str(s.whatsapp, 30), ways };
 }
 /** The delivery choices a fan sees: "Delivery to you" (price added later) plus any pickup, or the artist's fixed options. */
 export const EACH_DELIVERY = { id: "deliver", name: "Delivery to you", price: 0, pickup: false, each: true };
-export const fanDelivery = shop => (shop.deliveryMode === "each" ? [EACH_DELIVERY, ...shop.delivery.filter(d => d.pickup).map(d => ({ ...d, price: 0 }))] : shop.delivery);
+/** The ways a fan can pick when the artist prices delivery per order: no price shown, just how it comes and who pays. */
+export function wayOptions(shop) {
+  const ng = shop.mode !== "links";
+  const W = ng
+    ? { bolt: ["Bolt or inDrive", "The artist books a driver to bring it to you. You pay the driver for delivery when it arrives."], rider: ["Dispatch rider", "The artist books a rider to bring it to you. You pay the rider for delivery when it arrives."], courier: ["Courier (like GIG or DHL)", "For other states. The courier's price is added to your order before you pay."] }
+    : { courier: ["Courier (like USPS or UPS)", "The delivery price is added before you pay"], rider: ["Local delivery", "The delivery price is added before you pay"], bolt: ["Courier", "The delivery price is added before you pay"] };
+  return (shop.ways || []).filter(w => !(!ng && w === "bolt")).map(w => ({ id: `way-${w}`, name: W[w][0], note: W[w][1], price: 0, pickup: false, each: true, way: w }));
+}
+export const fanDelivery = shop => (shop.deliveryMode === "each"
+  ? [...(shop.ways?.length ? wayOptions(shop) : [EACH_DELIVERY]), ...shop.delivery.filter(d => d.pickup).map(d => ({ ...d, price: 0 }))]
+  : shop.delivery);
 /** Do two names match? (the name an artist typed and the name on their bank account) */
 export function namesMatch(a, b) {
   const w = x => String(x || "").toLowerCase().replace(/[^a-z\u00c0-\u024f ]/g, " ").split(/\s+/).filter(t => t.length > 1);
@@ -73,6 +85,18 @@ export function namesMatch(a, b) {
   return short.length >= 2 && short.every(t => long.includes(t));
 }
 export const STORE_WAYS = ["bolt", "courier", "rider", "local", "pickup"];
+/** Who pays for delivery (Joshua, 18 Dec): with Bolt / inDrive or a dispatch rider (Nigeria), the fan pays the driver when it
+ *  arrives, so the order is the merch price only. Couriers (GIG, DHL…) are paid by the artist, who adds the price on Accept. */
+export const DRIVER_WAYS = ["bolt", "rider"];
+/** A WhatsApp number as wa.me wants it (country code, digits only), or "" if it doesn't look like a phone number. */
+export function waNumber(raw, currency = "NGN") {
+  const s = String(raw || "").trim(), d = s.replace(/\D/g, "");
+  if (d.length < 8 || d.length > 15) return "";
+  if (s.startsWith("+") || s.startsWith("00")) return d.replace(/^00/, "");
+  if (currency === "NGN" && /^0[789]\d{9}$/.test(d)) return "234" + d.slice(1);
+  if (currency === "NGN" && /^[789]\d{9}$/.test(d)) return "234" + d;
+  return d;
+}
 
 /** Units sold of each product since the artist last typed its stock number. */
 export function soldSince(products, orders) {
@@ -93,8 +117,8 @@ export function soldSince(products, orders) {
 export const leftOf = (p, sold) => (p.soldOut ? 0 : p.stock === null ? Infinity : Math.max(0, p.stock - (sold[p.id] || 0)));
 
 /** The page's store as fans get it: what's left of each product, and where to send orders. */
-export function publicShop(site, orders, { endpoint }) {
-  const shop = shopOf(site);
+export function publicShop(site, orders, { endpoint, sendWays = [] }) {
+  const shop = shopOf(site, { sendWays });
   if (!shop) return null;
   const sold = soldSince(shop.products, orders);
   return {
@@ -115,19 +139,22 @@ export function trackView(o) {
     sent: day(o.sent_at), method: sh.method || "", courier: sh.courier || "", tracking: sh.tracking || "",
     riderName: sh.riderName || "", riderPhone: sh.riderPhone || "", pickupNote: sh.note || "", courierDelivered: sh.courierDelivered || "",
     got: !!o.got_at, reported: !!o.report, collected: day(sh.collectedAt), ready: sh.method === "pickup" && !sh.collectedAt,
-    trip: sh.trip || "", driver: sh.driver || "", plate: sh.plate || "",
+    trip: sh.trip || "", driver: sh.driver || "", plate: sh.plate || "", driverPays: !!o.delivery?.driverPays,
     autoDays: autoDaysOf(sh.method), trackLink: sh.method === "courier" ? trackLink(sh) : "", trackPaste: sh.method === "courier" && trackPaste(sh), photo: sh.method !== "courier" && sh.photo ? sh.photo : "",
   };
 }
 
 /** What the fan sees on their order page (opened with the secret link from their email). */
-export function fanView(o, acc) {
+export function fanView(o, acc, { wa = "" } = {}) {
   return {
     id: o.id, status: o.status === "pending" ? "accepted" : o.status, items: o.items, item: itemsText(o.items), total: o.total, currency: o.currency,
     amount: money(o.total, o.currency), subtotal: o.subtotal, deliveryFee: o.delivery_fee, delivery: o.delivery?.name || "", pickup: !!o.delivery?.pickup, feeLater: !!o.delivery?.each && o.status === "requested",
     answerBy: o.answer_by, payBy: o.pay_by, acceptedAt: o.accepted_at, paidAt: o.paid_at, plan: o.plan || "",
     payMode: o.pay_mode || "paystack", payLink: o.pay_mode === "link" && ["accepted", "pending"].includes(o.status) ? o.pay_link || "" : "", artist: acc ? (acc.artist_name || acc.spotify_name || acc.full_name || "") : "",
-    closed: o.closed ? { by: o.closed.by, why: o.closed.why || "", at: o.closed.at } : null,
+    closed: o.closed ? { by: o.closed.by, why: o.closed.why || "", at: o.closed.at } : null, driverPays: !!o.delivery?.driverPays,
+    way: o.delivery?.way || "", changed: o.delivery?.changed ? { from: o.delivery.changed.from, why: o.delivery.changed.why || "" } : null,
+    // the artist's WhatsApp, only once they've accepted the order (and only if they added one in Merch > Delivery)
+    ...(wa && ["accepted", "pending", "paid"].includes(o.status) && { whatsapp: wa }),
     ...(o.status === "paid" && { track: trackView(o) }),
   };
 }
@@ -159,6 +186,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
   const wantsMail = async acc => { try { return (await store.getPage(acc.id))?.draft?.dash?.notify?.order !== false; } catch { return true; } };
   const deliveryLine = o => (o.delivery?.pickup ? `Pick up${o.delivery.name ? ` (${o.delivery.name})` : ""}` : `${o.delivery?.name || "Delivery"} to ${o.address}`);
   const WAYS = { courier: "by courier", bolt: "with Bolt Send or inDrive", rider: "with a dispatch rider", pickup: "for pickup" };
+  const WAY_NAME = { courier: "a courier", bolt: "Bolt or inDrive", rider: "a dispatch rider" };
   const safely = async (what, fn) => { try { await fn(); } catch (e) { log(what, e); } };
   const mine = async (acc, id) => { const o = await store.findOrder({ id: str(id, 20).toUpperCase() }); return o && acc && o.account_id === acc.id ? o : null; };
   const fanOrder = async (acc, id, key) => { const o = await mine(acc, id); return o && o.fan_key && str(key, 40) === o.fan_key ? o : null; };
@@ -175,7 +203,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
     /** A fan's order: checks it against the live settings and saves it as a request. Nothing is paid yet. */
     async request(acc, live, body, { pageUrl }) {
       if (!acc || !storeOpen(acc)) return { error: "This store isn't taking orders right now." };
-      const shop = shopOf(live);
+      const shop = shopOf(live, { sendWays: acc.store_apply?.ways || [] });
       if (!shop || live.sections?.store === false || !shop.products.length) return { error: "This store isn't taking orders right now." };
       const links = shop.mode === "links";
       if (!links && !acc.payout_subaccount) return { error: "This store isn't taking orders right now." };
@@ -211,7 +239,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       if (!links && total > MAX[shop.currency]) return { error: "That's more than we can take in one go. Please split it into smaller orders." };
       const id = `MAP-${code(6)}`, o = await store.addOrder({
         id, reference: `${id}-${code(6)}`.toLowerCase(), account_id: acc.id, status: "requested", items,
-        delivery: del ? { id: del.id, name: del.name, price: del.price, pickup: del.pickup, ...(del.each && { each: true }) } : null,
+        delivery: del ? { id: del.id, name: del.name, price: del.price, pickup: del.pickup, ...(del.each && { each: true }), ...(del.way && { way: del.way }), ...(del.pickup && { way: "pickup" }) } : null,
         subtotal, delivery_fee: fee, total, currency: shop.currency,
         fan_name: name, fan_email: email, fan_phone: phone, address, note: str(body.note, 300),
         fan_key: code(16), answer_by: later(WAIT_HOURS), pay_mode: links ? "link" : "paystack",
@@ -228,7 +256,10 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
     /** The fan's order page (the link in their emails). */
     async view(acc, id, key) {
       const o = await fanOrder(acc, id, key);
-      return o ? { order: fanView(o, acc) } : { error: "We couldn't find that order. Use the link in your email." };
+      if (!o) return { error: "We couldn't find that order. Use the link in your email." };
+      let wa = "";
+      if (["accepted", "pending", "paid"].includes(o.status)) try { wa = waNumber(shopOf((await store.getPage(acc.id))?.live)?.whatsapp, o.currency); } catch {}
+      return { order: fanView(o, acc, { wa }) };
     },
 
     /** The artist accepts: they have it and say how they'll send it. The fan gets a "pay now" link for the next 24 hours. */
@@ -247,10 +278,16 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
           if (want && want > leftOf(p, sold)) return { error: `You don't have enough ${p.name} left for this order. Add more stock in Merch, or decline it.` };
         }
       }
-      // the delivery price: typed by the artist now (it depends on the fan's address), or their fixed price, which they can change
+      // the delivery price: typed by the artist now (it depends on the fan's address), or their fixed price, which they can change.
+      // Bolt / inDrive / rider in Nigeria: the fan pays the driver on arrival, so there's no delivery price in the order.
+      const driverPays = o.pay_mode !== "link" && DRIVER_WAYS.includes(plan) && !!o.delivery?.each; // fixed prices stay as the artist set them
+      // the fan asked for one way; the artist can send it another way (traffic, too far...) and says why. The fan is told and can cancel free.
+      const want = o.delivery?.way && o.delivery.way !== "pickup" ? o.delivery.way : "";
+      const changed = want && plan !== want ? { from: want, why: str(b.changeWhy, 80) || "It works better this way" } : null;
       let fee = o.delivery_fee || 0;
-      const typed = b.fee !== undefined && b.fee !== null && String(b.fee).trim() !== "";
-      if (typed) {
+      const typed = !driverPays && b.fee !== undefined && b.fee !== null && String(b.fee).trim() !== "";
+      if (driverPays) fee = 0;
+      else if (typed) {
         const f = Math.round(parseFloat(String(b.fee).replace(/[^0-9.]/g, "")) * 100);
         if (!(f >= 0)) return { error: "Check the delivery price." };
         fee = f;
@@ -266,11 +303,12 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         payLink = own || (pp ? `https://paypal.me/${pp[2]}/${(total / 100).toFixed(total % 100 ? 2 : 0)}${o.currency}` : payLink);
       }
       const at = iso(now()), updated = await store.updateOrder(o.id, { status: "accepted", accepted_at: at, pay_by: later(WAIT_HOURS), plan,
-        delivery_fee: fee, total, ...(o.delivery && { delivery: { ...o.delivery, price: fee / 100 } }), ...(o.pay_mode === "link" && { pay_link: payLink }) }, { onlyIf: "requested" });
+        delivery_fee: fee, total, ...(o.delivery && { delivery: { ...o.delivery, price: fee / 100, driverPays, changed } }), ...(o.pay_mode === "link" && { pay_link: payLink }) }, { onlyIf: "requested" });
       if (!updated) return { error: "This order can't be accepted any more." };
       const artist = artistName(acc);
       await safely("order accepted email", () => mail.orderAccepted(o.fan_email, { name: o.fan_name, artist, id: o.id, items: itemsText(o.items), total: money(total, o.currency),
-        itemsTotal: money(o.subtotal || 0, o.currency), delivery: o.delivery?.pickup ? "" : money(fee, o.currency),
+        itemsTotal: money(o.subtotal || 0, o.currency), delivery: o.delivery?.pickup ? "" : money(fee, o.currency), driverPays,
+        changed: changed ? (ab => `You asked for ${ab && changed.from === "rider" ? "local delivery" : WAY_NAME[changed.from] || "another way"}, but ${artist} will send it ${ab && plan === "rider" ? "by local delivery" : WAYS[plan]} instead (${changed.why}).`)(o.pay_mode === "link") : "",
         how: WAYS[plan], url: orderLink(acc, o), hours: WAIT_HOURS, link: o.pay_mode === "link" }));
       return { ok: true, order: forArtist(acc, updated) };
     },
@@ -476,8 +514,8 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       ship.at = day(sentAt);
       const updated = await store.updateOrder(o.id, { ship: { ...(o.ship || {}), ...ship }, sent_at: sentAt });
       if (first) try {
-        const how = method === "rider" ? `with a dispatch rider, ${ship.riderName} (${ship.riderPhone})` : method === "pickup" ? `ready for you to pick up${ship.note ? `: ${ship.note}` : ""}`
-          : method === "bolt" ? `with Bolt Send or inDrive: driver ${ship.driver}, plate ${ship.plate}${ship.trip ? `. Follow the trip: ${ship.trip}` : ""}`
+        const how = method === "rider" ? `with a dispatch rider, ${ship.riderName} (${ship.riderPhone})${o.delivery?.driverPays ? ". Please pay the rider for delivery when it arrives" : ""}` : method === "pickup" ? `ready for you to pick up${ship.note ? `: ${ship.note}` : ""}`
+          : method === "bolt" ? `with Bolt Send or inDrive: driver ${ship.driver}, plate ${ship.plate}${ship.trip ? `. Follow the trip: ${ship.trip}` : ""}${o.delivery?.driverPays ? ". Please pay the driver for delivery when it arrives" : ""}`
           : `by courier${ship.courier ? ` (${ship.courier})` : ""}${ship.tracking ? `, tracking number ${ship.tracking}` : ""}${trackLink(ship) ? `. Track it here: ${trackLink(ship)}` : ""}`;
         await mail.orderSent(o.fan_email, { name: o.fan_name, artist: artistName(acc), id: o.id, items: itemsText(o.items), how, pickup: method === "pickup", trackUrl: o.fan_key ? `${pageUrl}?order=${o.id}&key=${o.fan_key}` : `${pageUrl}?order=${o.id}` });
       } catch (e) { log("order sent email failed", e); }
