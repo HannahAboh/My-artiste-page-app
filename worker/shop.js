@@ -15,7 +15,7 @@
 // the fan's browser sends. Stores only open to fans after the owner approves them (store_status "approved").
 
 import { pageUrlFor } from "./pages.js";
-import { trackLink } from "./couriers.js";
+import { trackLink, trackPaste } from "./couriers.js";
 
 const MIN = { NGN: 10000 };          // ₦100 smallest order (in kobo)
 const MAX = { NGN: 500000000 };      // ₦5,000,000 largest
@@ -28,6 +28,12 @@ const code = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => CODE[b
 const day = t => (t ? String(t).slice(0, 10) : "");
 export const WAIT_HOURS = 24;                    // to accept or decline, and then to pay
 const HOUR = 3600000;
+// how long after "Mark as sent" an order counts as delivered if the fan says nothing (Joshua, 18 Dec): Bolt / inDrive
+// travel inside one city (1 day); riders, local delivery and pickup 3 days; couriers 21 days (or when tracking says delivered).
+// The fan can still report a problem up to 3 days after that.
+export const AUTO_DAYS = { bolt: 1, rider: 3, pickup: 3, courier: 21 };
+export const REPORT_GRACE_DAYS = 3;
+const autoDaysOf = method => AUTO_DAYS[method] || AUTO_DAYS.courier;
 const REMIND_HOURS = 6; // remind the artist when this many hours are left to answer
 export const SEND_WAYS = ["courier", "bolt", "rider", "pickup"]; // bolt = Bolt Send / inDrive (Nigeria)
 /** Orders that hold stock: paid ones, and accepted ones waiting to be paid. */
@@ -95,7 +101,7 @@ export function trackView(o) {
     riderName: sh.riderName || "", riderPhone: sh.riderPhone || "", pickupNote: sh.note || "", courierDelivered: sh.courierDelivered || "",
     got: !!o.got_at, reported: !!o.report,
     trip: sh.trip || "", driver: sh.driver || "", plate: sh.plate || "",
-    trackLink: sh.method === "courier" ? trackLink(sh) : "",
+    autoDays: autoDaysOf(sh.method), trackLink: sh.method === "courier" ? trackLink(sh) : "", trackPaste: sh.method === "courier" && trackPaste(sh), photo: sh.method !== "courier" && sh.photo ? sh.photo : "",
   };
 }
 
@@ -386,13 +392,18 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       if (!why) return { error: "Choose what's wrong." };
       if (msg.length < 10) return { error: "Tell us a little more about what happened." };
       if (o.report && !o.report.sorted) return { ok: true, already: true };
-      const report = { why, msg, at: new Date().toISOString(), photos: Math.max(0, Math.min(10, +b.photos || 0)) };
+      // too late? 3 days after it counted as delivered (by the courier's tracking, or the wait for its delivery type)
+      const done = o.ship?.courierDelivered ? new Date(o.ship.courierDelivered + "T23:59:59Z") : o.sent_at ? new Date(new Date(o.sent_at).getTime() + autoDaysOf(o.ship?.method) * 864e5) : null;
+      if (done && now() > new Date(done.getTime() + REPORT_GRACE_DAYS * 864e5)) return { error: "It's too late to report a problem with this order. Please contact the artist directly." };
+      const fresh = await store.findOrder({ id: o.id }).catch(() => null), photoUrls = (fresh?.fan_photos || o.fan_photos || []).slice(0, 6);
+      const report = { why, msg, at: new Date().toISOString(), photos: photoUrls.length || Math.max(0, Math.min(10, +b.photos || 0)), photoUrls };
       await store.updateOrder(o.id, { report });
       const artist = artistName(acc), details = [`Order ${o.id} from ${artist}`, `Items: ${itemsText(o.items)}`, `Paid: ${money(o.total, o.currency)} on ${day(o.paid_at)}`,
-        `Buyer: ${o.fan_name} (${o.fan_email})`, `Sent: ${o.sent_at ? `${day(o.sent_at)} · ${o.ship?.method || ""} ${o.ship?.courier || ""} ${o.ship?.tracking || ""}`.trim() : "not yet"}`];
+        `Buyer: ${o.fan_name} (${o.fan_email})`, `Sent: ${o.sent_at ? `${day(o.sent_at)} · ${o.ship?.method || ""} ${o.ship?.courier || ""} ${o.ship?.tracking || ""}`.trim() : "not yet"}`,
+        ...photoUrls.map((u, i) => `Fan's photo ${i + 1}: ${site}${u}`)];
       try { await mail.orderProblem(support, { why, msg, details, replyTo: o.fan_email }); } catch (e) { log("report email (support) failed", e); }
       try { await mail.orderProblemArtist(acc.email, { name: acc.full_name || artist, fan: o.fan_name, id: o.id, why, msg, dashboardUrl: `${site}/dashboard` }); } catch (e) { log("report email (artist) failed", e); }
-      try { await mail.reportReceived(o.fan_email, { name: o.fan_name, id: o.id, artist, photos: report.photos > 0, replyTo: support }); } catch (e) { log("report email (fan) failed", e); }
+      try { await mail.reportReceived(o.fan_email, { name: o.fan_name, id: o.id, artist, photos: report.photos > 0 && !photoUrls.length, replyTo: support }); } catch (e) { log("report email (fan) failed", e); }
       // buyer protection: the artist's merch money stays with Paystack (and the store pauses) until it's sorted
       await safely("freeze merch payouts", () => freeze(acc, true));
       return { ok: true };
@@ -413,6 +424,9 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         : method === "rider" ? { method, riderName: str(b.riderName, 60), riderPhone: str(b.riderPhone, 30) }
         : method === "bolt" ? { method, trip: /^https?:\/\/\S+$/.test(str(b.trip, 300)) ? str(b.trip, 300) : "", driver: str(b.driver, 60), plate: str(b.plate, 20) }
         : { method, note: str(b.note, 120) };
+      // a photo at the door (rider, Bolt, local delivery) or at pickup: the artist's proof, added now or later
+      const ph = str(b.photo, 200);
+      if (method !== "courier" && new RegExp(`^/media/a/${acc.id}/[0-9a-f]{16}\\.(webp|jpg|png|avif)$`).test(ph)) ship.photo = ph;
       if (method === "rider" && (!ship.riderName || !ship.riderPhone)) return { error: "Add your rider's name and phone number." };
       if (method === "bolt" && (!ship.driver || !ship.plate)) return { error: "Add the driver's name and plate number." };
       const first = !o.sent_at, sentAt = o.sent_at || new Date().toISOString();

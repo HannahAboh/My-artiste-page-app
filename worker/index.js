@@ -144,6 +144,13 @@ async function copyPhoto(env, store, accountId, src, fetcher) {
   } catch (e) { console.error("photo copy failed", e.message); return null; }
 }
 
+/** A photo for an order (a fan's report photo): stored like the artist's photos, but not in their photo library. */
+async function putOrderPhoto(env, accountId, body, type) {
+  const key = `a/${accountId}/${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}.${PHOTO_TYPES[type]}`;
+  await env.PHOTOS.put(key, body, { httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" } });
+  return `/media/${key}`;
+}
+
 async function servePhoto(env, key) {
   if (!env.PHOTOS || !/^a\/[0-9a-f-]{36}\/[0-9a-f]{16}\.(webp|jpg|png|avif)$/.test(key)) return new Response("Not found", { status: 404 });
   const obj = await env.PHOTOS.get(key);
@@ -800,6 +807,22 @@ export async function handle(request, env, fetcher = fetch) {
       if (is("GET", "/api/order/track")) {
         const o = await shop.find(acc, url.searchParams.get("id"), url.searchParams.get("email"), url.searchParams.get("key"));
         return o ? json({ order: trackView(o) }) : json({ error: "We couldn't find that order. Check the number and the email you paid with." }, 404);
+      }
+      // the fan adds photos to a problem report (damaged or wrong item): uploaded from their phone, shrunk first
+      if (is("POST", "/api/order/photo")) {
+        if (!(await allowed(env, request, "order"))) return tooFast();
+        if (!env.PHOTOS) return json({ error: "Photo uploads aren't switched on yet. Please reply to our email with your photos." }, 503);
+        const o = await shop.find(acc, url.searchParams.get("id"), url.searchParams.get("email"), url.searchParams.get("key"));
+        if (!o) return json({ error: "We couldn't find that order." }, 404);
+        if ((o.fan_photos || []).length >= 6) return json({ error: "You can add up to 6 photos." }, 400);
+        const type = (request.headers.get("Content-Type") || "").split(";")[0].trim();
+        if (!PHOTO_TYPES[type]) return json({ error: "Please choose a JPG, PNG or WebP photo." }, 400);
+        const body = await request.arrayBuffer();
+        if (body.byteLength > MAX_PHOTO_BYTES) return json({ error: "That photo is too big. Please choose a smaller one." }, 413);
+        if (body.byteLength < 100) return json({ error: "That photo looks empty." }, 400);
+        const url2 = await putOrderPhoto(env, acc.id, body, type);
+        await store.updateOrder(o.id, { fan_photos: [...(o.fan_photos || []), url2] });
+        return json({ ok: true, url: url2 });
       }
       if (is("POST", "/api/order/got")) { const b = await readJson(request); const r = await shop.got(acc, b.id, b.email, b.key); return json(r, r.error ? 404 : 200); }
       if (is("POST", "/api/order/report")) { const r = await shop.report(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }

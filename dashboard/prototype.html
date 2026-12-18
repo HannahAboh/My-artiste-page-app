@@ -769,6 +769,7 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .ord-opts button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);font:600 13.5px/1 var(--f);color:var(--ink);cursor:pointer}
 .ord-opts button.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .ord-fine{margin:0;color:var(--soft)}
+#shipPhotoF input[type=file]{width:100%;max-width:100%;min-width:0;box-sizing:border-box;font-size:14px}
 .ord-rules{margin-top:16px;padding:14px 16px;border-radius:14px;border:1px solid var(--line,#e5e2ea);background:var(--card,#fff)}
 .ord-rules summary{cursor:pointer;font-weight:700}
 .ord-rules > b{display:block;margin-top:14px}
@@ -3136,6 +3137,8 @@ $("#paySched2").addEventListener("click", e => { const b = e.target.closest("but
 /* ---------- merch buyer protection: how it was sent, delivered, problems ---------- */
 // Real version: saved on the order in Supabase; the fan's tracking page reads the same record.
 const AUTO_DAYS = 21, REPORT_DAYS = 14, SORT_DAYS = 7;
+// counts as delivered: Bolt / inDrive 1 day, rider, local delivery and pickup 3 days, courier 21 days (same as worker/shop.js AUTO_DAYS)
+const autoDaysOf = sh => ({ bolt: 1, rider: 3, pickup: 3 })[sh?.method] || AUTO_DAYS;
 const SHIP_SAMPLE = {
   o3:{ ship:{ method:"courier", courier:"GIG Logistics", tracking:"GIG-582913", at:"2026-11-26" }, got:"2026-11-27" },
   o4:{ ship:{ method:"rider", riderName:"Tunde", riderPhone:"0803 555 0142", at:"2026-11-12" }, problem:{ why:"It never arrived", msg:"The rider said he'd come on Friday but nobody came.", at:"2026-11-26" } },
@@ -3157,7 +3160,7 @@ function ordState(r){
   if (probOf(r)) return "Problem";
   if (SHIP_SAMPLE[r.id]?.got) return "Delivered";
   if (sh.courierDelivered) return "Delivered";
-  return addD(sh.at, AUTO_DAYS) <= TODAY ? "Delivered" : "Sent";
+  return addD(sh.at, autoDaysOf(sh)) <= TODAY ? "Delivered" : "Sent";
 }
 function shipText(sh){
   if (sh.method === "rider") return `Dispatch rider${sh.riderName ? ` <b>${esc(sh.riderName)}</b>` : ""}${sh.riderPhone ? ` · ${esc(sh.riderPhone)}` : ""}`;
@@ -3175,8 +3178,8 @@ histRow = function(k, r){
     const got = SHIP_SAMPLE[r.id]?.got;
     const when = got ? `${first(r)} confirmed it arrived on ${fmtD(got)}.`
       : sh.courierDelivered ? `<span class="proof-ok">✓ ${esc(sh.courier || "The courier")} tracking shows it was delivered on ${fmtD(sh.courierDelivered)}. That's your proof.</span>`
-      : st === "Delivered" ? `Counted as delivered on ${fmtD(addD(sh.at, AUTO_DAYS))}. No problem was reported.`
-      : st === "Sent" ? `Waiting for ${first(r)} to tap "I got it". If there's no problem, it counts as delivered on ${fmtD(addD(sh.at, AUTO_DAYS))}.` : "";
+      : st === "Delivered" ? `Counted as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh)))}. No problem was reported.`
+      : st === "Sent" ? `Waiting for ${first(r)} to tap "I got it". If there's no problem, it counts as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh)))}.` : "";
     track = `<div class="trk-line"><span class="trk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span><span>Sent ${fmtD(sh.at)} · ${shipText(sh)}${when ? `<br><span class="small">${when}</span>` : ""}</span></div>`;
   }
   if (pr){
@@ -3297,7 +3300,7 @@ const SEND_WAYS = () => usesPaystack()
   ? [["courier", "Courier"], ["bolt", "Bolt Send / inDrive"], ["rider", "Dispatch rider"], ["pickup", "Pickup"]]
   : [["courier", "Courier"], ["rider", "Local delivery"], ["pickup", "Pickup"]];
 // same list and links as worker/couriers.js (the fan's "Track my parcel" button)
-const COURIER_LINKS = { "GIG Logistics": n => `https://t.17track.net/en#nums=${encodeURIComponent(n)}`,
+const COURIER_LINKS = { "GIG Logistics": () => "https://giglogistics.com/track-shipment/",
   "DHL": n => `https://www.dhl.com/global-en/home/tracking/tracking-express.html?submit=1&tracking-id=${encodeURIComponent(n)}`,
   "UPS": n => `https://www.ups.com/track?tracknum=${encodeURIComponent(n)}`, "FedEx": n => `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(n)}`,
   "USPS": n => `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(n)}`, "Royal Mail": n => `https://www.royalmail.com/track-your-item#/tracking-results/${encodeURIComponent(n)}`,
@@ -3391,8 +3394,13 @@ document.addEventListener("click", async e => {
   const pick = $("#shipCourierPick");
   const syncCourier = () => { const other = pick.value === "Other"; cField.hidden = !other; $("#shipLinkF").hidden = !other; if (!other) cIn.value = pick.value; };
   pick.addEventListener("change", () => { if (pick.value === "Other") cIn.value = ""; syncCourier(); });
+  // a photo at the door (rider, Bolt / inDrive, local delivery) or at pickup: proof if a fan says it never arrived
+  $('.ship-f[data-how="pickup"]').insertAdjacentHTML("afterend", `<div class="field" id="shipPhotoF"><label for="shipPhoto"><span id="shipPhotoL">Photo at the door</span> <i>Optional · add it now or later</i></label>
+      <input id="shipPhoto" type="file" accept="image/*"><span class="hint" id="shipPhotoHas" hidden>You've added a photo. Choose another to replace it.</span>
+      <span class="hint">Your proof if a fan says it never arrived. Ask the rider or driver to send it to you, or take it yourself.</span></div>`);
   const _show = shipShow;
   shipShow = function(){
+    $("#shipPhotoF").hidden = shipHow === "courier"; $("#shipPhotoL").textContent = shipHow === "pickup" ? "Photo when they collect it" : "Photo at the door";
     const ps = usesPaystack();
     how.querySelector('[data-v="bolt"]').hidden = !ps;
     how.querySelector('[data-v="rider"]').textContent = ps ? "Dispatch rider" : "Local delivery";
@@ -3407,7 +3415,12 @@ document.addEventListener("click", async e => {
   openShip = function(id){ _open(id); const r = ordFind(id), sh = shipOf(r) || {};
     if (!shipOf(r) && r?.plan){ shipHow = r.plan === "bolt" && !usesPaystack() ? "courier" : r.plan; }
     $("#shipTrip").value = sh.trip || ""; $("#shipDriver").value = sh.driver || ""; $("#shipPlate").value = sh.plate || ""; $("#shipLink").value = sh.link || "";
+    $("#shipPhoto").value = ""; $("#shipPhotoHas").hidden = !sh.photo;
     shipShow(); };
+  // the sample keeps a note that a photo was added (the live dashboard uploads it)
+  let samplePhoto = false;
+  $("#shipSave").addEventListener("click", () => { samplePhoto = !!$("#shipPhoto").files.length && shipHow !== "courier" ? shipId : false; }, true);
+  $("#shipSave").addEventListener("click", () => { const d = D(); if (!window.LIVE && samplePhoto && d.ship?.[samplePhoto]){ d.ship[samplePhoto].photo = "sample"; try { save(); } catch (er) {} renderEarn(); } });
   // a courier must be picked; the link for "Other" is saved with the rest
   $("#shipSave").addEventListener("click", e => {
     if (shipHow !== "courier") return;
@@ -3429,6 +3442,8 @@ document.addEventListener("click", async e => {
 let boltSave = (r, sh) => { const d = D(); d.ship = d.ship || {}; d.ship[r.id] = sh; d.histStatus = d.histStatus || {}; d.histStatus[r.id] = "Sent"; r.status = "Sent"; try { save(); } catch (er) {} return Promise.resolve(); };
 { const _t = shipText; shipText = function(sh){ const tl = sh.method === "courier" ? trackLinkOf(sh) : "";
   if (tl) return `${_t(sh)} · <a href="${esc(tl)}" target="_blank" rel="noopener">Track my parcel</a> <span class="small">(your fan sees this button)</span>`;
+  const ph = sh.method !== "courier" && sh.photo ? (/^\/media\//.test(sh.photo) ? ` · <a href="${esc(sh.photo)}" target="_blank" rel="noopener">photo</a>` : " · photo added") : "";
+  if (ph) return (sh.method === "bolt" ? `Bolt / inDrive${sh.driver ? ` <b>${esc(sh.driver)}</b>` : ""}${sh.plate ? ` · ${esc(sh.plate)}` : ""}${sh.trip ? ` · <a href="${esc(sh.trip)}" target="_blank" rel="noopener">trip link</a>` : ""}` : _t(sh)) + ph;
   return sh.method === "bolt" ? `Bolt / inDrive${sh.driver ? ` <b>${esc(sh.driver)}</b>` : ""}${sh.plate ? ` · ${esc(sh.plate)}` : ""}${sh.trip ? ` · <a href="${esc(sh.trip)}" target="_blank" rel="noopener">trip link</a>` : ""}` : _t(sh); }; }
 // alerts and red numbers: new order requests count as something to do
 { const _l = actLine; actLine = function(a){ if (a.kind === "order" && a.req) return [`<b>${esc(a.who)}</b> wants to order`, `${esc(a.item)}${a.opt ? " · " + esc(a.opt) : ""} · accept or decline within ${ORD_WAIT_H} hours`]; return _l(a); }; }
@@ -3441,7 +3456,7 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li><b>You answer within ${ORD_WAIT_H} hours.</b> Accept and choose how you'll send it, or decline (for example, out of stock). If you don't answer, the order is cancelled. Nobody has paid, so there's nothing to refund.</li>
       <li><b>The fan pays within ${ORD_WAIT_H} hours.</b> ${ps ? "They pay with Paystack and the money goes to your merch payout." : "They pay you with your own PayPal or Stripe link. Check you've got it, then tap \"I've been paid\"."} They can cancel before paying. If they don't pay in time, the order is cancelled.</li>
       <li><b>You send it and tap Mark as sent.</b> Add your proof: the courier and tracking number, the Bolt or inDrive trip link with the driver and plate, or your rider's name, phone and a photo at the door. For pickups, a photo when they collect it.</li>
-      <li><b>The fan follows it.</b> Couriers give them a Track my parcel button. They tap "I got it" when it arrives. If they don't, it counts as delivered 21 days after you sent it, unless they report a problem.</li>
+      <li><b>The fan follows it.</b> Couriers give them a Track my parcel button. They tap "I got it" when it arrives. If they don't, it counts as delivered by itself: <b>1 day</b> after a Bolt or inDrive trip, <b>3 days</b> after a ${ps ? "dispatch rider" : "local delivery"} or pickup, and <b>21 days</b> after a courier (or as soon as the courier's tracking says delivered).</li>
     </ol>
     <b>Buyer protection (what your fans are promised)</b>
     <ul class="small">
@@ -3455,7 +3470,8 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
     <ul class="small">
       <li>Nobody can make you send anything before they've paid.</li>
       <li>If the courier's tracking says delivered, the fan can't say it never arrived.</li>
-      <li>Reports need a reason and a description, and photos for damaged or wrong items. Damaged or wrong items must be reported within 3 days of delivery.</li>
+      <li>Reports need a reason and a description. Fans add photos of damaged or wrong items from their phone, within 3 days of delivery.</li>
+      <li>Add a photo at the door (or at pickup) when you mark it sent, or later. It's your proof if a fan says it never arrived.</li>
       <li>Reports with no proof are closed in your favour. You can reply with your proof, and we decide within 2 working days.</li>
       <li>Fans who make false reports are blocked from ordering from any artist.</li>
     </ul>

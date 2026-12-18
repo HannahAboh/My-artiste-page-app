@@ -9,7 +9,7 @@ const w = await start(8857);
 const b = await chromium.launch();
 const bad = [];
 const ok = (cond, msg) => { if (!cond) bad.push(msg); };
-const block = /fonts\.(googleapis|gstatic)\.com|youtube|ytimg|i\.scdn\.co|noembed|bandsintown|itunes|open\.spotify|t\.17track|dhl\.com|stripe\.com/;
+const block = /fonts\.(googleapis|gstatic)\.com|youtube|ytimg|i\.scdn\.co|noembed|bandsintown|itunes|open\.spotify|giglogistics|dhl\.com|stripe\.com/;
 const side = (wd, ht) => ({ viewport: { width: wd, height: ht }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
 const sizes = [
   ["iPhone upright", { ...devices["iPhone 13"] }], ["iPhone sideways", { ...devices["iPhone 13 landscape"] }],
@@ -105,6 +105,22 @@ for (const [label, opts] of sizes) {
     ok(/dhl\.com.*tracking-id=JD0123/.test(await go.getAttribute("href")), `${tag}: Track my parcel opens DHL with the number`);
     const tb = await p.evaluate(() => { const c = document.getElementById("trkBody"); return { over: document.documentElement.scrollWidth - innerWidth, text: c.innerText }; });
     ok(tb.over <= 1 && /JD0123/.test(tb.text) && /Copy/.test(tb.text), `${tag}: tracking shows the number with Copy, and fits`);
+    // a damaged item: the fan reports it with a photo straight from their phone (shrunk, uploaded, linked to the report)
+    if (!links && ["iPhone upright", "laptop"].includes(label)) {
+      const row = w.T.orders.find(x => x.id === o.id); row.paid_at = new Date(Date.now() - 15 * 864e5).toISOString(); row.ship = { ...row.ship, method: "rider", riderName: "Musa", riderPhone: "0803" };
+      await p.goto(`${w.origin}/p/${a.acc.slug}?order=${o.id}&key=${o.fan_key}`, { waitUntil: "domcontentloaded" });
+      await p.locator("[data-track]").click(); await p.locator("#trkReport").click();
+      await p.selectOption("#trkWhy", "It arrived damaged"); await p.fill("#trkMsg", "The shirt came torn at the collar");
+      const png = await p.screenshot({ clip: { x: 0, y: 0, width: 40, height: 40 } });
+      await p.setInputFiles("#trkPhotos", { name: "torn.png", mimeType: "image/png", buffer: png });
+      await p.locator("#trkSend").click();
+      await p.waitForSelector("text=we've got your report", { timeout: 10000 }).catch(() => {});
+      const rep = w.T.orders.find(x => x.id === o.id).report;
+      ok(rep && rep.photoUrls?.length === 1 && /^\/media\/a\//.test(rep.photoUrls[0]), `${tag}: the fan's photo is uploaded with the report (${JSON.stringify(rep)})`);
+      ok(!/reply to the email/i.test(await p.textContent("#trkBody")), `${tag}: the fan isn't asked to email photos`);
+      await ng.me("/api/owner/shop", { method: "POST", body: { report: o.id, side: "artist" } }); // the owner closes it, so the store opens again
+      ok(!ng.acc.merch_frozen, `${tag}: closing the report unfreezes the store`);
+    }
     ok(!errs.length, `${tag}: no page errors (${errs})`);
     await ctx.close();
   }

@@ -820,6 +820,7 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 .otrk-row{display:flex;gap:10px;flex-wrap:wrap}
 .otrk-item{display:grid;gap:2px;padding:14px 16px;border-radius:14px;border:1px solid var(--line)}
 .otrk-no{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}
+.otrk-hint{display:block;margin-top:6px}
 .otrk-go{display:inline-flex;justify-content:center;margin-top:8px;width:max-content;max-width:100%;text-decoration:none}
 .otrk-steps{list-style:none;margin:0;padding:0;display:grid}
 .otrk-steps li{position:relative;display:grid;gap:2px;padding:0 0 18px 30px;font-size:14px;line-height:1.4}
@@ -1989,6 +1990,10 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const addDays = (d, n) => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
   const today = new Date().toISOString().slice(0, 10);
   let order = null, state = "find"; const autoDays = P.autoDeliveredDays || 21;
+  // phone photos are big: shrink to about 1600px before uploading
+  const shrink = f => new Promise((ok, no) => { const img = new Image(); img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
+    c.toBlob(b => b ? ok(b) : no(new Error("photo")), "image/jpeg", 0.85); }; img.onerror = no; img.src = URL.createObjectURL(f); });
   const DISPUTE = `<details><summary>Paid with PayPal or a card from abroad?</summary><ol>
     <li><b>PayPal:</b> open PayPal, go to the Resolution Centre, tap <i>Report a problem</i> and choose <i>Item not received</i>. You have 180 days.</li>
     <li><b>Card:</b> contact your bank or card company and ask to dispute the payment for an item that never arrived.</li>
@@ -1999,28 +2004,34 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       <label>Email you ordered with<input id="trkEmail" type="email" autocomplete="email" placeholder="you@example.com"></label>
       <p class="small" id="trkErr" hidden>Enter both your order number and email.</p>
       <button class="btn dark" type="button" id="trkFind">Find my order</button>${DISPUTE}`; return; }
-    const o = order, delivered = !!(o.got || o.courierDelivered), canReport = o.courierDelivered ? addDays(o.courierDelivered, 3) >= today : !o.got && addDays(o.paid, days) <= today;
+    // Bolt / inDrive count as delivered 1 day after sending, riders and pickup 3 days, couriers 21 (or when tracking says so);
+    // the fan can report up to 3 days after that. Local deliveries can be reported as soon as they're sent.
+    const o = order, auto = o.autoDays || autoDays, local = o.sent && o.method && o.method !== "courier";
+    const autoDone = o.sent ? addDays(o.sent, auto) : "", delivered = !!(o.got || o.courierDelivered || (local && autoDone <= today));
+    const canReport = o.courierDelivered ? addDays(o.courierDelivered, 3) >= today : local ? addDays(autoDone, 3) >= today : !o.got && addDays(o.paid, days) <= today;
     // the artist picks how it was sent: courier (tracking number optional), dispatch rider (name + phone), or hand delivery / pickup
-    const sentHow = o => o.method === "rider" ? `Sent with a dispatch rider${o.riderName ? `, <b>${esc(o.riderName)}</b>` : ""}${o.riderPhone ? ` · <a href="tel:${esc(o.riderPhone.replace(/[^+\d]/g, ""))}">${esc(o.riderPhone)}</a>` : ""}`
+    const door = o => /^\/media\//.test(o.photo || "") ? ` · <a href="${esc(o.photo)}" target="_blank" rel="noopener">${o.method === "pickup" ? "Photo at pickup" : "Photo at the door"}</a>` : "";
+    const sentHow = o => door(o) && o.method !== "courier" ? sentHow0(o) + door(o) : sentHow0(o);
+    const sentHow0 = o => o.method === "rider" ? `Sent with a dispatch rider${o.riderName ? `, <b>${esc(o.riderName)}</b>` : ""}${o.riderPhone ? ` · <a href="tel:${esc(o.riderPhone.replace(/[^+\d]/g, ""))}">${esc(o.riderPhone)}</a>` : ""}`
       : o.method === "pickup" ? `Handed over in person or ready for pickup${o.pickupNote ? ` · ${esc(o.pickupNote)}` : ""}`
       : o.method === "bolt" ? `Sent with Bolt Send or inDrive${o.driver ? `, driver <b>${esc(o.driver)}</b>` : ""}${o.plate ? ` · ${esc(o.plate)}` : ""}${/^https:\/\//.test(o.trip || "") ? `<a class="btn dark otrk-go" href="${esc(o.trip)}" target="_blank" rel="noopener">Follow the trip</a>` : ""}`
-      : `Sent by courier${o.courier ? ` (<b>${esc(o.courier)}</b>)` : ""}${o.tracking ? `<span class="otrk-no">Tracking number <b>${esc(o.tracking)}</b> <button type="button" class="link-btn" data-copy="${esc(o.tracking)}">Copy</button></span>` : ""}${/^https:\/\//.test(o.trackLink || "") ? `<a class="btn dark otrk-go" href="${esc(o.trackLink)}" target="_blank" rel="noopener">Track my parcel</a>` : ""}`;
+      : `Sent by courier${o.courier ? ` (<b>${esc(o.courier)}</b>)` : ""}${o.tracking ? `<span class="otrk-no">Tracking number <b>${esc(o.tracking)}</b> <button type="button" class="link-btn" data-copy="${esc(o.tracking)}">Copy</button></span>` : ""}${/^https:\/\//.test(o.trackLink || "") ? `${o.trackPaste && o.tracking ? `<span class="small otrk-hint">Copy the number, then paste it on ${esc(o.courier || "the courier")}'s page.</span>` : ""}<a class="btn dark otrk-go" href="${esc(o.trackLink)}" target="_blank" rel="noopener">${o.trackPaste ? `Open ${esc(o.courier || "the courier")}'s tracking page` : "Track my parcel"}</a>` : ""}`;
     const steps = [["Paid", `${fmt(o.paid)} · ${esc(o.amount)}`, true],
       ["Sent", o.sent ? `${fmt(o.sent)} · ${sentHow(o)}` : `${esc(name)} is getting it ready`, !!o.sent],
-      ["Delivered", o.got ? `You confirmed it arrived. Thank you!` : o.courierDelivered ? `${fmt(o.courierDelivered)} · ${esc(o.courier || "The courier")} shows it was delivered` : o.sent ? `Tap "I got it" when it arrives. If you don't, it's marked delivered on ${fmt(addDays(o.sent, autoDays))}, unless you've reported a problem.` : `Tap "I got it" when it arrives`, delivered]];
+      ["Delivered", o.got ? `You confirmed it arrived. Thank you!` : o.courierDelivered ? `${fmt(o.courierDelivered)} · ${esc(o.courier || "The courier")} shows it was delivered` : local && autoDone <= today ? `Counted as delivered on ${fmt(autoDone)}.${canReport ? ` Something wrong? You can still report it until ${fmt(addDays(autoDone, 3))}.` : ""}` : o.sent ? `Tap "I got it" when it arrives. If you don't, it's marked delivered on ${fmt(autoDone)}, unless you've reported a problem${local ? ` (you can report until ${fmt(addDays(autoDone, 3))})` : ""}.` : `Tap "I got it" when it arrives`, delivered]];
     const nowIx = steps.findIndex(x => !x[2]);
     body.innerHTML = `<div class="otrk-item"><b>${esc(o.item)}</b><span class="small">Order ${esc(o.id)} · sold by ${esc(name)}</span></div>
       <ol class="otrk-steps">${steps.map(([t, d, done], i) => `<li class="${done ? "done" : i === nowIx ? "now" : ""}"><b>${t}</b><span class="small">${d}</span></li>`).join("")}</ol>
-      ${state === "reported" ? `<p class="otrk-note"><b>Thanks, we've got your report.</b>${o.photosByEmail ? ` We've emailed you: reply to that email with your photos.` : ""} We've asked ${esc(name)} for their side too, and we'll decide within 2 working days. If ${esc(name)} can't show it was delivered as ordered, you get your money back.</p>`
+      ${state === "reported" ? `<p class="otrk-note"><b>Thanks, we've got your report.</b>${o.photosByEmail ? ` Some photos didn't upload: reply to the email we sent you and attach them.` : ""} We've asked ${esc(name)} for their side too, and we'll decide within 2 working days. If ${esc(name)} can't show it was delivered as ordered, you get your money back.</p>`
       : state === "report" ? `<label><span>What's wrong? <span class="otrk-req">Required</span></span><select id="trkWhy"><option value="">Choose one</option>${o.courierDelivered ? "" : "<option>It never arrived</option>"}<option>It arrived damaged</option><option>I got the wrong item</option><option>Something else</option></select></label>
         <label><span>Tell us what happened <span class="otrk-req">Required</span></span><textarea id="trkMsg" rows="3" placeholder="For example: the box was open and the shirt was torn"></textarea></label>
-        <label id="trkPhWrap" hidden><span>Photos <span class="otrk-req">Required</span></span><input id="trkPhotos" type="file" accept="image/*" multiple><span class="small">Show the item and the package.</span></label>
+        <label id="trkPhWrap" hidden><span>Photos <span class="otrk-req">Required</span></span><input id="trkPhotos" type="file" accept="image/*" multiple><span class="small">Show the item and the package. Up to 6 photos, straight from your phone.</span></label>
         <p class="small" id="trkRErr" hidden></p>
-        <p class="small otrk-rules">To keep things fair for artists too: reports need a reason, and photos if the item is damaged or wrong. ${o.courierDelivered ? `Damaged or wrong items must be reported within 3 days of delivery. ` : ""}If the tracking shows it was delivered, we go by that. Reports without proof are closed, and false reports can stop you ordering again.</p>
+        <p class="small otrk-rules">To keep things fair for artists too: reports need a reason, and photos if the item is damaged or wrong. Damaged or wrong items must be reported within 3 days of delivery. If the tracking shows it was delivered, we go by that. Reports without proof are closed, and false reports can stop you ordering again.</p>
         <div class="otrk-row"><button class="btn dark" type="button" id="trkSend">Send report</button><button class="btn line" type="button" id="trkBack">Back</button></div>`
       : `<div class="otrk-row">${o.got ? "" : `<button class="btn dark" type="button" id="trkGot">I got it</button>`}
           ${o.got ? "" : `<button class="btn line" type="button" id="trkReport"${canReport ? "" : " disabled"}>Report a problem</button>`}</div>
-        ${o.got ? "" : `<p class="small">${canReport ? `Nothing yet? Report it and we'll step in. If it isn't sorted, you get your money back.` : `If it hasn't arrived by ${fmt(addDays(o.paid, days))}, you can report a problem here and we'll step in.`}</p>`}`}
+        ${o.got ? "" : `<p class="small">${canReport ? `Not arrived, damaged or the wrong item? Report it and we'll step in. If it isn't sorted, you get your money back.` : local || o.courierDelivered ? `The time to report a problem with this order has passed.` : `If it hasn't arrived by ${fmt(addDays(o.paid, days))}, you can report a problem here and we'll step in.`}</p>`}`}
       ${DISPUTE}`;
   };
   const open = () => { state = "find"; order = null; draw(); box.hidden = false; document.body.style.overflow = "hidden"; setTimeout(() => body.querySelector("input")?.focus(), 30); };
@@ -2031,6 +2042,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) close(); });
   body.addEventListener("change", e => { if (e.target.id === "trkWhy") body.querySelector("#trkPhWrap").hidden = !/damaged|wrong/i.test(e.target.value); });
   body.addEventListener("click", e => {
+    const go = e.target.closest(".otrk-go"); if (go && order?.trackPaste && order.tracking) navigator.clipboard?.writeText(order.tracking).catch(() => {});
     const cp = e.target.closest("[data-copy]"); if (cp){ navigator.clipboard?.writeText(cp.dataset.copy).then(() => { cp.textContent = "Copied"; }).catch(() => {}); return; }
     const id = e.target.id;
     if (id === "trkFind"){ const no = body.querySelector("#trkNo").value.trim(), em = body.querySelector("#trkEmail").value.trim();
@@ -2053,9 +2065,17 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const bad = !why ? "Choose what's wrong." : msg.length < 10 ? "Tell us a little more about what happened." : needPh && !nPh ? "Add at least one photo of the item." : "";
       if (bad){ err.hidden = false; err.textContent = bad; return; }
       if (API){ const sb = body.querySelector("#trkSend"); sb.disabled = true; err.hidden = false; err.textContent = "Sending…";
-        fetch(`${API}/report?slug=${encodeURIComponent(SITE.slug || "")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: order.id, email: order.email, key: order.key, why, message: msg, photos: nPh }) })
-          .then(r => r.json().then(j => { if (!r.ok) throw new Error(j.error); state = "reported"; order.photosByEmail = nPh > 0; draw(); }))
-          .catch(x => { err.textContent = x.message || "Your report didn't send. Please try again."; sb.disabled = false; });
+        const files = [...body.querySelector("#trkPhotos").files].slice(0, 6), qs = `slug=${encodeURIComponent(SITE.slug || "")}&id=${encodeURIComponent(order.id)}&email=${encodeURIComponent(order.email || "")}&key=${encodeURIComponent(order.key || "")}`;
+        // photos go up first, shrunk on the phone (about 1600px), then the report
+        (async () => {
+          let sent = 0;
+          for (const f of files){ err.textContent = `Uploading photo ${sent + 1} of ${files.length}…`;
+            try { const blob = await shrink(f); const r = await fetch(`${API}/photo?${qs}`, { method: "POST", headers: { "Content-Type": blob.type }, body: blob }); if (r.ok) sent++; } catch (x) {} }
+          err.textContent = "Sending…";
+          const r = await fetch(`${API}/report?slug=${encodeURIComponent(SITE.slug || "")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: order.id, email: order.email, key: order.key, why, message: msg, photos: nPh }) });
+          const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error);
+          state = "reported"; order.photosByEmail = nPh > sent; draw();
+        })().catch(x => { err.textContent = x.message || "Your report didn't send. Please try again."; sb.disabled = false; });
         return; }
       const to = [P.supportEmail, SITE.contact?.email].filter(x => x && /@/.test(x) && !/example\.com$/.test(x)).join(",");
       if (to) location.href = `mailto:${to}?subject=${encodeURIComponent(`Order problem: ${order.id} (${name})`)}&body=${encodeURIComponent(`${why}\n\n${msg}${nPh ? `\n\n(${nPh} photo${nPh > 1 ? "s" : ""} added. Please attach them to this email.)` : ""}\n\n---\nOrder: ${order.id}\nItem: ${order.item}\nPaid: ${order.paid}\nBuyer email: ${order.email}`)}`;
@@ -2108,7 +2128,9 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     <li>You can cancel any time before you pay.</li>
     <li>When it's sent, you see how: a courier with a Track my parcel button, a Bolt or inDrive trip, or the rider's name and phone.</li>
     <li>If it never arrives, comes damaged or is the wrong item, tap Report a problem on your order page. ${esc(name)} must show proof it was delivered, send it again, or refund you in full within 7 days.</li>
-    <li>To keep it fair for artists: reports need a reason, and photos for damaged or wrong items (within 3 days of delivery). If the courier's tracking shows it was delivered, we go by that.</li>
+    <li>If something's damaged or wrong, add photos from your phone when you report it, within 3 days of delivery.</li>
+    <li>Orders count as delivered if you don't tap "I got it": 1 day after a Bolt or inDrive trip, 3 days after a rider, local delivery or pickup, 21 days after a courier (or when the courier's tracking says delivered).</li>
+    <li>To keep it fair for artists: reports need a reason, and photos for damaged or wrong items. If the courier's tracking shows it was delivered, we go by that.</li>
     ${LINKS ? "<li>Paying with PayPal or a card also gives you their own buyer protection.</li>" : ""}</ul></details>`;
   const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 

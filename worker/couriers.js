@@ -1,8 +1,9 @@
 // Courier list for "Mark as sent" and the fan's "Track my parcel" button.
 // url(n): the courier's own tracking page, with the number filled in where the site allows it.
-// GIG Logistics' own page has no link that fills the number in, so GIG opens on 17TRACK (which follows GIG parcels) with the number filled in.
+// GIG Logistics' own page has no link that fills the number in (paste: true): the fan copies the number and pastes it there
+// (Joshua, 18 Dec: always the courier's own page, never a third-party tracking site).
 export const COURIERS = [
-  { name: "GIG Logistics", ng: true,  url: n => `https://t.17track.net/en#nums=${encodeURIComponent(n)}` },
+  { name: "GIG Logistics", ng: true,  paste: true, url: () => "https://giglogistics.com/track-shipment/" },
   { name: "DHL",           ng: true,  intl: true, url: n => `https://www.dhl.com/global-en/home/tracking/tracking-express.html?submit=1&tracking-id=${encodeURIComponent(n)}` },
   { name: "UPS",           ng: true,  intl: true, url: n => `https://www.ups.com/track?tracknum=${encodeURIComponent(n)}` },
   { name: "FedEx",         ng: true,  intl: true, url: n => `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(n)}` },
@@ -15,6 +16,9 @@ export const COURIERS = [
 const safe = u => /^https:\/\/[^\s"'<>]+$/i.test(u || "") ? u : "";
 
 // Link for the fan's "Track my parcel" button. "Other" couriers give their own link.
+/** True when the courier's page can't fill the number in, so the fan pastes it there. */
+export const trackPaste = ({ courier } = {}) => !!COURIERS.find(x => x.name.toLowerCase() === String(courier || "").trim().toLowerCase())?.paste;
+
 export function trackLink({ courier, tracking, link } = {}){
   const c = COURIERS.find(x => x.name.toLowerCase() === String(courier || "").trim().toLowerCase());
   if (c) return c.url(String(tracking || "").trim());

@@ -224,12 +224,30 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   const t2 = await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&key=${r.key}`);
   assert.match(t2.order.trackLink, /^https:\/\/www\.dhl\.com\/.*tracking-id=JD0123$/, "Track my parcel opens DHL with the number");
   await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "courier", courier: "GIG Logistics", tracking: "GIG-1" } });
-  assert.match((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&key=${r.key}`)).order.trackLink, /17track\.net\/en#nums=GIG-1/);
+  const gig = (await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&key=${r.key}`)).order;
+  assert.equal(gig.trackLink, "https://giglogistics.com/track-shipment/", "GIG opens GIG's own tracking page"); assert.equal(gig.trackPaste, true, "and the fan is told to paste the number");
   await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "courier", courier: "Kwik", tracking: "K1", link: "javascript:alert(1)" } });
   assert.equal((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&key=${r.key}`)).order.trackLink, "", "an unsafe link from 'Other' is dropped");
+  // a rider with a photo at the door (uploaded from the dashboard); someone else's photo link is ignored
+  const tok = w.T.users.find(u => u.email === "ada@example.com").token;
+  const door = await (await w.handle(new Request(`${w.origin}/api/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg", Authorization: "Bearer " + tok }, body: new Uint8Array(400).fill(3) }))).json();
+  await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "rider", riderName: "Musa", riderPhone: "0803", photo: door.url } });
+  assert.equal(row().ship.photo, door.url, "the door photo is saved");
+  assert.equal((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&key=${r.key}`)).order.photo, door.url, "the fan sees the door photo");
+  await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "rider", riderName: "Musa", riderPhone: "0803", photo: "/media/a/00000000-0000-0000-0000-000000000000/0123456789abcdef.jpg" } });
+  assert.equal(row().ship.photo, door.url, "a photo from another account isn't accepted");
   // 5. a problem report freezes the artist's merch payouts until it's sorted; the owner can rule
   assert.match((await fan("report", r, { why: "It arrived damaged", message: "short" })).error, /a little more/);
-  await a.j(`/api/order/report?slug=${a.acc.slug}`, { method: "POST", body: { id: r.id, email: "fan@example.com", why: "It arrived damaged", message: "The shirt was torn at the collar", photos: 2 } });
+  // the fan adds a photo from their phone (needs the order's key or email)
+  const img = new Uint8Array(400).fill(7);
+  const upPhoto = (k, type = "image/jpeg") => w.handle(new Request(`${w.origin}/api/order/photo?slug=${a.acc.slug}&id=${r.id}&key=${k}`, { method: "POST", headers: { "Content-Type": type }, body: img }));
+  assert.equal((await upPhoto("wrong")).status, 404, "only the buyer can add photos");
+  assert.equal((await upPhoto(r.key, "text/html")).status, 400, "only photos");
+  const ph = await (await upPhoto(r.key)).json(); assert.match(ph.url, /^\/media\/a\//);
+  await a.j(`/api/order/report?slug=${a.acc.slug}`, { method: "POST", body: { id: r.id, email: "fan@example.com", why: "It arrived damaged", message: "The shirt was torn at the collar", photos: 1 } });
+  assert.deepEqual(row().report.photoUrls, [ph.url], "the report keeps the uploaded photo");
+  assert.ok(w.T.mail.some(m => /Order problem/.test(m.subject) && m.text.includes(ph.url)), "support's email links the photo");
+  assert.ok(!w.T.mail.some(m => m.to === "fan@example.com" && /reply to this email with your photos/i.test(m.text)), "no need to email photos when they were uploaded");
   assert.ok(w.T.mail.some(m => /Order problem/.test(m.subject) && m.reply_to === "fan@example.com"), "support gets the report, and can reply to the fan");
   assert.equal(a.acc.merch_frozen, true); assert.ok(w.T.subUpdates.some(u => u.code === "ACCT_merch" && u.active === false), "the merch subaccount is paused at Paystack");
   assert.match((await a.me("/api/orders/answer", { method: "POST", body: { id: r.id } })).error, /tracking number or a photo/);

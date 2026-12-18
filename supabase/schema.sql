@@ -211,6 +211,7 @@ alter table public.orders drop constraint if exists orders_status_check;
 alter table public.orders add constraint orders_status_check
   check (status in ('requested', 'accepted', 'pending', 'paid', 'failed', 'declined', 'cancelled', 'expired'));
 alter table public.orders add column if not exists fan_key     text;         -- the secret in the fan's "pay now" link
+alter table public.orders add column if not exists fan_photos  jsonb;        -- photos the fan added to a problem report (/media/... links)
 alter table public.orders add column if not exists answer_by   timestamptz;  -- the artist must accept or decline by then
 alter table public.orders add column if not exists reminded_at timestamptz;  -- the artist was reminded a few hours before answer_by
 alter table public.orders add column if not exists accepted_at timestamptz;
