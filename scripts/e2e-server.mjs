@@ -66,6 +66,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (p.startsWith("/auth/v1/admin/users/")) {
       const user = T.users.find(x => x.id === decodeURIComponent(p.split("/").pop()));
       if (!user) return res({ msg: "User not found" }, 404);
+      if (m === "DELETE") { T.users.splice(T.users.indexOf(user), 1); return res({}); }
       if (m === "PUT") { if (body.password) user.password = body.password; if (body.user_metadata) user.meta = { ...user.meta, ...body.user_metadata }; }
       return res({ id: user.id, email: user.email, last_sign_in_at: user.signedInAt || null, user_metadata: user.meta || {} });
     }
@@ -124,7 +125,15 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
         rows.push(row); return res(prefer.includes("return=representation") ? [row] : undefined, 201);
       }
       if (m === "PATCH") { const hit = rows.filter(r => match(r, f)); hit.forEach(r => Object.assign(r, body)); return res(prefer.includes("return=representation") ? hit : undefined); }
-      if (m === "DELETE") { const hit = rows.filter(r => match(r, f)); hit.forEach(r => rows.splice(rows.indexOf(r), 1)); return res(prefer.includes("return=representation") ? hit : undefined); }
+      if (m === "DELETE") {
+        const hit = rows.filter(r => match(r, f)); hit.forEach(r => rows.splice(rows.indexOf(r), 1));
+        // like the real database: removing an account removes its rows (on delete cascade); payments keep, without the account
+        if (table === "accounts") for (const a of hit) {
+          T.pages.delete(a.id);
+          for (const list of [T.domains, T.orders, T.fans, T.photos, T.earnings, T.bookings, T.versions, T.ownerLog]) for (let i = list.length - 1; i >= 0; i--) if (list[i].account_id === a.id) list.splice(i, 1);
+          T.payments.forEach(x => { if (x.account_id === a.id) x.account_id = null; });
+        }
+        return res(prefer.includes("return=representation") ? hit : undefined); }
     }
     T.errors.push(`pretend Supabase doesn't know ${m} ${p}`);
     return res({ message: "unknown" }, 400);
@@ -228,6 +237,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     async put(k, b, o) { T.r2.set(k, { b: new Uint8Array(b), t: o.httpMetadata.contentType }); },
     async get(k) { const x = T.r2.get(k); return x && { body: x.b, httpMetadata: { contentType: x.t } }; },
     async delete(k) { T.r2.delete(k); },
+    async list({ prefix = "" } = {}) { return { objects: [...T.r2.keys()].filter(k => k.startsWith(prefix)).map(key => ({ key })), truncated: false }; },
   };
   env.ASSETS = {
     async fetch(req) {

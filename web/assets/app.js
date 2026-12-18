@@ -89,6 +89,11 @@ export async function session() {
   return s;
 }
 
+/** Set while the page is leaving on purpose (the artist just deleted their account): a call that answers
+ *  "not signed in" then doesn't send them to the log-in page instead of where they were going. */
+let leaving = false;
+export function leavingNow(on = true) { leaving = on; }
+
 /** Calls our own server. Signed-in calls carry the login token. */
 export async function api(path, { method = "GET", body, signedIn = false, token = "" } = {}) {
   const headers = { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) };
@@ -99,7 +104,7 @@ export async function api(path, { method = "GET", body, signedIn = false, token 
   }
   const r = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && signedIn) { signOut(); location.href = "/login"; }
+  if (r.status === 401 && signedIn && !leaving) { signOut(); location.href = "/login"; }
   if (!r.ok) { const e = new Error(j.error || "Something went wrong. Please try again."); e.data = j; throw e; }
   return j;
 }

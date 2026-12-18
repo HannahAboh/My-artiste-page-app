@@ -171,7 +171,10 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
     try { [versions, log] = await Promise.all([store.versions(id), store.ownerLog(id)]); }
     catch { return { needsDb: true, versions: [], log: [] }; }
     const page = await store.getPage(id);
+    // paid merch orders not sent yet: the Delete question warns about them (18 Dec 2026)
+    const openOrders = await store.listOrders(id, { paidOnly: true }).then(l => (l || []).filter(o => !o.sent_at && !o.closed).length, () => 0);
     return {
+      openOrders,
       publishedAt: page?.published_at || null,
       unpublished: !!page?.live && !samePage(page.draft, page.live),
       versions: versions.map((v, i) => ({ id: v.id, at: v.created_at, byOwner: !!v.by_owner, note: v.note || "", current: i === 0 && !!page?.live })),
