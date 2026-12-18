@@ -209,6 +209,14 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /You pay the driver for delivery when it arrives/.test(m.text)), "the fan is told to pay the driver");
   assert.equal((await view(d1)).order.whatsapp, undefined, "no WhatsApp button unless the artist added a number");
   await fan("cancel", d1, {});
+  // Mark as sent with Bolt: the artist types the fare the app quoted, the fan sees "Get ₦X ready for the driver" (Joshua, 18 Dec 22:25)
+  const f1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "way-bolt" });
+  await a.me("/api/orders/accept", { method: "POST", body: { id: f1.id, plan: "bolt", ...WHEN("bolt") } });
+  await w.pay((await fan("pay", f1, {})).reference);
+  assert.match((await a.me("/api/orders/ship", { method: "POST", body: { id: f1.id, method: "bolt", driver: "Emeka", plate: "Corolla KJA 1", driverPhone: "0805 555 0199" } })).error, /delivery fee/, "the driver's fare is needed");
+  await a.me("/api/orders/ship", { method: "POST", body: { id: f1.id, method: "bolt", driver: "Emeka", plate: "Corolla KJA 1", driverPhone: "0805 555 0199", fare: "₦4,500" } });
+  assert.equal((await view(f1)).order.track.fare, "₦4,500", "the fan sees the fare");
+  assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /Delivery fee \(Bolt or inDrive\): ₦4,500\. Please have it ready to pay the driver when your order arrives/.test(m.text)), "and it's in the on-its-way email");
   // the fan asked for Bolt, but the artist sends it by courier: they say why, add the courier's price, and the fan is told
   const e1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "way-bolt" });
   const eRow = () => w.T.orders.find(o => o.id === e1.id);

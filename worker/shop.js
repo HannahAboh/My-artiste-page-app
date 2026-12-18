@@ -158,7 +158,7 @@ export function trackView(o) {
     sent: day(o.sent_at), method: sh.method || "", courier: sh.courier || "", tracking: sh.tracking || "",
     riderName: sh.riderName || "", riderPhone: sh.riderPhone || "", pickupNote: sh.note || "", courierDelivered: sh.courierDelivered || "",
     got: !!o.got_at, reported: !!o.report, collected: day(sh.collectedAt), ready: sh.method === "pickup" && !sh.collectedAt,
-    trip: sh.trip || "", driver: sh.driver || "", plate: sh.plate || "", driverPhone: sh.driverPhone || "", driverPays: !!o.delivery?.driverPays,
+    trip: sh.trip || "", driver: sh.driver || "", plate: sh.plate || "", driverPhone: sh.driverPhone || "", driverPays: !!o.delivery?.driverPays, fare: sh.fare ? money(sh.fare, o.currency) : "",
     autoDays: autoDaysOf(sh.method), trackLink: sh.method === "courier" ? trackLink(sh) : "", trackPaste: sh.method === "courier" && trackPaste(sh), photo: sh.method !== "courier" && sh.photo ? sh.photo : "",
   };
 }
@@ -639,14 +639,19 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       // proof of delivery for every way of sending (door photo, finished-trip or courier "delivered" screenshot, pickup photo), optional, added now or later
       const ph = str(b.photo, 200);
       if (new RegExp(`^/media/a/${acc.id}/[0-9a-f]{16}\\.(webp|jpg|png|avif)$`).test(ph)) ship.photo = ph;
+      // the driver's / rider's fare the app quoted (Joshua, 18 Dec): the fan pays it on arrival and checks it against what the driver asks
+      const pays = !!o.delivery?.driverPays && ["bolt", "rider"].includes(method), fare = Math.round(Number(String(b.fare ?? "").replace(/[^\d.]/g, "")) * 100);
+      if (pays && fare > 0 && fare <= 100000000) ship.fare = fare;
       if (method === "rider" && (!ship.riderName || !ship.riderPhone)) return { error: "Add your rider's name and phone number." };
+      if (pays && !ship.fare && !o.ship?.fare) return { error: `Add the delivery fee ${method === "bolt" ? "Bolt or inDrive" : "the rider"} quoted.` };
       if (method === "bolt" && (!ship.driver || !ship.plate || !ship.driverPhone)) return { error: "Add the driver's name, car and plate, and phone." };
       const first = !o.sent_at, sentAt = o.sent_at || new Date().toISOString();
       ship.at = day(sentAt);
       const updated = await store.updateOrder(o.id, { ship: { ...(o.ship || {}), ...ship }, sent_at: sentAt });
       if (first) try {
-        const how = method === "rider" ? `with a dispatch rider, ${ship.riderName} (${ship.riderPhone})${o.delivery?.driverPays ? ". Please pay the rider for delivery when it arrives" : ""}` : method === "pickup" ? `ready for you to pick up${ship.note ? `: ${ship.note}` : ""}`
-          : method === "bolt" ? `with Bolt Send or inDrive: driver ${ship.driver} (${ship.driverPhone}), ${ship.plate}${ship.trip ? `. Follow the trip: ${ship.trip}` : ""}${o.delivery?.driverPays ? ". Please pay the driver for delivery when it arrives" : ""}`
+        const fee = pays && ship.fare ? money(ship.fare, o.currency) : "";
+        const how = method === "rider" ? `with a dispatch rider, ${ship.riderName} (${ship.riderPhone})${o.delivery?.driverPays ? (fee ? `. Delivery fee (rider): ${fee}. Please have it ready to pay the rider when your order arrives` : ". Please pay the rider for delivery when it arrives") : ""}` : method === "pickup" ? `ready for you to pick up${ship.note ? `: ${ship.note}` : ""}`
+          : method === "bolt" ? `with Bolt Send or inDrive: driver ${ship.driver} (${ship.driverPhone}), ${ship.plate}${ship.trip ? `. Follow the trip: ${ship.trip}` : ""}${o.delivery?.driverPays ? (fee ? `. Delivery fee (Bolt or inDrive): ${fee}. Please have it ready to pay the driver when your order arrives` : ". Please pay the driver for delivery when it arrives") : ""}`
           : `by courier${ship.courier ? ` (${ship.courier})` : ""}${ship.tracking ? `, tracking number ${ship.tracking}` : ""}${trackLink(ship) ? `. Track it here: ${trackLink(ship)}` : ""}`;
         await mail.orderSent(o.fan_email, { name: o.fan_name, artist: artistName(acc), id: o.id, items: itemsText(o.items), how, pickup: method === "pickup", driverPays: !!o.delivery?.driverPays && method !== "courier", trackUrl: o.fan_key ? `${pageUrl}?order=${o.id}&key=${o.fan_key}` : `${pageUrl}?order=${o.id}` });
       } catch (e) { log("order sent email failed", e); }

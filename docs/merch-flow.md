@@ -30,6 +30,8 @@ This is everything Joshua agreed for merch orders. PR 77 builds it.
 
 ## Sending
 - **Bolt / inDrive:** a trip link (optional, so the fan can track the trip live), the driver's name, the car and plate, and the driver's **phone** (required, so the fan gets a Call button).
+- **Delivery fee (Bolt / inDrive and riders, Nigeria):** on Mark as sent the artist types the fee the app or rider quoted (required). The fan sees "Delivery fee (Bolt or inDrive) ₦X" with "Please have it ready to pay the driver when your order arrives", on the order page and in the on-its-way email. Checkout still shows no delivery prices.
+- **Trip link:** must be a real link (bolt.eu/... gets https:// added). Plain words show "That trip link isn't a link. In Bolt or inDrive, tap Share trip…".
 - **Rider:** the rider's name and phone. The fan gets a Call button.
 - **Courier:** the courier and tracking number. The fan gets "Track my parcel", which opens the courier's own page.
 - **Pickup:** "Ready for pickup" (where and when), then "Collected" with an optional photo.

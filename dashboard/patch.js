@@ -510,7 +510,7 @@ let fillOrders = () => {};
         const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
       const res = await LV.api("/api/orders/ship", { method: "POST", body: { id: r.id, method: shipHow, photo, courier: v("#shipCourier"), tracking: v("#shipTrack"), link: v("#shipLink"), riderName: v("#shipRider"), riderPhone: v("#shipPhone"), note: v("#shipNote"),
-        trip: v("#shipTrip"), driver: v("#shipDriver"), plate: v("#shipPlate"), driverPhone: v("#shipDriverPhone") } });
+        trip: v("#shipTrip"), driver: v("#shipDriver"), plate: v("#shipPlate"), driverPhone: v("#shipDriverPhone"), fare: v("#shipFare") } });
       SHIP_SAMPLE[r.id] = { ...(SHIP_SAMPLE[r.id] || {}), ship: res.order.ship }; r.status = "Sent";
       closeShip(); renderEarn(); renderBadges();
       toast(was ? "Delivery details updated." : `Marked as sent. ${String(r.who).split(" ")[0]} has been emailed the details.`);
