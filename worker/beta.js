@@ -9,6 +9,8 @@
 // No limit on testers for now (Joshua wants to decide later). To add one: put { limit: 50 } in the saved
 // settings (or a BETA_LIMIT variable) and the `full` check below already stops new sign-ups at that number.
 
+import { ownerPageNames } from "./pages.js";
+
 const DAY = 86400000;
 const BATCH = 15; // testers moved per request: Cloudflare's free plan allows 50 outside calls per request
 
@@ -16,7 +18,7 @@ const BATCH = 15; // testers moved per request: Cloudflare's free plan allows 50
 export function isOwner(acc, env) {
   if (!acc) return false;
   const list = s => String(s || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
-  const pages = list(env.OWNER_PAGES ?? "hannah-aboh"), emails = list(env.OWNER_EMAILS);
+  const pages = ownerPageNames(env), emails = list(env.OWNER_EMAILS);
   return (!!acc.slug && pages.includes(String(acc.slug).toLowerCase())) || emails.includes(String(acc.email || "").toLowerCase());
 }
 

@@ -70,7 +70,7 @@ export const ORDERS_CRON = "15 * * * *"; // every hour at :15. Must match wrangl
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
 import { makeBeta, isOwner } from "./beta.js";
 import { makeOwner, VIEW_AS_WRITES, keepVersion, logOwner, samePage } from "./owner.js";
-import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
+import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug, blockedSlug } from "./pages.js";
 import { newNonce, pageCsp, withNonce, allowed, notRobot, sealBankChange, openBankChange, BANK_LINK_HOURS } from "./security.js";
 import { escHtml } from "./render.js";
 
@@ -110,11 +110,11 @@ async function wantsEmail(store, accountId, kind) {
   try { return (await store.getPage(accountId))?.draft?.dash?.notify?.[kind] !== false; } catch { return true; }
 }
 
-async function uniqueSlug(store, name, accId) {
+async function uniqueSlug(store, name, accId, env) {
   const base = slugify(name);
   for (let i = 1; i < 50; i++) {
     const slug = i === 1 ? base : `${base}-${i}`;
-    const taken = reservedSlug(slug) ? { id: "reserved" } : await store.findAccount({ slug });
+    const taken = blockedSlug(slug, env) ? { id: "reserved" } : await store.findAccount({ slug });
     if (!taken || taken.id === accId) return slug;
   }
   return `${base}-${Date.now().toString(36)}`;
@@ -230,7 +230,7 @@ async function firstPage(env, store, acc, b, fetcher = fetch) {
   if (b.artistName) patch.artist_name = String(b.artistName).trim().slice(0, 80);
   else if (b.rebuild === true && patch.spotify_name) patch.artist_name = patch.spotify_name;
   const name = patch.artist_name || patch.spotify_name || acc.artist_name || acc.full_name || acc.email.split("@")[0];
-  if (!acc.slug) patch.slug = await uniqueSlug(store, name, acc.id);
+  if (!acc.slug) patch.slug = await uniqueSlug(store, name, acc.id, env);
   const updated = await store.updateAccount(acc.id, patch);
   // Build their first page from Spotify. Only if they don't have one yet (so nothing they wrote is lost),
   // or when they asked to start over from a new link: that replaces the draft only, the live page stays until they publish.
@@ -282,9 +282,13 @@ export async function canStartHere(store, acc, tx, now = Date.now(), viaLogin = 
   if (cleanEmail(tx.customer?.email) !== cleanEmail(acc.email)) return false;
   const paid = new Date(tx.paid_at || tx.paidAt || tx.transaction_date || 0).getTime();
   if (!(paid > 0 && now - paid < CLAIM_HOURS * 3600e3)) return false;
-  if (!acc.user_id) return true;
   // signed up with Google or Apple: they're already signed in as this email, so the screen can carry on until the page is built
-  if (viaLogin && viaLogin.id === acc.user_id) return !acc.onboarded;
+  if (acc.user_id && viaLogin && viaLogin.id === acc.user_id) return !acc.onboarded;
+  // Pen test, 18 Dec: only an account this payment made. An account that already existed (a free month someone hasn't
+  // opened yet) is not handed to whoever paid with its email: Paystack doesn't check the payer owns the email.
+  // They sign in from the email we send instead.
+  if (!(new Date(acc.created_at || 0).getTime() >= paid - 10 * 60e3)) return false;
+  if (!acc.user_id) return true;
   const u = await store.getUser(acc.user_id).catch(() => null);
   return !!u && !(u.user || u).last_sign_in_at; // signed in before = this screen has done its job
 }
@@ -374,7 +378,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!(await allowed(env, request, "checkout"))) return tooFast();
       const b = await readJson(request);
       const pageName = b.pageName ? slugify(b.pageName) : "";
-      if (pageName && (reservedSlug(pageName) || await store.findAccount({ slug: pageName }))) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
+      if (pageName && (blockedSlug(pageName, env) || await store.findAccount({ slug: pageName }))) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
       const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName };
       // private beta invite link (beta.js): free until the owner ends the beta, no card, no limit for now
       if (b.invite && !b.renew) {
@@ -461,7 +465,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const want = String(url.searchParams.get("name") || "").slice(0, 60);
       const name = slugify(want);
       if (!want.trim() || name === "artist" && !/artist/i.test(want)) return json({ name: "", available: false });
-      const free = async n => !reservedSlug(n) && !(await store.findAccount({ slug: n }));
+      const free = async n => !blockedSlug(n, env) && !(await store.findAccount({ slug: n }));
       if (await free(name)) return json({ name, available: true });
       let suggest = "";
       for (const n of [`${name}-music`, `${name}-official`, `${name}-2`]) if (await free(n)) { suggest = n; break; }
@@ -469,6 +473,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
 
     if (is("GET", "/api/confirm")) {
+      if (!(await allowed(env, request, "confirm"))) return tooFast();
       const r = await billing.checkPayment(url.searchParams.get("reference"));
       if (r.status !== "paid") return json({ status: r.status });
       const via = await sameLogin(request, store, r.account);
@@ -476,6 +481,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
 
     if (is("POST", "/api/claim")) {
+      if (!(await allowed(env, request, "claim"))) return tooFast();
       const b = await readJson(request);
       const r = await billing.checkPayment(b.reference);
       if (r.status !== "paid") return json({ error: "We couldn't find this payment. If you were charged, check your email for your sign-in link." }, 400);
@@ -573,7 +579,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!want.trim() || slug.length < 2 || (slug === "artist" && !/artist/i.test(want))) return json({ error: "Please type a name for your link: letters, numbers and dashes." }, 400);
       if (acc.custom_domain || (await store.getPage(acc.id))?.live) return json({ error: "Your page is already live, so its link can't be changed here." }, 400);
       const taken = { error: "Someone has that one. Try another.", taken: true };
-      if (reservedSlug(slug) || await store.findAccount({ slug })) return json(taken, 400);
+      if (blockedSlug(slug, env) || await store.findAccount({ slug })) return json(taken, 400);
       try { await store.updateAccount(acc.id, { slug }); } catch { return json(taken, 400); } // someone took it a moment ago
       return json(link(slug));
     }
@@ -778,7 +784,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!user || !acc) return json({ error: "Please sign in." }, 401);
       const payouts = makePayouts({ store, paystack, env });
       if (is("GET", "/api/payout/banks")) return json({ banks: await payouts.banks() }, 200, { "Cache-Control": "private, max-age=86400" });
-      if (is("POST", "/api/payout/check")) { const r = await payouts.check(await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("POST", "/api/payout/check")) { if (!(await allowed(env, request, "bank"))) return tooFast(); const r = await payouts.check(await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("GET", "/api/payout")) return json(payoutSummary(acc));
       if (is("POST", "/api/payout")) {
         const b = await readJson(request);
@@ -821,7 +827,8 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     // --- merch orders: fans (by the artist's web name) ---
     if (path === "/api/order" || path.startsWith("/api/order/")) {
       const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
-      if (!acc || acc.status === "locked") return json({ error: "This store isn't taking orders right now." }, 404);
+      // a paused page takes no new orders or payments, but fans who already paid can still track and report (pen test, 18 Dec)
+      if (!acc || (acc.status === "locked" && (is("POST", "/api/order") || is("POST", "/api/order/pay")))) return json({ error: "This store isn't taking orders right now." }, 404);
       const shop = makeShop({ store, paystack, mail, env }), pageUrl = pageUrlFor(acc.slug, env, url.origin);
       if (is("POST", "/api/order")) {
         if (!(await allowed(env, request, "order"))) return tooFast();
@@ -886,7 +893,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!user || !acc) return json({ error: "Please sign in." }, 401);
       const rows = (await store.listEarnings(acc.id)).map(e => ({ reference: e.reference, kind: e.kind, amount: e.amount, fee: e.fee, net: e.net, currency: e.currency, fan: e.fan_name || e.fan_email, paidAt: e.paid_at }));
       if (url.searchParams.get("format") === "csv") {
-        const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const q = v => `"${(typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? "'" : "")}${String(v ?? "").replace(/"/g, '""')}"`; // a leading = + - @ would run as a formula in Excel (pen test, 18 Dec)
         const csv = ["Date,Type,From,Paid,Paystack fee,You receive,Currency,Reference", ...rows.map(e => [e.paidAt, e.kind, e.fan, e.amount / 100, e.fee / 100, e.net / 100, e.currency, e.reference].map(q).join(","))].join("\r\n");
         return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${acc.slug || "my"}-earnings.csv"`, "Cache-Control": "no-store" } });
       }
@@ -912,7 +919,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!user || !acc) return json({ error: "Please sign in." }, 401);
       const fans = (await store.listFans(acc.id)).map(f => ({ id: f.id, email: f.email, joined: f.created_at, source: f.source }));
       if (url.searchParams.get("format") === "csv") {
-        const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const q = v => `"${(typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? "'" : "")}${String(v ?? "").replace(/"/g, '""')}"`; // a leading = + - @ would run as a formula in Excel (pen test, 18 Dec)
         const csv = ["Email,Joined,Where", ...fans.map(f => [f.email, f.joined, f.source].map(q).join(","))].join("\r\n");
         return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${acc.slug || "mailing"}-list.csv"`, "Cache-Control": "no-store" } });
       }
