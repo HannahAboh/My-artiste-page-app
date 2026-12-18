@@ -2015,7 +2015,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const P = SITE.merchProtection; if (!P || P.on === false || !document.getElementById("store")) return;
   const API = SITE.shop?.endpoint || "";
   const name = SITE.name || "the artist", days = P.reportAfterDays || 14, SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
-  document.getElementById("protect").innerHTML = `<p class="small">${SHIELD}<span>Sold and shipped by ${esc(name)}. You only pay once ${esc(name)} accepts your order, and every order is covered by buyer protection.${SITE.shop?.mode === "links" ? " PayPal and card payments come with their own protection too." : ""}</span></p><button type="button" class="link-btn" id="trkOpen">Track an order</button>`;
+  document.getElementById("protect").innerHTML = `<p class="small">${SHIELD}<span>Sold by ${esc(name)}. You pay only after they accept your order.</span></p><button type="button" class="link-btn" id="trkOpen">Track an order</button>`;
   const box = document.getElementById("trk"), body = document.getElementById("trkBody");
   const fmt = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day:"numeric", month:"long" });
   const addDays = (d, n) => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
@@ -2048,7 +2048,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     const sentHow = o => door(o) ? sentHow0(o) + door(o) : sentHow0(o);
     const sentHow0 = o => o.method === "rider" ? `Sent with a dispatch rider${o.riderName ? `, <b>${esc(o.riderName)}</b>` : ""}${o.riderPhone ? ` · ${esc(o.riderPhone)}<a class="btn dark otrk-go" href="tel:${esc(o.riderPhone.replace(/[^+\d]/g, ""))}">Call ${o.riderName ? esc(o.riderName) : "the rider"}</a>` : ""}`
       : o.method === "pickup" ? `Ready for pickup${o.pickupNote ? `: <b>${esc(o.pickupNote)}</b>` : ""}${o.collected ? ` · collected ${fmt(o.collected)}` : ""}`
-      : o.method === "bolt" ? `Sent with Bolt Send or inDrive${o.driver ? `, driver <b>${esc(o.driver)}</b>` : ""}${o.plate ? ` · ${esc(o.plate)}` : ""}${o.driverPhone ? ` · ${esc(o.driverPhone)}` : ""}${o.driverPhone && !o.got ? `<a class="btn dark otrk-go" href="tel:${esc(o.driverPhone.replace(/[^+\d]/g, ""))}">Call ${o.driver ? esc(o.driver) : "the driver"}</a><span class="small otrk-hint">These details stay here until your order arrives.</span>` : ""}${o.driverPays && !o.got ? `<span class="small otrk-hint">Pay the driver for delivery when it arrives.</span>` : ""}${/^https:\/\//.test(o.trip || "") ? `<a class="btn dark otrk-go" href="${esc(o.trip)}" target="_blank" rel="noopener">Follow the trip live</a>` : `<span class="small otrk-hint">No trip link was added. You can ask ${esc(name)} for one.</span>`}`
+      : o.method === "bolt" ? `Sent with Bolt Send or inDrive${o.driver ? `, driver <b>${esc(o.driver)}</b>` : ""}${o.plate ? ` · ${esc(o.plate)}` : ""}${o.driverPhone ? ` · ${esc(o.driverPhone)}` : ""}${o.driverPhone && !o.got ? `<a class="btn dark otrk-go" href="tel:${esc(o.driverPhone.replace(/[^+\d]/g, ""))}">Call ${o.driver ? esc(o.driver) : "the driver"}</a><span class="small otrk-hint">These details stay here until your order arrives.</span>` : ""}${o.driverPays && !o.got ? `<span class="small otrk-hint">Pay the driver for delivery when it arrives.</span>` : ""}${/^https:\/\//.test(o.trip || "") ? `<a class="btn dark otrk-go" href="${esc(o.trip)}" target="_blank" rel="noopener">Track the trip</a>` : ""}`
       : `Sent by courier${o.courier ? ` (<b>${esc(o.courier)}</b>)` : ""}${o.tracking ? `<span class="otrk-no">Tracking number <b>${esc(o.tracking)}</b> <button type="button" class="link-btn" data-copy="${esc(o.tracking)}">Copy</button></span>` : ""}${/^https:\/\//.test(o.trackLink || "") ? `${o.trackPaste && o.tracking ? `<span class="small otrk-hint">Copy the number, then paste it on ${esc(o.courier || "the courier")}'s page.</span>` : ""}<a class="btn dark otrk-go" href="${esc(o.trackLink)}" target="_blank" rel="noopener">${o.trackPaste ? `Open ${esc(o.courier || "the courier")}'s tracking page` : "Track my parcel"}</a>` : ""}`;
     const steps = [["Paid", `${fmt(o.paid)} · ${esc(o.amount)}`, true],
       [pk ? "Ready" : "Sent", o.sent ? `${fmt(o.sent)} · ${sentHow(o)}` : `${esc(name)} is getting it ready`, !!o.sent],
@@ -2159,14 +2159,10 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const payName = l => /paypal\./i.test(l || "") ? "PayPal" : /stripe\./i.test(l || "") ? "Stripe (card, Apple Pay or Google Pay)" : "their secure payment page";
   // buyer protection in plain words: shown when ordering, after ordering and on the order page (Joshua, 17 Dec)
   const BP = () => `<details class="shp-bp"><summary>${SHIELD}<span>How buyer protection works</span></summary><ul>
-    <li>You only pay after ${esc(name)} accepts your order. If they decline, or don't answer in 24 hours, nothing is taken.</li>
-    <li>You can cancel any time before you pay.</li>
-    <li>When it's sent, you see how: a courier with a Track my parcel button, a Bolt or inDrive trip, or the rider's name and phone.</li>
-    <li>If it never arrives, comes damaged or is the wrong item, tap Report a problem on your order page. ${esc(name)} must show proof it was delivered, send it again, or refund you in full within 7 days.</li>
-    <li>If something's damaged or wrong, add photos from your phone when you report it, within 3 days of delivery.</li>
-    <li>Orders count as delivered if you don't tap "I got it": 1 day after a Bolt or inDrive trip, 3 days after a rider, local delivery or pickup, 21 days after a courier (or when the courier's tracking says delivered).</li>
-    <li>To keep it fair for artists: reports need a reason, and photos for damaged or wrong items. If the courier's tracking shows it was delivered, we go by that.</li>
-    ${LINKS ? "<li>Paying with PayPal or a card also gives you their own buyer protection.</li>" : ""}</ul></details>`;
+    <li>You pay only after ${esc(name)} accepts. Cancel free before you pay.</li>
+    <li>Not sent on the promised day? Cancel and get your money back.</li>
+    <li>Never arrived, damaged or wrong? Report it within 3 days (with photos). ${esc(name)} must prove delivery or refund you within 7 days.</li>
+    ${LINKS ? "<li>PayPal and cards also protect you.</li>" : ""}</ul></details>`;
   const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 
   // the product cards
@@ -2246,7 +2242,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
           <p class="shp-info"><b>Nothing to pay yet.</b> ${esc(name.split(" ")[0])} accepts within 24 hours and tells you the delivery day. Then you pay${LINKS ? ` with ${payName(byId(cart[0]?.p)?.link)}` : ""}.</p>
           ${S.endpoint ? "" : `<p class="shp-sample"><b>Sample:</b> on a live page this sends the order to ${esc(name)}. Here it only shows what the fan sees.</p>`}
           <button class="btn dark full" type="submit">Order now · pay later</button>
-          <p class="shp-note">${SHIELD}<span>You don't pay anything now. ${LINKS ? `You'll pay ${esc(name)} directly, in ${esc(cur)}.` : `You'll pay securely with Paystack (card, bank transfer or USSD), and the money goes to ${esc(name)}.${fanCur ? ` Cards from abroad work: you pay in naira and your bank changes it into ${esc(fanCur)}.` : ""}`}</span></p>
+          <p class="shp-note">${SHIELD}<span>${LINKS ? `You'll pay ${esc(name)} directly, in ${esc(cur)}.` : `Later you pay with Paystack: card, transfer or USSD.${fanCur ? " Cards from abroad work." : ""}`}</span></p>
           ${BP()}
         </form></div>`;
       return;
@@ -2256,7 +2252,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       card.innerHTML = `${X}<div class="shp-in"><div class="shp-done"><span class="shp-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
         <h2 class="shp-h" style="margin:0">Order placed</h2><p class="small">Your order number</p><span class="shp-no">${esc(o.id || "")}</span>
         <p style="font-size:14px;line-height:1.55"><b>You haven't paid anything yet.</b> ${esc(name)} has 24 hours to accept your order. When they do, we'll email${o.email ? ` <b>${esc(o.email)}</b>` : " you"} a Pay button.</p>
-        <p class="small">No email? Check your spam folder. You can also open your order any time with <b>Track an order</b> at the bottom of the store, using your order number and email.</p>
+        <p class="small">No email? Check spam, or use <b>Track an order</b> on this page.</p>
         ${o.sample ? `<p class="shp-sample"><b>Sample:</b> on a live page ${esc(name)} accepts it in their dashboard, then the fan gets an email to pay.</p>` : ""}
         ${o.key ? `<button class="btn dark full" type="button" data-myorder>See your order</button>` : ""}<button class="btn line full" type="button" data-x>Done</button></div>${BP()}</div>`;
       return;
@@ -2277,12 +2273,12 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const way = o.plan || o.way || (o.pickup ? "pickup" : "");
       const howTxt = way === "courier" ? (w.courier || t.courier || "Courier") : way === "bolt" ? "Bolt or inDrive" : way === "rider" ? (LINKS ? "Local delivery" : "Dispatch rider") : way === "pickup" ? "Pickup" : esc(o.delivery || "");
       const whenTxt = !w.date ? "" : w.arrive ? `Goes out ${dName(w.date)} · arrives by ${dName(w.arrive)}` : `${dName(w.date)}, ${t12(w.from)} to ${t12(w.to)}`;
-      const drvNote = o.driverPays && !dlv ? `<p class="shp-info"><b>You pay for delivery.</b> ${f1} books a ${way === "bolt" ? "driver" : "rider"} to bring it to you, and you pay them when it arrives. It isn't part of this payment.</p>` : "";
+      const drvNote = o.driverPays && !dlv ? `<p class="small">You pay the ${way === "bolt" ? "driver" : "rider"} for delivery when it arrives.</p>` : "";
       const H = (h, p) => `<h2 class="shp-big">${h}</h2>${p ? `<p class="shp-msg">${p}</p>` : ""}`;
       let head = "", acts = "";
       if (st === "requested"){
         head = H(`Waiting for ${f1} to accept`, `You haven't paid anything. ${f1} has until <b>${esc(when(o.answerBy))}</b> to accept and tell you the delivery day.`)
-          + `<p class="small">We'll email you when ${f1} accepts. You can also come back to this page, or use <b>Track an order</b> on ${esc(name)}'s page.</p>`;
+          ;
         acts = `<button class="btn line full" type="button" data-cancel>Cancel order</button>`;
       } else if (st === "accepted" && o.saidPaid){
         head = H(`Waiting for ${f1} to confirm your payment`, `${f1} checks ${payName(o.payLink)} and confirms. We'll email you, and this page updates.`)
@@ -2309,8 +2305,8 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
           + (/^https:\/\//.test(t.trackLink || "") ? `${t.trackPaste && t.tracking ? `<p class="small">Copy the number, then paste it on ${esc(t.courier || "the courier")}'s page.</p>` : ""}<a class="btn dark full" href="${esc(t.trackLink)}" target="_blank" rel="noopener">${t.trackPaste ? `Open ${esc(t.courier || "the courier")}'s tracking page` : "Track my parcel"}</a>` : "");
         else { const who = m === "bolt" ? t.driver : t.riderName, ph = m === "bolt" ? t.driverPhone : t.riderPhone;
           head = H("On its way", "") + `<div class="shp-kv">${kv(m === "bolt" ? "Driver" : m === "rider" ? (LINKS ? "Delivered by" : "Rider") : "From", esc(who || ""))}${m === "bolt" && t.plate ? kv("Car", esc(t.plate)) : ""}${ph ? kv("Phone", esc(ph)) : ""}</div><p class="small">These details stay here until your order arrives.</p>${drvNote}
-            ${ph ? `<a class="btn dark full" href="tel:${esc(ph.replace(/[^+\d]/g, ""))}">Call ${esc(who || (m === "bolt" ? "the driver" : "the rider"))}</a>` : ""}
-            ${m === "bolt" && /^https:\/\//.test(t.trip || "") ? `<a class="btn line full" href="${esc(t.trip)}" target="_blank" rel="noopener">Follow the trip live</a>` : ""}`; }
+            ${m === "bolt" && /^https:\/\//.test(t.trip || "") ? `<a class="btn dark full" href="${esc(t.trip)}" target="_blank" rel="noopener">Track the trip</a>` : ""}
+            ${ph ? `<a class="btn ${m === "bolt" && /^https:\/\//.test(t.trip || "") ? "line" : "dark"} full" href="tel:${esc(ph.replace(/[^+\d]/g, ""))}">Call ${esc(who || (m === "bolt" ? "the driver" : "the rider"))}</a>` : ""}`; }
         acts = `<button class="btn line full" type="button" data-track>${m === "pickup" ? "I've collected it, or something's wrong" : "I got it, or something's wrong"}</button>`;
       } else if (st === "paid"){
         const d = w.date, word = way === "courier" ? "Sending" : way === "pickup" ? "Pickup" : "Delivery";
