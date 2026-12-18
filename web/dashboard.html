@@ -3640,13 +3640,13 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
       <p class="small hrow-x">${esc(r.who)} · ${/^Pick/.test(r.addr || "") ? "" : "Send to: "}${esc(r.addr)}</p>`;
     let body = "";
     if (st === "Request"){
-      const pick = ordPick[r.id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
+      const pick = ordPick[r.id] || r.plan || wayGuess(r);
       body = ordDecl[r.id] ? `<div class="ord-box"><b>Why can't you take it?</b>
           <div class="ord-opts">${["Out of stock", "Can't deliver there", "Something else"].map(x => `<button type="button" data-ord-why="${r.id}" data-v="${esc(x)}" class="${ordDecl[r.id] === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
           <p class="small">${f} hasn't paid anything, so there's nothing to refund. We'll tell ${f} for you.</p>
           <div class="row"><button class="btn sm" type="button" data-ord-decline="${r.id}">Decline order</button><button class="btn line sm" type="button" data-ord-keep="${r.id}">Go back</button></div></div>`
         : `<p class="ord-due">Answer by <b>${fmtT(inH(r.when, ORD_ANS_H))}</b>. ${f} hasn't paid yet: they pay once you accept.</p>
-          ${r.pickup || r.opt === "Pickup" ? "" : `<div class="ord-box"><b>How will you send it?</b><div class="ord-opts">${SEND_WAYS().map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
+          ${r.pickup || r.opt === "Pickup" ? "" : `<div class="ord-box"><b>How will you send it?</b><div class="ord-opts">${SEND_WAYS().filter(([v]) => wayOk(r, v)).map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
           ${ordFeeBox(r, pick)}
           <div class="row"><button class="btn sm" type="button" data-ord-accept="${r.id}">Accept order</button><button class="btn line sm" type="button" data-ord-no="${r.id}">Out of stock? Decline</button></div>
           <p class="small ord-fine">If you don't answer in 24 hours, the order is cancelled and ${f} is told. It counts on your store's record.</p>`;
@@ -3686,7 +3686,7 @@ document.addEventListener("click", async e => {
   if (t.dataset.ordKeep){ delete ordDecl[id]; return again(); }
   t.disabled = true;
   try {
-    if (t.dataset.ordAccept){ const way = ordPick[id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
+    if (t.dataset.ordAccept){ const way = ordPick[id] || r.plan || wayGuess(r);
       const fee = ordFeeOf(r, way);
       if (fee === null){ ordFeeTried[id] = true; again(); $(`[data-ord-fee="${id}"]`)?.focus(); t.disabled = false; toast("Add the delivery price first."); return; }
       const we = typeof ordWhenErr === "function" ? ordWhenErr(r, way) : ""; if (we){ ordWhenTried[id] = true; again(); t.disabled = false; toast(we); return; }
@@ -3928,13 +3928,13 @@ function storeForm(){
     ${rej ? `<div class="ord-check bad"><b>Your store wasn't approved yet</b><span class="small">${esc(d.storeReason || "Reply to our email to find out why.")} Fix it, then send it again. Your answers are kept.</span></div>` : ""}
     <div class="ord-check"><b>You only do this once.</b><span class="small">Fans can't order until we've checked your store. After we approve it, you can add more products and take orders without being checked again.</span></div>
     <b>Ready to sell?</b>
-    <ul class="sf-list">${tick(shown.length && hasPhoto, "At least one product with a photo and price, saved and published")}${tick(true, "How you deliver", delModeOf(d) === "each" ? "You add the delivery price to each order when you accept it. No courier needed now." : "Your fixed delivery prices")}${tick(money, ps ? "Bank account added (under Donations)" : "Your PayPal or Stripe link on your products")}</ul>
+    <ul class="sf-list">${tick(shown.length && hasPhoto, "At least one product with a photo and price, saved and published")}${tick(true, "How you deliver", delModeOf(d) === "each" ? "Fans pick from the ways you tick below. No delivery prices needed now." : "Your fixed delivery prices")}${tick(money, ps ? "Bank account added (under Donations)" : "Your PayPal or Stripe link on your products")}</ul>
     <div class="field"><label for="sfName">${ps ? "Your full name, as it is on your bank account" : "Your full legal name"}</label><input id="sfName" type="text" autocomplete="name" value="${esc(SF.name)}" placeholder="${ps ? "e.g. Kemi Rose Adebayo" : "e.g. Jade Rivers"}"></div>
     <div class="field"><label for="sfPhone">Phone number</label><input id="sfPhone" type="tel" autocomplete="tel" value="${esc(SF.phone)}" placeholder="${ps ? "e.g. 0803 000 0000" : "e.g. (512) 555 0100"}"><span class="hint">Only for us, in case we need to reach you. Fans don't see it.</span></div>
     <div class="field"><label for="sfCity">Where you send orders from (city and state)</label><input id="sfCity" type="text" value="${esc(SF.city)}" placeholder="${ps ? "e.g. Yaba, Lagos" : "e.g. Austin, TX"}"></div>
     <div class="field"><span class="lab">How do you send orders?</span><p class="small sf-multi">Tick all the ways you send. You can pick more than one.</p>
       <div class="sf-ticks">${STORE_WAYS().map(([v, l]) => `<button type="button" role="checkbox" aria-checked="${SF.ways.includes(v)}" data-sf-way="${v}" class="${SF.ways.includes(v) ? "on" : ""}"><i></i>${l}</button>`).join("")}</div>
-      <span class="hint">It's just so we know. You still choose for each order when you accept it.</span></div>
+      <span class="hint">Fans can only pick the ways you tick. You can change them later in Merch &gt; Delivery.</span><p class="small sf-tip" id="sfTip"${sfTipOn(SF.ways) ? "" : " hidden"}>Selling in your own city? Adding Bolt or a rider is usually faster and cheaper.</p></div>
     <label class="sf-agree"><input type="checkbox" id="sfAgree"${SF.agree ? " checked" : ""}><span>I'll send every paid order, and refund the fan ${ps ? "from my own bank" : "in my PayPal or Stripe"} if I can't.</span></label>
     <button class="btn" type="button" id="sfSend">Send my store for checking</button>
     <p class="small err" id="sfErr"${SF.err ? "" : " hidden"}>${esc(SF.err)}</p></div>`;
@@ -4121,7 +4121,7 @@ const dayLbl = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { week
 const hm12 = t => { const [h, m] = String(t).split(":").map(Number); return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
 const whenLine = (w, plan) => !w?.date ? "" : w.arrive ? `Goes to ${w.courier || "the courier"} on ${dayLbl(w.date)}. Should arrive by ${dayLbl(w.arrive)}.` : `${plan === "pickup" ? `Pickup${w.place ? ` at ${w.place}` : ""}` : "Delivery"} on ${dayLbl(w.date)}, between ${hm12(w.from)} and ${hm12(w.to)}.`;
 const ordWhen = {}, ordWhenTried = {};
-const ordWayOf = r => ordPick[r.id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
+const ordWayOf = r => ordPick[r.id] || r.plan || wayGuess(r);
 function ordWhenErr(r, way){
   drvDaysNow(); const w = ordWhen[r.id] || {}, today = isoDay();
   if (!w.date) return way === "courier" ? "Pick the day you'll give it to the courier." : way === "pickup" ? "Pick the pickup day." : "Pick the delivery day.";
@@ -4313,7 +4313,7 @@ function calmAccept(r, pick, pk){
   drvDaysNow();
   let h = "";
   if (!pk){
-    h += `<div class="ca-q"><p class="ca-l">How will you send it?</p><div class="ord-opts">${SEND_WAYS().filter(([v]) => v !== "pickup").map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div>
+    h += `<div class="ca-q"><p class="ca-l">How will you send it?</p><div class="ord-opts">${SEND_WAYS().filter(([v]) => v !== "pickup" && wayOk(r, v)).map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div>
       ${r.want ? `<p class="ca-s">${pick === r.want ? `${f} picked this.` : `${f} asked for ${esc(oWayName(r, r.want))}.`}</p>` : ""}
       ${r.want && pick !== r.want ? `<p class="ca-l">Why the change?</p><div class="ord-opts">${ORD_CHG.map(x => `<button type="button" data-ord-chg="${r.id}" data-v="${esc(x)}" class="${(ordChg[r.id] || ORD_CHG[0]) === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>` : ""}</div>`;
   }
@@ -4387,6 +4387,48 @@ function calmAccept(r, pick, pk){
     if (!e.target.closest?.("#shipSave") || !fareNeeded()) return;
     const n = Number($("#shipFare").value.replace(/[^\d.]/g, ""));
     if (!(n > 0)){ e.stopImmediatePropagation(); e.preventDefault(); $("#shipErr").textContent = `Add the delivery fee ${shipHow === "bolt" ? "Bolt or inDrive" : "the rider"} quoted.`; $("#shipErr").hidden = false; }
+  }, true);
+}
+
+/* ---------- Only the ways the artist ticked (Joshua, 18 Dec 23:14): an unticked way, pickup included, never shows to fans
+   at checkout and can't be picked on Accept. The store check ticks fill Merch > Delivery; changing them there changes them everywhere. ---------- */
+const TICK_OF = v => usesPaystack() ? v : v === "rider" ? "local" : v;          // Accept's ids -> the store check's ids
+const storeTicks = () => { const t = D()?.storeWays; return Array.isArray(t) && t.length ? t : null; };
+function wayOk(r, v){ const t = storeTicks(); return !t || t.includes(TICK_OF(v)) || (usesPaystack() ? false : v === "rider" && t.includes("rider")) || (r && (r.want === v || (v === "pickup" && (r.pickup || r.opt === "Pickup")))); }
+function wayGuess(r){
+  if (r.pickup) return "pickup";
+  const g = /lagos|abuja|ibadan|port harcourt/i.test(r.addr || "") && usesPaystack() ? "bolt" : "courier";
+  if (wayOk(r, g)) return g;
+  return (SEND_WAYS().find(([v]) => v !== "pickup" && wayOk(r, v)) || [g])[0];
+}
+// Nigeria: ticked only couriers or pickup? A short tip (GIG and DHL do deliver inside a city, just slower and pricier)
+const sfTipOn = w => usesPaystack() && w.length > 0 && !w.includes("bolt") && !w.includes("rider");
+document.addEventListener("click", e => { if (!e.target.closest("[data-sf-way]")) return; setTimeout(() => { const t = $("#sfTip"); if (t) t.hidden = !sfTipOn(SF.ways); }); });
+let saveWays = w => Promise.resolve(w);
+{ const _a = storeApply; storeApply = async b => { await _a(b); const d = D(); d.storeWays = [...b.ways];
+    d.sendWays = b.ways.filter(x => x !== "pickup").map(x => x === "local" ? "rider" : x);
+    d.pickup = b.ways.includes("pickup"); if (d.pickup && !String(d.pickWhere || "").trim()) d.pickWhere = b.city || ""; }; }
+// Merch > Delivery: the same ticks, Pickup included, saved straight away
+{
+  const _r = renderDelivery; renderDelivery = function(){ _r(); const d = D(), t = storeTicks(), each = delModeOf(d) === "each";
+    if (!t || !$("#merchWaysT")) return;
+    const all = STORE_WAYS();
+    $("#merchWaysT").innerHTML = all.map(([v, l]) => `<button type="button" role="checkbox" aria-checked="${t.includes(v)}" data-tway="${v}" class="${t.includes(v) ? "on" : ""}"><i></i>${l}</button>`).join("");
+    $("#merchWaysHint").textContent = "Fans only see the ways you tick." + (usesPaystack() ? " With Bolt, inDrive or a rider, the fan pays the driver when it arrives. With a courier, you add its price when you accept." : " You add the delivery price when you accept.");
+    let tip = $("#merchWaysTip"); if (!tip){ $("#merchWaysT").insertAdjacentHTML("afterend", `<p class="small sf-tip" id="merchWaysTip">Selling in your own city? Adding Bolt or a rider is usually faster and cheaper.</p>`); tip = $("#merchWaysTip"); }
+    tip.hidden = !sfTipOn(t);
+    // in "each" mode the Pickup tick is the pickup switch
+    const sw = $("#merchPick")?.closest(".sw-list"); if (sw) sw.hidden = each;
+    if (each) { d.pickup = t.includes("pickup"); $("#merchPickWhere").hidden = !d.pickup; }
+  };
+  $("#merchWaysT").addEventListener("click", async e => { const b = e.target.closest("[data-tway]"); if (!b) return; e.stopImmediatePropagation();
+    const d = D(), v = b.dataset.tway, t = storeTicks() || [], next = t.includes(v) ? t.filter(x => x !== v) : [...t, v];
+    if (!next.length){ toast("Keep at least one way you send."); return; }
+    d.storeWays = next; d.sendWays = next.filter(x => x !== "pickup").map(x => x === "local" ? "rider" : x);
+    if (v === "pickup" && next.includes("pickup") && !String(d.pickWhere || "").trim()) d.pickWhere = "";
+    renderDelivery();
+    try { await saveWays(next); toast(v === "pickup" && next.includes("pickup") ? "Saved. Add where fans pick it up, then Save." : "Saved. Fans only see the ways you tick."); if (v === "pickup") mxChanged(); }
+    catch (x) { toast(x.message || "Couldn't save. Try again."); }
   }, true);
 }
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
@@ -5234,7 +5276,8 @@ let fillOrders = () => {};
   ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
   ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
   // is the store checked yet, and are merch payouts frozen by an open problem?
-  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeRecord = st.record || null; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
+  saveWays = async w => (await LV.api("/api/orders/ways", { method: "POST", body: { ways: w } })).ways;
+  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeWays = st.apply?.ways?.length ? st.apply.ways : null; if (st.apply?.ways?.length) renderDelivery(); D().storeRecord = st.record || null; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
     // turned down: their answers are kept, so they only change what's wrong
     if (st.apply && st.store === "rejected") Object.assign(SF, { name: st.apply.name || "", phone: st.apply.phone || "", city: st.apply.city || "", ways: st.apply.ways || [] });
     renderPay(); }).catch(() => {});

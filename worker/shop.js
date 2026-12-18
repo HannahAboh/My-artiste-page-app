@@ -77,10 +77,14 @@ export function shopOf(site, { sendWays = [] } = {}) {
   // "fixed": one price per delivery option, set in advance. Stores set up before December 2026 with priced options stay "fixed".
   const deliveryMode = s.deliveryMode === "each" || s.deliveryMode === "fixed" ? s.deliveryMode : delivery.some(d => !d.pickup) ? "fixed" : "each";
   // the ways the artist sends ("each" mode): fans pick one at checkout, without a price (Joshua, 18 Dec)
-  const ways = (Array.isArray(s.ways) && s.ways.length ? s.ways : Array.isArray(sendWays) ? sendWays : []).map(w => (w === "local" ? "rider" : w)).filter(w => SEND_WAYS.includes(w) && w !== "pickup").filter((w, i, a) => a.indexOf(w) === i);
+  // The ways the artist ticked (store check, or Merch > Delivery later) are the ONLY ways fans see (Joshua, 18 Dec): an unticked way,
+  // pickup included, never shows at checkout and can't be picked on Accept. Stores from before the store check keep their page settings.
+  const ticks = (Array.isArray(sendWays) ? sendWays : []).map(w => (w === "local" ? "rider" : w)).filter(w => SEND_WAYS.includes(w));
+  const ways = (ticks.length ? ticks : Array.isArray(s.ways) ? s.ways : []).map(w => (w === "local" ? "rider" : w)).filter(w => SEND_WAYS.includes(w) && w !== "pickup").filter((w, i, a) => a.indexOf(w) === i);
+  const pickupOk = !ticks.length || ticks.includes("pickup"), pickupOnly = ticks.length > 0 && ticks.every(w => w === "pickup");
   // how soon the artist sends (1-7 days, they pick in Merch > Delivery; fans see "Sent within N days"). 0 = not set yet (7 days).
   const sendDays = Math.min(7, Math.max(0, Math.round(+s.sendDays || 0)));
-  return { mode: s.mode === "links" ? "links" : "checkout", currency: String(s.currency || "NGN").toUpperCase(), products, delivery, deliveryMode, whatsapp: str(s.whatsapp, 30), ways, sendDays };
+  return { mode: s.mode === "links" ? "links" : "checkout", currency: String(s.currency || "NGN").toUpperCase(), products, delivery, deliveryMode, whatsapp: str(s.whatsapp, 30), ways, pickupOk, pickupOnly, sendDays };
 }
 /** The delivery choices a fan sees: "Delivery to you" (price added later) plus any pickup, or the artist's fixed options. */
 export const EACH_DELIVERY = { id: "deliver", name: "Delivery to you", price: 0, pickup: false, each: true };
@@ -93,8 +97,14 @@ export function wayOptions(shop) {
   return (shop.ways || []).filter(w => !(!ng && w === "bolt")).map(w => ({ id: `way-${w}`, name: W[w][0], note: W[w][1], price: 0, pickup: false, each: true, way: w }));
 }
 export const fanDelivery = shop => (shop.deliveryMode === "each"
-  ? [...(shop.ways?.length ? wayOptions(shop) : [EACH_DELIVERY]), ...shop.delivery.filter(d => d.pickup).map(d => ({ ...d, price: 0 }))]
-  : shop.delivery);
+  ? [...(shop.ways?.length ? wayOptions(shop) : shop.pickupOnly ? [] : [EACH_DELIVERY]), ...shop.delivery.filter(d => d.pickup && shop.pickupOk !== false).map(d => ({ ...d, price: 0 }))]
+  : shop.delivery.filter(d => !d.pickup || shop.pickupOk !== false));
+/** The ways an artist may pick on Accept: the ways they ticked, plus whatever this fan asked for. */
+export const acceptWays = (shop, o) => {
+  if (!shop || !shop.ways?.length) return SEND_WAYS;
+  const ok = [...shop.ways, ...(shop.pickupOk !== false ? ["pickup"] : []), o.delivery?.way || (o.delivery?.pickup ? "pickup" : "")];
+  return SEND_WAYS.filter(w => ok.includes(w));
+};
 /** Do two names match? (the name an artist typed and the name on their bank account) */
 export function namesMatch(a, b) {
   const w = x => String(x || "").toLowerCase().replace(/[^a-z\u00c0-\u024f ]/g, " ").split(/\s+/).filter(t => t.length > 1);
@@ -319,7 +329,8 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       if (o.answer_by && new Date(o.answer_by) < now()) return { error: "The 24 hours to answer have passed, so this order was cancelled." };
       const plan = SEND_WAYS.includes(b.plan) ? b.plan : "courier";
       // still in stock? (other orders may have been paid since)
-      const live = (await store.getPage(acc.id))?.live, shop = shopOf(live);
+      const live = (await store.getPage(acc.id))?.live, shop = shopOf(live, { sendWays: acc.store_apply?.ways || [] });
+      if (b.plan && !acceptWays(shop, o).includes(plan)) return { error: "That isn't one of the ways you send. Tick it in Merch > Delivery first." };
       if (shop) {
         const sold = soldSince(shop.products, await store.listOrders(acc.id, { statuses: HOLDS_STOCK }));
         for (const p of shop.products) {
@@ -778,6 +789,14 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       await safely("store to check email", () => mail.storeToCheck(support, { artist: artistName(acc), email: acc.email, products: shop.products.length, links: shop.mode === "links",
         name, phone, city, bank: acc.payout_account_name || "", ownerUrl: `${site}/owner` }));
       return { ok: true, store: "waiting" };
+    },
+    /** The artist changes the ways they send (Merch > Delivery). Fans only ever see the ticked ways. */
+    async setWays(acc, b) {
+      if (!acc) return { error: "Please sign in again." };
+      const ways = (Array.isArray(b.ways) ? b.ways : []).map(w => str(w, 20)).filter(w => STORE_WAYS.includes(w)).filter((w, i, a) => a.indexOf(w) === i).slice(0, 6);
+      if (!ways.length) return { error: "Tick at least one way you send orders." };
+      await store.updateAccount(acc.id, { store_apply: { ...(acc.store_apply || {}), ways } });
+      return { ok: true, ways };
     },
     /** Kept so older callers don't break: stores now ask for their check with the form above. */
     async askCheck() { return false; },

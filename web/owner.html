@@ -1426,7 +1426,7 @@ function storeCard(s) {
       : kv("Name on bank account", s.bankOk ? `${esc(s.bank || "Not shown")}${s.nameMatch === true ? ' <span class="mbadge ok">Matches</span>' : s.nameMatch === false ? ' <span class="mbadge no">Doesn\'t match</span>' : ""}` : '<span class="mbadge no">No bank connected</span>')}
     ${a ? kv("Phone", `${esc(a.phone)} · <a href="tel:${esc(tel)}">Call</a>${s.links ? "" : ` · <a href="https://wa.me/${esc(tel.replace(/^0/, "234").replace(/^\+/, ""))}" target="_blank" rel="noopener">WhatsApp</a>`}`) : ""}
     ${a ? kv("Sends from", esc(a.city)) : ""}
-    ${a ? kv("Usually sends by", esc((a.ways || []).map(w => WAY_NAMES[w] || w).join(", "))) : ""}
+    ${a ? kv("Sends by (fans only see these)", esc((a.ways || []).map(w => WAY_NAMES[w] || w).join(", "))) : ""}
     ${(s.productList || []).length ? `<small>Products (${s.products})</small><div class="mphotos">${s.productList.map(p => p.photo ? `<a href="${esc(p.photo)}" target="_blank" rel="noopener" title="${esc(p.name)} · ${esc(p.price)}"><img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="lazy"></a>` : "").join("")}</div><p class="small">${s.productList.map(p => `${esc(p.name)} · ${esc(p.price)}`).join("<br>")}</p>` : ""}
   </div>
   <div class="acts"><button class="btn good sm" type="button" data-store-yes="${esc(s.id)}"${busyId ? " disabled" : ""}>Approve</button></div>

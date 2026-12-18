@@ -11,10 +11,13 @@ This is everything Joshua agreed for merch orders. PR 77 builds it.
 | Artist declines / no answer in 24 h | The order is cancelled. Nothing to refund. | **Instant full refund** from the held money. |
 | Fan cancels before accept | Free (nothing paid). | Instant full refund. |
 
-**Everything below stays exactly the same in both versions.** When the CAC version is built, change only the payment step and keep every rule and screen here.
+**Everything below stays exactly the same in both versions.** When the CAC version is built, change only the payment step and keep every rule and screen here. That includes every change made on 18 Dec (and any later tweak to this file): delivery fee at Mark as sent, trip link, WhatsApp/Email on both sides, ticked ways only, the store check tip, the calm Track an order page.
 
 ## Checkout (fan)
 - The fan picks how it comes, from the ways the artist ticked. No prices are shown.
+- **Only the ticked ways, ever (Joshua, 18 Dec 23:14):** the store check ticks (Bolt / inDrive, Courier, Dispatch rider or Local delivery, Pickup) are the only choices fans see. An unticked way, pickup included, never shows at checkout, the server refuses it, and Accept only offers ticked ways (plus whatever that fan asked for). The artist can change the ticks later in Merch > Delivery; the change applies at once.
+- **Store check tip (Nigeria):** if Bolt and rider are both unticked, the form says "Selling in your own city? Adding Bolt or a rider is usually faster and cheaper." (GIG and DHL do deliver inside a city, just slower and pricier.)
+- **A Nigerian store with no courier ticked:** a fan abroad sees "<artist> only delivers inside Nigeria. You can still order for someone there."
 - **Bolt / inDrive and dispatch riders (Nigeria):** the fan pays the driver for delivery when it arrives. The order is the merch price only.
 - **Couriers (GIG, DHL; abroad USPS, UPS…):** the artist adds the courier price on Accept, and the fan pays it with the merch.
 - **Pickup:** free, and no address is needed.

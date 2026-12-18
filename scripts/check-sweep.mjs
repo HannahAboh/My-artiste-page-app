@@ -230,10 +230,19 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /Delivery \(added by[^)]*\): ₦3,500/.test(m.text) && /Total: ₦11,500/.test(m.text) && /you can cancel/.test(m.text)), "the fan sees the delivery price before paying, and can cancel");
   assert.equal(w.T.tx.get((await fan("pay", e1, {})).reference).amount, 1150000, "Paystack charges items + delivery");
   await fan("cancel", e1, {});
+  const u1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "way-bolt" });
+  assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: u1.id, plan: "rider", ...WHEN("rider") } })).error, /isn't one of the ways you send/, "Accept can't use an unticked way");
+  await fan("cancel", u1, {});
   await publish(shopOf());
   assert.match((await order({ items: [{ id: "t1", qty: 1 }] })).error, /choose a size/);
   assert.match((await order({ items: [{ id: "t1", option: "M", qty: 4 }] })).error, /only 3 Tee left/);
   assert.match((await order({ address: "" })).error, /delivery address/);
+  // only the ways the artist ticked: pickup wasn't ticked, so fans can't pick it, and Accept can't use an unticked way (Joshua, 18 Dec 23:14)
+  assert.doesNotMatch(await html(), /"pickup":true/, "an unticked pickup never shows to fans");
+  assert.match((await order({ delivery: "pickup", address: "" })).error, /choose how/, "and the server refuses it");
+  assert.match((await a.me("/api/orders/ways", { method: "POST", body: { ways: [] } })).error, /at least one/);
+  assert.deepEqual((await a.me("/api/orders/ways", { method: "POST", body: { ways: ["bolt", "courier", "pickup"] } })).ways, ["bolt", "courier", "pickup"], "ticking pickup in Merch > Delivery");
+  assert.match(await html(), /"pickup":true/, "now fans see pickup");
   assert.equal((await order({ delivery: "pickup", address: "" })).ok, true, "pickup needs no address");
   // 1. the fan orders: no payment yet
   const r = await order({ total: 1, items: [{ id: "t1", option: "M", qty: 2, price: 1 }, { id: "p1", qty: 1, price: 1 }] });
@@ -413,7 +422,7 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   ld.shop.products[0].photos = ["/media/a/x/0123456789abcdef.jpg"]; ld.shop.products[0].link = "https://paypal.me/samrivers";
   await c.me("/api/page", { method: "PUT", body: { draft: ld } }); await c.me("/api/page/publish", { method: "POST" });
   assert.match((await c.me("/api/orders/store", { method: "POST", body: { ...form, name: "Sam" } })).error, /^Add your full name\.$/, "no bank needed abroad");
-  assert.equal((await c.me("/api/orders/store", { method: "POST", body: { ...form, name: "Sam Rivers", ways: ["local", "pickup"] } })).ok, true);
+  assert.equal((await c.me("/api/orders/store", { method: "POST", body: { ...form, name: "Sam Rivers", ways: ["courier", "local", "pickup"] } })).ok, true);
   assert.equal(c.acc.store_status, "waiting");
   await a.me("/api/owner/shop", { method: "POST", body: { store: c.acc.id, yes: true } });
   const uk = await (await c.call(`/p/${c.acc.slug}`)).text();

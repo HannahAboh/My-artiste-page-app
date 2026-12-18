@@ -884,6 +884,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/orders/store")) return json({ store: acc.store_status || "", frozen: !!acc.merch_frozen, weekly: !!acc.merch_subaccount, reason: acc.store_reason || "",
         apply: acc.store_apply || null, bank: acc.payout_account_name || "", record: recordOf(await store.listOrders(acc.id)) });
       // the one-time store check form; checked against the LIVE page (what fans would see)
+      if (is("POST", "/api/orders/ways")) { const r = await shop.setWays(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("POST", "/api/orders/store")) { const r = await shop.apply(acc, (await store.getPage(acc.id))?.live, await readJson(request)); return json(r, r.error ? 400 : 200); }
     }
     if (is("GET", "/api/earnings")) {

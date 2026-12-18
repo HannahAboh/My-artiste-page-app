@@ -534,7 +534,8 @@ let fillOrders = () => {};
   ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
   ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
   // is the store checked yet, and are merch payouts frozen by an open problem?
-  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeRecord = st.record || null; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
+  saveWays = async w => (await LV.api("/api/orders/ways", { method: "POST", body: { ways: w } })).ways;
+  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeWays = st.apply?.ways?.length ? st.apply.ways : null; if (st.apply?.ways?.length) renderDelivery(); D().storeRecord = st.record || null; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
     // turned down: their answers are kept, so they only change what's wrong
     if (st.apply && st.store === "rejected") Object.assign(SF, { name: st.apply.name || "", phone: st.apply.phone || "", city: st.apply.city || "", ways: st.apply.ways || [] });
     renderPay(); }).catch(() => {});
