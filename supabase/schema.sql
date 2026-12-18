@@ -76,6 +76,8 @@ alter table public.accounts add column if not exists currency text;          -- 
 alter table public.accounts add column if not exists country text;           -- two letters, for example NG
 alter table public.accounts add column if not exists custom_domain text unique; -- their own .com, once connected
 alter table public.accounts add column if not exists free_until timestamptz;   -- first month free: no plan charge before this date
+alter table public.accounts add column if not exists free_key text;           -- the email with +tags and Gmail dots taken out: one free month per person (pen test 2, 18 Dec)
+create index if not exists accounts_free_key_idx on public.accounts (free_key);
 
 -- Each artist's page settings. draft = what they're editing, live = what fans see.
 create table if not exists public.pages (

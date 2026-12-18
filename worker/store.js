@@ -242,6 +242,16 @@ export function makeStore(env, fetcher = fetch) {
       }
       const tokenHash = res.hashed_token || res.properties?.hashed_token;
       const userId = res.id || res.user?.id;
+      // Pen test 2, 18 Dec: a login that was never confirmed may have been made by someone else first (anyone can sign up
+      // to Supabase with an email they don't own, choosing the password). Before this link confirms it, that password is
+      // replaced with a random one nobody knows, so only the person with the email gets in (they set their own next).
+      if (type === "recovery" && userId) {
+        const u = await this.getUser(userId).catch(() => null), who = u?.user || u;
+        if (who && !who.email_confirmed_at && !who.last_sign_in_at) {
+          const pw = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, "0")).join("");
+          await this.updateUser(userId, { password: pw });
+        }
+      }
       if (!tokenHash) throw new Error("Supabase did not return a login link");
       return { type, tokenHash, userId };
     },

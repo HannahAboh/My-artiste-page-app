@@ -14,6 +14,7 @@
 // Prices, stock and delivery fees always come from the artist's LIVE page settings on the server, never from what
 // the fan's browser sends. Stores only open to fans after the owner approves them (store_status "approved").
 
+import { paidToArtist } from "./paystack.js";
 import { pageUrlFor } from "./pages.js";
 import { trackLink, trackPaste } from "./couriers.js";
 
@@ -177,6 +178,16 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
   }
 
   return {
+    /** A fan's bank disputed (charged back) an order payment: treat it like a problem report, so the artist's merch
+     *  money stops leaving Paystack until the owner decides (pen test 2, 18 Dec). */
+    async chargeback(reference, what) {
+      const o = reference && (await store.findOrder({ reference: str(reference, 60) }));
+      if (!o || o.status !== "paid") return null;
+      if (!o.report || o.report.sorted) await store.updateOrder(o.id, { report: { why: "Chargeback", msg: `The fan's bank disputed this payment (${what}).`, at: iso(now()), photos: 0, photoUrls: [] } });
+      const acc = await store.findAccount({ id: o.account_id });
+      await safely("chargeback freeze", () => freeze(acc, true));
+      return { order: o.id, artist: acc ? artistName(acc) : "" };
+    },
     /** A fan's order: checks it against the live settings and saves it as a request. Nothing is paid yet. */
     async request(acc, live, body, { pageUrl }) {
       if (!acc || !storeOpen(acc)) return { error: "This store isn't taking orders right now." };
@@ -340,6 +351,10 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       }
       if (!o) return { ignored: "unknown order" };
       if (o.status === "paid") return { ok: true, duplicate: true, order: o };
+      if (!older) { // pen test 2: the money must have gone to this artist's own account
+        const artist = await store.findAccount({ id: o.account_id }).catch(() => null);
+        if (artist && !paidToArtist(data, [artist.merch_subaccount, artist.payout_subaccount])) return { ignored: "not paid to this artist" };
+      }
       if (+data.amount !== +o.total || String(data.currency).toUpperCase() !== o.currency) {
         log("order amount mismatch", `${o.id}: paid ${data.amount} ${data.currency}, expected ${o.total} ${o.currency}`);
         return { ignored: "amount mismatch" };
@@ -397,7 +412,14 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         try { rows = await store.dueOrders(status, field, t); } catch (e) { log("due orders", e); continue; }
         for (const o of rows) {
           // a Paystack payment may have gone through without the webhook reaching us: ask before cancelling
-          if (status === "pending") try { const v = await paystack.verify(o.reference); if (v?.status === "success") { await this.paid(v); continue; } } catch (e) { log("verify before expiring", e); }
+          if (status === "pending") try { const v = await paystack.verify(o.reference); if (v?.status === "success") {
+            const r = await this.paid(v);
+            if (!r.ignored) continue;
+            // pen test 2: a payment that doesn't match the order (wrong amount, or not to this artist) used to keep the order
+            // "pending" for ever, holding its stock. Now the order closes and support is told, to refund it in Paystack.
+            await safely("odd payment email", () => mail.orderProblem(support, { why: `Payment for ${o.id} didn't match the order (${r.ignored})`, msg: "The order was closed. Please check it in Paystack and refund it if needed.",
+              details: [`Reference ${o.reference}: ${v.amount} ${v.currency}, expected ${o.total} ${o.currency}`], replyTo: o.fan_email }));
+          } } catch (e) { log("verify before expiring", e); }
           const updated = await store.updateOrder(o.id, { status: "expired", closed: { by: "time", why, at: t } }, { onlyIf: status });
           if (!updated) continue;
           done.push(o.id);
@@ -521,7 +543,8 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
           details: [`Fan: ${o.fan_name} (${o.fan_email})`, `Fan's report: ${o.report.why}: ${o.report.msg}`, b.refunded ? "Artist says they refunded the fan." : ""].filter(Boolean), replyTo: acc.email }));
         return { ok: true, waiting: true };
       }
-      const proof = { tracking: str(b.tracking, 60), photo: str(b.photo, 200), note: str(b.note, 1000), at: new Date().toISOString() };
+      // pen test 2: the photo must be one of their own uploads (it's shown as a link on the owner page)
+      const ph = str(b.photo, 200), proof = { tracking: str(b.tracking, 60), photo: new RegExp(`^/media/a/${acc.id}/[0-9a-f]{16}\\.(webp|jpg|png|avif)$`).test(ph) ? ph : "", note: str(b.note, 1000), at: new Date().toISOString() };
       if (!proof.tracking && !proof.photo) return { error: "Add a tracking number or a photo." };
       await store.updateOrder(o.id, { report: { ...o.report, proof } });
       try {

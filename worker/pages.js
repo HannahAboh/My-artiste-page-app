@@ -29,17 +29,21 @@ function safeString(v, key) {
   if (t.startsWith("data:") && !/^data:image\/(png|jpe?g|webp|gif|avif);base64,/.test(t)) return "";
   return v.length > 20000 && key !== "lyrics" ? v.slice(0, 20000) : v;
 }
-function clean(v, key = "", depth = 0) {
+// The dashboard's own notes (site.dash: bank name shown, amounts, colours, merch drafts...) are drawn straight into the
+// dashboard, including when the owner opens an artist's dashboard. Pen test 2, 18 Dec: an artist could hide a script in
+// them that ran in the OWNER's browser. These characters are never needed there, so they're taken out.
+const dashSafe = v => v.replace(/[<>"`]/g, "");
+function clean(v, key = "", depth = 0, dash = false) {
   if (depth > 12) return null;
-  if (typeof v === "string") return safeString(v, key);
+  if (typeof v === "string") { const t = safeString(v, key); return dash ? dashSafe(t) : t; }
   if (typeof v === "number") return Number.isFinite(v) ? v : 0;
   if (typeof v === "boolean" || v === null) return v;
-  if (Array.isArray(v)) return v.slice(0, 200).map(x => clean(x, key, depth + 1));
+  if (Array.isArray(v)) return v.slice(0, 200).map(x => clean(x, key, depth + 1, dash));
   if (typeof v === "object") {
     const out = {};
     for (const [k, x] of Object.entries(v).slice(0, 200)) {
       if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
-      out[k] = clean(x, k, depth + 1);
+      out[dash ? dashSafe(k) : k] = clean(x, k, depth + 1, dash || (depth === 0 && k === "dash"));
     }
     return out;
   }

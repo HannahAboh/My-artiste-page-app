@@ -59,3 +59,18 @@ export async function validSignature(rawBody, signature, secret) {
   for (let i = 0; i < mac.length; i++) diff |= mac.charCodeAt(i) ^ sig.charCodeAt(i);
   return diff === 0;
 }
+
+// Where a payment's money went (pen test, 18 Dec). Anyone can start a Paystack payment with our PUBLIC key and choose
+// its split, so a plan or domain payment only counts if it stayed with us, and a donation or order only if it went to
+// that artist's own account. Paystack sends `subaccount` ({} when there's none) on charges; if it ever doesn't, we can't
+// tell, and the old checks (amount, currency, our own reference) still apply.
+const splitTo = data => {
+  if (!data || typeof data !== "object" || !("subaccount" in data)) return null;
+  const s = data.subaccount;
+  return typeof s === "string" ? s : (s && s.subaccount_code) || "";
+};
+const multiSplit = data => !!(data && data.split && typeof data.split === "object" && Object.keys(data.split).length && (data.split.subaccounts || data.split.split_code));
+/** True if the money came to the platform's own account (not split away to anyone). */
+export const paidToUs = data => !splitTo(data) && !multiSplit(data);
+/** True if the money went to one of these artist subaccounts (or Paystack didn't say). */
+export const paidToArtist = (data, subs) => { const s = splitTo(data); return !multiSplit(data) && (s === null || (!!s && subs.filter(Boolean).includes(s))); };
