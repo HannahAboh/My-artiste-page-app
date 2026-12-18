@@ -76,7 +76,7 @@ function world() {
   const r = await makeBackup(w.env, bad).run(new Date("2026-12-14T08:00:00Z"));
   assert.equal(r.problems.length, 1);
   assert.deepEqual(r.rows, { accounts: 1, pages: 1 }, "one broken table doesn't stop the rest being saved");
-  assert.deepEqual(await makeBackup({}, w.fetcher).run(), { skipped: "no R2 bucket (PHOTOS)" });
+  assert.deepEqual(await makeBackup({}, w.fetcher).run(), { skipped: "no R2 bucket (BACKUPS / PHOTOS)" });
   // a night with problems never deletes older backups, and a night where nothing could be read saves nothing
   w.r2.set("backups/2026-11-01.json.gz", { b: 1 });
   await makeBackup(w.env, bad).run(new Date("2026-12-15T08:00:00Z"));
@@ -85,6 +85,18 @@ function world() {
   await assert.rejects(makeBackup(w.env, down).run(new Date("2026-12-16T08:00:00Z")), /no tables/);
   assert.ok(!w.r2.has("backups/2026-12-16.json.gz"));
   ok("a broken table is noted and everything else is still saved; no bucket = nothing happens");
+}
+{
+  // their own private bucket (security review, 18 Dec): new backups go there, and the old ones leave the photos bucket
+  const w = world(), own = new Map();
+  const BACKUPS = { async put(k, b, o) { own.set(k, { b, o }); }, async get(k) { return own.get(k) || null; }, async delete(k) { own.delete(k); },
+    async list({ prefix }) { return { objects: [...own.keys()].filter(k => k.startsWith(prefix)).map(key => ({ key })), truncated: false }; } };
+  for (let d = 1; d <= 7; d++) w.r2.set(`backups/2026-12-0${d}.json.gz`, { b: 1 });
+  w.r2.set("a/x/photo.webp", { b: 1 });
+  const r = await makeBackup({ ...w.env, BACKUPS }, w.fetcher).run(new Date("2026-12-14T08:00:00Z"));
+  assert.ok(own.has(r.saved), "saved in the backups bucket");
+  assert.deepEqual([...w.r2.keys()], ["a/x/photo.webp"], "old backups removed from the photos bucket, photos untouched");
+  ok("backups live in their own private bucket; old copies leave the photos bucket");
 }
 {
   // backups are never served on the photo address

@@ -230,7 +230,12 @@ async function firstPage(env, store, acc, b, fetcher = fetch) {
   if (b.artistName) patch.artist_name = String(b.artistName).trim().slice(0, 80);
   else if (b.rebuild === true && patch.spotify_name) patch.artist_name = patch.spotify_name;
   const name = patch.artist_name || patch.spotify_name || acc.artist_name || acc.full_name || acc.email.split("@")[0];
-  if (!acc.slug) patch.slug = await uniqueSlug(store, name, acc.id, env);
+  if (!acc.slug) {
+    // security 18 Dec: the address they asked for at sign-up (want_slug) is given now that they've signed in, if still free
+    const want = acc.want_slug ? slugify(acc.want_slug) : "";
+    const free = want && want !== "artist" && !blockedSlug(want, env) && !(await store.findAccount({ slug: want }));
+    patch.slug = free ? want : await uniqueSlug(store, name, acc.id, env);
+  }
   const updated = await store.updateAccount(acc.id, patch);
   // Build their first page from Spotify. Only if they don't have one yet (so nothing they wrote is lost),
   // or when they asked to start over from a new link: that replaces the draft only, the live page stays until they publish.
@@ -357,6 +362,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         brand: env.BRAND_NAME || "My Artiste Page",
         supabaseUrl: supabaseBase(env),
         supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
+        botKey: env.TURNSTILE_SITE_KEY || "", // Cloudflare's robot check on sign-up and "Forgot password", once it's set up
         dashboardUrl: env.DASHBOARD_URL || "/dashboard",
         rootDomain: env.ROOT_DOMAIN || "",
         oauth: await oauthProviders(env, fetcher),
@@ -378,6 +384,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     if (is("POST", "/api/checkout")) {
       if (!(await allowed(env, request, "checkout"))) return tooFast();
       const b = await readJson(request);
+      if (!(await notRobot(env, request, b.botCheck, fetcher))) return robot(); // security review 18 Dec: no robot sign-ups
       const pageName = b.pageName ? slugify(b.pageName) : "";
       if (pageName && (blockedSlug(pageName, env) || await store.findAccount({ slug: pageName }))) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
       const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName, claimHash: b.claimHash };
@@ -566,8 +573,9 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
 
     if (is("POST", "/api/forgot")) {
-      const email = cleanEmail((await readJson(request)).email);
+      const fb = await readJson(request), email = cleanEmail(fb.email);
       if (!(await allowed(env, request, "forgot", email))) return tooFast();
+      if (!(await notRobot(env, request, fb.botCheck, fetcher))) return robot();
       const acc = email && (await store.findAccount({ email }));
       if (acc) {
         try {
