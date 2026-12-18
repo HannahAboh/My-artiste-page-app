@@ -787,6 +787,35 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .ord-sec h3 span{display:inline-block;min-width:18px;padding:2px 6px;margin-left:6px;border-radius:99px;background:var(--line);text-align:center;letter-spacing:0}
 .ord-sec p{margin:4px 0 0}
 .ord-next{margin:0;font-size:13px;font-weight:600}
+.otabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
+.otabs button{flex:none;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink);border-radius:99px;padding:8px 13px;font:600 13.5px/1.2 var(--f)}
+.otabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.otabs i{font-style:normal;display:inline-block;min-width:19px;padding:1px 6px;margin-left:6px;border-radius:99px;background:#E02D66;color:#fff;font-size:11px;text-align:center}
+.otabs button.on i{background:#fff;color:var(--ink)}
+.otabs i.z{background:var(--line);color:var(--soft)}
+.ohint{margin:0 0 10px}
+.olist{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card,#fff)}
+.orow{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:12px 14px;font-family:var(--f);cursor:pointer}
+.orow:first-child{border-top:0}
+.orow.sel{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.oc-av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 13px/1 var(--f)}
+.oc-m{flex:1;min-width:0}
+.oc-m b{display:block;font-size:15px}
+.oc-m span{display:block;font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-r{flex:none;text-align:right;font-size:12px;color:var(--soft);line-height:1.5}
+.oc-p{display:inline-block;margin-top:3px;font:700 11px/1.2 var(--f);padding:3px 8px;border-radius:99px;background:var(--line);color:var(--ink)}
+.oc-p.act{background:#E02D66;color:#fff}
+.oc-p.ok{background:rgba(31,138,76,.12);color:#1d7a45}
+.oempty{padding:22px 16px;text-align:center;margin:0}
+.oinall{margin:8px 0;border-radius:14px}
+#ordSheet{position:fixed;inset:0;z-index:110}
+#ordSheet .os-bg{position:absolute;inset:0;background:rgba(10,10,18,.4)}
+#ordSheet .os-panel{position:absolute;left:0;right:0;bottom:0;max-height:88%;max-height:88dvh;overflow:hidden;display:flex;flex-direction:column;background:var(--bg,#fff);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.18)}
+#ordSheet .os-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 18px calc(22px + env(safe-area-inset-bottom))}
+#ordSheet .os-body .hrow{border-top:0;padding-top:4px}
+#ordSheet .os-x{align-self:flex-end;margin:10px 12px 0;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;flex:none}
+@media (min-width:900px) and (min-height:500px){#ordSheet .os-panel{left:auto;top:0;width:min(480px,92vw);max-height:none;border-radius:0}}
+html.os-on,html.os-on body{overflow:hidden}
 .ord-check{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,transparent);margin-bottom:10px}
 .ord-check.bad{background:rgba(214,56,47,.1)}
 .ord-box.bad{border-color:var(--bad,#d6382f)}
@@ -978,7 +1007,7 @@ body.rail .rail-logo{height:26px;width:auto}
       <div class="pillfield dark"><input id="loginEmail" type="email" autocomplete="email" placeholder="Your email" value="hannah@example.com" aria-label="Your email"><button class="btn brass sm" type="submit">Send link</button></div>
       <span class="err" id="loginErr" hidden></span>
       <p class="hint">We'll email you a link. No password needed.</p>
-      <div class="or">or</div>
+      <div class="oc-r">or</div>
       <button class="btn ghost-dark wide" type="button" id="googleBtn"><span class="g">G</span> Continue with Google</button>
     </form>
 
@@ -3445,7 +3474,7 @@ document.addEventListener("click", async e => {
   how.insertAdjacentHTML("beforeend", '<button type="button" data-v="bolt">Bolt / inDrive</button>');
   how.style.gridTemplateColumns = "repeat(2,minmax(0,1fr))";
   $('.ship-f[data-how="rider"]').insertAdjacentHTML("afterend", `<div class="ship-f" data-how="bolt" hidden>
-      <div class="field"><label for="shipTrip">Trip share link <i>or say you'll send a screenshot</i></label><input id="shipTrip" type="text" autocomplete="off" placeholder="Paste the link from Bolt or inDrive"></div>
+      <div class="field"><label for="shipTrip">Trip share link <i>Optional</i></label><input id="shipTrip" type="text" autocomplete="off" placeholder="Paste the link from Bolt or inDrive"><span class="hint">If you can't share the trip, send your fan a screenshot of it instead.</span></div>
       <div class="field"><label for="shipDriver">Driver's name</label><input id="shipDriver" type="text" placeholder="For example Emeka"></div>
       <div class="field"><label for="shipPlate">Plate number</label><input id="shipPlate" type="text" autocomplete="off" placeholder="For example ABJ 123 XY"></div>
       <p class="small ship-tip">Ask the driver for a photo at the door when they hand it over. With the trip link, that's your proof.</p></div>`);
@@ -3718,10 +3747,9 @@ Object.assign(ST_CHIP, { "To send":["new", "Paid · not sent yet"], Sent:["sent"
 const ordIsPickup = r => !!(r.pickup || r.opt === "Pickup" || r.plan === "pickup" || shipOf(r)?.method === "pickup");
 const ordNextBtn = r => ordIsPickup(r) ? "Mark as ready for pickup" : ({ bolt:"Add driver details & mark as sent", courier:"Add tracking & mark as sent", rider:"Add rider details & mark as sent", local:"Add delivery details & mark as sent" })[r.plan] || "Add delivery details & mark as sent";
 const ordGroup = r => { const st = ordState(r);
-  if (["Request", "To send", "Problem"].includes(st)) return "now";
+  if (["Request", "To send", "Problem"].includes(st)) return "todo";
   if (st === "Ready" || st === "Awaiting" || st === "Sent") return "wait";
   return "done"; };
-const ORD_GROUPS = [["now", "Needs you now", "Accept new orders, and send the ones that are paid."], ["wait", "Waiting on the fan", "Nothing to do unless something changes. We'll tell you."], ["done", "Done", ""]];
 { const _h = histRow; histRow = function(k, r){ let h = _h(k, r); if (k !== "order") return h;
     const st = ordState(r), d = new Date(r.when), day = d.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
     const who = `<div class="ord-who"><b>${esc(r.who || "A fan")}</b><span>Ordered ${day}</span></div>`;
@@ -3731,25 +3759,51 @@ const ORD_GROUPS = [["now", "Needs you now", "Accept new orders, and send the on
     if (st === "To send") h = h.replace(/(<button class="btn sm" type="button" data-ship="[^"]+">)Mark as sent(<\/button>)/, `$1${ordNextBtn(r)}$2`)
       .replace('<div class="row"><button class="btn sm" type="button" data-ship=', `<p class="ord-next">${first(r)} has paid. ${ordIsPickup(r) ? `Tell ${first(r)} where and when to collect it.` : "Send it, then add the details so they can follow it."}</p><div class="row"><button class="btn sm" type="button" data-ship=`);
     return h.replace('<div class="hrow', `<div data-ord-grp="${ordGroup(r)}" class="hrow`); }; }
-{ const _r = renderEarn; renderEarn = function(){ _r(...arguments); const L = $("#earnList"); if (!L || earnTab === "money" || !HIST.order.length) return;
-    const all = [...L.children].filter(el => el.classList.contains("hrow"));
-    if (earnTab === "order") L.querySelectorAll(".etag").forEach(t => t.remove());
-    if (!all.length) return;
-    const by = g => all.filter(el => el.dataset.ordGrp === g), now = by("now");
-    const head = (t, n, sub) => `<div class="ord-sec"><h3>${t} <span>${n}</span></h3>${sub ? `<p class="small">${sub}</p>` : ""}</div>`;
-    const frag = document.createElement("div");
-    if (earnTab === "order"){
-      ORD_GROUPS.forEach(([g, t, sub]) => { const els = by(g); if (!els.length) return;
-        frag.insertAdjacentHTML("beforeend", head(t, els.length, sub)); els.forEach(el => frag.append(el)); });
-    } else {
-      if (now.length){ frag.insertAdjacentHTML("beforeend", head("Needs you now", now.length, "Orders to accept or send.")); now.forEach(el => frag.append(el)); }
-      const rest = all.filter(el => !now.includes(el));
-      if (rest.length){ if (now.length) frag.insertAdjacentHTML("beforeend", head("Everything else", rest.length, "")); rest.forEach(el => frag.append(el)); }
-    }
-    L.replaceChildren(...frag.childNodes);
-    const n = now.length, sum = $("#earnSum");
-    if (sum && earnTab === "order") sum.textContent = n ? `${n} ${n === 1 ? "order needs" : "orders need"} you now` : "Nothing needs you right now";
+// Layout A (Joshua picked it, 18 Dec): Orders = tabs To do / Waiting / Done, one short line per order,
+// tap an order to open it (a sheet from the bottom on phones, a panel on the right on wide screens) with its one next step
+let ordSub = "todo", ordOpen = null;
+const ORD_TABS = [["todo", "To do"], ["wait", "Waiting"], ["done", "Done"]];
+const ORD_HINT = { todo:"Orders that need you. Tap one to see what to do.", wait:"Nothing to do. We'll tell you when something changes.", done:"Finished orders." };
+const ordDay = w => { const d = new Date(w), t = new Date(); const k = x => x.toISOString().slice(0, 10), y = new Date(t); y.setDate(t.getDate() - 1);
+  return k(d) === k(t) ? "Today" : k(d) === k(y) ? "Yesterday" : d.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" }); };
+const ORD_COL = ["#1D2267", "#E02D66", "#7a4bc4", "#2c7a8c", "#b4572b", "#3d6b3d"];
+const ordInit = r => String(r.who || "A fan").split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join("").toUpperCase();
+const ordHue = r => ORD_COL[[...String(r.id)].reduce((a, c) => a + c.charCodeAt(0), 0) % ORD_COL.length];
+function ordPill(r){ const st = ordState(r); let lab = (ST_CHIP[st] || ["", st])[1];
+  if (st === "To send") lab = ordIsPickup(r) ? "Paid · get it ready" : "Paid · send it";
+  if (st === "Delivered" && shipOf(r)?.method === "pickup") lab = "Collected";
+  const g = ordGroup(r); return `<span class="oc-p ${g === "todo" ? "act" : g === "done" && !["Declined", "Cancelled", "Expired"].includes(st) ? "ok" : ""}">${esc(lab)}</span>`; }
+const ordRowHtml = r => `<button type="button" class="orow${ordOpen === r.id ? " sel" : ""}" data-oopen="${esc(r.id)}"><span class="oc-av" style="background:${ordHue(r)}">${esc(ordInit(r))}</span><span class="oc-m"><b>${esc(r.who || "A fan")}</b><span>${earnTab === "all" ? "Order · " : ""}${esc(r.item)}${r.opt && r.opt !== "Pickup" ? ` · ${esc(r.opt)}` : ""}</span></span><span class="oc-r">${ordDay(r.when)}<br>${ordPill(r)}</span></button>`;
+let ordEls = new Map();
+function ordSheet(){ let s = $("#ordSheet"); if (s) return s;
+  document.body.insertAdjacentHTML("beforeend", `<div id="ordSheet" hidden><div class="os-bg" data-os-close></div><div class="os-panel" role="dialog" aria-modal="true" aria-label="Order"><button class="os-x" type="button" data-os-close aria-label="Close">×</button><div class="os-body"></div></div></div>`);
+  return $("#ordSheet"); }
+function ordShow(){ const s = ordSheet(), el = ordOpen && ordEls.get(ordOpen);
+  if (!el){ s.hidden = true; document.documentElement.classList.remove("os-on"); return; }
+  const body = s.querySelector(".os-body"), y = body.scrollTop; body.replaceChildren(el); body.scrollTop = y; s.hidden = false; document.documentElement.classList.add("os-on"); }
+const ordClose = () => { ordOpen = null; ordShow(); };
+{ const _r = renderEarn; renderEarn = function(){ _r(...arguments); const L = $("#earnList"); if (!L) return;
+    if (earnTab === "money" || !HIST.order.length){ if (ordOpen) ordClose(); return; }
+    const rows = earnRows(), els = [...L.children].filter(el => el.classList.contains("hrow"));
+    ordEls = new Map(); els.forEach((el, i) => { const [k, r] = rows[i] || []; if (k === "order"){ el.querySelector(".etag")?.remove(); ordEls.set(r.id, el); } });
+    if (earnTab === "all"){ // donations stay as they are; each order becomes one short line too
+      els.forEach((el, i) => { const [k, r] = rows[i] || []; if (k !== "order") return; el.querySelector(".etag")?.remove();
+        el.insertAdjacentHTML("beforebegin", `<div class="olist oinall">${ordRowHtml(r)}</div>`); el.remove(); });
+      ordShow(); return; }
+    const ords = rows.filter(([k]) => k === "order").map(([, r]) => r), n = g => ords.filter(r => ordGroup(r) === g).length;
+    const mine = ords.filter(r => ordGroup(r) === ordSub);
+    L.innerHTML = `<div class="otabs" role="tablist">${ORD_TABS.map(([v, t]) => `<button type="button" role="tab" data-osub="${v}" aria-selected="${ordSub === v}" class="${ordSub === v ? "on" : ""}">${t}<i class="${v === "todo" && n(v) ? "" : "z"}">${n(v)}</i></button>`).join("")}</div>
+      <p class="small ohint">${ORD_HINT[ordSub]}</p>
+      <div class="olist">${mine.map(ordRowHtml).join("")
+        || `<p class="small oempty">${ordSub === "todo" ? "All done. Nothing needs you right now." : "Nothing here yet."}</p>`}</div>`;
+    const sum = $("#earnSum"), t = n("todo"); if (sum) sum.textContent = t ? `${t} ${t === 1 ? "order needs" : "orders need"} you` : "Nothing needs you right now";
+    ordShow();
   }; }
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-osub]"); if (t){ ordSub = t.dataset.osub; ordOpen = null; renderEarn(); return; }
+  const o = e.target.closest("[data-oopen]"); if (o){ ordOpen = o.dataset.oopen; renderEarn(); $("#ordSheet .os-body")?.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-os-close]")){ ordClose(); renderEarn(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && ordOpen && $("#shipDlg").hidden) { ordClose(); renderEarn(); } });
 
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,

@@ -660,7 +660,7 @@ ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.
         const on = $('.screen:not([hidden])')?.dataset.screen;
         if (on === "activity") renderActivity();
         if (on === "fans") renderFans();
-        if (on === "earnings" && !$("#shipDlg:not([hidden])") && !document.activeElement?.closest?.("#earnList")) renderEarn();
+        if (on === "earnings" && !$("#shipDlg:not([hidden])") && !document.activeElement?.closest?.("#earnList, #ordSheet")) renderEarn();
       }
     } catch (e) { /* offline for a moment: try again next time */ }
     busy = false;

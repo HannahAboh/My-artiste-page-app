@@ -247,7 +247,7 @@ try {
     assert.ok(w.T.mail.some(m => /New order/.test(m.subject)), "the artist is told about the order");
     // the artist accepts in Earnings, then the fan pays from their order page
     await page.reload(); await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
-    await go("earnings:"); await page.click(`[data-ord-way="${order.id}"][data-v="courier"]`); await page.click(`[data-ord-accept="${order.id}"]`);
+    await go("earnings:"); await page.click(`[data-oopen="${order.id}"]`); await page.click(`[data-ord-way="${order.id}"][data-v="courier"]`); await page.click(`[data-ord-accept="${order.id}"]`);
     await page.waitForFunction(id => !document.querySelector(`[data-ord-accept="${id}"]`), order.id, { timeout: 8000 });
     assert.equal(order.status, "accepted");
     await fan.goto(`${w.origin}/p/${acc.slug}?order=${order.id}&key=${order.fan_key}`);
@@ -261,7 +261,7 @@ try {
     await fan.goto(`${w.origin}/p/${acc.slug}`);
     assert.match(await fan.textContent("#merch"), /Sold out/, "stock goes down: 2 in stock, 2 sold");
     await page.reload(); await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
-    await go("earnings:"); await page.click(`[data-ship="${order.id}"]`); await page.click('#shipHow [data-v="courier"]'); await page.selectOption("#shipCourierPick", "GIG Logistics"); await page.fill("#shipTrack", "GIG-123");
+    await go("earnings:"); await page.click(`[data-oopen="${order.id}"]`); await page.click(`[data-ship="${order.id}"]`); await page.click('#shipHow [data-v="courier"]'); await page.selectOption("#shipCourierPick", "GIG Logistics"); await page.fill("#shipTrack", "GIG-123");
     await page.click("#shipSave"); await page.waitForFunction(() => /Marked as sent/.test(document.querySelector("#toast").textContent));
     assert.equal(order.ship.tracking, "GIG-123"); assert.equal(order.ship.courier, "GIG Logistics"); assert.ok(order.sent_at);
     assert.ok(w.T.mail.some(m => m.to === "buyer@example.com" && /on its way/.test(m.subject)), "the fan is told it's on its way");
