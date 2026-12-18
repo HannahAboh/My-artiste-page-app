@@ -478,7 +478,9 @@ let fillOrders = () => {};
     Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
       fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
-    const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
+    // the delivery day (18 Dec) and late orders: the fan can cancel and get their money back
+    r.whenTxt = o.whenText || ""; r.late = !!o.late; r.lateAsked = !!(o.report?.late && !o.report.sorted); r.refunded = !!(o.report?.late && o.report.sorted);
+    const rep = o.report && !o.report.sorted && !o.report.late ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }
     const days = 2; // Paystack pays split payments the next working day
@@ -517,7 +519,7 @@ let fillOrders = () => {};
   });
   // accept, decline and "I've been paid" go to the server; the fan is emailed from there
   const fresh = res => { const i = LV.orders.findIndex(x => x.id === res.order.id); if (i >= 0) LV.orders[i] = res.order; else LV.orders.unshift(res.order); fillOrders(); };
-  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...(payLink && { payLink }), ...(ordChangeWhy(r, plan) && { changeWhy: ordChangeWhy(r, plan) }) } }));
+  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...ordWhenBody(r, plan), ...(payLink && { payLink }), ...(ordChangeWhy(r, plan) && { changeWhy: ordChangeWhy(r, plan) }) } }));
   // pickup: "Mark as collected", with the handover photo shrunk on the phone and uploaded
   collectFn = async (r, file) => {
     let photo = "";
@@ -532,10 +534,12 @@ let fillOrders = () => {};
   ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
   ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
   // is the store checked yet, and are merch payouts frozen by an open problem?
-  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
+  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeRecord = st.record || null; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
     // turned down: their answers are kept, so they only change what's wrong
     if (st.apply && st.store === "rejected") Object.assign(SF, { name: st.apply.name || "", phone: st.apply.phone || "", city: st.apply.city || "", ways: st.apply.ways || [] });
     renderPay(); }).catch(() => {});
+  lateDoneFn = async r => { await LV.api("/api/orders/answer", { method: "POST", body: { id: r.id, sorted: true, refunded: true } }); r.lateAsked = false; r.refunded = true;
+    const o = LV.orders.find(x => x.id === r.id); if (o?.report) o.report.sorted = true; };
   onLive("[data-sorted]", async b => {
     try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
     catch (x) { toast(x.message); }

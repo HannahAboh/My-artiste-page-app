@@ -366,6 +366,8 @@ let storeWhy = {};
 function storeCard(s) {
   const a = s.apply, tel = a ? String(a.phone).replace(/[^\d+]/g, "") : "";
   const kv = (k, v) => `<div class="mkv"><span>${k}</span><b>${v}</b></div>`;
+  if (s.paused) return `<div class="mside"><p class="small"><span class="mbadge no">Paused by its record</span> ${esc(s.paused)}</p>${s.page ? kv("Page", `<a href="${esc(s.page)}" target="_blank" rel="noopener">Open it</a>`) : ""}</div>
+  <div class="acts"><button class="btn good sm" type="button" data-store-yes="${esc(s.id)}"${busyId ? " disabled" : ""}>Reopen the store</button></div>`;
   return `<div class="mside">
     ${a ? kv("Name they gave", esc(a.name)) : `<p class="small">They haven't filled in the form (store from before 18 Dec).</p>`}
     ${s.links ? kv("Pay link", s.productList?.[0]?.link ? `<a href="${esc(s.productList[0].link)}" target="_blank" rel="noopener">Open it</a> <span class="mbadge">Check it opens</span>` : "None")

@@ -775,6 +775,27 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .hrow .hst.new,.hst.new{background:var(--acc);color:#fff}
 .hrow .hst.off,.hst.off{background:var(--line);color:var(--soft)}
 .ord-due{margin:2px 0 0;font-size:14px;line-height:1.45}
+#ordSheet .ord-box{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0 2px;gap:10px}
+#ordSheet .ord-box>b:first-child{font-size:15px;font-weight:600}
+#ordSheet .small{font-size:13px;line-height:1.5}
+#ordSheet .ord-due,#ordSheet .ord-next{font-size:15px;line-height:1.5}
+.ord-when .ord-range{margin:0;font-size:15px;line-height:1.45}
+.ord-when-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ord-when-f label{display:grid;gap:4px;font-size:13px;color:var(--soft);min-width:0}
+.ord-when-f .ow-day{grid-column:1/-1}
+.ord-when-f input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card,#fff);-webkit-appearance:none;appearance:none;min-height:44px}
+.ord-err{margin:0;color:#c0392b;font-size:14px;font-weight:600}
+.ord-when-l{display:grid;gap:2px;margin:0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.ord-when-l b,.rules-l span,.rec-l .small{font-size:13px;font-weight:400;color:var(--soft)}
+.ord-when-l b{font-weight:600}
+.ord-late{margin:0;font-size:14px;line-height:1.45;color:#a6461a}
+.ord-talk{display:flex;flex-wrap:wrap;gap:8px}
+.mx-rules{display:grid;gap:10px;padding-top:6px}
+.rules-l{margin:0;padding:0;list-style:none;display:grid;gap:0}
+.rules-l li{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
+.rules-l b{font-weight:600}
+.rec-l{display:grid;gap:3px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.rec-l.warn b{color:#a6461a}.rec-l.bad b{color:#c0392b}
 .ord-box{display:grid;gap:8px;padding:12px 14px;border-radius:12px;background:var(--field);border:1px solid var(--line);font-size:14px}
 .ord-box p{margin:0}
 .ord-opts{display:flex;flex-wrap:wrap;gap:8px}
@@ -1354,6 +1375,8 @@ let storeWhy = {};
 function storeCard(s) {
   const a = s.apply, tel = a ? String(a.phone).replace(/[^\d+]/g, "") : "";
   const kv = (k, v) => `<div class="mkv"><span>${k}</span><b>${v}</b></div>`;
+  if (s.paused) return `<div class="mside"><p class="small"><span class="mbadge no">Paused by its record</span> ${esc(s.paused)}</p>${s.page ? kv("Page", `<a href="${esc(s.page)}" target="_blank" rel="noopener">Open it</a>`) : ""}</div>
+  <div class="acts"><button class="btn good sm" type="button" data-store-yes="${esc(s.id)}"${busyId ? " disabled" : ""}>Reopen the store</button></div>`;
   return `<div class="mside">
     ${a ? kv("Name they gave", esc(a.name)) : `<p class="small">They haven't filled in the form (store from before 18 Dec).</p>`}
     ${s.links ? kv("Pay link", s.productList?.[0]?.link ? `<a href="${esc(s.productList[0].link)}" target="_blank" rel="noopener">Open it</a> <span class="mbadge">Check it opens</span>` : "None")

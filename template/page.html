@@ -928,6 +928,8 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 .shp-steps{font-size:13px;line-height:1.5;padding:12px 14px;border-radius:14px;background:rgba(127,127,127,.08)}
 .shp-steps ol{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
 .shp-msg{font-size:14px;line-height:1.55;margin:0}
+.shp-when{display:grid;gap:2px;margin:0;padding:10px 0;border-top:1px solid var(--line,rgba(0,0,0,.1));border-bottom:1px solid var(--line,rgba(0,0,0,.1));font-size:14px;line-height:1.5}
+.shp-when b{font-size:12px;font-weight:600;color:var(--soft)}
 .shp-prog{list-style:none;margin:4px 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
 .shp-prog li{display:grid;gap:6px;font-size:11px;text-align:center;color:var(--soft)}
 .shp-prog i{display:block;height:5px;border-radius:99px;background:rgba(127,127,127,.22)}
@@ -2229,7 +2231,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const o = placed || {};
       card.innerHTML = `${X}<div class="shp-in"><div class="shp-done"><span class="shp-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
         <h2 class="shp-h" style="margin:0">Order placed</h2><p class="small">Your order number</p><span class="shp-no">${esc(o.id || "")}</span>
-        <p style="font-size:14px;line-height:1.55"><b>You haven't paid anything yet.</b> ${esc(name)} has 24 hours to accept your order. When they do, we'll email${o.email ? ` <b>${esc(o.email)}</b>` : " you"} a Pay button.</p>
+        <p style="font-size:14px;line-height:1.55"><b>You haven't paid anything yet.</b> ${esc(name)} has 2 days to accept your order. When they do, we'll email${o.email ? ` <b>${esc(o.email)}</b>` : " you"} a Pay button.</p>
         <p class="small">No email? Check your spam folder. You can also open your order any time with <b>Track an order</b> at the bottom of the store, using your order number and email.</p>
         ${o.sample ? `<p class="shp-sample"><b>Sample:</b> on a live page ${esc(name)} accepts it in their dashboard, then the fan gets an email to pay.</p>` : ""}
         ${o.key ? `<button class="btn dark full" type="button" data-myorder>See your order</button>` : ""}<button class="btn line full" type="button" data-x>Done</button></div>${BP()}</div>`;
@@ -2243,19 +2245,23 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const when = d => d ? new Date(d).toLocaleString("en-GB", { weekday:"short", day:"numeric", month:"short", hour:"numeric", minute:"2-digit" }) : "";
       const steps = [["Ordered", true], ["Accepted", ["accepted", "paid"].includes(st)], ["Paid", st === "paid"], [t.method === "pickup" ? "Ready" : "Sent", !!t.sent], [t.method === "pickup" ? "Collected" : "Delivered", !!(t.got || t.courierDelivered || t.collected)]];
       const head = st === "requested" ? `<p class="shp-msg">Waiting for ${esc(name)} to accept${o.feeLater && !(!LINKS && ["bolt", "rider"].includes(o.way)) ? " and add the delivery price" : ""}. They have until <b>${esc(when(o.answerBy))}</b>. You haven't paid anything.</p><p class="small">We'll email you when ${esc(name)} accepts. You can also come back to this page, or use <b>Track an order</b> on ${esc(name)}'s page, to pay.</p>`
-        : st === "accepted" ? `<p class="shp-msg"><b>${esc(name)} accepted your order.</b> Please pay by <b>${esc(when(o.payBy))}</b>, or it's cancelled.</p>
+        : st === "accepted" ? `<p class="shp-msg"><b>${esc(name)} accepted your order.</b> Please pay by <b>${esc(when(o.payBy))}</b>, or it's cancelled.</p>${o.whenText ? `<p class="shp-when"><b>When</b><span>${esc(o.whenText)}</span></p>` : ""}
           ${o.changed ? `<p class="shp-note"><span><b>Sent a different way.</b> You asked for ${esc({ bolt: "Bolt or inDrive", rider: LINKS ? "local delivery" : "a dispatch rider", courier: "a courier" }[o.changed.from] || "another way")}, but ${esc(name.split(" ")[0])} will send it ${esc({ bolt: "with Bolt or inDrive", rider: LINKS ? "by local delivery" : "with a dispatch rider", courier: "by courier", pickup: "for pickup" }[o.plan] || "another way")}${o.changed.why ? ` (${esc(o.changed.why)})` : ""}. Not happy with that? Cancel for free below.</span></p>` : ""}
           <div class="shp-sum"><div><span>Items</span><span>${money((o.subtotal || 0) / 100)}</span></div><div><span>${o.pickup ? "Pickup" : o.driverPays ? `Delivery (${o.plan === "bolt" ? "Bolt or inDrive" : "dispatch rider"})` : `Delivery (added by ${esc(name.split(" ")[0])})`}</span><span>${o.driverPays ? "Pay the driver" : o.deliveryFee ? money(o.deliveryFee / 100) : "Free"}</span></div><div class="tot"><span>${o.driverPays ? "You pay now" : "Total"}</span><span>${esc(o.amount)}</span></div>${o.driverPays ? `<div class="small"><span><b>You pay for delivery.</b> ${esc(name.split(" ")[0])} books a ${o.plan === "bolt" ? "driver" : "rider"} to bring it to you, and you pay them when it arrives. It isn't part of this payment.</span></div>` : ""}</div>`
-        : st === "paid" ? `<p class="shp-msg"><b>Paid.</b> ${t.sent ? "It's on its way." : `${esc(name)} is getting it ready.`}${o.driverPays && !t.got ? ` Remember: you pay the ${o.plan === "bolt" ? "driver" : "rider"} for delivery when it arrives.` : ""}</p>`
+        : st === "paid" && o.lateAsked ? `<p class="shp-msg"><b>You cancelled this order</b> because it wasn't sent on the promised day. ${esc(name)} must return your ${esc(o.amount)} within 7 days. Their store is paused until they do.</p><p class="small">Nothing back after 7 days? Reply to any email from us and we'll step in.</p>`
+        : st === "paid" ? `<p class="shp-msg"><b>Paid.</b> ${t.sent ? "It's on its way." : `${esc(name)} is getting it ready.`}${o.driverPays && !t.got ? ` Remember: you pay the ${o.plan === "bolt" ? "driver" : "rider"} for delivery when it arrives.` : ""}</p>${o.whenText && !t.sent ? `<p class="shp-when"><b>When</b><span>${esc(o.whenText)}</span></p>` : ""}
+          ${o.late ? `<p class="shp-msg">${esc(name.split(" ")[0])} promised to send it on ${esc(o.whenText.replace(/^.*? on (\w+ \d+ \w+).*$/, "$1"))}, but hasn't yet. You can wait, or cancel the order and get your money back. ${esc(name.split(" ")[0])} must return your money within 7 days.</p>` : ""}`
         : `<p class="shp-msg"><b>${st === "declined" ? `${esc(name)} couldn't take this order` : st === "cancelled" ? "This order was cancelled" : "This order ran out of time"}.</b>${o.closed?.why && st === "declined" ? ` Reason: ${esc(o.closed.why)}.` : ""} You weren't charged anything.</p>`;
       card.innerHTML = `${X}<div class="shp-in"><h2 class="shp-h">Your order</h2><span class="small">Order ${esc(o.id)} · ${esc(o.item)} · ${esc(o.amount)}</span>
-        ${closed ? "" : `<ol class="shp-prog">${steps.map(([n, d]) => `<li class="${d ? "done" : ""}"><i></i><span>${n}</span></li>`).join("")}</ol>`}
+        ${closed || o.lateAsked ? "" : `<ol class="shp-prog">${steps.map(([n, d]) => `<li class="${d ? "done" : ""}"><i></i><span>${n}</span></li>`).join("")}</ol>`}
         ${head}<p class="shp-err" id="shpErr"></p>
         ${st === "accepted" ? `<button class="btn dark full" type="button" data-pay>${o.payMode === "link" ? `Pay ${esc(o.amount)}${/paypal\./i.test(o.payLink || "") ? " with PayPal" : /stripe\./i.test(o.payLink || "") ? " with Stripe" : ""}` : `Pay ${esc(o.amount)}`}</button>
           ${o.payMode === "link" ? `<p class="shp-note">${LOCK}<span>You pay ${esc(name)} directly with ${payName(o.payLink)}. ${o.pickup ? "" : "Add your order number in the note. "}${esc(name)} confirms when the money arrives.</span></p>` : `<p class="shp-note">${LOCK}<span>Secure payment with Paystack: card, bank transfer or USSD.</span></p>`}` : ""}
         ${["requested", "accepted"].includes(st) ? `<button class="btn line full" type="button" data-cancel>Cancel order</button><p class="small" style="text-align:center;margin:0">${st === "accepted" && !o.pickup ? "Delivery more than you expected? Cancelling is free: you haven't paid anything." : "Cancelling is free: you haven't paid anything."}</p>` : ""}
-        ${st === "paid" ? `<button class="btn dark full" type="button" data-track>${t.sent ? "Track it, or report a problem" : "Order details"}</button>` : ""}
+        ${st === "paid" && o.late && !o.lateAsked ? `<button class="btn dark full" type="button" data-late>Cancel and get my money back</button>` : ""}
+        ${st === "paid" && !o.lateAsked ? `<button class="btn ${o.late ? "line" : "dark"} full" type="button" data-track>${t.sent ? "Track it, or report a problem" : "Order details"}</button>` : ""}
         ${o.whatsapp && ["accepted", "paid"].includes(st) ? `<a class="btn line full" href="https://wa.me/${esc(o.whatsapp)}?text=${encodeURIComponent(`Hi ${name.split(" ")[0]}, it's about my order ${o.id}.`)}" target="_blank" rel="noopener">Chat with ${esc(name.split(" ")[0])} on WhatsApp</a>` : ""}
+        ${o.email && ["accepted", "paid"].includes(st) ? `<a class="btn line full" href="mailto:${esc(o.email)}?subject=${encodeURIComponent(`My order ${o.id}`)}">Email ${esc(name.split(" ")[0])}</a>` : ""}
         ${closed ? `<button class="btn line full" type="button" data-x>Back to the shop</button>` : ""}
         ${BP()}</div>`;
       return;
@@ -2315,6 +2321,10 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const p = cur1; if ((p.options || []).filter(Boolean).length && !opt) return err("Please choose " + (/^(xs|s|m|l|xl|xxl|\d+)$/i.test(p.options[0]) ? "a size." : "an option."));
       cart = [{ p: p.id, o: opt, q: 1 }]; if (!del && delivery.length === 1) del = delivery[0].id; show("details"); return; }
     if (t.hasAttribute("data-myorder")){ openMine(placed.id, placed.key); return; }
+    if (t.hasAttribute("data-late")){ t.disabled = true;
+      fetch(`${S.endpoint}/late?slug=${encodeURIComponent(SITE.slug || "")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(myKey) })
+        .then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error || ""); loadMine(); }).catch(x => { err(x.message || "That didn't work. Please try again."); t.disabled = false; });
+      return; }
     if (t.hasAttribute("data-cancel")){ t.disabled = true;
       fetch(`${S.endpoint}/cancel?slug=${encodeURIComponent(SITE.slug || "")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(myKey) })
         .then(r => r.json()).then(j => { if (j.order) mine = j.order; else err(j.error || "That didn't work. Please try again."); draw(); }).catch(() => { err("That didn't work. Please try again."); t.disabled = false; });

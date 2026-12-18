@@ -77,7 +77,7 @@ for (const [label, opts] of sizes) {
     const o = w.T.orders.filter(x => x.account_id === a.acc.id).at(-1);
     ok(o.status === "requested", `${tag}: the order waits for the artist (${o.status})`);
     // the artist accepts; the fan opens their order page from the email and pays
-    await a.me("/api/orders/accept", { method: "POST", body: { id: o.id, plan: "courier" } });
+    await a.me("/api/orders/accept", { method: "POST", body: { id: o.id, plan: "courier", date: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), arrive: new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10) } });
     await p.goto(`${w.origin}/p/${a.acc.slug}?order=${o.id}&key=${o.fan_key}`, { waitUntil: "domcontentloaded" });
     await p.waitForSelector("[data-pay]");
     const pg = await look(p);

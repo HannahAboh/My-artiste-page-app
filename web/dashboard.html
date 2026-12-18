@@ -776,6 +776,27 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .hrow .hst.new,.hst.new{background:var(--acc);color:#fff}
 .hrow .hst.off,.hst.off{background:var(--line);color:var(--soft)}
 .ord-due{margin:2px 0 0;font-size:14px;line-height:1.45}
+#ordSheet .ord-box{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0 2px;gap:10px}
+#ordSheet .ord-box>b:first-child{font-size:15px;font-weight:600}
+#ordSheet .small{font-size:13px;line-height:1.5}
+#ordSheet .ord-due,#ordSheet .ord-next{font-size:15px;line-height:1.5}
+.ord-when .ord-range{margin:0;font-size:15px;line-height:1.45}
+.ord-when-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ord-when-f label{display:grid;gap:4px;font-size:13px;color:var(--soft);min-width:0}
+.ord-when-f .ow-day{grid-column:1/-1}
+.ord-when-f input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card,#fff);-webkit-appearance:none;appearance:none;min-height:44px}
+.ord-err{margin:0;color:#c0392b;font-size:14px;font-weight:600}
+.ord-when-l{display:grid;gap:2px;margin:0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.ord-when-l b,.rules-l span,.rec-l .small{font-size:13px;font-weight:400;color:var(--soft)}
+.ord-when-l b{font-weight:600}
+.ord-late{margin:0;font-size:14px;line-height:1.45;color:#a6461a}
+.ord-talk{display:flex;flex-wrap:wrap;gap:8px}
+.mx-rules{display:grid;gap:10px;padding-top:6px}
+.rules-l{margin:0;padding:0;list-style:none;display:grid;gap:0}
+.rules-l li{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
+.rules-l b{font-weight:600}
+.rec-l{display:grid;gap:3px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.rec-l.warn b{color:#a6461a}.rec-l.bad b{color:#c0392b}
 .ord-box{display:grid;gap:8px;padding:12px 14px;border-radius:12px;background:var(--field);border:1px solid var(--line);font-size:14px}
 .ord-box p{margin:0}
 .ord-opts{display:flex;flex-wrap:wrap;gap:8px}
@@ -3544,7 +3565,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-tour
    artist's own PayPal/Stripe link for artists elsewhere (the artist taps "I've been paid"). A decline or a cancel
    before paying needs no refund. After payment, buyer and seller protection work as before.
    r.state: "request" | "await" (accepted, waiting for payment) | "declined" | "cancelled" | "expired" | undefined (paid) */
-const ORD_WAIT_H = 24;
+const ORD_WAIT_H = 24, ORD_ANS_H = 48; // pay within 24 hours; accept within 2 days (store rules, 18 Dec)
 const UNPAID = r => ["request", "await", "declined", "cancelled", "expired"].includes(r.state);
 const SEND_WAYS = () => usesPaystack()
   ? [["courier", "Courier"], ["bolt", "Bolt Send / inDrive"], ["rider", "Dispatch rider"], ["pickup", "Pickup"]]
@@ -3578,11 +3599,11 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
           <div class="ord-opts">${["Out of stock", "Can't deliver there", "Something else"].map(x => `<button type="button" data-ord-why="${r.id}" data-v="${esc(x)}" class="${ordDecl[r.id] === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
           <p class="small">${f} hasn't paid anything, so there's nothing to refund. We'll tell ${f} for you.</p>
           <div class="row"><button class="btn sm" type="button" data-ord-decline="${r.id}">Decline order</button><button class="btn line sm" type="button" data-ord-keep="${r.id}">Go back</button></div></div>`
-        : `<p class="ord-due">Answer by <b>${fmtT(inH(r.when, ORD_WAIT_H))}</b>. ${f} hasn't paid yet: they pay once you accept.</p>
+        : `<p class="ord-due">Answer by <b>${fmtT(inH(r.when, ORD_ANS_H))}</b>. ${f} hasn't paid yet: they pay once you accept.</p>
           ${r.pickup || r.opt === "Pickup" ? "" : `<div class="ord-box"><b>How will you send it?</b><div class="ord-opts">${SEND_WAYS().map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
           ${ordFeeBox(r, pick)}
           <div class="row"><button class="btn sm" type="button" data-ord-accept="${r.id}">Accept order</button><button class="btn line sm" type="button" data-ord-no="${r.id}">Out of stock? Decline</button></div>
-          <p class="small ord-fine">If you don't answer in ${ORD_WAIT_H} hours, the order is cancelled and ${f} is told. Nobody pays anything.</p>`;
+          <p class="small ord-fine">If you don't answer in 2 days, the order is cancelled and ${f} is told. It counts on your store's record.</p>`;
     } else if (st === "Awaiting"){
       const by = fmtT(inH(r.acceptedAt || r.when, ORD_WAIT_H));
       body = usesPaystack()
@@ -3592,7 +3613,7 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
            <div class="row"><button class="btn sm" type="button" data-ord-paid="${r.id}">I've been paid</button></div></div>`;
       body += ordSendBox(r, f);
     } else {
-      const why = st === "Declined" ? `You declined it${r.why ? `: ${esc(r.why.toLowerCase())}` : ""}.` : st === "Cancelled" ? `${f} cancelled it before paying.` : `Cancelled: nobody answered or paid within ${ORD_WAIT_H} hours.`;
+      const why = st === "Declined" ? `You declined it${r.why ? `: ${esc(r.why.toLowerCase())}` : ""}.` : st === "Cancelled" ? `${f} cancelled it before paying.` : `Cancelled: nobody answered or paid in time.`;
       body = `<p class="small ord-fine">${why} No money was taken, so there's nothing to refund.</p>`;
     }
     return `<div class="hrow ${["Declined", "Cancelled", "Expired"].includes(st) ? "ord-done" : ""}">${top}${body}<p class="hrow-meta">Ordered ${fmtWhen(r.when)}${r.email ? ` · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ""}</p></div>`;
@@ -3622,6 +3643,7 @@ document.addEventListener("click", async e => {
     if (t.dataset.ordAccept){ const way = ordPick[id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
       const fee = ordFeeOf(r, way);
       if (fee === null){ ordFeeTried[id] = true; again(); $(`[data-ord-fee="${id}"]`)?.focus(); t.disabled = false; toast("Add the delivery price first."); return; }
+      const we = typeof ordWhenErr === "function" ? ordWhenErr(r, way) : ""; if (we){ ordWhenTried[id] = true; again(); t.disabled = false; toast(we); return; }
       await ordAccept(r, way, fee, (ordLink[id] || "").trim());
       toast(`Accepted. ${String(r.who).split(" ")[0]} can pay now. ${usesPaystack() ? "We'll tell you when they've paid." : "Check your PayPal or Stripe."}`); }
     if (t.dataset.ordDecline){ await ordDeclineFn(r, ordDecl[id]); delete ordDecl[id]; toast(`Declined. We've told ${String(r.who).split(" ")[0]}. Nothing was charged.`); }
@@ -3701,14 +3723,14 @@ let boltSave = (r, sh) => { const d = D(); d.ship = d.ship || {}; d.ship[r.id] =
   if (ph) return (sh.method === "bolt" ? `Bolt / inDrive${sh.driver ? ` <b>${esc(sh.driver)}</b>` : ""}${sh.plate ? ` · ${esc(sh.plate)}` : ""}${sh.trip ? ` · <a href="${esc(sh.trip)}" target="_blank" rel="noopener">trip link</a>` : ""}` : _t(sh)) + ph;
   return sh.method === "bolt" ? `Bolt / inDrive${sh.driver ? ` <b>${esc(sh.driver)}</b>` : ""}${sh.plate ? ` · ${esc(sh.plate)}` : ""}${sh.trip ? ` · <a href="${esc(sh.trip)}" target="_blank" rel="noopener">trip link</a>` : ""}` : _t(sh); }; }
 // alerts and red numbers: new order requests count as something to do
-{ const _l = actLine; actLine = function(a){ if (a.kind === "order" && a.req) return [`<b>${esc(a.who)}</b> wants to order`, `${esc(a.item)}${a.opt ? " · " + esc(a.opt) : ""} · accept or decline within ${ORD_WAIT_H} hours`]; return _l(a); }; }
+{ const _l = actLine; actLine = function(a){ if (a.kind === "order" && a.req) return [`<b>${esc(a.who)}</b> wants to order`, `${esc(a.item)}${a.opt ? " · " + esc(a.opt) : ""} · accept or decline within 2 days`]; return _l(a); }; }
 // The full rules under the orders list in Earnings: each step, then buyer and seller protection
 const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
   return `<details class="ord-rules" id="ordRules"><summary>How orders work, and how you and your fans are protected</summary>
     <b>Each step</b>
     <ol class="small">
       <li><b>A fan orders.</b> They don't pay yet. You get an email and a red number here.</li>
-      <li><b>You answer within ${ORD_WAIT_H} hours.</b> Accept and choose how you'll send it, or decline (for example, out of stock). If you don't answer, the order is cancelled. Nobody has paid, so there's nothing to refund.</li>
+      <li><b>You answer within 2 days.</b> Accept, choose how you'll send it and pick the delivery day, or decline (for example, out of stock). If you don't answer, the order is cancelled. Nobody has paid, so there's nothing to refund.</li>
       <li><b>The fan pays within ${ORD_WAIT_H} hours.</b> ${ps ? "They pay with Paystack and the money goes to your merch payout." : "They pay you with your own PayPal or Stripe link. Check you've got it, then tap \"I've been paid\"."} They can cancel before paying. If they don't pay in time, the order is cancelled.</li>
       <li><b>You send it and tap Mark as sent.</b> Add your proof: the courier and tracking number, the Bolt or inDrive driver and plate (then a screenshot of the finished trip), or your rider's name, phone and a photo at the door. For pickups, a photo when they collect it.</li>
       <li><b>The fan follows it.</b> Couriers give them a Track my parcel button. They tap "I got it" when it arrives. If they don't, it counts as delivered by itself: <b>1 day</b> after a Bolt or inDrive trip, <b>3 days</b> after a ${ps ? "dispatch rider" : "local delivery"} or pickup, and <b>21 days</b> after a courier (or as soon as the courier's tracking says delivered).</li>
@@ -3744,7 +3766,7 @@ const storeState = () => D().storeStatus || "approved";
     <b>How orders work</b>
     <ol class="small">
       <li>A fan orders. <b>They don't pay yet.</b></li>
-      <li>You accept it within ${ORD_WAIT_H} hours and say how you'll send it, or decline if it's out of stock. Declining costs nobody anything.</li>
+      <li>You accept it within 2 days, say how you'll send it and pick the delivery day, or decline if it's out of stock. Declining costs nobody anything.</li>
       <li>The fan pays within ${ORD_WAIT_H} hours ${ps ? "with Paystack" : "with your own PayPal or Stripe link, then you tap \"I've been paid\""}.</li>
       <li>You send it and tap <b>Mark as sent</b> with your proof.</li>
     </ol>
@@ -3918,7 +3940,7 @@ Object.assign(ST_CHIP, { "To send":["new", "Paid · not sent yet"], Sent:["sent"
 const ordIsPickup = r => !!(r.pickup || r.opt === "Pickup" || r.plan === "pickup" || shipOf(r)?.method === "pickup");
 const ordNextBtn = r => ordIsPickup(r) ? "Mark as ready for pickup" : ({ bolt:"Add driver details & mark as sent", courier:"Add tracking & mark as sent", rider:"Add rider details & mark as sent", local:"Add delivery details & mark as sent" })[r.plan] || "Add delivery details & mark as sent";
 const ordGroup = r => { const st = ordState(r);
-  if (["Request", "To send", "Problem"].includes(st)) return "todo";
+  if (["Request", "To send", "Problem", "Refund"].includes(st)) return "todo";
   if (st === "Ready" || st === "Awaiting" || st === "Sent") return "wait";
   return "done"; };
 { const _h = histRow; histRow = function(k, r){ let h = _h(k, r); if (k !== "order") return h;
@@ -4037,6 +4059,111 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-ord-
   $("#merchWaysT").addEventListener("click", e => { const b = e.target.closest("[data-mway]"); if (!b) return; const d = D(), v = b.dataset.mway, w = d.sendWays || [];
     d.sendWays = w.includes(v) ? w.filter(x => x !== v) : [...w, v]; renderDelivery(); mxChanged(); });
 }
+/* ---------- Delivery day, store rules and late orders (Joshua, 18 Dec) ----------
+   On Accept the artist picks the delivery day and a time window (Bolt / inDrive, riders and pickup: within 7 days, later days greyed
+   out), or for couriers the day they hand it over and the day it should arrive (any day). Fan and artist get a reminder that morning.
+   Not sent by the promised day: the fan can cancel and get their money back; the artist refunds from their own bank or PayPal
+   within 7 days and taps "I've refunded". Store rules + the store's record sit in Merch. */
+const DRV_DAYS = 7;
+const isoDay = (plus = 0) => { const t = new Date(Date.now() + plus * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+const dayLbl = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
+const hm12 = t => { const [h, m] = String(t).split(":").map(Number); return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
+const whenLine = (w, plan) => !w?.date ? "" : w.arrive ? `Sent with the courier on ${dayLbl(w.date)}. It should arrive by ${dayLbl(w.arrive)}.` : `${plan === "pickup" ? "Pickup" : "Delivery"} on ${dayLbl(w.date)}, between ${hm12(w.from)} and ${hm12(w.to)}.`;
+const ordWhen = {}, ordWhenTried = {};
+const ordWayOf = r => ordPick[r.id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
+function ordWhenErr(r, way){
+  const w = ordWhen[r.id] || {}, today = isoDay();
+  if (!w.date) return way === "courier" ? "Pick the day you'll give it to the courier." : way === "pickup" ? "Pick the pickup day." : "Pick the delivery day.";
+  if (w.date < today) return "That day has passed. Pick today or a later day.";
+  if (way === "courier"){
+    if (!w.arrive) return "Pick the day it should arrive by.";
+    if (w.arrive < w.date) return "It can't arrive before you send it. Check the arrive-by day.";
+    return "";
+  }
+  if (w.date > isoDay(DRV_DAYS)) return `${dayLbl(w.date)} is more than ${DRV_DAYS} days away. Pick an earlier day.`;
+  if (!w.from || !w.to) return "Pick the time it will come (from and to).";
+  if (w.to <= w.from) return "The end time must be after the start time.";
+  return "";
+}
+// what Accept sends to the server
+const ordWhenBody = (r, way) => { const w = ordWhen[r.id] || {}; return way === "courier" ? { date: w.date || "", arrive: w.arrive || "" } : { date: w.date || "", from: w.from || "", to: w.to || "" }; };
+function ordWhenBox(r, way){
+  const w = ordWhen[r.id] || {}, f = first(r), c = way === "courier", err = ordWhenTried[r.id] || (w.date && !c && w.date > isoDay(DRV_DAYS)) ? ordWhenErr(r, way) : "";
+  const max = c ? isoDay(60) : isoDay(DRV_DAYS);
+  return `<div class="ord-box ord-when"><b>${c ? "When will you send it?" : way === "pickup" ? "When can they pick it up?" : "When will it arrive?"}</b>
+    ${c ? `<p class="small">Pick the day you'll give it to the courier and the day it should arrive. Any day is fine.</p>`
+      : `<p class="ord-range">Pick a day from <b>${dayLbl(isoDay())}</b> to <b>${dayLbl(isoDay(DRV_DAYS))}</b>.</p><p class="small">${way === "pickup" ? "Pickups" : "Bolt, inDrive and rider deliveries"} must be within ${DRV_DAYS} days. Later days are greyed out.</p>`}
+    <div class="ord-when-f">
+      <label class="ow-day"><span>${c ? "Send on" : "Day"}</span><input type="date" data-ord-when="${r.id}" data-k="date" min="${isoDay()}" max="${max}" value="${esc(w.date || "")}"></label>
+      ${c ? `<label class="ow-day"><span>Arrives by</span><input type="date" data-ord-when="${r.id}" data-k="arrive" min="${esc(w.date || isoDay())}" value="${esc(w.arrive || "")}"></label>`
+        : `<label><span>From</span><input type="time" data-ord-when="${r.id}" data-k="from" step="900" value="${esc(w.from || "")}"></label><label><span>To</span><input type="time" data-ord-when="${r.id}" data-k="to" step="900" value="${esc(w.to || "")}"></label>`}
+    </div>
+    ${err ? `<p class="ord-err" role="alert">${esc(err)}</p>` : ""}
+    <p class="small ord-fine">${f} sees this on their order. We remind you both that morning. Sending later than this counts on your store's record.</p></div>`;
+}
+document.addEventListener("input", e => { const i = e.target.closest?.("[data-ord-when]"); if (!i) return; (ordWhen[i.dataset.ordWhen] = ordWhen[i.dataset.ordWhen] || {})[i.dataset.k] = i.value; });
+document.addEventListener("change", e => { const i = e.target.closest?.("[data-ord-when]"); if (!i) return;
+  (ordWhen[i.dataset.ordWhen] = ordWhen[i.dataset.ordWhen] || {})[i.dataset.k] = i.value;
+  if (i.dataset.k === "date"){ const y = SCR().scrollTop, sy = $("#ordSheet .os-body")?.scrollTop; renderEarn(); SCR().scrollTop = y; if (sy != null && $("#ordSheet .os-body")) $("#ordSheet .os-body").scrollTop = sy; } });
+// the sample's Accept keeps the day (the live one sends it to the server, which sends back the words)
+{ const _a = ordAccept; ordAccept = (r, way, fee, link) => { r.whenTxt = whenLine({ ...ordWhenBody(r, way) }, way); return _a(r, way, fee, link); }; }
+
+const waOf = (phone, ng) => { let d = String(phone || "").replace(/[^\d+]/g, ""); if (!d) return ""; if (d.startsWith("+")) return d.slice(1); if (ng && d.startsWith("0")) return "234" + d.slice(1); return d; };
+{ const _h = histRow; histRow = function(k, r){
+    let h = _h(k, r); if (k !== "order") return h;
+    const st = ordState(r), f = first(r);
+    // Accept: the delivery day goes above the Accept button
+    if (st === "Request" && !ordDecl[r.id]){ const j = h.indexOf(`<div class="row"><button class="btn sm" type="button" data-ord-accept=`); if (j > 0) h = h.slice(0, j) + ordWhenBox(r, ordWayOf(r)) + h.slice(j); }
+    const open = !["Declined", "Cancelled", "Expired", "Delivered"].includes(st) && !r.refunded;
+    // the promised day, until it's sent
+    if (r.whenTxt && open && !shipOf(r)){ const j = h.indexOf("</p>", h.indexOf("hrow-x")); if (j > 0) h = h.slice(0, j + 4) + `<p class="ord-when-l"><b>When</b><span>${esc(r.whenTxt)}</span></p>` + h.slice(j + 4); }
+    // late: the fan asked for their money back
+    if (r.lateAsked){
+      h = h.replace(new RegExp(`<button class="btn sm" type="button" data-ship="${r.id}">Mark as sent</button>`), "");
+      const j = h.lastIndexOf("<p class=\"hrow-meta\">");
+      const box = `<div class="prob"><b>${f} cancelled: it wasn't sent on the promised day</b><p class="small">Don't send it. Refund ${f} ${mxMoney(r.amt)} ${usesPaystack() ? "from your own bank" : "in PayPal or Stripe"} within 7 days, then tap "I've refunded". Your store ${usesPaystack() ? "and merch payouts are" : "is"} paused until then.</p><div class="row"><button class="btn sm" type="button" data-late-done="${r.id}">I've refunded</button></div></div>`;
+      if (j > 0) h = h.slice(0, j) + box + h.slice(j);
+    } else if (r.refunded){
+      const j = h.lastIndexOf("<p class=\"hrow-meta\">"); if (j > 0) h = h.slice(0, j) + `<p class="small ord-fine">Cancelled because it was late. You refunded ${f}.</p>` + h.slice(j);
+      h = h.replace(new RegExp(`<div class="row"><button class="btn sm" type="button" data-ship="${r.id}">Mark as sent</button></div>`), "");
+    } else if (r.late && !shipOf(r)){
+      const j = h.lastIndexOf("<p class=\"hrow-meta\">"); if (j > 0) h = h.slice(0, j) + `<p class="ord-late">Late: you promised an earlier day. Send it today and tap Mark as sent. ${f} can now cancel and ask for their money back.</p>` + h.slice(j);
+    }
+    // talk to the fan: WhatsApp and Email (no texts), once you've accepted
+    if (["Awaiting", "To send", "Sent"].includes(st) && !r.refunded){
+      const wa = waOf(String(r.phone || (r.addr || "").split(" · ")[1] || ""), usesPaystack());
+      const talk = `<div class="ord-talk">${wa ? `<a class="btn line sm" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(`Hi ${String(r.who).split(" ")[0]}, it's about your order ${r.id}.`)}" target="_blank" rel="noopener">WhatsApp ${f}</a>` : ""}${r.email ? `<a class="btn line sm" href="mailto:${esc(r.email)}?subject=${encodeURIComponent(`Your order ${r.id}`)}">Email ${f}</a>` : ""}</div>`;
+      const j = h.lastIndexOf("<p class=\"hrow-meta\">"); if (j > 0 && (wa || r.email)) h = h.slice(0, j) + talk + h.slice(j);
+    }
+    return h;
+  }; }
+// late and cancelled by the fan: "Refund needed" (To do) until the artist taps "I've refunded", then "Refunded" (Done)
+{ const _s = ordState; ordState = function(r){ return r.lateAsked ? "Refund" : r.refunded ? "Refunded" : _s(r); }; }
+Object.assign(ST_CHIP, { Refund:["new", "Refund needed"], Refunded:["off", "Refunded"] });
+let lateDoneFn = r => { r.lateAsked = false; r.refunded = true; return Promise.resolve(); };
+document.addEventListener("click", async e => { const b = e.target.closest("[data-late-done]"); if (!b) return; const r = ordFind(b.dataset.lateDone); if (!r) return;
+  b.disabled = true; try { await lateDoneFn(r); toast("Thanks. Your store is open again once every refund is done."); } catch (er) { toast(er.message || "That didn't save. Please try again."); b.disabled = false; return; }
+  renderEarn(); renderBadges(); });
+
+// Store rules and the store's record, in Merch (under Delivery)
+const RULES = () => [
+  ["Accept or decline within 2 days.", "If you don't answer, the order is cancelled and it counts on your record."],
+  ["Send it on the day you promised.", `You pick the day when you accept. ${usesPaystack() ? "Bolt, inDrive, riders and pickup within 7 days; couriers any day." : "Local delivery and pickup within 7 days; couriers any day."}`],
+  ["Only sell what you have.", "Declining because it's out of stock counts on your record."],
+  ["Late? The fan can get their money back.", `If it isn't sent by the promised day, the fan can cancel. You refund them ${usesPaystack() ? "from your own bank" : "in PayPal or Stripe"} within 7 days, and your store is paused until you do.`],
+];
+function rulesHtml(){
+  const rec = D().storeRecord || { orders: 0, bad: 0, pct: 0 }, paused = storeState() === "paused";
+  const recLine = !rec.orders ? "No orders yet." : `${rec.bad} of ${rec.orders} order${rec.orders === 1 ? "" : "s"} in the last 90 days went wrong (${rec.pct}%).`;
+  return `<div class="spread"><span class="label">Store rules</span></div>
+    <ol class="rules-l">${RULES().map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("")}</ol>
+    <div class="rec-l ${paused ? "bad" : rec.warn ? "warn" : ""}"><b>Your record</b><span>${recLine}</span>
+      <span class="small">${paused ? `Your store is paused${D().storeReason ? `: ${esc(D().storeReason)}` : ""}. Reply to our email and we'll look at reopening it.` : rec.warn ? "Careful: at 10% (once you have 10 orders) your store pauses." : "Out of stock, no answer in 2 days or sent late all count. At 5% you get a warning; at 10% your store pauses."}</span></div>`;
+}
+{ const _p = renderProtect; renderProtect = function(){ _p(); const box = $("#merchProtect"); if (!box) return;
+    let el = $("#merchRules"); if (!el){ box.insertAdjacentHTML("beforebegin", `<div class="mx-rules" id="merchRules"></div>`); el = $("#merchRules"); }
+    el.innerHTML = rulesHtml(); }; }
+
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,
     linkStripe:"", linkPaypal:"", linkCashapp:"", linkKofi:"", merchCurrency:"NGN" });
@@ -4826,7 +4953,9 @@ let fillOrders = () => {};
     Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
       fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
-    const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
+    // the delivery day (18 Dec) and late orders: the fan can cancel and get their money back
+    r.whenTxt = o.whenText || ""; r.late = !!o.late; r.lateAsked = !!(o.report?.late && !o.report.sorted); r.refunded = !!(o.report?.late && o.report.sorted);
+    const rep = o.report && !o.report.sorted && !o.report.late ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }
     const days = 2; // Paystack pays split payments the next working day
@@ -4865,7 +4994,7 @@ let fillOrders = () => {};
   });
   // accept, decline and "I've been paid" go to the server; the fan is emailed from there
   const fresh = res => { const i = LV.orders.findIndex(x => x.id === res.order.id); if (i >= 0) LV.orders[i] = res.order; else LV.orders.unshift(res.order); fillOrders(); };
-  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...(payLink && { payLink }), ...(ordChangeWhy(r, plan) && { changeWhy: ordChangeWhy(r, plan) }) } }));
+  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...ordWhenBody(r, plan), ...(payLink && { payLink }), ...(ordChangeWhy(r, plan) && { changeWhy: ordChangeWhy(r, plan) }) } }));
   // pickup: "Mark as collected", with the handover photo shrunk on the phone and uploaded
   collectFn = async (r, file) => {
     let photo = "";
@@ -4880,10 +5009,12 @@ let fillOrders = () => {};
   ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
   ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
   // is the store checked yet, and are merch payouts frozen by an open problem?
-  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
+  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeRecord = st.record || null; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
     // turned down: their answers are kept, so they only change what's wrong
     if (st.apply && st.store === "rejected") Object.assign(SF, { name: st.apply.name || "", phone: st.apply.phone || "", city: st.apply.city || "", ways: st.apply.ways || [] });
     renderPay(); }).catch(() => {});
+  lateDoneFn = async r => { await LV.api("/api/orders/answer", { method: "POST", body: { id: r.id, sorted: true, refunded: true } }); r.lateAsked = false; r.refunded = true;
+    const o = LV.orders.find(x => x.id === r.id); if (o?.report) o.report.sorted = true; };
   onLive("[data-sorted]", async b => {
     try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
     catch (x) { toast(x.message); }

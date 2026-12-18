@@ -26,7 +26,24 @@ const str = (v, n) => String(v ?? "").trim().slice(0, n);
 const CODE = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I, so fans can read it out
 const code = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => CODE[b % CODE.length]).join("");
 const day = t => (t ? String(t).slice(0, 10) : "");
-export const WAIT_HOURS = 24;                    // to accept or decline, and then to pay
+export const WAIT_HOURS = 24;                    // to pay, once the artist accepts
+export const ANSWER_HOURS = 48;                  // to accept or decline (store rules, 18 Dec: "accept within 2 days")
+export const DRIVER_DAYS = 7;                    // Bolt / inDrive, riders and pickup: the delivery day is within 7 days
+// the artist's local date, roughly, from the store's currency (for "today", the 7-day limit and the morning reminder)
+const TZ = { NGN: 1, GHS: 0, KES: 3, ZAR: 2, GBP: 0, EUR: 1, USD: -5, CAD: -5, AUD: 10 };
+export const localDay = (currency, t = Date.now(), plus = 0) => new Date(+new Date(t) + ((TZ[currency] ?? 0) * 3600e3) + plus * 864e5).toISOString().slice(0, 10);
+export const localHour = (currency, t = Date.now()) => new Date(+new Date(t) + (TZ[currency] ?? 0) * 3600e3).getUTCHours();
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/, TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const dayName = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const t12 = t => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
+/** "Mon 21 Dec, 2 PM to 5 PM" or "Drops it off Mon 21 Dec, arrives by Thu 24 Dec". */
+export function whenText(w, plan) {
+  if (!w?.date) return "";
+  if (w.arrive) return `Sent with the courier on ${dayName(w.date)}. It should arrive by ${dayName(w.arrive)}.`;
+  return `${plan === "pickup" ? "Pickup" : "Delivery"} on ${dayName(w.date)}, between ${t12(w.from)} and ${t12(w.to)}.`;
+}
+/** The promised day has passed and it still isn't sent: the fan can cancel and get their money back. */
+export const isLate = (o, t = Date.now()) => o.status === "paid" && !o.sent_at && !!o.delivery?.when?.date && localDay(o.currency, t) > o.delivery.when.date;
 const HOUR = 3600000;
 // how long after "Mark as sent" an order counts as delivered if the fan says nothing (Joshua, 18 Dec): Bolt / inDrive
 // travel inside one city (1 day); riders, local delivery and pickup 3 days; couriers 21 days (or when tracking says delivered).
@@ -144,17 +161,32 @@ export function trackView(o) {
   };
 }
 
+/** The store's record (store rules, 18 Dec): out-of-stock declines, orders not answered in time and late sends, over the last 90 days.
+    5% or more = a warning in Merch; 10% or more (once there are 10 orders) = the store pauses until the owner reopens it. */
+export const RECORD_WARN = 5, RECORD_PAUSE = 10, RECORD_MIN = 10;
+export function recordOf(orders, t = Date.now()) {
+  const since = new Date(+new Date(t) - 90 * 864e5).toISOString();
+  const rows = (orders || []).filter(o => String(o.created_at || "") >= since && !["failed", "requested"].includes(o.status) && !(o.status === "cancelled" && o.closed?.by === "fan"));
+  const bad = rows.filter(o => (o.status === "declined" && /stock/i.test(o.closed?.why || "")) || (o.status === "expired" && o.closed?.by === "time" && /answer/i.test(o.closed?.why || "")) || o.report?.late);
+  const pct = rows.length ? Math.round((bad.length / rows.length) * 1000) / 10 : 0;
+  return { orders: rows.length, bad: bad.length, pct, outOfStock: bad.filter(o => o.status === "declined").length, unanswered: bad.filter(o => o.status === "expired").length, late: bad.filter(o => o.report?.late).length,
+    warn: pct >= RECORD_WARN && bad.length > 0, pause: rows.length >= RECORD_MIN && pct >= RECORD_PAUSE };
+}
+
 /** What the fan sees on their order page (opened with the secret link from their email). */
-export function fanView(o, acc, { wa = "" } = {}) {
+export function fanView(o, acc, { wa = "", email = "" } = {}) {
   return {
     id: o.id, status: o.status === "pending" ? "accepted" : o.status, items: o.items, item: itemsText(o.items), total: o.total, currency: o.currency,
     amount: money(o.total, o.currency), subtotal: o.subtotal, deliveryFee: o.delivery_fee, delivery: o.delivery?.name || "", pickup: !!o.delivery?.pickup, feeLater: !!o.delivery?.each && o.status === "requested",
     answerBy: o.answer_by, payBy: o.pay_by, acceptedAt: o.accepted_at, paidAt: o.paid_at, plan: o.plan || "",
     payMode: o.pay_mode || "paystack", payLink: o.pay_mode === "link" && ["accepted", "pending"].includes(o.status) ? o.pay_link || "" : "", artist: acc ? (acc.artist_name || acc.spotify_name || acc.full_name || "") : "",
     closed: o.closed ? { by: o.closed.by, why: o.closed.why || "", at: o.closed.at } : null, driverPays: !!o.delivery?.driverPays,
+    when: o.delivery?.when || null, whenText: whenText(o.delivery?.when, o.plan), late: isLate(o), lateAsked: !!o.report?.late,
     way: o.delivery?.way || "", changed: o.delivery?.changed ? { from: o.delivery.changed.from, why: o.delivery.changed.why || "" } : null,
     // the artist's WhatsApp, only once they've accepted the order (and only if they added one in Merch > Delivery)
     ...(wa && ["accepted", "pending", "paid"].includes(o.status) && { whatsapp: wa }),
+    // the artist's contact email from their page (works in every country), also only once accepted
+    ...(email && ["accepted", "pending", "paid"].includes(o.status) && { email }),
     ...(o.status === "paid" && { track: trackView(o) }),
   };
 }
@@ -168,6 +200,7 @@ export function artistView(o) {
     paidAt: o.paid_at, ship: o.ship || null, sentAt: o.sent_at, gotAt: o.got_at, report: o.report || null,
     status: o.status === "pending" ? "accepted" : o.status, createdAt: o.created_at, answerBy: o.answer_by, payBy: o.pay_by,
     acceptedAt: o.accepted_at, plan: o.plan || "", payMode: o.pay_mode || "paystack", closed: o.closed || null,
+    whenText: whenText(o.delivery?.when, o.plan), late: isLate(o),
   };
 }
 
@@ -197,6 +230,17 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
     if (acc.merch_subaccount) await safely("merch subaccount " + (on ? "freeze" : "unfreeze"), () =>
       paystack.updateSubaccount(acc.merch_subaccount, { business_name: String(artistName(acc)).slice(0, 100), active: !on }));
     await store.updateAccount(acc.id, { merch_frozen: on });
+  }
+
+  /** After an out-of-stock decline, an unanswered order or a late send: pause the store if its record is 10% or worse. */
+  async function checkRecord(acc) {
+    if (!acc || acc.store_status !== "approved") return;
+    const rec = recordOf(await store.listOrders(acc.id), now());
+    if (!rec.pause) return;
+    const why = `Too many orders went wrong in the last 90 days (${rec.bad} of ${rec.orders}: out of stock, not answered in time or sent late).`;
+    await store.updateAccount(acc.id, { store_status: "paused", store_reason: why });
+    await safely("store paused email", async () => mail.storePaused(await artistMail(acc), { name: acc.full_name || artistName(acc), why, dashboardUrl: `${site}/dashboard`, replyTo: support }));
+    await safely("store paused email (owner)", () => mail.storeToCheck(support, { artist: artistName(acc), email: acc.email, products: 0, links: false, paused: why, ownerUrl: `${site}/owner` }));
   }
 
   return {
@@ -242,14 +286,14 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         delivery: del ? { id: del.id, name: del.name, price: del.price, pickup: del.pickup, ...(del.each && { each: true }), ...(del.way && { way: del.way }), ...(del.pickup && { way: "pickup" }) } : null,
         subtotal, delivery_fee: fee, total, currency: shop.currency,
         fan_name: name, fan_email: email, fan_phone: phone, address, note: str(body.note, 300),
-        fan_key: code(16), answer_by: later(WAIT_HOURS), pay_mode: links ? "link" : "paystack",
+        fan_key: code(16), answer_by: later(ANSWER_HOURS), pay_mode: links ? "link" : "paystack",
         ...(links && { pay_link: shop.products.find(p => p.id === items[0].id)?.link || "" }),
       });
       const row = o || { id };
       const artist = artistName(acc), link = `${pageUrl}?order=${id}&key=${row.fan_key || ""}`;
-      await safely("order requested email (fan)", () => mail.orderRequested(email, { name, artist, id, items: itemsText(items), total: money(total, shop.currency), url: link, hours: WAIT_HOURS }));
+      await safely("order requested email (fan)", () => mail.orderRequested(email, { name, artist, id, items: itemsText(items), total: money(total, shop.currency), url: link, hours: ANSWER_HOURS }));
       if (await wantsMail(acc)) await safely("order request email (artist)", async () => mail.orderRequest(await artistMail(acc), { name: acc.full_name || artist, id, items: itemsText(items), total: money(total, shop.currency),
-        fan: name, address: pickup ? "They'll pick it up from you" : address, hours: WAIT_HOURS, dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(id)}` }));
+        fan: name, address: pickup ? "They'll pick it up from you" : address, hours: ANSWER_HOURS, dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(id)}` }));
       return { ok: true, id, key: row.fan_key, email, status: "requested", answerBy: row.answer_by };
     },
 
@@ -257,9 +301,10 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
     async view(acc, id, key) {
       const o = await fanOrder(acc, id, key);
       if (!o) return { error: "We couldn't find that order. Use the link in your email." };
-      let wa = "";
-      if (["accepted", "pending", "paid"].includes(o.status)) try { wa = waNumber(shopOf((await store.getPage(acc.id))?.live)?.whatsapp, o.currency); } catch {}
-      return { order: fanView(o, acc, { wa }) };
+      let wa = "", email = "";
+      if (["accepted", "pending", "paid"].includes(o.status)) try { const live = (await store.getPage(acc.id))?.live; wa = waNumber(shopOf(live)?.whatsapp, o.currency); email = str(live?.contact?.email, 200) || acc.email || ""; } catch {}
+      if (!EMAIL.test(email)) email = "";
+      return { order: fanView(o, acc, { wa, email }) };
     },
 
     /** The artist accepts: they have it and say how they'll send it. The fan gets a "pay now" link for the next 24 hours. */
@@ -267,7 +312,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       const o = await mine(acc, b.id);
       if (!o) return { error: "We couldn't find that order." };
       if (o.status !== "requested") return { error: o.status === "accepted" ? "You've already accepted this order." : "This order can't be accepted any more." };
-      if (o.answer_by && new Date(o.answer_by) < now()) return { error: "The 24 hours to answer have passed, so this order was cancelled." };
+      if (o.answer_by && new Date(o.answer_by) < now()) return { error: "The 2 days to answer have passed, so this order was cancelled." };
       const plan = SEND_WAYS.includes(b.plan) ? b.plan : "courier";
       // still in stock? (other orders may have been paid since)
       const live = (await store.getPage(acc.id))?.live, shop = shopOf(live);
@@ -293,6 +338,24 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         fee = f;
       } else if (o.delivery?.each) return { error: "Add the delivery price for this order." };
       if (o.delivery?.pickup && !typed) fee = 0;
+      // the delivery day (18 Dec): Bolt / inDrive, riders and pickup within 7 days with a time window; couriers any day, plus "arrives by"
+      const today = localDay(o.currency, now()), date = str(b.date, 10), from = str(b.from, 5), to = str(b.to, 5), arrive = str(b.arrive, 10);
+      let when;
+      {
+        if (!DAY_RE.test(date)) return { error: plan === "courier" ? "Pick the day you'll give it to the courier." : "Pick the delivery day." };
+        if (date < today) return { error: "That day has passed. Pick today or a later day." };
+        if (plan === "courier") {
+          if (date > localDay(o.currency, now(), 60)) return { error: "Pick a day within the next 2 months." };
+          if (!DAY_RE.test(arrive)) return { error: "Pick the day it should arrive by." };
+          if (arrive < date) return { error: "It can't arrive before you send it. Check the arrive-by day." };
+          when = { date, arrive };
+        } else {
+          if (date > localDay(o.currency, now(), DRIVER_DAYS)) return { error: `${plan === "pickup" ? "Pickup" : "Deliveries with a driver or rider"} must be within ${DRIVER_DAYS} days. Pick an earlier day.` };
+          if (!TIME_RE.test(from) || !TIME_RE.test(to)) return { error: "Pick the time it will come (from and to)." };
+          if (to <= from) return { error: "The end time must be after the start time." };
+          when = { date, from, to };
+        }
+      }
       const total = (o.subtotal || 0) + fee;
       if (o.pay_mode !== "link" && total > (MAX[o.currency] || Infinity)) return { error: "That delivery price makes the order too big for one payment." };
       // artists paid through their own link: a link for this order's total (PayPal.me takes the amount in the link)
@@ -303,13 +366,13 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         payLink = own || (pp ? `https://paypal.me/${pp[2]}/${(total / 100).toFixed(total % 100 ? 2 : 0)}${o.currency}` : payLink);
       }
       const at = iso(now()), updated = await store.updateOrder(o.id, { status: "accepted", accepted_at: at, pay_by: later(WAIT_HOURS), plan,
-        delivery_fee: fee, total, ...(o.delivery && { delivery: { ...o.delivery, price: fee / 100, driverPays, changed } }), ...(o.pay_mode === "link" && { pay_link: payLink }) }, { onlyIf: "requested" });
+        delivery_fee: fee, total, ...(o.delivery && { delivery: { ...o.delivery, price: fee / 100, driverPays, changed, when } }), ...(o.pay_mode === "link" && { pay_link: payLink }) }, { onlyIf: "requested" });
       if (!updated) return { error: "This order can't be accepted any more." };
       const artist = artistName(acc);
       await safely("order accepted email", () => mail.orderAccepted(o.fan_email, { name: o.fan_name, artist, id: o.id, items: itemsText(o.items), total: money(total, o.currency),
         itemsTotal: money(o.subtotal || 0, o.currency), delivery: o.delivery?.pickup ? "" : money(fee, o.currency), driverPays,
         changed: changed ? (ab => `You asked for ${ab && changed.from === "rider" ? "local delivery" : WAY_NAME[changed.from] || "another way"}, but ${artist} will send it ${ab && plan === "rider" ? "by local delivery" : WAYS[plan]} instead (${changed.why}).`)(o.pay_mode === "link") : "",
-        how: WAYS[plan], url: orderLink(acc, o), hours: WAIT_HOURS, link: o.pay_mode === "link" }));
+        how: WAYS[plan], when: whenText(when, plan), url: orderLink(acc, o), hours: WAIT_HOURS, link: o.pay_mode === "link" }));
       return { ok: true, order: forArtist(acc, updated) };
     },
 
@@ -320,7 +383,8 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       const why = str(b.why, 80) || "Out of stock";
       const updated = await store.updateOrder(o.id, { status: "declined", closed: { by: "artist", why, at: iso(now()) } }, { onlyIf: ["requested", "accepted"] });
       if (!updated) return { error: "This order can't be declined any more." };
-      await safely("order declined email", () => mail.orderDeclined(o.fan_email, { name: o.fan_name, artist: artistName(acc), id: o.id, items: itemsText(o.items), why, url: pageOf(acc) }));
+      await safely("store record", () => checkRecord(acc));
+      await safely("order declined email", () => mail.orderDeclined(o.fan_email, { name: o.fan_name, artist: artistName(acc), id: o.id, items: itemsText(o.items), why, url: orderLink(acc, o) }));
       return { ok: true, order: artistView(updated) };
     },
 
@@ -383,9 +447,9 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       const acc = await store.findAccount({ id: o.account_id });
       const artist = acc ? artistName(acc) : "the artist";
       await safely("order receipt email", () => mail.orderReceipt(o.fan_email, { name: o.fan_name, artist, id: o.id, items: itemsText(o.items), total: money(o.total, o.currency),
-        delivery: deliveryLine(o), trackUrl: acc ? orderLink(acc, o) : site }));
+        delivery: deliveryLine(o), when: whenText(o.delivery?.when, o.plan), driverPays: !!o.delivery?.driverPays, trackUrl: acc ? orderLink(acc, o) : site }));
       if (acc && (await wantsMail(acc))) await safely("new order email", async () => mail.newOrder(await artistMail(acc), { name: acc.full_name || artist, id: o.id, items: itemsText(o.items), total: money(o.total, o.currency),
-        fan: o.fan_name, phone: o.fan_phone, address: o.delivery?.pickup ? "They'll pick it up from you" : o.address, note: o.note, dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(o.id)}` }));
+        fan: o.fan_name, phone: o.fan_phone, address: o.delivery?.pickup ? "They'll pick it up from you" : o.address, note: o.note, when: whenText(o.delivery?.when, o.plan), dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(o.id)}` }));
       return { ok: true, order: { ...o, status: "paid", paid_at: paidAt } };
     },
 
@@ -426,8 +490,9 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
           if (!updated) continue;
           done.push(o.id);
           const acc = await store.findAccount({ id: o.account_id }), artist = acc ? artistName(acc) : "the artist";
-          await safely("order expired email (fan)", () => mail.orderExpired(o.fan_email, { name: o.fan_name, artist, id: o.id, items: itemsText(o.items), unanswered: status === "requested", url: acc ? pageOf(acc) : site }));
-          if (acc && (await wantsMail(acc))) await safely("order expired email (artist)", async () => mail.orderExpiredArtist(await artistMail(acc), { name: acc.full_name || artist, fan: o.fan_name, id: o.id, items: itemsText(o.items), unanswered: status === "requested", dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(o.id)}` }));
+          await safely("order expired email (fan)", () => mail.orderExpired(o.fan_email, { name: o.fan_name, artist, id: o.id, items: itemsText(o.items), unanswered: status === "requested", hours: status === "requested" ? ANSWER_HOURS : WAIT_HOURS, url: acc ? orderLink(acc, o) : site }));
+          if (acc && status === "requested") await safely("store record", () => checkRecord(acc));
+          if (acc && (await wantsMail(acc))) await safely("order expired email (artist)", async () => mail.orderExpiredArtist(await artistMail(acc), { name: acc.full_name || artist, fan: o.fan_name, id: o.id, items: itemsText(o.items), unanswered: status === "requested", hours: status === "requested" ? ANSWER_HOURS : WAIT_HOURS, dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(o.id)}` }));
         }
       }
       // a reminder to the artist when about 6 hours are left to answer (once per order)
@@ -444,7 +509,33 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
           reminded.push(o.id);
         }
       } catch (e) { log("order reminders", e); }
-      return { expired: done, reminded };
+      // the morning of the delivery day (from 7 AM the artist's time): a reminder to the fan and the artist, once.
+      // The morning after a missed day: the fan is told they can cancel and get their money back, the artist to send it or refund.
+      const today = [], late = [];
+      try {
+        for (const o of await store.paidUnsent()) {
+          const w = o.delivery?.when;
+          if (!w?.date || localHour(o.currency, now()) < 7) continue;
+          const d = localDay(o.currency, now()), dueToday = w.date === d && !o.delivery.remindedOn, missed = isLate(o, now()) && !o.delivery.lateTold && !o.report;
+          if (!dueToday && !missed) continue;
+          const upd = await store.updateOrder(o.id, { delivery: { ...o.delivery, ...(dueToday ? { remindedOn: d } : { lateTold: d }) } }, { onlyIf: "paid" });
+          if (!upd) continue;
+          const acc = await store.findAccount({ id: o.account_id });
+          if (!acc) continue;
+          const artist = artistName(acc), info = { id: o.id, items: itemsText(o.items), artist, fan: o.fan_name, when: whenText(w, o.plan), how: WAYS[o.plan] || "", pickup: o.plan === "pickup",
+            driverPays: !!o.delivery.driverPays, courier: o.plan === "courier" };
+          if (dueToday) {
+            await safely("delivery day email (fan)", () => mail.deliveryToday(o.fan_email, { ...info, name: o.fan_name, fanSide: true, url: orderLink(acc, o) }));
+            if (await wantsMail(acc)) await safely("delivery day email (artist)", async () => mail.deliveryToday(await artistMail(acc), { ...info, name: acc.full_name || artist, fanSide: false, url: `${site}/dashboard?order=${encodeURIComponent(o.id)}` }));
+            today.push(o.id);
+          } else {
+            await safely("late email (fan)", () => mail.orderLate(o.fan_email, { ...info, name: o.fan_name, fanSide: true, url: orderLink(acc, o) }));
+            await safely("late email (artist)", async () => mail.orderLate(await artistMail(acc), { ...info, name: acc.full_name || artist, fanSide: false, url: `${site}/dashboard?order=${encodeURIComponent(o.id)}` }));
+            late.push(o.id);
+          }
+        }
+      } catch (e) { log("delivery day reminders", e); }
+      return { expired: done, reminded, today, late };
     },
 
     /** Track an order: the order number and the email it was paid with (or the secret key from the email link). */
@@ -466,6 +557,24 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       if (!o.got_at) await store.updateOrder(o.id, { got_at: new Date().toISOString() });
       return { ok: true };
     },
+    /** Not sent on the promised day: the fan cancels and gets their money back (store rules, 18 Dec). The artist refunds from their own
+        bank or PayPal within 7 days; their store and merch payouts pause until they tap "I've refunded". */
+    async late(acc, b) {
+      const o = await this.find(acc, b.id, b.email, b.key);
+      if (!o) return { error: "We couldn't find that order." };
+      if (o.report?.late) return { ok: true, already: true };
+      if (!isLate(o, now())) return { error: o.sent_at ? "This order has already been sent." : "The promised day hasn't passed yet." };
+      const at = iso(now()), artist = artistName(acc);
+      const report = { why: "Not sent on the promised day", msg: "The fan cancelled and asked for their money back.", at, late: true, ruling: "fan", ruledAt: at, photos: 0, photoUrls: [] };
+      await store.updateOrder(o.id, { report, closed: { by: "fan", why: "Not sent on the promised day", at } });
+      await safely("freeze merch payouts", () => freeze(acc, true));
+      await safely("store record", () => checkRecord({ ...acc, merch_frozen: true }));
+      const amount = money(o.total, o.currency), linkPay = o.pay_mode === "link";
+      await safely("late refund email (fan)", () => mail.lateRefund(o.fan_email, { name: o.fan_name, artist, id: o.id, items: itemsText(o.items), amount, fanSide: true, link: linkPay, url: orderLink(acc, o), replyTo: support }));
+      await safely("late refund email (artist)", async () => mail.lateRefund(await artistMail(acc), { name: acc.full_name || artist, artist, fan: o.fan_name, id: o.id, items: itemsText(o.items), amount, fanSide: false, link: linkPay, url: `${site}/dashboard?order=${encodeURIComponent(o.id)}`, replyTo: support }));
+      await safely("late refund email (support)", () => mail.orderProblem(support, { why: "Late: the fan asked for their money back", msg: report.msg, details: [`Order ${o.id} from ${artist}`, `Items: ${itemsText(o.items)}`, `Paid: ${amount} on ${day(o.paid_at)}`, `Promised: ${whenText(o.delivery?.when, o.plan)}`, `Buyer: ${o.fan_name} (${o.fan_email})`], replyTo: o.fan_email }));
+      return { ok: true };
+    },
     async report(acc, b) {
       const o = await this.find(acc, b.id, b.email, b.key);
       if (!o) return { error: "We couldn't find that order." };
@@ -484,7 +593,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         ...photoUrls.map((u, i) => `Fan's photo ${i + 1}: ${site}${u}`)];
       try { await mail.orderProblem(support, { why, msg, details, replyTo: o.fan_email }); } catch (e) { log("report email (support) failed", e); }
       try { await mail.orderProblemArtist(acc.email, { name: acc.full_name || artist, fan: o.fan_name, id: o.id, why, msg, dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(o.id)}` }); } catch (e) { log("report email (artist) failed", e); }
-      try { await mail.reportReceived(o.fan_email, { name: o.fan_name, id: o.id, artist, photos: report.photos > 0 && !photoUrls.length, replyTo: support }); } catch (e) { log("report email (fan) failed", e); }
+      try { await mail.reportReceived(o.fan_email, { name: o.fan_name, id: o.id, artist, photos: report.photos > 0 && !photoUrls.length, url: orderLink(acc, o), replyTo: support }); } catch (e) { log("report email (fan) failed", e); }
       // buyer protection: the artist's merch money stays with Paystack (and the store pauses) until it's sorted
       await safely("freeze merch payouts", () => freeze(acc, true));
       return { ok: true };
@@ -517,7 +626,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         const how = method === "rider" ? `with a dispatch rider, ${ship.riderName} (${ship.riderPhone})${o.delivery?.driverPays ? ". Please pay the rider for delivery when it arrives" : ""}` : method === "pickup" ? `ready for you to pick up${ship.note ? `: ${ship.note}` : ""}`
           : method === "bolt" ? `with Bolt Send or inDrive: driver ${ship.driver}, plate ${ship.plate}${ship.trip ? `. Follow the trip: ${ship.trip}` : ""}${o.delivery?.driverPays ? ". Please pay the driver for delivery when it arrives" : ""}`
           : `by courier${ship.courier ? ` (${ship.courier})` : ""}${ship.tracking ? `, tracking number ${ship.tracking}` : ""}${trackLink(ship) ? `. Track it here: ${trackLink(ship)}` : ""}`;
-        await mail.orderSent(o.fan_email, { name: o.fan_name, artist: artistName(acc), id: o.id, items: itemsText(o.items), how, pickup: method === "pickup", trackUrl: o.fan_key ? `${pageUrl}?order=${o.id}&key=${o.fan_key}` : `${pageUrl}?order=${o.id}` });
+        await mail.orderSent(o.fan_email, { name: o.fan_name, artist: artistName(acc), id: o.id, items: itemsText(o.items), how, pickup: method === "pickup", driverPays: !!o.delivery?.driverPays && method !== "courier", trackUrl: o.fan_key ? `${pageUrl}?order=${o.id}&key=${o.fan_key}` : `${pageUrl}?order=${o.id}` });
       } catch (e) { log("order sent email failed", e); }
       return { ok: true, order: artistView(updated || { ...o, ship, sent_at: sentAt }) };
     },
@@ -558,7 +667,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       return Promise.all(rows.map(async a => {
         const live = (await store.getPage(a.id).catch(() => null))?.live, shop = shopOf(live);
         const ap = a.store_apply || {};
-        return { id: a.id, name: artistName(a), email: a.email, slug: a.slug || "", page: a.slug ? pageOf(a) : "", country: a.country || "",
+        return { id: a.id, name: artistName(a), email: a.email, slug: a.slug || "", paused: a.store_status === "paused" ? a.store_reason || "Paused" : "", page: a.slug ? pageOf(a) : "", country: a.country || "",
           links: shop?.mode === "links", products: shop?.products.length || 0, bank: a.payout_account_name || "", bankOk: !!a.payout_subaccount,
           phone: !!(live?.contact?.phone || live?.booking?.phone), joined: a.created_at,
           // what they typed when they asked for the check
@@ -607,14 +716,14 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       if (side === "artist") {
         await store.updateOrder(o.id, { report: { ...o.report, sorted: true, sortedAt: at, ruling: "artist" } });
         if (acc && !(await store.openReports(acc.id)).length) await safely("unfreeze merch payouts", () => freeze(acc, false));
-        await safely("ruling email (fan)", () => mail.reportRuling(o.fan_email, { name: o.fan_name, id: o.id, artist, fanWins: false, fan: true, replyTo: support }));
+        await safely("ruling email (fan)", () => mail.reportRuling(o.fan_email, { name: o.fan_name, id: o.id, artist, fanWins: false, fan: true, ...(acc && { url: orderLink(acc, o) }), replyTo: support }));
         if (acc) await safely("ruling email (artist)", () => mail.reportRuling(acc.email, { name: acc.full_name || artist, id: o.id, artist, fanWins: false, fan: false, dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(o.id)}`, replyTo: support }));
         return { ok: true };
       }
       if (side === "fan") {
         await store.updateOrder(o.id, { report: { ...o.report, ruling: "fan", ruledAt: at } });
-        await safely("ruling email (fan)", () => mail.reportRuling(o.fan_email, { name: o.fan_name, id: o.id, artist, fanWins: true, fan: true, amount: money(o.total, o.currency), replyTo: support }));
-        if (acc) await safely("ruling email (artist)", () => mail.reportRuling(acc.email, { name: acc.full_name || artist, id: o.id, artist, fanWins: true, fan: false, amount: money(o.total, o.currency), fanName: o.fan_name, dashboardUrl: `${site}/dashboard`, replyTo: support }));
+        await safely("ruling email (fan)", () => mail.reportRuling(o.fan_email, { name: o.fan_name, id: o.id, artist, fanWins: true, fan: true, amount: money(o.total, o.currency), ...(acc && { url: orderLink(acc, o) }), replyTo: support }));
+        if (acc) await safely("ruling email (artist)", () => mail.reportRuling(acc.email, { name: acc.full_name || artist, id: o.id, artist, fanWins: true, fan: false, amount: money(o.total, o.currency), fanName: o.fan_name, dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(o.id)}`, replyTo: support }));
         return { ok: true };
       }
       return { error: "Unknown choice." };
