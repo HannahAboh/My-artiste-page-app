@@ -62,14 +62,15 @@ let D;
   assert.equal(D.artists.find(a => a.you).email, "hannah@example.com");
   assert.equal(D.artists.find(a => a.email === "maya@example.com").page, "https://maya.myartist.page");
   assert.equal(D.artists.find(a => a.email === "liam@example.com").byYou, false);
-  assert.deepEqual(D.income.month, { NGN: 500000 + 3800000, USD: 5000 });
+  // the owner's own payments (Hannah's plan and domain here) aren't income (18 Dec 2026)
+  assert.deepEqual(D.income.month, { NGN: 500000, USD: 5000 });
   assert.deepEqual(D.income.lastMonth, { NGN: 0, USD: 500 }, "last month, to compare");
-  assert.deepEqual(D.income.total, { NGN: 500000 + 5000000 + 3800000, USD: 5500 });
-  assert.equal(D.income.latest.length, 5);
-  assert.ok(D.income.latest.some(p => p.what === "Domain hannahaboh.com"));
+  assert.deepEqual(D.income.total, { NGN: 500000, USD: 5500 });
+  assert.equal(D.income.latest.length, 3);
+  assert.ok(!D.income.latest.some(p => p.what === "Domain hannahaboh.com" || p.who === "Hannah Aboh"), "the owner's own payments are left out");
   const text = JSON.stringify(D);
   for (const secret of ["SUB_secret", "AUTH_secret", "authorization", "subscription"]) assert.ok(!text.includes(secret), `no ${secret} in the owner's data`);
-  ok("all artists, Nigerian and international: paying, free month, beta, payment failed, paused; income in naira and dollars after Paystack's fee; no card codes");
+  ok("all artists, Nigerian and international: paying, free month, beta, payment failed, paused; income in naira and dollars after Paystack's fee, without the owner's own payments; no card codes");
 }
 
 // --- pause and restore ---
