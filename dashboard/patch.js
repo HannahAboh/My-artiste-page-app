@@ -479,7 +479,7 @@ let fillOrders = () => {};
       fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
     // the delivery day (18 Dec) and late orders: the fan can cancel and get their money back
-    r.whenTxt = o.whenText || ""; r.whenDel = o.delivery?.when || null; r.late = !!o.late; r.lateAsked = !!(o.report?.late && !o.report.sorted); r.refunded = !!(o.report?.late && o.report.sorted);
+    r.whenTxt = o.whenText || ""; r.whenDel = o.delivery?.when || null; r.late = !!o.late; r.lateAsked = !!(o.report?.late && !o.report.sorted); r.refunded = !!(o.report?.late && o.report.sorted); r.saidPaid = !!o.saidPaid;
     const rep = o.report && !o.report.sorted && !o.report.late ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }
@@ -498,7 +498,7 @@ let fillOrders = () => {};
   onLive("#shipSave", async () => {
     const v = id => $(id).value.trim(), r = HIST.order.find(x => x.id === shipId); if (!r) return;
     if (shipHow === "rider" && (!v("#shipRider") || !v("#shipPhone"))){ $("#shipErr").textContent = "Add the rider's name and phone so your fan can reach them."; $("#shipErr").hidden = false; return; }
-    if (shipHow === "bolt" && (!v("#shipDriver") || !v("#shipPlate"))){ $("#shipErr").textContent = "Add the driver's name and plate number."; $("#shipErr").hidden = false; return; }
+    if (shipHow === "bolt" && (!v("#shipDriver") || !v("#shipPlate") || !v("#shipDriverPhone"))){ $("#shipErr").textContent = "Add the driver's name, car and plate, and phone."; $("#shipErr").hidden = false; return; }
     if (shipHow === "pickup" && !v("#shipNote")){ $("#shipErr").textContent = "Add where and when to collect it."; $("#shipErr").hidden = false; return; }
     if (shipHow === "courier" && !v("#shipCourier")){ $("#shipErr").textContent = $("#shipCourierPick")?.value === "Other" ? "Add the courier's name." : "Choose the courier you used."; $("#shipErr").hidden = false; return; }
     const was = shipOf(r), btn = $("#shipSave"); btn.disabled = true;
@@ -510,7 +510,7 @@ let fillOrders = () => {};
         const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
       const res = await LV.api("/api/orders/ship", { method: "POST", body: { id: r.id, method: shipHow, photo, courier: v("#shipCourier"), tracking: v("#shipTrack"), link: v("#shipLink"), riderName: v("#shipRider"), riderPhone: v("#shipPhone"), note: v("#shipNote"),
-        trip: v("#shipTrip"), driver: v("#shipDriver"), plate: v("#shipPlate") } });
+        trip: v("#shipTrip"), driver: v("#shipDriver"), plate: v("#shipPlate"), driverPhone: v("#shipDriverPhone") } });
       SHIP_SAMPLE[r.id] = { ...(SHIP_SAMPLE[r.id] || {}), ship: res.order.ship }; r.status = "Sent";
       closeShip(); renderEarn(); renderBadges();
       toast(was ? "Delivery details updated." : `Marked as sent. ${String(r.who).split(" ")[0]} has been emailed the details.`);

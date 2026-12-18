@@ -836,6 +836,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const r = await shop.pay(acc, await readJson(request), { pageUrl });
         return json(r, r.error ? 400 : 200);
       }
+      if (is("POST", "/api/order/said-paid")) { const r = await shop.saidPaid(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("POST", "/api/order/cancel")) { const r = await shop.cancel(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("GET", "/api/order/status")) return json(await shop.status(acc, url.searchParams.get("reference")));
       if (is("GET", "/api/order/track")) {

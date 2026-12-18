@@ -67,7 +67,7 @@ for (const [label, opts] of sizes) {
     const d = await fanOrders(p, a.acc.slug, links);
     if (process.env.SHOTS && label === "iPhone upright") { await p.evaluate(() => { const c = document.getElementById("shpCard"); c.scrollTop = c.scrollHeight; }); await p.screenshot({ path: `/tmp/fan-form-${who}.png` }); }
     ok(d.over <= 1 && d.outside.length === 0, `${tag}: order form fits the screen (${d.over}px, ${d.outside})`);
-    ok(/Place order · pay later/i.test(d.text) && /What happens next/i.test(d.text) && /How buyer protection works/i.test(d.text), `${tag}: order form shows pay-later + buyer protection`);
+    ok(/Order now · pay later/i.test(d.text) && /Nothing to pay yet/i.test(d.text) && /How buyer protection works/i.test(d.text), `${tag}: order form shows pay-later + buyer protection`);
     if (process.env.DBG) console.log(await p.evaluate(() => { const f = document.getElementById("shpForm"); return [...f.elements].map(e => e.name + "=" + e.value).join(" | "); }));
     await p.locator('#shpForm button[type="submit"]').click();
     await p.waitForSelector("text=Order placed", { timeout: 8000 }).catch(async () => { console.log(tag, "STUCK:", (await look(p)).text.slice(-400), errs); });
@@ -77,13 +77,13 @@ for (const [label, opts] of sizes) {
     const o = w.T.orders.filter(x => x.account_id === a.acc.id).at(-1);
     ok(o.status === "requested", `${tag}: the order waits for the artist (${o.status})`);
     // the artist accepts; the fan opens their order page from the email and pays
-    await a.me("/api/orders/accept", { method: "POST", body: { id: o.id, plan: "courier", date: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), arrive: new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10) } });
+    await a.me("/api/orders/accept", { method: "POST", body: { id: o.id, plan: "courier", date: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), arrive: new Date(Date.now() + 4 * 864e5).toISOString().slice(0, 10), courier: "GIG Logistics" } });
     await p.goto(`${w.origin}/p/${a.acc.slug}?order=${o.id}&key=${o.fan_key}`, { waitUntil: "domcontentloaded" });
     await p.waitForSelector("[data-pay]");
     const pg = await look(p);
     if (process.env.SHOTS && label === "iPhone upright") await p.screenshot({ path: `/tmp/fan-order-${who}.png` });
     ok(pg.over <= 1 && pg.outside.length === 0, `${tag}: order page fits (${pg.over}px, ${pg.outside})`);
-    ok(/accepted your order/i.test(pg.text) && /Cancel order/i.test(pg.text), `${tag}: order page shows accepted + cancel`);
+    ok(/Accepted. Pay to confirm/i.test(pg.text) && /Cancel order/i.test(pg.text), `${tag}: order page shows accepted + cancel`);
     if (links) {
       ok(/with Stripe/i.test(pg.text), `${tag}: pay button names Stripe`);
       await p.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; });

@@ -185,7 +185,7 @@ export function makeMail(env, fetcher = fetch) {
     // to the artist: their store was checked
     storeChecked: (to, { name, ok, reason, dashboardUrl, replyTo }) => send(to, ok ? "Your store is open" : "About your store", {
       heading: ok ? "Your store is open" : "Store not approved yet", button: "Open your dashboard", url: dashboardUrl, footer: help,
-      lines: ok ? [hi(name), "We've checked your store and it's open. Fans can order from your page now.", "That was a one-time check: you can add more products and take orders without being checked again.", "When an order comes in, accept it within 2 days and pick the delivery day. The fan pays after that."]
+      lines: ok ? [hi(name), "We've checked your store and it's open. Fans can order from your page now.", "That was a one-time check: you can add more products and take orders without being checked again.", "When an order comes in, accept it within 24 hours and pick the delivery day. The fan pays after that."]
         : [hi(name), "We couldn't open your store yet.", ...(reason ? [`Reason: ${reason}`] : []), "Fix it in your dashboard (Merch), then tap Send my store for checking again. Reply to this email if you have a question."],
     }, replyTo),
     // to our support inbox: a store to check
@@ -223,6 +223,11 @@ export function makeMail(env, fetcher = fetch) {
       footer: fanSide ? `If it isn't sent today, you can cancel and get your money back on your order page.` : `You promised this day. If it isn't sent today, ${fan} can cancel and you must refund them from your own bank or PayPal within 7 days. Late orders count on your store's record.`,
       lines: fanSide ? [hi(name), when, `Order ${id}: ${items}`, ...(driverPays ? ["You pay the driver for delivery when it arrives."] : []), `${artist} will add the ${courier ? "tracking number" : pickup ? "pickup place" : "driver's details"} to your order page.`]
         : [hi(name), when, `Order ${id}: ${items} for ${fan}`, courier ? "Give it to the courier today, then tap Mark as sent and add the tracking number." : pickup ? "Tap Mark as ready for pickup and add where and when." : `Book the ${driverPays ? "driver (tell them the receiver pays on arrival)" : "driver"}, then tap Mark as sent and add their details.`],
+    }),
+    // abroad: the fan says they paid with the artist's own PayPal / Stripe link
+    fanSaysPaid: (to, { name, fan, id, items, amount, dashboardUrl }) => send(to, `${fan} says they paid ${amount}`, {
+      heading: "Check your payment", button: "Open the order", url: dashboardUrl, footer: help,
+      lines: [hi(name), `${fan} says they've paid ${amount} for order ${id} (${items}).`, `Check your PayPal or Stripe. When the money is there, open the order and tap "I've been paid". Then send it on the day you picked.`],
     }),
     // the morning after a missed delivery day (fan and artist)
     orderLate: (to, { name, artist, fan, id, items, when, fanSide, url }) => send(to, fanSide ? `${artist} hasn't sent your order yet` : `Late: ${fan}'s order hasn't been sent`, {
