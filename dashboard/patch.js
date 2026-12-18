@@ -109,7 +109,7 @@ verifyAcct = function(){
 // "Save donations": connects the bank to Paystack (or only changes Daily/Weekly), then the page uses the saved details
 paySaveServer = async d => {
   if (!usesPaystack()) return;
-  const n = (d.payNumber || "").replace(/\D/g, ""), sched = d.payoutSchedule || "daily";
+  const n = (d.payNumber || "").replace(/\D/g, ""), sched = "weekly";
   const sameBank = LV.payout.connected && /^\*+\d{4}$/.test(d.payNumber || "");
   if (sameBank && sched === LV.payout.schedule) return;
   const p = sameBank
@@ -366,7 +366,7 @@ lookUpSong = async (link, title) => {
   return r;
 };
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
-if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.schedule || "daily") : "weekly";
+D().payoutSchedule = "weekly"; // everyone is paid weekly (18 Dec)
 // Donations set up before the Save button existed count as saved (so their page keeps its Support buttons)
 if (!D().supSaved && !payNeed()) D().supSaved = paySnap();
 renderPaySave();
@@ -470,6 +470,7 @@ let fillOrders = () => {};
     if (STATE[o.status]) Object.assign(r, { state: STATE[o.status], plan: o.plan || "", acceptedAt: String(o.acceptedAt || "").slice(0, 16), why: o.closed?.why || "", when: String(o.createdAt || "").slice(0, 16) });
     // how they said they'd send it on Accept: Mark as sent starts on that (paid orders too)
     r.plan = o.plan || "";
+    r.phone = o.phone || ""; r.payUrl = o.payUrl || "";
     // the delivery price: added by the artist on Accept ("each"), or their fixed price (18 Dec)
     Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
       fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });

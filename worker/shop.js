@@ -153,6 +153,8 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
   const later = h => iso(now().getTime() + h * HOUR);
   const pageOf = acc => (acc?.slug ? pageUrlFor(acc.slug, env, site) : site);
   const orderLink = (acc, o) => `${pageOf(acc)}?order=${o.id}&key=${o.fan_key}`;
+  // the artist can send the fan's order page link themselves (WhatsApp, text or copy), in case the email doesn't arrive (18 Dec)
+  const forArtist = (acc, o) => ({ ...artistView(o), payUrl: ["accepted", "pending"].includes(o.status) && o.fan_key ? orderLink(acc, o) : "" });
   const artistMail = async acc => { try { return (await store.getPage(acc.id))?.live?.contact?.email || acc.email; } catch { return acc.email; } };
   const wantsMail = async acc => { try { return (await store.getPage(acc.id))?.draft?.dash?.notify?.order !== false; } catch { return true; } };
   const deliveryLine = o => (o.delivery?.pickup ? `Pick up${o.delivery.name ? ` (${o.delivery.name})` : ""}` : `${o.delivery?.name || "Delivery"} to ${o.address}`);
@@ -270,7 +272,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       await safely("order accepted email", () => mail.orderAccepted(o.fan_email, { name: o.fan_name, artist, id: o.id, items: itemsText(o.items), total: money(total, o.currency),
         itemsTotal: money(o.subtotal || 0, o.currency), delivery: o.delivery?.pickup ? "" : money(fee, o.currency),
         how: WAYS[plan], url: orderLink(acc, o), hours: WAIT_HOURS, link: o.pay_mode === "link" }));
-      return { ok: true, order: artistView(updated) };
+      return { ok: true, order: forArtist(acc, updated) };
     },
 
     /** The artist declines (out of stock, can't deliver there...). The fan hasn't paid, so nothing is refunded. */
@@ -414,6 +416,12 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       if (key ? (!o.fan_key || str(key, 40) !== o.fan_key) : o.fan_email !== str(email, 200).toLowerCase()) return null;
       return o;
     },
+    /** "Track your order" for an order not paid yet: the order number and email open the fan's order page (with Pay once accepted). */
+    async findOpen(acc, id, email) {
+      const o = await store.findOrder({ id: str(id, 20).toUpperCase() });
+      if (!o || !acc || o.account_id !== acc.id || o.status === "paid" || o.status === "failed" || !o.fan_key) return null;
+      return o.fan_email === str(email, 200).toLowerCase() ? { id: o.id, key: o.fan_key } : null;
+    },
     async got(acc, id, email, key) {
       const o = await this.find(acc, id, email, key);
       if (!o) return { error: "We couldn't find that order." };
@@ -447,7 +455,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
     // --- the artist's side (signed in) ---
     async list(acc) {
       // everything except carts that never got past Paystack in the old flow
-      return (await store.listOrders(acc.id)).filter(o => o.status !== "failed").map(artistView);
+      return (await store.listOrders(acc.id)).filter(o => o.status !== "failed").map(o => forArtist(acc, o));
     },
     /** "Mark as sent": how it was sent. The fan gets an "on its way" email the first time. */
     async ship(acc, b, { pageUrl }) {

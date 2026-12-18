@@ -814,7 +814,11 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 .otrk-card{position:relative;width:min(100%,480px);max-height:calc(100dvh - 32px);overflow-y:auto;background:var(--card);color:var(--ink);border-radius:var(--r-lg,22px);padding:28px 24px 24px;display:grid;gap:14px;box-shadow:0 30px 80px -30px rgba(0,0,0,.5)}
 .otrk-x{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--ink)}
 .otrk-h{font:italic 400 30px/1.1 var(--f-serif)}
-.otrk label{display:grid;gap:6px;font:500 10.5px/1 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
+/* the boxes in the tracking pop-up: space between them, and a focus line that stays on the box (18 Dec: it crossed out the next label) */
+#trkBody{display:grid;gap:16px}
+#trkBody>p{margin:0}
+.otrk input:focus,.otrk select:focus,.otrk textarea:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.otrk label{display:grid;gap:8px;font:500 10.5px/1.3 var(--f-sans);letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
 .otrk input,.otrk select,.otrk textarea{font:400 15px/1.4 var(--f-sans);color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;width:100%;letter-spacing:0;text-transform:none}
 .otrk .btn{justify-content:center}
 .otrk-row{display:flex;gap:10px;flex-wrap:wrap}
@@ -2055,7 +2059,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const e2 = body.querySelector("#trkErr");
       if (API){ e2.hidden = false; e2.textContent = "Looking for your order…";
         fetch(`${API}/track?slug=${encodeURIComponent(SITE.slug || "")}&id=${encodeURIComponent(no.toUpperCase())}&email=${encodeURIComponent(em)}`).then(r => r.json().then(j => [r.ok, j]))
-          .then(([ok, j]) => { if (!ok || !j.order) throw new Error(j.error); order = { ...j.order, email: em }; state = "order"; draw(); })
+          .then(([ok, j]) => { if (ok && j.open && window.__openOrder){ close(); window.__openOrder(j.open.id, j.open.key); return; } if (!ok || !j.order) throw new Error(j.error); order = { ...j.order, email: em }; state = "order"; draw(); })
           .catch(x => { e2.textContent = x.message || "We couldn't find that order. Check the number in your email."; });
         return; }
       const so = window.__sampleOrder && window.__sampleOrder.id === no.toUpperCase() ? { item: window.__sampleOrder.items, amount: window.__sampleOrder.amount, paid: today } : null;
@@ -2206,7 +2210,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
           ${LINKS && delivery.length > 1 ? `<div style="display:grid;gap:10px"><span class="shp-lab">Delivery</span><div class="shp-del">${delivery.map(d => `<label><input type="radio" name="shpDel" value="${esc(d.id)}"${d.id === del ? " checked" : ""}><span>${esc(d.name)}${d.note ? `<small>${esc(d.note)}</small>` : ""}</span><b>${priceOf(d)}</b></label>`).join("")}</div></div>` : ""}
           <label>Full name<input name="name" autocomplete="name" value="${esc(who.name || "")}" required></label>
           <div class="two"><label>Email <i>for your receipt</i><input name="email" type="email" inputmode="email" autocomplete="email" value="${esc(who.email || "")}" required></label>
-          <label>Phone <i>for the delivery</i><input name="phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(who.phone || "")}" required></label></div>
+          <label>Phone <i>${S.mode === "links" ? "with your country code" : "for the delivery"}</i><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="${S.mode === "links" ? "+1 212 555 0100" : "0803 123 4567"}" value="${esc(who.phone || "")}" required></label></div>
           ${pk ? "" : `<label>Delivery address<textarea name="address" rows="3" autocomplete="street-address" placeholder="House number, street, area, city, state" required>${esc(who.address || "")}</textarea></label>`}
           <label>Note for ${esc(name.split(" ")[0])} <i>optional</i><input name="note" maxlength="300" placeholder="${pk ? "For example: I'll pick it up on Saturday" : "For example: call when you're at the gate"}"></label>
           ${sumBox()}
@@ -2224,6 +2228,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       card.innerHTML = `${X}<div class="shp-in"><div class="shp-done"><span class="shp-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
         <h2 class="shp-h" style="margin:0">Order placed</h2><p class="small">Your order number</p><span class="shp-no">${esc(o.id || "")}</span>
         <p style="font-size:14px;line-height:1.55"><b>You haven't paid anything yet.</b> ${esc(name)} has 24 hours to accept your order. When they do, we'll email${o.email ? ` <b>${esc(o.email)}</b>` : " you"} a Pay button.</p>
+        <p class="small">No email? Check your spam folder. You can also open your order any time with <b>Track an order</b> at the bottom of the store, using your order number and email.</p>
         ${o.sample ? `<p class="shp-sample"><b>Sample:</b> on a live page ${esc(name)} accepts it in their dashboard, then the fan gets an email to pay.</p>` : ""}
         ${o.key ? `<button class="btn dark full" type="button" data-myorder>See your order</button>` : ""}<button class="btn line full" type="button" data-x>Done</button></div>${BP()}</div>`;
       return;
@@ -2235,7 +2240,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const st = o.status, closed = ["declined", "cancelled", "expired"].includes(st), t = o.track || {};
       const when = d => d ? new Date(d).toLocaleString("en-GB", { weekday:"short", day:"numeric", month:"short", hour:"numeric", minute:"2-digit" }) : "";
       const steps = [["Ordered", true], ["Accepted", ["accepted", "paid"].includes(st)], ["Paid", st === "paid"], [t.method === "pickup" ? "Ready" : "Sent", !!t.sent], [t.method === "pickup" ? "Collected" : "Delivered", !!(t.got || t.courierDelivered || t.collected)]];
-      const head = st === "requested" ? `<p class="shp-msg">Waiting for ${esc(name)} to accept${o.feeLater ? " and add the delivery price" : ""}. They have until <b>${esc(when(o.answerBy))}</b>. You haven't paid anything.</p>`
+      const head = st === "requested" ? `<p class="shp-msg">Waiting for ${esc(name)} to accept${o.feeLater ? " and add the delivery price" : ""}. They have until <b>${esc(when(o.answerBy))}</b>. You haven't paid anything.</p><p class="small">We'll email you when ${esc(name)} accepts. You can also come back to this page, or use <b>Track an order</b> on ${esc(name)}'s page, to pay.</p>`
         : st === "accepted" ? `<p class="shp-msg"><b>${esc(name)} accepted your order.</b> Please pay by <b>${esc(when(o.payBy))}</b>, or it's cancelled.</p>
           <div class="shp-sum"><div><span>Items</span><span>${money((o.subtotal || 0) / 100)}</span></div><div><span>${o.pickup ? "Pickup" : `Delivery (added by ${esc(name.split(" ")[0])})`}</span><span>${o.deliveryFee ? money(o.deliveryFee / 100) : "Free"}</span></div><div class="tot"><span>Total</span><span>${esc(o.amount)}</span></div></div>`
         : st === "paid" ? `<p class="shp-msg"><b>Paid.</b> ${t.sent ? "It's on its way." : `${esc(name)} is getting it ready.`}</p>`
@@ -2272,6 +2277,14 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
     if (view === "order") draw();
   };
   const openMine = (id, key) => { myKey.id = id; myKey.key = key; mine = null; show("order"); loadMine(); };
+  // waiting for the artist: the page checks now and then, so the Pay button shows up without the email (18 Dec)
+  setInterval(async () => {
+    if (view !== "order" || !mine || mine.status !== "requested" || document.hidden || !S.endpoint) return;
+    try { const j = await (await fetch(`${S.endpoint}/view?slug=${encodeURIComponent(SITE.slug || "")}&id=${encodeURIComponent(myKey.id)}&key=${encodeURIComponent(myKey.key)}`)).json();
+      if (j.order && j.order.status !== mine.status && view === "order"){ mine = j.order; draw(); } } catch (x) {}
+  }, 20000);
+  // "Track an order" with the order number + email opens this page too, for orders not paid yet (18 Dec)
+  window.__openOrder = (id, key) => openMine(id, key);
   const err = t => { const e = card.querySelector("#shpErr"); if (e) e.textContent = t; };
 
   sec.addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; e.preventDefault(); cur1 = byId(b.dataset.p); opt = ""; qty = 1; show("product"); });

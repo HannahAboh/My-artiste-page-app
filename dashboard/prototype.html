@@ -1109,7 +1109,7 @@ body.rail .rail-logo{height:26px;width:auto}
           <div class="tour-list">
             <button type="button" data-tour="alerts"><b>Alerts</b><span>The bell and red numbers for money, orders, bookings, fans and problems</span></button>
             <button type="button" data-tour="earn"><b>Earnings</b><span>Every donation and order, what you get after fees, and your balance</span></button>
-            <button type="button" data-tour="sched"><b>Daily or weekly pay</b><span>Pick when your money goes to your bank</span></button>
+            <button type="button" data-tour="sched"><b>Weekly pay</b><span>When your money goes to your bank</span></button>
             <button type="button" data-tour="ship"><b>Mark an order as sent</b><span>Courier, dispatch rider, or by hand. Tracking number optional</span></button>
             <button type="button" data-tour="problem"><b>A fan reports a problem</b><span>What you see, and what happens if it isn't sorted</span></button>
             <button type="button" data-tour="protect"><b>Buyer protection</b><span>How it works, in Merch</span></button>
@@ -1329,11 +1329,11 @@ body.rail .rail-logo{height:26px;width:auto}
             <div class="pay-step">
               <span class="label">Where your money goes</span>
               <p class="note-line">This bank account receives all your donations and merch sales.</p>
-              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack keeps it safe and sends it to this account daily or weekly, whichever you pick below.</p>
+              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack keeps it safe and sends it to this account every Friday.</p>
               <div class="field"><label for="f-bank">Bank</label><select id="f-bank" data-k="payBank"><option value="">Choose your bank</option><option>Access Bank</option><option>Ecobank</option><option>Fidelity Bank</option><option>First Bank</option><option>FCMB</option><option>GTBank</option><option>Kuda</option><option>Moniepoint</option><option>Opay</option><option>Palmpay</option><option>Polaris Bank</option><option>Stanbic IBTC</option><option>Sterling Bank</option><option>UBA</option><option>Union Bank</option><option>Wema Bank</option><option>Zenith Bank</option></select></div>
               <div class="field"><label for="f-acct">Account number</label><input id="f-acct" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10 digits" data-k="payNumber"></div>
               <div class="acct-name" id="acctName" aria-live="polite"></div>
-              <div class="field"><span class="lab">When we pay you</span><div class="seg" id="paySched2" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
+              <div class="field"><span class="lab">When we pay you</span><div class="seg" id="paySched2" hidden style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
               <span class="hint" id="paySchedHint2"></span></div>
             </div>
             <div class="sw-list pay-step">
@@ -1419,9 +1419,9 @@ body.rail .rail-logo{height:26px;width:auto}
         </div>
         <div class="stats fade" id="earnStats"></div>
         <p class="note-line fade earn-how" id="earnHow"></p>
-        <p class="small earn-nosched" id="earnNoSched" hidden>Daily or weekly payouts are for artists paid through Paystack (Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire). You're set up with your own payment links, so your money is already in your own account.</p>
+        <p class="small earn-nosched" id="earnNoSched" hidden>Weekly payouts are for artists paid through Paystack (Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire). You're set up with your own payment links, so your money is already in your own account.</p>
         <div class="card fade earn-sched" id="earnSched">
-          <div class="field"><span class="lab">Send my money to my bank</span><div class="seg" id="paySched" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
+          <div class="field"><span class="lab">When you're paid</span><div class="seg" id="paySched" hidden style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
           <span class="hint" id="paySchedHint"></span></div>
         </div>
         <div class="card fade" data-earn>
@@ -3129,9 +3129,30 @@ renderEarn = function(){
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-nav-x]"); if (!b) return; const [t, g] = b.dataset.navX.split(":"); go(t, g || undefined); });
 
+/* ---------- the pay link, sent by the artist too (18 Dec): WhatsApp, text message or copy, in case the email doesn't arrive ---------- */
+// a phone number as WhatsApp wants it: country code first, no + or spaces
+function waNum(phone){ const raw = String(phone || "").trim(), d = raw.replace(/\D/g, ""), c = D()?.payCountry || "NG";
+  if (!d) return "";
+  if (raw.startsWith("+") || raw.startsWith("00")) return raw.startsWith("00") ? d.slice(2) : d;
+  if (c === "NG" && d.startsWith("0")) return "234" + d.slice(1);
+  if (["US", "CA"].includes(c) && d.length === 10) return "1" + d;
+  if (c === "GB" && d.startsWith("0")) return "44" + d.slice(1);
+  return d; }
+const ordPhone = r => r.phone || (String(r.addr || "").split(" · ").find(x => /\d{6,}/.test(x.replace(/\D/g, ""))) || "");
+const ordPayUrl = r => r.payUrl || `https://myartist.page/p/${String(D()?.name || "artist").toLowerCase().replace(/[^a-z0-9]+/g, "-")}?order=${r.id}`;
+function ordSendBox(r, f){
+  const url = ordPayUrl(r), num = waNum(ordPhone(r)), artist = D()?.name || "the artist";
+  const msg = `Hi ${String(r.who || "").split(" ")[0]}, ${artist} here. I've accepted your order ${r.id}. You can pay here: ${url}`;
+  return `<div class="ord-box ord-send"><b>Make sure ${f} gets the pay link</b><p class="small">We've emailed it to ${f}. You can also send it yourself, in case the email went to spam.</p>
+    <div class="row">${num ? `<a class="btn line sm" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Send on WhatsApp</a><a class="btn line sm" href="sms:${num ? "+" + num : ""}?&body=${encodeURIComponent(msg)}">Send by text</a>` : ""}<button class="btn line sm" type="button" data-ord-copy="${esc(url)}">Copy link</button></div></div>`; }
+document.addEventListener("click", async e => { const b = e.target.closest("[data-ord-copy]"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.ordCopy); toast("Link copied. Paste it in a message to your fan."); }
+  catch (er) { window.prompt("Copy this link:", b.dataset.ordCopy); } });
+
 /* ---------- payout schedule: Paystack keeps the artist's balance and pays it out daily or weekly ---------- */
 // Real version: sets settlement_schedule on the artist's Paystack subaccount ("auto" = daily, "weekly").
-const sched = () => D().payoutSchedule || "weekly";
+// weekly for everyone since 18 Dec 2026 (Paystack can only take back a chargeback before the money is paid out)
+const sched = () => "weekly";
 function nextPayoutFor(){ const t = new Date(TODAY);
   if (sched() === "daily"){ do { t.setDate(t.getDate() + 1); } while ([0, 6].includes(t.getDay())); }
   else { do { t.setDate(t.getDate() + 1); } while (t.getDay() !== 5); }
@@ -3148,7 +3169,7 @@ renderEarn = function(){
   $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · next payout ${nextPayoutFor()}</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
   $("#earnHow").innerHTML = `<b>Your money is kept safe by Paystack</b> and sent to your bank ${sched() === "daily" ? "every working day" : "every Friday"}. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`;
   $$("#paySched button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Every Friday, we send the week's money to your bank in one payment.";
+  $("#paySchedHint").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Every Friday, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
   $$("#earnList .hrow-net .wait").forEach(el => { el.textContent = "In your balance"; });
 };
 $("#paySched").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
@@ -3157,7 +3178,7 @@ $("#paySched").addEventListener("click", e => { const b = e.target.closest("butt
 /* payout switch in Donations, kept in step with the one in Earnings */
 function renderSched2(){ if (!D() || !$("#paySched2")) return;
   $$("#paySched2 button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint2").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Every Friday, we send the week's money to your bank in one payment.";
+  $("#paySchedHint2").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Every Friday, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
   if ($("#earnNoSched")) $("#earnNoSched").hidden = usesPaystack(); }
 $("#paySched2").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
   D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderSched2(); renderEarn(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid every Friday."); });
@@ -3370,6 +3391,7 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
         : `<p class="ord-due">You accepted it${r.plan ? ` (${esc(wayName(r.plan))})` : ""}. ${f} pays you with your own payment link by <b>${by}</b>.</p>
            <div class="ord-box"><b>Check your PayPal or Stripe</b><p class="small">Look for ${mxMoney(r.amt)} from ${esc(r.who)}. Only send it once the money is there.</p>
            <div class="row"><button class="btn sm" type="button" data-ord-paid="${r.id}">I've been paid</button></div></div>`;
+      body += ordSendBox(r, f);
     } else {
       const why = st === "Declined" ? `You declined it${r.why ? `: ${esc(r.why.toLowerCase())}` : ""}.` : st === "Cancelled" ? `${f} cancelled it before paying.` : `Cancelled: nobody answered or paid within ${ORD_WAIT_H} hours.`;
       body = `<p class="small ord-fine">${why} No money was taken, so there's nothing to refund.</p>`;
@@ -3509,7 +3531,7 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li>Reports with no proof are closed in your favour. You can reply with your proof, and we decide within 2 working days.</li>
       <li>Fans who make false reports are blocked from ordering from any artist.</li>
     </ul>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank every Friday.</b> Donations keep your own daily or weekly choice.</p>` : ""}
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank every Friday.</b></p>` : ""}
   </details>`; };
 { const _e = renderEarn; renderEarn = function(){ _e(...arguments); const L = $("#earnList"); if (!L) return; $("#ordRules")?.remove();
   if (earnTab !== "money") L.insertAdjacentHTML("afterend", ordRules()); }; }
@@ -3531,7 +3553,7 @@ const storeState = () => D().storeStatus || "approved";
     <p class="small">The fan pays before you send anything. When you send it, add a tracking number, the Bolt or inDrive trip link, or your rider's photo at the door. If a fan says it never arrived, that proof closes the report in your favour. Fans who make false reports are blocked from buying on any page.</p>
     <b class="pn-sub">Buyer protection (what fans see)</b>
     <p class="small">Fans only pay once ${esc(n)} has their item. If it never arrives or comes damaged, they report it. You show proof it was sent, or refund them in full within 7 days ${ps ? "from your own bank" : "in your PayPal or Stripe"}. ${ps ? "Your merch payouts are frozen until it's sorted." : "Your store is paused until it's sorted."}</p>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank every Friday</b>, so there's time to sort out any problem. Donations keep your own daily or weekly choice.</p>` : ""}
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank every Friday</b>, so there's time to sort out any problem.</p>` : ""}
   </div>`; }; }
 
 /* ---------- Merch, 18 Dec (Joshua): the delivery price is added to each order on Accept, pickup is "ready" then "collected",

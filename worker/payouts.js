@@ -1,7 +1,9 @@
 // Donations and payouts for artists in Nigeria.
 // Joshua never holds artist money: each artist has a Paystack "subaccount" tied to their own bank account.
 // A fan's donation is charged through our Paystack account but split 100% to the artist's subaccount,
-// and Paystack pays it into their bank daily or weekly (the artist chooses). Paystack's fee comes out of
+// and Paystack pays it into their bank once a week. (Weekly for everyone since 18 Dec 2026: Paystack can only take a
+// chargeback from an artist's share before it's paid out, so the week gives time to catch one. "daily" from older
+// dashboards is treated as weekly.) Paystack's fee comes out of
 // the donation (bearer: subaccount), so nothing is taken from or owed by us.
 //
 // Fans pick any amount: the preset buttons or "Custom amount". No payment links per amount.
@@ -10,14 +12,14 @@ const MIN = { NGN: 10000 };         // ₦100 smallest donation (in kobo)
 const MAX = { NGN: 500000000 };     // ₦5,000,000 largest
 export const TIP_CURRENCIES = ["NGN"]; // USD joins once Paystack approves dollars
 
-export const SCHEDULES = { daily: "auto", weekly: "weekly" };
+export const SCHEDULES = { daily: "weekly", weekly: "weekly" };
 
 export function payoutSummary(acc) {
   if (!acc?.payout_subaccount) return { connected: false };
   return {
     connected: true,
     bank: acc.payout_bank, accountName: acc.payout_account_name, last4: acc.payout_account_last4,
-    schedule: acc.payout_schedule || "daily",
+    schedule: "weekly",
   };
 }
 
@@ -39,8 +41,8 @@ export function makePayouts({ store, paystack, env }) {
     },
 
     /** Saves the artist's bank: creates their Paystack subaccount the first time, updates it after. */
-    async save(acc, { bankCode, bankName, accountNumber, schedule = "daily" }) {
-      if (!SCHEDULES[schedule]) return { error: "Choose daily or weekly payouts." };
+    async save(acc, { bankCode, bankName, accountNumber }) {
+      const schedule = "weekly";
       // only changing Daily/Weekly on a bank that's already connected
       if (!accountNumber && acc.payout_subaccount) {
         await paystack.updateSubaccount(acc.payout_subaccount, { settlement_schedule: SCHEDULES[schedule] });
@@ -66,6 +68,17 @@ export function makePayouts({ store, paystack, env }) {
         payout_account_name: c.accountName, payout_account_last4: accountNumber.slice(-4), payout_schedule: schedule,
       });
       return payoutSummary(updated);
+    },
+
+    /** Once: artists who chose daily before 18 Dec are moved to weekly at Paystack too (from the daily timer). */
+    async makeAllWeekly() {
+      const list = (await store.accountsWithBank()).filter(a => a.payout_schedule !== "weekly");
+      const moved = [], failed = [];
+      for (const a of list.slice(0, 40)) {
+        try { await paystack.updateSubaccount(a.payout_subaccount, { settlement_schedule: "weekly" }); await store.updateAccount(a.id, { payout_schedule: "weekly" }); moved.push(a.id); }
+        catch (e) { failed.push(a.id); console.error("weekly payouts", a.id, e.message); }
+      }
+      return { moved: moved.length, failed: failed.length, left: Math.max(0, list.length - 40) };
     },
 
     /** A fan's donation: a Paystack checkout for exactly the amount they picked or typed. */

@@ -119,6 +119,16 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   const a = await artist(w);
   const p = await a.me("/api/payout", { method: "POST", body: { bankCode: "058", bankName: "GTBank", accountNumber: "0123456789", schedule: "weekly" } });
   assert.equal(p.schedule, "weekly");
+  // payouts are weekly for everyone (18 Dec): an old dashboard asking for daily still gets weekly at Paystack
+  const d = await a.me("/api/payout", { method: "POST", body: { schedule: "daily" } });
+  assert.equal(d.schedule, "weekly"); assert.equal(w.T.subUpdates.at(-1).settlement_schedule, "weekly");
+  // an artist who chose daily before is moved to weekly by the daily timer, once
+  a.acc.payout_schedule = "daily"; const n = w.T.subUpdates.length;
+  ok_weekly: { const { makePayouts } = await import("../worker/payouts.js");
+    const r = await makePayouts({ store: (await import("../worker/store.js")).makeStore(w.env, w.fetcher), paystack: (await import("../worker/paystack.js")).makePaystack(w.env, w.fetcher), env: w.env }).makeAllWeekly();
+    assert.equal(a.acc.payout_schedule, "weekly", "moved to weekly"); assert.equal(w.T.subUpdates.at(-1).settlement_schedule, "weekly"); assert.ok(w.T.subUpdates.length > n);
+    const again = await makePayouts({ store: (await import("../worker/store.js")).makeStore(w.env, w.fetcher), paystack: (await import("../worker/paystack.js")).makePaystack(w.env, w.fetcher), env: w.env }).makeAllWeekly();
+    assert.equal(again.moved, 0, "nothing to do the second time"); }
   const live = structuredClone(a.page().draft);
   live.sections.support = true; live.support.links.paypal = "https://paypal.me/hannah";
   a.page().live = live;
@@ -213,6 +223,12 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.equal(row().status, "accepted"); assert.equal(row().plan, "bolt"); assert.ok(row().pay_by);
   assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /accepted|pay/i.test(m.subject)), "the fan is asked to pay");
   assert.match((await accept(r)).error, /already accepted/);
+  // backups for the pay email (18 Dec): the artist has the link to send by WhatsApp/text; Track an order opens the unpaid order
+  const listed = (await a.me("/api/orders")).orders.find(x => x.id === r.id);
+  assert.match(listed.payUrl, new RegExp(`/p/${a.acc.slug}\\?order=${r.id}&key=${r.key}$`), "the artist gets the fan's pay link");
+  const tr = await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&email=FAN@example.com`);
+  assert.deepEqual(tr.open, { id: r.id, key: r.key }, "order number + email open the unpaid order page");
+  assert.equal((await a.call(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&email=someone@else.com`)).status, 404, "but not with the wrong email");
   assert.match((await order({ items: [{ id: "t1", option: "S", qty: 2 }] })).error, /only 1 Tee left/, "an accepted order holds its stock");
   // 3. the fan pays with Paystack, to the artist's weekly merch payout
   const p = await fan("pay", r, {});
