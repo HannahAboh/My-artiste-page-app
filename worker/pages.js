@@ -15,6 +15,12 @@ const RESERVED = new Set(["www", "app", "api", "admin", "dashboard", "mail", "em
   "payment", "payments", "secure", "security", "verify", "myartist", "myartistpage", "staff", "team", "official"]);
 
 export const reservedSlug = s => RESERVED.has(String(s || "").toLowerCase());
+/** The page names that make an account the site owner (beta.js isOwner). Default: Hannah's page, the account Joshua logs in with. */
+export const ownerPageNames = env => String(env?.OWNER_PAGES ?? "hannah-aboh").toLowerCase().split(/[\s,]+/).filter(Boolean);
+/** A page name nobody new may take: our own words, and the owner's page names (owner rights come with those, so if the
+ *  owner's page ever changed its name, a stranger could otherwise sign up as "hannah-aboh" and get the owner pages). Pen test, 18 Dec. */
+export const blockedSlug = (s, env) => reservedSlug(s) || (env?.OWNER_PAGES_CLAIMABLE !== "yes" && ownerPageNames(env).includes(String(s || "").toLowerCase()));
+// (OWNER_PAGES_CLAIMABLE is only set by the pretend test worlds, which start with no owner account and build Hannah's page from scratch.)
 
 /** Links fans can tap must be web, email or phone links. Anything else (like javascript:) is emptied. */
 function safeString(v, key) {
@@ -87,6 +93,9 @@ export function publicSite(live, { slug, pageUrl, donations = false, merchChecko
   // to deliver them. Otherwise it only shows for artists using their own pay links on every product.
   // Artists outside Nigeria sell with their own Stripe or PayPal link on each product (mode "links"): fans see the
   // same product view, and Buy opens the artist's link. They pay the artist directly, in the artist's own currency.
+  // Pen test, 18 Dec: an artist paid through Paystack (bank connected) always sells through our checkout, so a stolen
+  // login can't quietly switch the store to "pay at this link" and send fans' money somewhere else.
+  if (donations && site.shop && typeof site.shop === "object" && site.shop.mode === "links") site.shop.mode = "checkout";
   const links = site.shop?.mode === "links";
   // A store only opens once the owner has checked it, and pauses while a problem report is open (storeOpen).
   // Both kinds take orders through /api/order: the fan orders first and pays once the artist accepts (17 Dec).
