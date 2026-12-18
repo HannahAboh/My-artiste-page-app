@@ -312,3 +312,7 @@ create table if not exists public.owner_log (
 );
 create index if not exists owner_log_account_idx on public.owner_log (account_id, created_at desc);
 alter table public.owner_log enable row level security;
+
+-- Security 18 Dec 2026: the page address asked for at a free sign-up waits here until the email is proven
+-- (first sign-in), so nobody can grab names with emails that aren't theirs.
+alter table public.accounts add column if not exists want_slug text;

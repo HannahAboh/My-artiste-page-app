@@ -232,7 +232,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
   }
 
   /** A new account in its free month (with or without a card). */
-  async function newFreeAccount({ email, plan, currency, country, fullName, artistName, pageName, userId, beta = false, customer = null }) {
+  async function newFreeAccount({ email, plan, currency, country, fullName, artistName, pageName, userId, beta = false, customer = null, holdName = false }) {
     const until = beta ? null : iso(now().getTime() + free.days * DAY);
     let acc = await store.createAccount({
       email, plan, currency, country: String(country || "").toUpperCase().slice(0, 2) || null, status: "active", paid_until: until,
@@ -244,6 +244,12 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     // pen test 2: remembered so one person gets one free month, however they spell their email
     const fkey = emailKey(email);
     if (fkey) try { acc = (await store.updateAccount(acc.id, { free_key: fkey })) || acc; } catch (e) { console.warn("free_key not saved (run supabase/schema.sql)", e.message); }
+    // security 18 Dec: an email nobody has proven yet can't grab a page address. The wanted name waits in want_slug
+    // and becomes theirs on their first sign-in (firstPage in index.js), if nobody proven took it first.
+    if (holdName && pageName) {
+      try { acc = (await store.updateAccount(acc.id, { want_slug: slugify(pageName) })) || acc; } catch (e) { console.warn("want_slug not saved (run supabase/schema.sql)", e.message); }
+      return acc;
+    }
     return keepPageName(acc, pageName ? slugify(pageName) : "");
   }
 
@@ -361,7 +367,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const fkey = emailKey(email);
     if (!beta) try { if (fkey && (await store.findAccount({ free_key: fkey }))) return { error: "This email already had a free month. Log in instead.", signIn: true }; } catch (e) { console.warn("free_key not checked (run supabase/schema.sql)", e.message); }
     // private beta (beta.js): free with no end date until the owner ends the beta, so no paid_until and no free_until yet
-    const acc = await newFreeAccount({ email, plan, currency, country, fullName, artistName, pageName, userId: via?.id, beta });
+    const acc = await newFreeAccount({ email, plan, currency, country, fullName, artistName, pageName, userId: via?.id, beta, holdName: !via?.id });
     const until = acc.free_until || null;
     const done = beta ? { free: true, beta: true } : { free: true, freeUntil: until };
     if (via?.id) return { ...done, url: `${site}/welcome?free=1${beta ? "&beta=1" : ""}` };

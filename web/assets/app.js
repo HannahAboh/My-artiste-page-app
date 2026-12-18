@@ -235,3 +235,23 @@ export async function googleReturn() {
   catch { return { error: "That didn't sign you in. Please try again, or use your email." }; }
   return here ? { ok: true } : go();
 }
+
+/** Cloudflare's robot check (Turnstile) for sign-up and "Forgot password". Only once it's set up (config().botKey);
+ *  most people never see it, a doubtful visitor gets one tap-to-confirm box. Resolves to "" when it's off. */
+let botLoad = null;
+export async function botToken() {
+  const key = (await config().catch(() => ({}))).botKey;
+  if (!key) return "";
+  return new Promise(res => {
+    let done = false; const end = t => { if (!done) { done = true; res(t || ""); } };
+    botLoad = botLoad || new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+    botLoad.then(() => {
+      let box = document.getElementById("botBox");
+      if (!box) { box = document.createElement("div"); box.id = "botBox"; box.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000"; document.body.append(box); }
+      const id = window.turnstile.render(box, { sitekey: key, appearance: "interaction-only",
+        callback: t => { end(t); setTimeout(() => { try { window.turnstile.remove(id); } catch {} }, 0); },
+        "error-callback": () => end(""), "timeout-callback": () => end("") });
+    }).catch(() => end(""));
+    setTimeout(() => end(""), 30000);
+  });
+}

@@ -18,6 +18,12 @@ fallthrough = true
 binding = "PHOTOS"
 bucket_name = "artist-photos"
 
+# Nightly database backups, in their own private bucket (security review, 18 Dec 2026). Create the bucket
+# "myartist-backups" in Cloudflare R2 BEFORE deploying this, or the deploy stops. Never turn on public access for it.
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "myartist-backups"
+
 [assets]
 directory = "./web"
 binding = "ASSETS"

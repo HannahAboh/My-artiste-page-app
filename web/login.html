@@ -36,7 +36,7 @@
 </main>
 <script src="/assets/pw-eye.js" defer></script>
 <script type="module">
-import { $, api, busy, showMsg, signIn, session, homeFor, reveals, oauthFinish, googleReturn, myAccount, signedInAs, safePath } from "/assets/app.js";
+import { $, api, busy, showMsg, signIn, session, homeFor, reveals, oauthFinish, googleReturn, myAccount, signedInAs, safePath, botToken } from "/assets/app.js";
 import { drawArt } from "/assets/art.js";
 import { socialButtons } from "/assets/social.js";
 reveals(); drawArt();
@@ -74,7 +74,7 @@ f.addEventListener("submit", async e => {
   busy(btn, true);
   try {
     if (forgot) {
-      await api("/api/forgot", { method: "POST", body: { email } });
+      await api("/api/forgot", { method: "POST", body: { email, botCheck: await botToken() } });
       busy(btn, false);
       return showMsg(msg, "If that email has a plan, a link is on its way. Check your inbox (and spam).", true);
     }

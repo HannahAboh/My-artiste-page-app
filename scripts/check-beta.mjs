@@ -79,7 +79,7 @@ let code;
   await later.dailyCheck();
   assert.ok(["ada@example.com", "jo@example.com", "temi@gmail.com"].every(e => acc(e).status === "active"));
   r = await call("/api/owner/beta", { token: owner.token });
-  assert.equal(r.count, 4); assert.ok(r.testers.some(t => t.slug === "ada"));
+  assert.equal(r.count, 4); assert.ok(r.testers.some(t => t.email === "ada@example.com")); // page name waits until they sign in (security 18 Dec)
   ok("invite link: Nigerian, US and UK artists join with no card and no end date; Google goes straight in; testers are never paused during the beta");
 }
 
