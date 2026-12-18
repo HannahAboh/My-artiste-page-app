@@ -561,15 +561,15 @@ body.rail .dock .pubbar{padding-bottom:max(16px,calc(env(safe-area-inset-bottom,
 .st-form{display:grid;gap:14px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .st-form[hidden],.st-steps[hidden]{display:none}
 /* change your page address (18 Dec): Home tip for the first 3 visits + Settings box */
-.pn-tip{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 9%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
+.pn-tip{display:flex;align-items:center;gap:10px;padding:8px 6px 8px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 7%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 22%,transparent);font-size:13.5px;line-height:1.35}
 .pn-tip[hidden]{display:none}
-.pn-tip>svg{width:22px;height:22px;flex:none;color:var(--acc)}
+.pn-tip>svg{width:16px;height:16px;flex:none;color:var(--acc)}
 .pn-tip-t{display:grid;gap:1px;flex:1;min-width:0}
 .pn-tip-t b{font-weight:700;overflow-wrap:anywhere}
-.pn-tip-t .small{font-size:12.5px}
-.pn-x{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--soft);font-size:20px;line-height:1;cursor:pointer}
+.pn-tip-t .small{font-size:12px}
+#addrTipGo{flex:none;font-size:13px}
+.pn-x{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--soft);font-size:18px;line-height:1;cursor:pointer}
 .pn-x:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
-@media (max-width:480px){.pn-tip{position:relative;flex-wrap:wrap;padding:14px 44px 14px 14px}.pn-tip-t{flex-basis:calc(100% - 40px)}#addrTipGo{margin-left:34px}.pn-x{position:absolute;top:6px;right:6px}}
 .pn-box{display:flex;align-items:center;border:1px solid var(--line);border-radius:var(--r);background:var(--field);overflow:hidden}
 .pn-box:focus-within{border-color:var(--ink)}
 .pn-box input[type=text]{border:0;height:50px;flex:1;min-width:0;padding:0 4px 0 16px;background:transparent}
@@ -1166,8 +1166,8 @@ body.rail .rail-logo{height:26px;width:auto}
 
         <div class="pn-tip fade" id="addrTip" hidden>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
-          <div class="pn-tip-t"><span class="small">Your page address</span><b id="addrTipUrl"></b><span class="small">Not the name you want? You can change it any time in Settings.</span></div>
-          <button class="btn sm brass" type="button" id="addrTipGo">Change</button>
+          <div class="pn-tip-t"><span>Your page address: <b id="addrTipUrl"></b></span><span class="small">Not the name you want? You can change it any time in Settings.</span></div>
+          <button class="link small" type="button" id="addrTipGo">Change</button>
           <button class="pn-x" type="button" id="addrTipX" aria-label="Hide this tip">&times;</button>
         </div>
 
@@ -2996,7 +2996,7 @@ $("#stCancel").addEventListener("click", () => { const d = D(); d.planCancelled 
 $("#stCopySub").addEventListener("click", () => { navigator.clipboard?.writeText("https://" + $("#stSub").textContent).catch(() => {}); toast("Address copied."); });
 /* ---------- change your page address (Joshua, 18 Dec) ----------
    Settings > Your web address > Change: a box with a live check (free / taken / kept for the site), then the old
-   address sends fans to the new one for 90 days. Home shows a tip with the address for the artist's first 3 visits.
+   address sends fans to the new one for 90 days. Home shows a small tip with the address once, on the first visit.
    The real dashboard swaps pnCheck and pnSave for the server (dashboard/patch.js). */
 const PN_RESERVED = ["www","app","api","admin","dashboard","mail","email","help","support","join","login","owner","beta","account","start","welcome","privacy","terms","billing","pay","payment","payments","secure","security","verify","myartist","myartistpage","staff","team","official","p","blog","status","media","static","assets"];
 const pnSlugify = v => String(v || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
@@ -3025,7 +3025,7 @@ function pnShowMoved(){
 }
 function pnOpen(){
   const p = pnParts();
-  $("#pnPre").textContent = p.pre; $("#pnPre").hidden = !p.pre; $("#pnSuf").textContent = p.suf;
+  $("#pnSuf").textContent = p.suf; $("#pnPre").textContent = p.pre; $("#pnPre").hidden = !p.pre || p.pre.length > 12;  // a long start (site.com/p/) would squeeze the box
   $("#pnForm").hidden = false; $("#pnChange").hidden = true; $("#f-pageName").value = ""; $("#pnCheck").textContent = ""; $("#pnCheck").className = "pn-check"; $("#pnSave").disabled = true; pnOk = false;
   $("#f-pageName").focus({ preventScroll:true });
 }
@@ -3057,14 +3057,14 @@ $("#pnSave").addEventListener("click", async () => {
   const b = $("#pnSave"); b.disabled = true;
   try {
     const r = await pnSave(pnWant);
-    pnClose(); renderSettings(); renderSummaries(); renderMyPage();
     try { localStorage.setItem(ADDR_TIP_KEY, "done"); } catch (e) {}
+    pnClose(); renderSettings(); renderSummaries(); renderMyPage(); renderAddrTip();
     pnShowMoved(); toast(`Address changed: ${pnAddr()}`);
     if (!r.moved) { $("#pnDone").hidden = false; $("#pnDone").innerHTML = `Done. Your page is now at <b>${esc(pnAddr())}</b>.`; }
   } catch (x) { b.disabled = false; $("#pnCheck").className = "pn-check no"; $("#pnCheck").textContent = x.message || "Couldn't change it. Please try again."; }
 });
-// Home tip: shows on the artist's first 3 visits to the dashboard (this phone or laptop), then goes (Joshua, 18 Dec)
-var ADDR_TIP_KEY = "artistDash.addrTip", ADDR_TIP_VISITS = 3, addrTipVisit = 0;
+// Home tip: shows once, on the artist's first visit to the dashboard (this phone or laptop), and can be closed (Joshua, 18 Dec)
+var ADDR_TIP_KEY = "artistDash.addrTip", ADDR_TIP_VISITS = 1, addrTipVisit = 0;
 try {
   const v = localStorage.getItem(ADDR_TIP_KEY);
   if (v !== "done") {
@@ -4000,13 +4000,10 @@ if (FIRST_RUN){
     box.querySelector("[data-hist-list]").innerHTML = empty("No booking requests yet", "When a promoter, church or event fills in your booking form, it shows up here and in your alerts."); };
 
   const anySocial = d => ["instagram", "tiktok", "threads", "facebook", "xlink", "linkedin", "youtube"].some(k => (d[k] || "").trim());
+  // Joshua (18 Dec): only the 3 things that matter most, so the list isn't too long
   const STEPS = [
-    ["spotify", "Your page is built from Spotify", "Your name, photo and songs are already in", () => true, "page:g-music"],
-    ["bio", "Write a short bio", "Two or three lines about you", d => (d.short || "").trim().length > 0, "page:g-profile", true],
-    ["social", "Add your social links", "Instagram, TikTok, YouTube and more", anySocial, "page:g-contact", true],
-    ["money", usesPaystack() ? "Add your bank so fans can pay you" : "Add a payment link so fans can pay you", usesPaystack() ? "For donations and merch" : "PayPal, Stripe, Cash App or Ko-fi", d => !!d.payName || [d.linkStripe, d.linkPaypal, d.linkCashapp, d.linkKofi].some(x => (x || "").trim()), "page:g-payouts"],
-    ["video", "Add a video", "Paste a YouTube link", d => (d.videos || []).length > 0, "page:g-videos"],
-    ["look", "Pick your colours", "Or keep the ones from your photo", d => !!d.lookSeen, "look:"],
+    ["password", "Set up your password", "So you can sign in on any phone or laptop", d => !!d.hasPassword, "settings:pw"],
+    ["profile", "Add your photo and a short bio", "It's the first thing fans see", d => !$("#photoThumb").classList.contains("none") && (d.short || "").trim().length > 0, "page:g-profile"],
     ["publish", "Publish your page", "So fans can see it", () => !!state.live, ""],
   ];
   function renderSetup(){ if (!D()) return;
@@ -4018,9 +4015,7 @@ if (FIRST_RUN){
       <div class="setup-bar"><i style="width:${Math.round(done / need.length * 100)}%"></i></div>
       ${all ? `<p class="small">Your page is live. Share your link everywhere: <b>${esc($("#addr").textContent)}</b></p>` : ""}
       <div class="setup-list">${STEPS.map(([id, t, sub, ok, nav, opt]) => { const on = ok(d);
-        // signed up without Spotify (15 Dec): don't say the page came from Spotify
-        if (id === "spotify" && !(d.spotifyArtist || "").trim()) { t = "Your page is set up"; sub = "Add your songs any time in Music links"; }
-        return `<button type="button" class="setup-it${on ? " ok" : ""}" ${id === "publish" ? "data-setup-pub" : `data-nav-x="${nav}"`}><span class="tick">${on ? "✓" : ""}</span><span><b>${t}${opt ? ` <i class="opt">Optional</i>` : ""}</b><small>${on && id === "spotify" ? sub : on ? "Done" : sub}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>`; }).join("")}</div>
+        return `<button type="button" class="setup-it${on ? " ok" : ""}" ${id === "publish" ? "data-setup-pub" : `data-nav-x="${nav}"`}><span class="tick">${on ? "✓" : ""}</span><span><b>${t}${opt ? ` <i class="opt">Optional</i>` : ""}</b><small>${on ? "Done" : sub}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>`; }).join("")}</div>
       <button class="link small setup-reset" type="button" id="setupReset">Prototype: start over as a new artist</button>`;
   }
   document.addEventListener("click", e => {
