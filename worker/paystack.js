@@ -30,6 +30,8 @@ export function makePaystack(env, fetcher = fetch) {
     updateSubaccount: (code, body) => call("PUT", `/subaccount/${encodeURIComponent(code)}`, body),
     fetchSubaccount: code => call("GET", `/subaccount/${encodeURIComponent(code)}`),
     // the subscription itself: next_payment_date is the day Paystack will next charge the card
+    // card at sign-up: the plan, booked on a saved card, first charge on start_date (the end of the free month)
+    createSubscription: body => call("POST", "/subscription", body),
     fetchSubscription: code => call("GET", `/subscription/${encodeURIComponent(code)}`),
     manageLink: code => call("GET", `/subscription/${encodeURIComponent(code)}/manage/link`).then(d => d.link),
     /** Finds our plan by name, or makes it the first time. Returns the plan code. */
