@@ -91,7 +91,8 @@ async function finish(body) {
   try {
     // sign in with the one-time link our server makes for this payment, then build the page
     if (!signedIn) {
-      const c = await api("/api/claim", { method: "POST", body: { reference: ref }, token: await maybeToken() });
+      let claim = ""; try { claim = localStorage.getItem("map.claim") || ""; } catch {}
+      const c = await api("/api/claim", { method: "POST", body: { reference: ref, claim }, token: await maybeToken() });
       if (!c.signedIn) await signInWithLink(c.type, c.tokenHash); // Google / Apple sign-ups are already signed in
       signedIn = true;
     }

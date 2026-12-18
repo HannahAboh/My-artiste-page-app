@@ -10,6 +10,7 @@
 //   pays again        ->  active, everything comes back
 
 import { feeRules, withFee } from "./fees.js";
+import { paidToUs } from "./paystack.js";
 import { isOwner } from "./beta.js";
 import { blockedSlug } from "./pages.js";
 import { slugTaken } from "./moved.js";
@@ -96,6 +97,15 @@ export function currencyFor(plans, country) {
 export const cleanEmail = e => String(e || "").trim().toLowerCase();
 const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
+/** The same person's email however it's spelled: lowercase, no "+anything" before the @, and for Gmail no dots. */
+export function emailKey(e) {
+  let [u, d] = cleanEmail(e).split("@");
+  if (!u || !d) return "";
+  u = u.replace(/\+.*$/, "");
+  if (d === "googlemail.com") d = "gmail.com";
+  if (d === "gmail.com") u = u.replace(/\./g, "");
+  return `${u}@${d}`;
+}
 export function slugify(name) {
   return String(name || "")
     .normalize("NFKD").replace(/[̀-ͯ]/g, "")
@@ -169,7 +179,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
   }
 
   /** Step 1: the artist picks a plan and is sent to Paystack's secure payment page. */
-  async function startCheckout({ email, fullName, artistName, plan, currency, country, pageName }) {
+  async function startCheckout({ email, fullName, artistName, plan, currency, country, pageName, claimHash }) {
     email = cleanEmail(email);
     if (!validEmail(email)) return { error: "Please check your email address." };
     currency = String(currency || "").toUpperCase();
@@ -190,7 +200,9 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       plan: code,
       callback_url: `${site}/welcome`,
       channels: ["card"],
-      metadata: { kind: PLAN_KIND, plan, currency, price: p.price, fee: p.fee, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "" },
+      metadata: { kind: PLAN_KIND, plan, currency, price: p.price, fee: p.fee, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "",
+        // pen test 2: only the browser that started this payment can use the "Payment successful" screen to get in
+        ...(/^[0-9a-f]{64}$/.test(String(claimHash || "")) && { claim_hash: String(claimHash) }) },
     });
     return { url: init.authorization_url, reference: init.reference, price: p.price, fee: p.fee, amount: p.amount, currency };
   }
@@ -199,25 +211,28 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
    * Card at sign-up, step 1: the new artist goes to Paystack's secure page for the small card check
    * (see cardCheck). Nothing else is charged today; the plan starts on that card when the free month ends.
    */
-  async function startTrial({ email, fullName, artistName, plan, currency, country, pageName }) {
+  async function startTrial({ email, fullName, artistName, plan, currency, country, pageName, claimHash }) {
     email = cleanEmail(email);
     if (!validEmail(email)) return { error: "Please check your email address." };
     currency = String(currency || "").toUpperCase();
     if (!plans[currency]) currency = currencyFor(plans, country);
     if (!plans[currency][plan]) plan = "monthly";
     if (await store.findAccount({ email })) return { error: "This email already has a page. Log in instead.", signIn: true };
+    // pen test 2: one free month per person, however they spell their email
+    try { const fkey = emailKey(email); if (fkey && (await store.findAccount({ free_key: fkey }))) return { error: "This email already had a free month. Log in instead.", signIn: true }; } catch (e) { console.warn("free_key not checked (run supabase/schema.sql)", e.message); }
     const amount = free.check[currency] || free.check.NGN;
     const init = await paystack.initialize({
       email, amount, currency,
       callback_url: `${site}/welcome`,
       channels: ["card"],
-      metadata: { kind: PLAN_KIND, trial: true, plan, currency, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "" },
+      metadata: { kind: PLAN_KIND, trial: true, plan, currency, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "",
+        ...(/^[0-9a-f]{64}$/.test(String(claimHash || "")) && { claim_hash: String(claimHash) }) }, // pen test 2: see /api/claim
     });
     return { url: init.authorization_url, reference: init.reference, trial: true, check: amount, currency };
   }
 
   /** A new account in its free month (with or without a card). */
-  async function newFreeAccount({ email, plan, currency, country, fullName, artistName, pageName, userId, beta = false, customer = null }) {
+  async function newFreeAccount({ email, plan, currency, country, fullName, artistName, pageName, userId, beta = false, customer = null, holdName = false }) {
     const until = beta ? null : iso(now().getTime() + free.days * DAY);
     let acc = await store.createAccount({
       email, plan, currency, country: String(country || "").toUpperCase().slice(0, 2) || null, status: "active", paid_until: until,
@@ -226,6 +241,15 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     });
     // "First month free" labels and the reminder emails use this (needs the free_until column; sign-up works without it)
     if (!beta) try { acc = (await store.updateAccount(acc.id, { free_until: until })) || acc; } catch (e) { console.warn("free_until not saved (run supabase/schema.sql)", e.message); acc.free_until = until; }
+    // pen test 2: remembered so one person gets one free month, however they spell their email
+    const fkey = emailKey(email);
+    if (fkey) try { acc = (await store.updateAccount(acc.id, { free_key: fkey })) || acc; } catch (e) { console.warn("free_key not saved (run supabase/schema.sql)", e.message); }
+    // security 18 Dec: an email nobody has proven yet can't grab a page address. The wanted name waits in want_slug
+    // and becomes theirs on their first sign-in (firstPage in index.js), if nobody proven took it first.
+    if (holdName && pageName) {
+      try { acc = (await store.updateAccount(acc.id, { want_slug: slugify(pageName) })) || acc; } catch (e) { console.warn("want_slug not saved (run supabase/schema.sql)", e.message); }
+      return acc;
+    }
     return keepPageName(acc, pageName ? slugify(pageName) : "");
   }
 
@@ -239,6 +263,8 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const currency = String(meta.currency || data.currency || "").toUpperCase();
     const plan = plans[currency]?.[meta.plan] ? meta.plan : "monthly";
     if (!plans[currency]) return { ignored: "unknown currency" };
+    // pen test 2: the card check must have come to us (we refund it from our own balance), in full
+    if (!paidToUs(data) || String(data.currency || "").toUpperCase() !== currency || !(+data.amount >= (free.check[currency] || free.check.NGN))) return { ignored: "card check doesn't match" };
     let acc = await store.findAccount({ email });
     const fresh = await store.addPayment({ reference: data.reference, account_id: acc?.id || null, email, plan: CHECK_PLAN, amount: data.amount, currency: data.currency || currency, paid_at: data.paid_at || data.paidAt || iso(now()) });
     if (!fresh && acc) return { account: acc, duplicate: true, trial: true };
@@ -280,6 +306,9 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const found = byCode || (meta.kind === PLAN_KIND ? splitKey(`${String(meta.currency || data.currency || "").toUpperCase()}:${meta.plan}`) : null);
     if (!found) return { ignored: "not an artist plan payment" };
     const { plan, currency } = found;
+    // Pen test 2, 18 Dec: the money must have come to us. Otherwise an artist pays "the plan" into their OWN Paystack
+    // account (their subaccount code is theirs to read) and gets a year for the price of Paystack's fee.
+    if (!paidToUs(data)) { console.error("plan payment split away", data.reference); return { ignored: "plan payment went to a subaccount" }; }
     // Pen test, 18 Dec: a payment with no plan code of ours is only a plan payment if the full price was paid, in the
     // plan's currency. Otherwise anyone with our public Paystack key could pay ₦100 with "artist-plan" written on it
     // and get a year. (With our plan code, Paystack itself charges the plan's price.)
@@ -334,8 +363,11 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     if (!plans[currency]) currency = currencyFor(plans, country);
     if (!plans[currency][plan]) plan = "monthly";
     if (await store.findAccount({ email })) return { error: "This email already has a page. Log in instead.", signIn: true };
+    // pen test 2: one free month per person, not per spelling of their email (joe+2@gmail.com, j.o.e@gmail.com...)
+    const fkey = emailKey(email);
+    if (!beta) try { if (fkey && (await store.findAccount({ free_key: fkey }))) return { error: "This email already had a free month. Log in instead.", signIn: true }; } catch (e) { console.warn("free_key not checked (run supabase/schema.sql)", e.message); }
     // private beta (beta.js): free with no end date until the owner ends the beta, so no paid_until and no free_until yet
-    const acc = await newFreeAccount({ email, plan, currency, country, fullName, artistName, pageName, userId: via?.id, beta });
+    const acc = await newFreeAccount({ email, plan, currency, country, fullName, artistName, pageName, userId: via?.id, beta, holdName: !via?.id });
     const until = acc.free_until || null;
     const done = beta ? { free: true, beta: true } : { free: true, freeUntil: until };
     if (via?.id) return { ...done, url: `${site}/welcome?free=1${beta ? "&beta=1" : ""}` };
@@ -365,7 +397,8 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       subscription_token: data.email_token,
       plan: found.plan, currency: found.currency,
       cancel_at_period_end: false,
-      paid_until: later(acc.paid_until, data.next_payment_date || null),
+      // pen test 2, 18 Dec: no extra time from the subscription news itself; time comes only from a payment that
+      // reached us (charge.success / invoice), so a subscription paid into someone's own account gives nothing
     });
     return { account: (await rememberChargeDate(updated, data.next_payment_date)) || updated };
   }
@@ -400,6 +433,9 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const acc = await findBySubscription(data);
     if (!acc) return { ignored: "unknown account" };
     if (otherPlan(acc, data)) return { ignored: "not the current plan" };
+    // pen test 2: the renewal money must have come to us (a subscription can be split to someone's own account)
+    const ref = data.transaction?.reference;
+    if (ref) { const tx = await paystack.verify(ref).catch(() => null); if (tx && !paidToUs(tx)) return { ignored: "renewal went to a subaccount" }; }
     const wasDown = acc.status !== "active";
     const updated = await store.updateAccount(acc.id, {
       status: "active", grace_until: null, reminders_sent: 0, last_reminder_at: null,

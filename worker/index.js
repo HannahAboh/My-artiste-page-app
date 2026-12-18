@@ -230,7 +230,12 @@ async function firstPage(env, store, acc, b, fetcher = fetch) {
   if (b.artistName) patch.artist_name = String(b.artistName).trim().slice(0, 80);
   else if (b.rebuild === true && patch.spotify_name) patch.artist_name = patch.spotify_name;
   const name = patch.artist_name || patch.spotify_name || acc.artist_name || acc.full_name || acc.email.split("@")[0];
-  if (!acc.slug) patch.slug = await uniqueSlug(store, name, acc.id, env);
+  if (!acc.slug) {
+    // security 18 Dec: the address they asked for at sign-up (want_slug) is given now that they've signed in, if still free
+    const want = acc.want_slug ? slugify(acc.want_slug) : "";
+    const free = want && want !== "artist" && !(await slugTaken(store, env, want, acc.id));
+    patch.slug = free ? want : await uniqueSlug(store, name, acc.id, env);
+  }
   const updated = await store.updateAccount(acc.id, patch);
   // Build their first page from Spotify. Only if they don't have one yet (so nothing they wrote is lost),
   // or when they asked to start over from a new link: that replaces the draft only, the live page stays until they publish.
@@ -357,6 +362,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         brand: env.BRAND_NAME || "My Artiste Page",
         supabaseUrl: supabaseBase(env),
         supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
+        botKey: env.TURNSTILE_SITE_KEY || "", // Cloudflare's robot check on sign-up and "Forgot password", once it's set up
         dashboardUrl: env.DASHBOARD_URL || "/dashboard",
         rootDomain: env.ROOT_DOMAIN || "",
         oauth: await oauthProviders(env, fetcher),
@@ -378,9 +384,10 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     if (is("POST", "/api/checkout")) {
       if (!(await allowed(env, request, "checkout"))) return tooFast();
       const b = await readJson(request);
+      if (!(await notRobot(env, request, b.botCheck, fetcher))) return robot(); // security review 18 Dec: no robot sign-ups
       const pageName = b.pageName ? slugify(b.pageName) : "";
       if (pageName && await slugTaken(store, env, pageName)) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
-      const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName };
+      const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName, claimHash: b.claimHash };
       // private beta invite link (beta.js): free until the owner ends the beta, no card, no limit for now
       if (b.invite && !b.renew) {
         const inv = await beta.check(b.invite);
@@ -499,6 +506,14 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       let acc = r.account;
       const via = await sameLogin(request, store, acc);
       if (!(await canStartHere(store, acc, r.tx, Date.now(), via))) return json({ error: "You've already signed in with this account. Please sign in.", signIn: true, email: acc.email }, 409);
+      // Pen test 2, 18 Dec: paying for an email doesn't prove you own it (Paystack doesn't check). So the sign-in made
+      // here only goes to the browser that started this checkout (it keeps a secret whose fingerprint went to Paystack).
+      // Anyone else, or another device, uses the link in the email instead.
+      if (!via) {
+        const want = r.tx.metadata?.claim_hash, got = String(b.claim || "");
+        const hash = got ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(got)))].map(x => x.toString(16).padStart(2, "0")).join("") : "";
+        if (!want || hash !== want) return json({ error: "Check your email: we've sent you a link to get in.", checkEmail: true, email: acc.email }, 403);
+      }
       // signed up with Google or Apple: already signed in, and they log in with Google next time, so no password to set
       if (via) {
         if (acc.user_id !== via.id) acc = await store.updateAccount(acc.id, { user_id: via.id });
@@ -517,6 +532,20 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!(await validSignature(raw, request.headers.get("x-paystack-signature"), env.PAYSTACK_SECRET_KEY)))
         return json({ error: "bad signature" }, 401);
       const evt = JSON.parse(raw);
+      // Chargebacks (pen test 2, 18 Dec): a fan's bank takes a payment back. Refunds and chargebacks come out of the
+      // platform's own Paystack balance, so: a merch order freezes that artist's merch payouts (like a problem report),
+      // and support is emailed every time with what it was, to sort out by hand.
+      if (/^charge\.dispute\.(create|remind)$/.test(evt?.event || "")) {
+        const d = evt.data || {}, tx = d.transaction || {}, ref = String(tx.reference || d.transaction_reference || "").slice(0, 100);
+        const kind = (tx.metadata && typeof tx.metadata === "object" && tx.metadata.kind) || "unknown";
+        const done = ref ? await makeShop({ store, paystack, mail, env }).chargeback(ref, evt.event).catch(e => { console.error("chargeback", e.message); return null; }) : null;
+        try {
+          await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { topic: "Chargeback", email: String(d.customer?.email || tx.customer?.email || ""), artist: done?.artist || "",
+            message: [`Paystack says a payment is being disputed (${evt.event}).`, `Reference: ${ref || "unknown"}`, `Amount: ${(Number(tx.amount || d.refund_amount || 0) / 100).toFixed(2)} ${tx.currency || d.currency || ""}`,
+              `What it was: ${kind}`, done ? `Merch order ${done.order}: the artist's merch payouts are frozen until you decide it on the owner page.` : "Nothing was frozen automatically. Please answer the dispute in Paystack (Disputes) with proof before its deadline."].join("\n") });
+        } catch (e) { console.error("chargeback email failed", e.message); }
+        return json({ ok: true, chargeback: true });
+      }
       if (evt?.event === "charge.success" && evt.data?.metadata?.kind === "tip") {
         const t = await makePayouts({ store, paystack, env }).tipPaid(evt.data);
         if (t.ok && !t.duplicate && (await wantsEmail(store, evt.data.metadata.account_id, "money"))) {
@@ -545,8 +574,9 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
 
     if (is("POST", "/api/forgot")) {
-      if (!(await allowed(env, request, "forgot"))) return tooFast();
-      const email = cleanEmail((await readJson(request)).email);
+      const fb = await readJson(request), email = cleanEmail(fb.email);
+      if (!(await allowed(env, request, "forgot", email))) return tooFast();
+      if (!(await notRobot(env, request, fb.botCheck, fetcher))) return robot();
       const acc = email && (await store.findAccount({ email }));
       if (acc) {
         try {
@@ -654,7 +684,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     if (is("POST", "/api/events/register")) {
       const b = await readJson(request);
       if (b["bot-field"] || b.company) return json({ ok: true });
-      if (!(await allowed(env, request, "register"))) return tooFast();
+      if (!(await allowed(env, request, "register", cleanEmail(b.email)))) return tooFast();
       if (!(await notRobot(env, request, b.botCheck, fetcher))) return robot();
       const { acc } = await accountBySlug(store, url.searchParams.get("slug") || "");
       if (!acc || acc.status === "locked") return json({ error: "This page isn't taking registrations right now." }, 404);
@@ -667,7 +697,8 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ error: "Please add your name and a valid email address." }, 400);
       if (await store.findRegistration(acc.id, id, email)) return json({ ok: true, already: true });
       if ((await store.countRecentBookings(acc.id, new Date(Date.now() - 86400000).toISOString(), "Registration")) >= 1000) return json({ error: "Too many registrations today. Please try again tomorrow." }, 429);
-      const title = ev.name || row[3] || "the event";
+      // pen test 2: the event name goes into an email to whatever address was typed, so no web links in it and kept short
+      const title = (String(ev.name || row[3] || "").replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/\s+/g, " ").trim().slice(0, 80)) || "the event";
       await store.addBooking({ account_id: acc.id, kind: "Registration", name, email, event_date: String(row[7] || "").slice(0, 40), venue: id, message: title.slice(0, 200), status: "New" });
       const artist = acc.artist_name || acc.full_name || "the artist";
       const when = [row[7] ? new Date(row[7] + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "", ev.time ? `starts ${ev.time}` : ""].filter(Boolean).join(", ");
@@ -718,6 +749,12 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         if (!page?.draft) return json({ error: "There's nothing to publish yet." }, 400);
         // draft goes along too: the database checks the row as a new one before updating it, and draft can't be empty
         const saved = await store.savePage(acc.id, { draft: page.draft, live: page.draft, published_at: new Date().toISOString() });
+        // pen test 2: artists paid at their own PayPal/Stripe links get an email whenever those links change, like a bank
+        // change, so someone using their login can't quietly send fans' money elsewhere
+        const links = s => (Array.isArray(s?.shop?.products) ? s.shop.products : []).map(p => String(p?.link || "")).filter(Boolean);
+        const before = links(page.live), after = links(page.draft);
+        if (page.draft?.shop?.mode === "links" && after.some(l => !before.includes(l)))
+          try { await mail.payLinksChanged(acc.email, { name: acc.full_name || acc.artist_name, links: [...new Set(after)], dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("pay links email failed", e.message); }
         // a copy for History on the owner's page, so an earlier version can be put back (17 Dec 2026)
         await keepVersion(store, acc.id, page.draft, { byOwner: !!as });
         // paused (not paid): saved as the live version, but fans keep seeing "coming back soon" until they pay (14 Dec)
@@ -808,6 +845,10 @@ export async function handle(request, env, fetcher = fetch, as = null) {
           if (!(await allowed(env, request, "bank"))) return tooFast();
           const c = await payouts.check(b);
           if (c.error) return json(c, 400);
+          // pen test 2: the bank's name comes from Paystack's list, not from the browser (someone with the login could
+          // write "GTBank (no change)" and make the confirmation email look harmless)
+          const real = await payouts.banks().then(l => l.find(x => String(x.code) === String(b.bankCode))?.name).catch(() => null);
+          b.bankName = real || "Bank code " + String(b.bankCode).slice(0, 10);
           const code = await sealBankChange(env, { a: acc.id, c: String(b.bankCode), b: String(b.bankName || "").slice(0, 80), n: String(b.accountNumber), s: "weekly", name: c.accountName, cur: acc.payout_account_last4 || "" });
           try {
             await mail.confirmBank(acc.email, { name: acc.full_name || acc.artist_name, bank: b.bankName, accountName: c.accountName, last4: String(b.accountNumber).slice(-4), oldLast4: acc.payout_account_last4, hours: BANK_LINK_HOURS, url: `${site}/bank-change?t=${code}` });
@@ -919,7 +960,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     if (is("POST", "/api/fans/join")) {
       const b = await readJson(request);
       if (b.company || b["bot-field"]) return json({ ok: true }); // the hidden box only robots fill in
-      if (!(await allowed(env, request, "join"))) return tooFast();
+      if (!(await allowed(env, request, "join", cleanEmail(b.email)))) return tooFast();
       if (!(await notRobot(env, request, b.botCheck, fetcher))) return robot();
       const email = cleanEmail(b.email);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return json({ error: "Please check your email address." }, 400);
@@ -947,6 +988,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
 
     if (is("POST", "/api/support")) {
+      if (!(await allowed(env, request, "support"))) return tooFast(); // pen test 2: one login could flood the support inbox
       const { user, acc } = await signedIn(request, store);
       if (!user || !acc) return json({ error: "Please sign in." }, 401);
       const b = await readJson(request);
@@ -1023,7 +1065,20 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     return json({ error: "Something went wrong on our side. Please try again in a minute." }, 500);
   }
 
-  return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Not found", { status: 404 });
+  return env.ASSETS ? withAppHeaders(await env.ASSETS.fetch(request)) : new Response("Not found", { status: 404 });
+}
+
+/** Pen test 2, 18 Dec: our own pages (dashboard, owner, log-in...) can't be shown inside another site's frame (a trick
+ *  to make someone click buttons they can't see), aren't guessed as another file type, and are always loaded over https. */
+function withAppHeaders(res) {
+  if (!res || !/text\/html/i.test(res.headers.get("Content-Type") || "")) return res;
+  const out = new Response(res.body, res);
+  out.headers.set("X-Frame-Options", "SAMEORIGIN");
+  out.headers.set("Content-Security-Policy", "frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+  out.headers.set("X-Content-Type-Options", "nosniff");
+  out.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  out.headers.set("Strict-Transport-Security", "max-age=31536000");
+  return out;
 }
 
 export default {

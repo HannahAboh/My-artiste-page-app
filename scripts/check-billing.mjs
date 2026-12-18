@@ -108,7 +108,7 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   await w.billing.handleEvent(charge());
   await w.billing.handleEvent(subCreate());
   assert.equal(w.accounts[0].subscription_code, "SUB_1");
-  assert.equal(w.accounts[0].paid_until, "2027-01-01T09:00:00Z");
+  assert.equal(new Date(w.accounts[0].paid_until).getTime(), new Date("2027-01-01T09:00:00Z").getTime()); // the time comes from the payment itself
   ok("the subscription is saved, even when Paystack's news arrives out of order");
 }
 
@@ -343,7 +343,8 @@ for (const [label, country, currency, code] of [["Nigerian", "NG", "NGN", "PLN_N
   assert.ok(r.free && r.checkEmail);
   assert.equal(r.freeUntil, "2026-12-31T09:00:00.000Z");
   const a = () => w.accounts[0];
-  assert.deepEqual([a().status, a().currency, a().slug, a().paid_until, a().free_until], ["active", currency, "ada", "2026-12-31T09:00:00.000Z", "2026-12-31T09:00:00.000Z"]);
+  // security 18 Dec: the name waits (want_slug) until they prove the email by signing in
+  assert.deepEqual([a().status, a().currency, a().slug || null, a().want_slug, a().paid_until, a().free_until], ["active", currency, null, "ada", "2026-12-31T09:00:00.000Z", "2026-12-31T09:00:00.000Z"]);
   assert.equal(w.sent.length, 1); assert.equal(w.sent[0].kind, "welcome"); assert.equal(w.sent[0].freeUntil, "2026-12-31T09:00:00.000Z", "welcome email: free until");
   assert.equal(w.subs.length + w.refunds.length, 0, "no card, no Paystack");
   assert.equal(accountSummary(a(), w.env, new Date(w.now())).freeUntil, a().free_until);

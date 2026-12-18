@@ -3,7 +3,7 @@
 // is booked on that card to start the day the free month ends. Nigerian and international artists.
 // Uses the pretend world from e2e-server.mjs (no real accounts, no browser).
 import assert from "node:assert/strict";
-import { randomUUID, createHmac } from "node:crypto";
+import { randomUUID, createHmac, createHash } from "node:crypto";
 import { makeWorld } from "./e2e-server.mjs";
 import { services } from "../worker/index.js";
 import { makeBilling } from "../worker/billing.js";
@@ -14,9 +14,16 @@ const DAY = 86400000;
 
 const w = makeWorld({ port: 8898 });
 Object.assign(w.env, { PLAN_CURRENCIES: "NGN,USD", FREE_DAYS: "30", CARD_AT_SIGNUP: "on" });
+// like join.html (pen test 2): each checkout keeps a secret in this "browser", and the payment screen sends it back
+const claims = new Map();
 const call = async (path, { method = "GET", body, token } = {}) => {
+  let secret = "";
+  if (path === "/api/checkout" && body && !("claimHash" in body)) { secret = randomUUID(); body = { ...body, claimHash: createHash("sha256").update(secret).digest("hex") }; }
+  if (path === "/api/claim" && body && !("claim" in body) && claims.has(body.reference)) body = { ...body, claim: claims.get(body.reference) };
   const r = await w.handle(new Request(w.origin + path, { method, headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) }, body: body ? JSON.stringify(body) : undefined }));
-  return { status: r.status, ...(await r.json().catch(() => ({}))) };
+  const out = { status: r.status, ...(await r.json().catch(() => ({}))) };
+  if (secret && out.reference) claims.set(out.reference, secret);
+  return out;
 };
 const acc = email => w.T.accounts.find(a => a.email === email);
 const mailTo = email => w.T.mail.filter(m => m.to === email);

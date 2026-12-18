@@ -73,6 +73,11 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), first ? "Donations and merch sales will now be paid into this account:" : `Your payouts were moved${oldLast4 ? ` from the account ending ${oldLast4}` : ""} to this account:`,
         `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, `Changed on ${new Date().toUTCString()}.`],
     }, env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com"),
+    payLinksChanged: (to, { name, links, dashboardUrl }) => send(to, "Your store's pay links were changed", {
+      heading: "Pay links changed", button: "Open your dashboard", url: dashboardUrl,
+      footer: "Wasn't you? Reply to this email straight away, and change your password on the log-in page (Forgot password).",
+      lines: [hi(name), "The links fans pay you through on your page were just changed. Fans now pay at:", ...links.slice(0, 10), `Changed on ${new Date().toUTCString()}.`],
+    }, env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com"),
     confirmBank: (to, { name, bank, accountName, last4, oldLast4, hours, url }) => send(to, "Confirm your new payout bank", {
       heading: "Confirm your new bank", button: "Confirm the change", url,
       footer: `This link works for ${hours} hours. Didn't ask for this? Don't tap it: your payouts stay where they are. Someone may have your login, so set a new password (Forgot password on the log-in page) and reply to this email.`,
@@ -115,7 +120,8 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), "Thanks, your payment went through. Your page is live again."],
     }),
     // to the artist: a booking request from their page (reply goes straight to the person who asked)
-    booking: (to, { name, from, email, kind, date, venue, message, dashboardUrl }) => send(to, `${kind || "Booking"} request from ${from}`, {
+    // pen test 2: a fan's name goes into the subject short and without links or <...>, so it can't pose as "Paystack Compliance <verify at ...>"
+    booking: (to, { name, from, email, kind, date, venue, message, dashboardUrl }) => send(to, `${kind || "Booking"} request from ${String(from || "a fan").replace(/(https?:\/\/|www\.)\S*|[<>]/gi, "").trim().slice(0, 40) || "a fan"}`, {
       heading: `New ${String(kind || "booking").toLowerCase()} request`, button: "Open your dashboard", url: dashboardUrl, footer: "Reply to this email to answer them directly.",
       lines: [hi(name), `${from} (${email}) sent a message from your page.`, ...(date || venue ? [`When and where: ${[date, venue].filter(Boolean).join(" · ")}`] : []), `"${message}"`],
     }, email),
