@@ -479,7 +479,7 @@ let fillOrders = () => {};
       fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
     // the delivery day (18 Dec) and late orders: the fan can cancel and get their money back
-    r.whenTxt = o.whenText || ""; r.late = !!o.late; r.lateAsked = !!(o.report?.late && !o.report.sorted); r.refunded = !!(o.report?.late && o.report.sorted);
+    r.whenTxt = o.whenText || ""; r.whenDel = o.delivery?.when || null; r.late = !!o.late; r.lateAsked = !!(o.report?.late && !o.report.sorted); r.refunded = !!(o.report?.late && o.report.sorted);
     const rep = o.report && !o.report.sorted && !o.report.late ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }

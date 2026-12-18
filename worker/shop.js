@@ -39,7 +39,7 @@ const t12 = t => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 
 /** "Mon 21 Dec, 2 PM to 5 PM" or "Drops it off Mon 21 Dec, arrives by Thu 24 Dec". */
 export function whenText(w, plan) {
   if (!w?.date) return "";
-  if (w.arrive) return `Sent with the courier on ${dayName(w.date)}. It should arrive by ${dayName(w.arrive)}.`;
+  if (w.arrive) return `Goes to the courier on ${dayName(w.date)}. Should arrive by ${dayName(w.arrive)}.`;
   return `${plan === "pickup" ? "Pickup" : "Delivery"} on ${dayName(w.date)}, between ${t12(w.from)} and ${t12(w.to)}.`;
 }
 /** The promised day has passed and it still isn't sent: the fan can cancel and get their money back. */

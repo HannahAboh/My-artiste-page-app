@@ -780,6 +780,29 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 #ordSheet .ord-box>b:first-child{font-size:15px;font-weight:600}
 #ordSheet .small{font-size:13px;line-height:1.5}
 #ordSheet .ord-due,#ordSheet .ord-next{font-size:15px;line-height:1.5}
+#ordSheet .o-calm{display:grid;gap:0;padding:2px 2px 8px;font-size:15px;line-height:1.55;color:var(--ink)}
+#ordSheet .o-h{font:600 20px/1.3 var(--f);letter-spacing:0;text-transform:none;margin:0 0 6px}
+#ordSheet .o-p{margin:0 0 14px;font-size:15px;line-height:1.55;color:var(--ink)}
+#ordSheet .o-p b{font-weight:600}
+#ordSheet .o-sec{border-top:1px solid var(--line);padding:14px 0 6px}
+#ordSheet .o-sec .ord-box{padding:0;border:0;background:none}
+#ordSheet .o-q{margin:0 0 10px;font-size:15px;font-weight:600}
+#ordSheet .o-q2{margin-top:14px}
+#ordSheet .o-s{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--soft)}
+#ordSheet .o-ok{color:#1d7a45}
+#ordSheet .o-bad{color:#c0392b;font-weight:600}
+#ordSheet .okv{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+#ordSheet .okv:last-child{border-bottom:0}
+#ordSheet .okv span{color:var(--soft);font-size:13px;flex:none}
+#ordSheet .okv b{font-weight:400;text-align:right;min-width:0;overflow-wrap:anywhere}
+#ordSheet .o-main{display:block;width:100%;margin:18px 0 0;padding:15px;font-size:15px;font-weight:600;border-radius:99px;text-transform:none;letter-spacing:0}
+#ordSheet .o-wide{display:block;width:100%;margin:14px 0 0;padding:13px;font-size:15px;font-weight:600;text-align:center;text-transform:none;letter-spacing:0;border-radius:99px}
+#ordSheet .o-quiet{display:block;width:100%;margin:6px 0 0;padding:12px;border:0;background:none;color:var(--soft);font:600 14px/1.3 var(--f);cursor:pointer}
+#ordSheet .o-talk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 4px}
+#ordSheet .o-talk .btn{width:100%;padding:12px;font-size:14px;font-weight:600;text-align:center;text-transform:none;letter-spacing:0;border-radius:99px}
+#ordSheet .o-talk .btn:only-child{grid-column:1/-1}
+#ordSheet .o-lbl{margin:22px 0 2px;font-size:13px;color:var(--soft)}
+#ordSheet .ord-opts button{font-size:14px}
 .ord-when .ord-range{margin:0;font-size:15px;line-height:1.45}
 .ord-when-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ord-when-f label{display:grid;gap:4px;font-size:13px;color:var(--soft);min-width:0}
@@ -4068,7 +4091,7 @@ const DRV_DAYS = 7;
 const isoDay = (plus = 0) => { const t = new Date(Date.now() + plus * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
 const dayLbl = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
 const hm12 = t => { const [h, m] = String(t).split(":").map(Number); return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
-const whenLine = (w, plan) => !w?.date ? "" : w.arrive ? `Sent with the courier on ${dayLbl(w.date)}. It should arrive by ${dayLbl(w.arrive)}.` : `${plan === "pickup" ? "Pickup" : "Delivery"} on ${dayLbl(w.date)}, between ${hm12(w.from)} and ${hm12(w.to)}.`;
+const whenLine = (w, plan) => !w?.date ? "" : w.arrive ? `Goes to the courier on ${dayLbl(w.date)}. Should arrive by ${dayLbl(w.arrive)}.` : `${plan === "pickup" ? "Pickup" : "Delivery"} on ${dayLbl(w.date)}, between ${hm12(w.from)} and ${hm12(w.to)}.`;
 const ordWhen = {}, ordWhenTried = {};
 const ordWayOf = r => ordPick[r.id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
 function ordWhenErr(r, way){
@@ -4106,7 +4129,7 @@ document.addEventListener("change", e => { const i = e.target.closest?.("[data-o
   (ordWhen[i.dataset.ordWhen] = ordWhen[i.dataset.ordWhen] || {})[i.dataset.k] = i.value;
   if (i.dataset.k === "date"){ const y = SCR().scrollTop, sy = $("#ordSheet .os-body")?.scrollTop; renderEarn(); SCR().scrollTop = y; if (sy != null && $("#ordSheet .os-body")) $("#ordSheet .os-body").scrollTop = sy; } });
 // the sample's Accept keeps the day (the live one sends it to the server, which sends back the words)
-{ const _a = ordAccept; ordAccept = (r, way, fee, link) => { r.whenTxt = whenLine({ ...ordWhenBody(r, way) }, way); return _a(r, way, fee, link); }; }
+{ const _a = ordAccept; ordAccept = (r, way, fee, link) => { r.whenDel = ordWhenBody(r, way); r.whenTxt = whenLine({ ...r.whenDel }, way); return _a(r, way, fee, link); }; }
 
 const waOf = (phone, ng) => { let d = String(phone || "").replace(/[^\d+]/g, ""); if (!d) return ""; if (d.startsWith("+")) return d.slice(1); if (ng && d.startsWith("0")) return "234" + d.slice(1); return d; };
 { const _h = histRow; histRow = function(k, r){
@@ -4163,6 +4186,89 @@ function rulesHtml(){
 { const _p = renderProtect; renderProtect = function(){ _p(); const box = $("#merchProtect"); if (!box) return;
     let el = $("#merchRules"); if (!el){ box.insertAdjacentHTML("beforebegin", `<div class="mx-rules" id="merchRules"></div>`); el = $("#merchRules"); }
     el.innerHTML = rulesHtml(); }; }
+
+/* ---------- Calm order sheet (Joshua, 18 Dec: "too much at once hurts my eyes"; the look he OK'd in the delivery sample) ----------
+   One headline, one short sentence, label/value lines with thin dividers, ONE dark button, a quiet text button for the other
+   choice, WhatsApp + Email, then the order's details. Same buttons (data-…) as before, so every action works the same. */
+const okv = (k, v) => v ? `<div class="okv"><span>${k}</span><b>${v}</b></div>` : "";
+const oHead = (t, p) => `<h2 class="o-h">${t}</h2>${p ? `<p class="o-p">${p}</p>` : ""}`;
+const oDayWord = d => { if (!d) return ""; const t = isoDay(), tm = isoDay(1); return d === t ? "today" : d === tm ? "tomorrow" : "on " + dayLbl(d); };
+const oWhen = r => { const w = r.whenDel; if (!w?.date) return esc(r.whenTxt || "");
+  return w.arrive ? `To courier ${dayLbl(w.date)} · arrives by ${dayLbl(w.arrive)}` : `${dayLbl(w.date)}, ${hm12(w.from)} to ${hm12(w.to)}`; };
+const oWayName = (r, v) => v === "pickup" ? "Pickup" : v === "courier" ? (shipOf(r)?.courier || "Courier") : v ? wayName(v) : "";
+function oDeliveryLine(r){
+  const f = first(r);
+  if (ordIsPickup(r)) return "Pickup (free)";
+  if (r.driverPays) return `${f} pays the ${r.plan === "bolt" ? "driver" : "rider"} on arrival`;
+  return r.fee ? mxMoney(r.fee) : r.fee === 0 ? "Free" : "";
+}
+function oTalk(r){
+  const f = first(r), wa = waOf(String(r.phone || (r.addr || "").split(" · ")[1] || ""), usesPaystack());
+  return `<div class="o-talk">${wa ? `<a class="btn line" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(`Hi ${String(r.who).split(" ")[0]}, it's about your order ${r.id}.`)}" target="_blank" rel="noopener">WhatsApp ${f}</a>` : ""}${r.email ? `<a class="btn line" href="mailto:${esc(r.email)}?subject=${encodeURIComponent(`Your order ${r.id}`)}">Email ${f}</a>` : ""}</div>`;
+}
+function oDetails(r){
+  const parts = String(r.addr || "").split(" · "), addr = ordIsPickup(r) ? "" : parts[0], phone = r.phone || parts.find(p => /^[+\d][\d\s()-]{6,}$/.test(p)) || "";
+  const note = (String(r.addr || "").match(/Note: "([^"]*)"/) || [])[1];
+  return `<p class="o-lbl">Order ${esc(r.id)}</p>${okv("Fan", esc(r.who || "A fan"))}${okv("Item", `${esc(r.item)}${r.opt && r.opt !== "Pickup" ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` ×${r.qty}` : ""}`)}
+    ${okv("Send to", esc(addr))}${okv("Phone", esc(phone))}${okv("Their note", note ? esc(note) : "")}${okv("Ordered", fmtWhen(r.when))}`;
+}
+function calmOrder(r){
+  const st = ordState(r), f = first(r), ps = usesPaystack(), pk = ordIsPickup(r), sh = shipOf(r);
+  const plan = r.plan || "", wd = r.whenDel || {}, total = mxMoney(r.amt);
+  let h = "";
+  if (st === "Request"){
+    const pick = ordWayOf(r);
+    h = oHead("New order", `${r.want ? `${f} asked for <b>${esc(oWayName(r, r.want))}</b>. ` : pk ? `${f} will pick it up from you. ` : ""}Answer by <b>${fmtT(inH(r.when, ORD_ANS_H))}</b>. ${f} pays after you accept.`);
+    if (ordDecl[r.id]){
+      h += `<div class="o-sec"><p class="o-q">Why can't you take it?</p><div class="ord-opts">${["Out of stock", "Can't deliver there", "Something else"].map(x => `<button type="button" data-ord-why="${r.id}" data-v="${esc(x)}" class="${ordDecl[r.id] === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
+        <p class="o-s">${f} hasn't paid, so there's nothing to refund. We'll tell ${f}. "Out of stock" counts on your store's record.</p></div>
+        <button class="btn o-main" type="button" data-ord-decline="${r.id}">Decline order</button><button class="o-quiet" type="button" data-ord-keep="${r.id}">Go back</button>`;
+    } else {
+      if (!pk) h += `<div class="o-sec"><p class="o-q">How will you send it?</p><div class="ord-opts">${SEND_WAYS().filter(([v]) => v !== "pickup").map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}${v === r.want ? " · their pick" : ""}</button>`).join("")}</div>
+        ${r.want && pick !== r.want ? `<p class="o-q o-q2">Why the change?</p><div class="ord-opts">${ORD_CHG.map(x => `<button type="button" data-ord-chg="${r.id}" data-v="${esc(x)}" class="${(ordChg[r.id] || ORD_CHG[0]) === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div><p class="o-s">We'll tell ${f}. If they don't like it, they can cancel for free.</p>` : ""}</div>`;
+      const fee = !pk && driverPays(pick, r) ? `<p class="o-q">Delivery: ${f} pays the ${pick === "bolt" ? "driver" : "rider"}</p><p class="o-s">You don't add a delivery price. When you book, tell the ${pick === "bolt" ? "driver" : "rider"} the receiver pays on arrival.</p>` : ordFeeBox(r, pick);
+      h += `<div class="o-sec">${fee}</div><div class="o-sec">${ordWhenBox(r, pick)}</div>
+        <button class="btn o-main" type="button" data-ord-accept="${r.id}">Accept order</button><button class="o-quiet" type="button" data-ord-no="${r.id}">Can't take it? Decline</button>`;
+    }
+  } else if (st === "Awaiting"){
+    h = oHead(`Waiting for ${f} to pay`, ps ? `Don't send it yet. We'll tell you the moment ${f} pays.` : `${f} pays you with your own PayPal or Stripe link. Only send it once the money is there.`)
+      + `<div class="o-sec">${okv("How", esc(oWayName(r, plan)))}${okv("When", oWhen(r))}${okv("Delivery", oDeliveryLine(r))}${okv("Total", total)}${okv("Pay by", fmtT(inH(r.acceptedAt || r.when, ORD_WAIT_H)))}</div>`
+      + (ps ? "" : `<button class="btn o-main" type="button" data-ord-paid="${r.id}">I've been paid</button>`);
+    const url = typeof ordPayUrl === "function" ? ordPayUrl(r) : "", num = waNum(ordPhone(r));
+    if (url) h += `${num ? `<a class="btn line o-wide" href="https://wa.me/${num}?text=${encodeURIComponent(`Hi ${String(r.who || "").split(" ")[0]}, ${D()?.name || ""} here. I've accepted your order ${r.id}. You can pay here: ${url}`)}" target="_blank" rel="noopener">Send ${f} the pay link on WhatsApp</a>` : ""}<button class="o-quiet" type="button" data-ord-copy="${esc(url)}">Copy the pay link</button>`;
+  } else if (st === "To send"){
+    h = oHead(r.late ? "Send it now" : `${pk ? "Have it ready" : "Send it"} ${oDayWord(wd.date)}`.trim(), r.late ? `<span class="o-bad">You're late.</span> ${f} can now cancel and ask for their money back. Send it today, or message ${f}.` : `${f} has paid ${total}.`)
+      + `<div class="o-sec">${okv("How", esc(oWayName(r, plan || (pk ? "pickup" : ""))))}${okv("When", oWhen(r))}${okv("Delivery", oDeliveryLine(r))}</div>`
+      + `<p class="o-s">${pk ? `Tap the button and tell ${f} where and when to collect it.` : r.driverPays ? `Book the ${plan === "bolt" ? "Bolt or inDrive driver" : "rider"} and tell them the receiver pays for delivery. Then add their details.` : plan === "courier" ? `Drop it at the courier and pay them (you already added their price). Then add the tracking number.` : "Send it, then add the details so they can follow it."}</p>
+        <button class="btn o-main" type="button" data-ship="${r.id}">${ordNextBtn(r)}</button>`;
+  } else if (st === "Sent" || st === "Ready"){
+    const isPk = sh?.method === "pickup";
+    h = oHead(isPk ? "Ready for pickup" : "On its way", isPk ? `Waiting for ${f} to collect it.` : `It counts as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh)))} if ${f} doesn't report a problem.`)
+      + `<div class="o-sec">${okv(isPk ? "Ready" : "Sent", fmtD(sh.at))}${okv("Details", shipText(sh))}</div>`;
+    if (isPk && !sh.collectedAt) h += `<div class="o-sec"><p class="o-q">Has ${f} collected it?</p><label class="field col-ph"><span class="o-s">Photo of the handover · optional</span><input type="file" accept="image/*" data-col-photo="${r.id}"></label><p class="o-s">It protects you if they later say they never got it.</p></div>
+      <button class="btn o-main" type="button" data-collected="${r.id}">Mark as collected</button><button class="o-quiet" type="button" data-ship="${r.id}">Change pickup details</button>`;
+    else h += sh.photo ? `<p class="o-s o-ok">Proof of delivery added.</p><button class="o-quiet" type="button" data-ship="${r.id}">Change delivery details</button>`
+      : `<p class="o-s">Delivered? Add ${plan === "courier" || sh.method === "courier" ? "a screenshot of the tracking showing delivered" : sh.method === "bolt" ? "a screenshot of the finished trip" : "a photo at the door"}. It's optional, and it protects you if ${f} says it never arrived.</p>
+        <button class="btn line o-wide" type="button" data-ship="${r.id}">Add proof of delivery</button>`;
+  } else if (st === "Refund"){
+    h = oHead(`Refund ${f}`, `It wasn't sent on the promised day, so ${f} cancelled. Don't send it. Send ${total} back ${ps ? "from your own bank" : "in PayPal or Stripe"} within 7 days. Your store ${ps ? "and merch payouts are" : "is"} paused until you do.`)
+      + `<button class="btn o-main" type="button" data-late-done="${r.id}">I've refunded ${f}</button>`;
+  } else if (st === "Refunded"){
+    h = oHead("Refunded", `You refunded ${f} because it was late. This counted on your store's record.`);
+  } else if (st === "Delivered"){
+    h = oHead(sh?.method === "pickup" ? "Collected" : "Delivered", ps ? `${total} is paid to your bank the next working day after payment, minus Paystack's fee.` : "Paid to your own PayPal or Stripe.");
+  } else if (["Declined", "Cancelled", "Expired"].includes(st)){
+    h = oHead(st === "Declined" ? "Declined" : "Cancelled", `${st === "Declined" ? `You declined it${r.why ? ` (${esc(r.why.toLowerCase())})` : ""}.` : st === "Cancelled" ? `${f} cancelled it before paying.` : "Nobody answered or paid in time."} Nobody was charged.`);
+  } else return null; // problem reports keep their full card
+  const talk = ["Awaiting", "To send", "Sent", "Ready", "Refund"].includes(st) ? oTalk(r) : "";
+  return `<div class="o-calm">${h}${talk}${oDetails(r)}</div>`;
+}
+{ const _show = ordShow; ordShow = function(){ const r = ordOpen && ordFind(ordOpen), html = r && calmOrder(r);
+    if (!html) return _show();
+    const s = ordSheet(), body = s.querySelector(".os-body"), y = body.scrollTop;
+    const ae = document.activeElement, keep = ae && body.contains(ae) && ae.matches("input") ? { sel: ae.dataset.ordFee ? `[data-ord-fee="${ae.dataset.ordFee}"]` : ae.dataset.ordWhen ? `[data-ord-when="${ae.dataset.ordWhen}"][data-k="${ae.dataset.k}"]` : "" } : null;
+    body.innerHTML = html; body.scrollTop = y; s.hidden = false; document.documentElement.classList.add("os-on");
+    if (keep?.sel) body.querySelector(keep.sel)?.focus(); }; }
 
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,
@@ -4954,7 +5060,7 @@ let fillOrders = () => {};
       fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
     // the delivery day (18 Dec) and late orders: the fan can cancel and get their money back
-    r.whenTxt = o.whenText || ""; r.late = !!o.late; r.lateAsked = !!(o.report?.late && !o.report.sorted); r.refunded = !!(o.report?.late && o.report.sorted);
+    r.whenTxt = o.whenText || ""; r.whenDel = o.delivery?.when || null; r.late = !!o.late; r.lateAsked = !!(o.report?.late && !o.report.sorted); r.refunded = !!(o.report?.late && o.report.sorted);
     const rep = o.report && !o.report.sorted && !o.report.late ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }

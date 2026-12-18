@@ -928,6 +928,7 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 .shp-steps{font-size:13px;line-height:1.5;padding:12px 14px;border-radius:14px;background:rgba(127,127,127,.08)}
 .shp-steps ol{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
 .shp-msg{font-size:14px;line-height:1.55;margin:0}
+.shp-calm .btn{text-transform:none;letter-spacing:0;font-size:15px;font-weight:600}
 .shp-when{display:grid;gap:2px;margin:0;padding:10px 0;border-top:1px solid var(--line,rgba(0,0,0,.1));border-bottom:1px solid var(--line,rgba(0,0,0,.1));font-size:14px;line-height:1.5}
 .shp-when b{font-size:12px;font-weight:600;color:var(--soft)}
 .shp-prog{list-style:none;margin:4px 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
@@ -2252,7 +2253,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
         : st === "paid" ? `<p class="shp-msg"><b>Paid.</b> ${t.sent ? "It's on its way." : `${esc(name)} is getting it ready.`}${o.driverPays && !t.got ? ` Remember: you pay the ${o.plan === "bolt" ? "driver" : "rider"} for delivery when it arrives.` : ""}</p>${o.whenText && !t.sent ? `<p class="shp-when"><b>When</b><span>${esc(o.whenText)}</span></p>` : ""}
           ${o.late ? `<p class="shp-msg">${esc(name.split(" ")[0])} promised to send it on ${esc(o.whenText.replace(/^.*? on (\w+ \d+ \w+).*$/, "$1"))}, but hasn't yet. You can wait, or cancel the order and get your money back. ${esc(name.split(" ")[0])} must return your money within 7 days.</p>` : ""}`
         : `<p class="shp-msg"><b>${st === "declined" ? `${esc(name)} couldn't take this order` : st === "cancelled" ? "This order was cancelled" : "This order ran out of time"}.</b>${o.closed?.why && st === "declined" ? ` Reason: ${esc(o.closed.why)}.` : ""} You weren't charged anything.</p>`;
-      card.innerHTML = `${X}<div class="shp-in"><h2 class="shp-h">Your order</h2><span class="small">Order ${esc(o.id)} · ${esc(o.item)} · ${esc(o.amount)}</span>
+      card.innerHTML = `${X}<div class="shp-in shp-calm"><h2 class="shp-h">Your order</h2><span class="small">Order ${esc(o.id)} · ${esc(o.item)} · ${esc(o.amount)}</span>
         ${closed || o.lateAsked ? "" : `<ol class="shp-prog">${steps.map(([n, d]) => `<li class="${d ? "done" : ""}"><i></i><span>${n}</span></li>`).join("")}</ol>`}
         ${head}<p class="shp-err" id="shpErr"></p>
         ${st === "accepted" ? `<button class="btn dark full" type="button" data-pay>${o.payMode === "link" ? `Pay ${esc(o.amount)}${/paypal\./i.test(o.payLink || "") ? " with PayPal" : /stripe\./i.test(o.payLink || "") ? " with Stripe" : ""}` : `Pay ${esc(o.amount)}`}</button>
