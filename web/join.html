@@ -22,6 +22,7 @@
     <div class="prog"><i class="on"></i><i></i><i></i></div>
     <div class="label" id="kicker">Step 1 of 3</div>
     <h1 class="title">Claim your page</h1>
+    <div class="freeband" id="freeBand" hidden><b>Your first month is free</b><span>For every new artist. Nothing to pay for your plan until <i data-end></i>.</span></div>
     <div class="form">
       <label class="field" id="nameBox"><span>Your page address</span>
         <span class="addr"><span class="suf" data-pre hidden></span><input name="name" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40" placeholder="yourname" aria-describedby="nameHelp"><span class="suf" data-suf>.myartist.page</span></span>
@@ -81,7 +82,7 @@ async function checkName() {
     nameOk = r.available;
     h.className = r.available ? "ok" : "no";
 
-    h.textContent = r.available ? (beta ? "\u2713 It's free. It's yours when you join." : "\u2713 It's free. It's yours once you've paid.") : (r.suggest ? `Someone has that one. How about ${r.suggest}?` : "Someone has that one. Try another.");
+    h.textContent = r.available ? (beta || (c && c.free && c.free.days > 0) ? "\u2713 It's free. It's yours when you join." : "\u2713 It's free. It's yours once you've paid.") : (r.suggest ? `Someone has that one. How about ${r.suggest}?` : "Someone has that one. Try another.");
   } catch { nameOk = true; h.className = ""; }
 }
 const fit = () => { f.name.size = Math.max((f.name.value || f.name.placeholder).length, 4); };
@@ -108,11 +109,27 @@ function showPrices() {
   $("#sFree").hidden = !fr;
   if (fr) {
     const end = new Date(Date.now() + fr.days * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
-    $("#sT").textContent = money({ amount: 0, currency: p.currency });
-    $("#freeNote").innerHTML = `<b>No card needed.</b> Your page is free until <b>${end}</b>. After that it's <b>${money({ amount: p.total, currency: p.currency })}</b> a ${per(f.plan.value)} to keep it live.`;
-    $("#go").textContent = "Start my free month";
-  } else $("#go").textContent = "Continue to payment";
-  $("#freeNote").hidden = !fr; $(".lock").hidden = !!fr;
+    const then = money({ amount: p.total, currency: p.currency });
+    document.querySelectorAll("[data-end]").forEach(e => { e.textContent = end; });
+    const chkMinor = fr.check && (fr.check[p.currency] || fr.check.NGN);
+    if (chkMinor) {
+      // card at sign-up (Joshua, 18 Dec): Paystack only saves a card after a small real payment, so we take the
+      // smallest amount it allows and refund it at once. The plan starts on the card when the free month ends.
+      const chk = money({ amount: chkMinor, currency: p.currency });
+      $("#sT").innerHTML = `${chk} card check<small class="refund">Refunded immediately</small>`;
+      $("#freeNote").className = "why";
+      $("#freeNote").innerHTML = `<b class="h">Why we ask for your card</b>So your page stays live without a break when your free month ends. Your subscription only starts on <b>${end}</b>.<span class="chk">The ${chk} is only a card check. We refund it to you immediately.</span><small>Your bank may take a few days to show it back.</small><small>By tapping the button you agree we charge ${then} every ${per(f.plan.value)} from ${end} until you cancel. We email you 10 days and 3 days before. Cancel any time in Settings.</small>`;
+      $("#go").textContent = "Add card and start free month";
+    } else {
+      // CARD_AT_SIGNUP = "off": free month with just an email (13 Dec)
+      $("#sT").textContent = money({ amount: 0, currency: p.currency });
+      $("#freeNote").className = "free-note";
+      $("#freeNote").innerHTML = `<b>No card needed.</b> Your page is free until <b>${end}</b>. After that it's <b>${then}</b> a ${per(f.plan.value)} to keep it live.`;
+      $("#go").textContent = "Start my free month";
+    }
+    $(".lock").hidden = !chkMinor;
+  } else { $("#go").textContent = "Continue to payment"; $(".lock").hidden = false; }
+  $("#freeNote").hidden = !fr; $("#freeBand").hidden = !fr;
   $("#sum").hidden = false;
   if (beta) return showBeta();
   // Who pays in what: the country Cloudflare sees picks naira (Nigeria) or dollars (everyone else),
@@ -130,7 +147,8 @@ function showBeta() {
   // no page address here (Joshua, 15 Dec): we don't know their artist name yet. It's made from their name
   // after the Spotify step, and they can change it on the last step ("Your page link", /start).
   $("#nameBox").hidden = true; f.name.value = ""; nameOk = true; fit(); showAddr();
-  for (const el of [$(".switch"), $("#sum"), $(".lock"), $("#where")]) el.hidden = true;
+  for (const el of [$(".switch"), $("#sum"), $(".lock"), $("#where"), $("#freeBand")]) el.hidden = true;
+  $("#freeNote").className = "free-note";
   $("#freeNote").innerHTML = "<b>Free while we test.</b> No card needed. When the test ends, you still get your first month free.";
   $("#freeNote").hidden = false;
   $("#go").textContent = "Join the beta";
@@ -141,7 +159,7 @@ function showBeta() {
 function showSoon(note) {
   $("#kicker").textContent = "Coming soon";
   $(".title").textContent = "Opening soon";
-  $(".prog").hidden = true;
+  $(".prog").hidden = true; $("#freeBand").hidden = true;
   const n = cleanName(f.name.value).replace(/-+$/, "");
   $(".form").innerHTML = `${note ? `<div class="msg" role="status"></div>` : ""}<p style="margin:0 0 12px;font-size:16px;line-height:1.55">myartist.page is being tested by a small group of artists right now. Sign-ups open to everyone very soon${n ? ", so check back to claim <b></b>" : ""}.</p><p class="muted" style="margin:0;font-size:14px;line-height:1.55">Got an invite link? Open it to join.</p>`;
   if (note) $(".form .msg").textContent = note;

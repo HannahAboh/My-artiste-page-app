@@ -26,6 +26,7 @@
 <!-- Right after paying for a new page: paste the Spotify link here and go straight to the dashboard (Joshua, 5 Dec) -->
 <form class="card glass reveal" id="spForm" novalidate hidden>
   <div class="prog"><i class="on"></i><i class="on"></i><i></i></div>
+  <div class="msg ok" id="cardOk" role="status" hidden style="margin-bottom:14px"></div>
   <div class="label" id="okLabel">Payment successful · Step 2 of 3</div>
   <h1 class="title">Now paste your<br>Spotify link</h1>
   <p>We'll build your page from it: your name, photo and music. Podcasters, paste your show link.</p>
@@ -58,9 +59,17 @@ async function check() {
   try {
     // signed up with Google or Apple: they're already signed in, and the server checks it's the same email
     const r = await api(`/api/confirm?reference=${encodeURIComponent(ref)}`, { token: await maybeToken() });
+    // card at sign-up (18 Dec): the small card check went through, the card is saved and the check refunded
+    if (r.status === "paid" && r.trial) {
+      const until = r.freeUntil ? new Date(r.freeUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
+      $("#okLabel").textContent = "Card saved \u00b7 Step 2 of 3";
+      $("#cardOk").innerHTML = `\u2713 Your free month has started${until ? ` (free until <b>${esc(until)}</b>)` : ""}. We've refunded your <b>${esc(r.check)}</b> card check. Your bank may take a few days to show it.`;
+      $("#cardOk").hidden = false;
+    }
     if (r.status === "paid" && r.startHere) { $("#box").hidden = true; f.hidden = false; f.classList.add("in"); return; }
+    if (r.status === "paid" && r.trial) return set("Card<br>saved", `Your free month has started and your ${esc(r.check)} card check is refunded. Sign in with <b>${esc(r.email)}</b> to build your page.`, '<a class="btn" href="/login">Sign in</a><p class="muted" style="font-size:14px;margin-top:16px">New here? We\'ve emailed you a link to get in. Not there? Look in spam, or <a href="/login?forgot=1">send it again</a>.</p>');
     if (r.status === "paid") return set("Payment<br>received", `Thank you. Sign in with <b>${esc(r.email)}</b> to see your dashboard.`, '<a class="btn" href="/login">Sign in</a><p class="muted" style="font-size:14px;margin-top:16px">New here? We\'ve emailed you a link to get in. Not there? Look in spam, or <a href="/login?forgot=1">send it again</a>.</p>');
-    if (r.status === "failed") return set("Payment<br>didn't go through", "Your card wasn't charged. Please try again, or use another card.", '<a class="btn" href="/join">Try again</a>');
+    if (r.status === "failed") return set("Card<br>didn't go through", "Your card wasn't charged. Please try again, or use another card.", '<a class="btn" href="/join">Try again</a>');
   } catch {}
   if (++tries < 10) return setTimeout(check, 2500);
   set("Almost<br>there", "Your payment is still being confirmed. As soon as it is, we'll email you a link to get in. You can close this page.");
