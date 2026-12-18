@@ -797,6 +797,25 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 #ordSheet .o-talk .btn:only-child{grid-column:1/-1}
 #ordSheet .o-lbl{margin:22px 0 2px;font-size:13px;color:var(--soft)}
 #ordSheet .ord-opts button{font-size:14px}
+/* calm Accept + Orders-only view (18 Dec 20:41) */
+#ordSheet .ca-q{margin:0 0 26px}
+#ordSheet .ca-l{display:block;margin:0 0 10px;font-size:14px;font-weight:600;color:var(--ink)}
+#ordSheet .ca-v{margin:0;font-size:15px;color:var(--ink)}
+#ordSheet .ca-s{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--soft)}
+#ordSheet .ca-err{margin:8px 0 0;font-size:13px;line-height:1.5;color:#c0392b;font-weight:600}
+#ordSheet .ca-in{width:100%;box-sizing:border-box;margin-top:10px;font:inherit;font-size:16px;color:var(--ink);padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card,#fff)}
+#ordSheet .ca-q > .ca-in:first-of-type{margin-top:0}
+#ordSheet .ca-more{margin-top:10px;font-size:13px;color:var(--soft)}
+#ordSheet .ca-more summary{cursor:pointer}
+#ordSheet .o-h + .o-p{margin-bottom:26px}
+#ordSheet .o-sec{border-top:0;padding:4px 0 10px}
+#ordSheet .ord-when-f label span{font-size:13px}
+/* status as quiet coloured text, not filled pills (Shopify / Apple order lists) */
+.oc-p{background:none !important;padding:0 !important;font:600 12px/1.3 var(--f) !important;color:var(--soft)}
+.oc-p.act{color:#C0244F}
+.oc-p.ok{color:#1d7a45}
+.screen.ord-mode .hist-tools,.screen.ord-mode #earnSum,.screen.ord-mode .ohint{display:none !important}
+.screen.ord-mode #earnStats,.screen.ord-mode #earnHow,.screen.ord-mode #earnSched,.screen.ord-mode #earnNoSched,.screen.ord-mode .head .sub,.screen.ord-mode #earnCsv{display:none !important}
 .ord-when .ord-range{margin:0;font-size:15px;line-height:1.45}
 .ord-when-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ord-when-f label{display:grid;gap:4px;font-size:13px;color:var(--soft);min-width:0}
@@ -4114,17 +4133,13 @@ function calmOrder(r){
   let h = "";
   if (st === "Request"){
     const pick = ordWayOf(r);
-    h = oHead("New order", `${r.want ? `${f} asked for <b>${esc(oWayName(r, r.want))}</b>. ` : pk ? `${f} will pick it up from you. ` : ""}Answer by <b>${fmtT(inH(r.when, ORD_ANS_H))}</b>. ${f} pays after you accept.`);
+    h = oHead("New order", `${esc(r.item)}${r.opt && r.opt !== "Pickup" ? ` · ${esc(r.opt)}` : ""} for ${f}. Reply by ${fmtT(inH(r.when, ORD_ANS_H))}.`);
     if (ordDecl[r.id]){
       h += `<div class="o-sec"><p class="o-q">Why can't you take it?</p><div class="ord-opts">${["Out of stock", "Can't deliver there", "Something else"].map(x => `<button type="button" data-ord-why="${r.id}" data-v="${esc(x)}" class="${ordDecl[r.id] === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
         <p class="o-s">${f} hasn't paid, so there's nothing to refund. We'll tell ${f}. "Out of stock" counts on your store's record.</p></div>
         <button class="btn o-main" type="button" data-ord-decline="${r.id}">Decline order</button><button class="o-quiet" type="button" data-ord-keep="${r.id}">Go back</button>`;
     } else {
-      if (!pk) h += `<div class="o-sec"><p class="o-q">How will you send it?</p><div class="ord-opts">${SEND_WAYS().filter(([v]) => v !== "pickup").map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}${v === r.want ? " · their pick" : ""}</button>`).join("")}</div>
-        ${r.want && pick !== r.want ? `<p class="o-q o-q2">Why the change?</p><div class="ord-opts">${ORD_CHG.map(x => `<button type="button" data-ord-chg="${r.id}" data-v="${esc(x)}" class="${(ordChg[r.id] || ORD_CHG[0]) === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div><p class="o-s">We'll tell ${f}. If they don't like it, they can cancel for free.</p>` : ""}</div>`;
-      const fee = !pk && driverPays(pick, r) ? `<p class="o-q">Delivery: ${f} pays the ${pick === "bolt" ? "driver" : "rider"}</p><p class="o-s">You don't add a delivery price. When you book, tell the ${pick === "bolt" ? "driver" : "rider"} the receiver pays on arrival.</p>` : ordFeeBox(r, pick);
-      h += `<div class="o-sec">${fee}</div><div class="o-sec">${ordWhenBox(r, pick)}</div>
-        <button class="btn o-main" type="button" data-ord-accept="${r.id}">Accept order</button><button class="o-quiet" type="button" data-ord-no="${r.id}">Can't take it? Decline</button>`;
+      h += calmAccept(r, pick, pk);
     }
   } else if (st === "Awaiting" && r.saidPaid && !ps){
     h = oHead(`${f} says they paid`, `Check your PayPal or Stripe for ${total}. When it's there, tap the button. Don't send it before.`)
@@ -4169,6 +4184,38 @@ function calmOrder(r){
     body.innerHTML = html; body.scrollTop = y; s.hidden = false; document.documentElement.classList.add("os-on");
     if (keep?.sel) body.querySelector(keep.sel)?.focus(); }; }
 
+
+/* ---------- Calm Accept (Joshua, 18 Dec 20:41: "still busy, too rowdy"; like Shopify / Apple / Bumpa order screens):
+   white space instead of lines, one label per question, no paragraphs (help text only when something's wrong), one dark button ---------- */
+function calmAccept(r, pick, pk){
+  const f = first(r), ps = usesPaystack(), w = ordWhen[r.id] || {}, c = pick === "courier";
+  drvDaysNow();
+  let h = "";
+  if (!pk){
+    h += `<div class="ca-q"><p class="ca-l">How will you send it?</p><div class="ord-opts">${SEND_WAYS().filter(([v]) => v !== "pickup").map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div>
+      ${r.want ? `<p class="ca-s">${pick === r.want ? `${f} picked this.` : `${f} asked for ${esc(oWayName(r, r.want))}.`}</p>` : ""}
+      ${r.want && pick !== r.want ? `<p class="ca-l">Why the change?</p><div class="ord-opts">${ORD_CHG.map(x => `<button type="button" data-ord-chg="${r.id}" data-v="${esc(x)}" class="${(ordChg[r.id] || ORD_CHG[0]) === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>` : ""}</div>`;
+  }
+  if (c) h += `<div class="ca-q"><p class="ca-l">Which courier?</p><div class="ord-opts">${COURIERS().map(x => `<button type="button" data-ord-cour="${r.id}" data-v="${esc(x)}" class="${w.courier === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
+    ${w.courier === "Other" ? `<input class="ca-in" type="text" data-ord-when="${r.id}" data-k="courierName" value="${esc(w.courierName || "")}" placeholder="Courier's name">` : ""}</div>`;
+  // delivery price: drivers are paid by the fan; couriers / fixed prices get one box
+  if (!pk && driverPays(pick, r)) h += `<div class="ca-q"><p class="ca-l">Delivery</p><p class="ca-v">${f} pays the ${pick === "bolt" ? "driver" : "rider"} on arrival</p></div>`;
+  else if (!pk){
+    const val = ordFee[r.id] !== undefined ? ordFee[r.id] : r.each || r.fee === undefined ? "" : String(r.fee), bad = ordFeeTried[r.id] && ordFeeOf(r, pick) === null;
+    h += `<div class="ca-q"><label class="ca-l" for="of-${r.id}">Delivery price</label><label class="amt ord-fee ca-amt"><span>${sym(D().merchCurrency).trim()}</span><input id="of-${r.id}" type="text" inputmode="decimal" data-ord-fee="${r.id}" value="${esc(val)}" placeholder="0" autocomplete="off"></label>
+      ${bad ? `<p class="ca-err">Add the delivery price.</p>` : ""}
+      ${ps ? "" : `<details class="ca-more"><summary>Use a Stripe link instead</summary><input class="ca-in" type="url" data-ord-link="${r.id}" value="${esc(ordLink[r.id] || "")}" placeholder="https://" autocomplete="off"></details>`}</div>`;
+  }
+  if (pk) h += `<div class="ca-q"><p class="ca-l">Where</p><input class="ca-in" type="text" data-ord-when="${r.id}" data-k="place" value="${esc(w.place || "")}" placeholder="${ps ? "Shop 4, Ikeja City Mall" : "210 Main St, front desk"}"></div>`;
+  const err = ordWhenTried[r.id] || (w.date && !c && w.date > isoDay(DRV_DAYS)) ? ordWhenErr(r, pick) : "";
+  h += `<div class="ca-q ord-when"><p class="ca-l">${c ? "Dates" : pk ? "Pickup day" : "Delivery day"}</p><div class="ord-when-f">
+      ${c ? `<label><span>Send on</span><input type="date" data-ord-when="${r.id}" data-k="date" min="${isoDay()}" max="${isoDay(60)}" value="${esc(w.date || "")}"></label><label><span>Arrives by</span><input type="date" data-ord-when="${r.id}" data-k="arrive" min="${esc(w.date || isoDay())}" value="${esc(w.arrive || "")}"></label>`
+        : `<label class="ow-day"><input type="date" aria-label="Day" data-ord-when="${r.id}" data-k="date" min="${isoDay()}" max="${isoDay(DRV_DAYS)}" value="${esc(w.date || "")}"></label><label><span>From</span><input type="time" data-ord-when="${r.id}" data-k="from" step="900" value="${esc(w.from || "")}"></label><label><span>To</span><input type="time" data-ord-when="${r.id}" data-k="to" step="900" value="${esc(w.to || "")}"></label>`}</div>
+    ${err ? `<p class="ca-err" role="alert">${esc(err)}</p>` : `<p class="ca-s">${c ? `${f} sees both dates.` : `Up to ${dayLbl(isoDay(DRV_DAYS))}. ${f} sees it.`}</p>`}</div>`;
+  return h + `<button class="btn o-main" type="button" data-ord-accept="${r.id}">Accept order</button><button class="o-quiet" type="button" data-ord-no="${r.id}">Decline</button>`;
+}
+// Orders tab: only the orders (balances and payout notes stay on All and Donations)
+{ const _r = renderEarn; renderEarn = function(){ _r(); document.querySelector('[data-screen="earnings"]')?.classList.toggle("ord-mode", earnTab === "order"); }; }
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,
     linkStripe:"", linkPaypal:"", linkCashapp:"", linkKofi:"", merchCurrency:"NGN" });

@@ -937,6 +937,18 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
 .shp-kv>div>span:last-child{text-align:right;overflow-wrap:anywhere}
 .shp-info{margin:0;font-size:14px;line-height:1.5;padding-left:12px;border-left:2px solid var(--line,rgba(0,0,0,.15))}
 .shp-info.shp-warn{border-left-color:#c0392b}
+/* calm shop (Joshua 18 Dec 20:41, like Shop / Apple checkouts): sentence-case labels, rows not boxes, one body size */
+.shp-card .shp-in{gap:20px}
+.shp-card .shp-lab,.shp-card .shp-f label{font:600 14px/1.3 var(--f-sans);letter-spacing:0;text-transform:none;color:var(--ink)}
+.shp-card .shp-f label i{font-size:13px;font-weight:400;color:var(--soft);letter-spacing:0}
+.shp-card .shp-back{font:600 13px/1 var(--f-sans);letter-spacing:0;text-transform:none}
+.shp-card .btn{text-transform:none;letter-spacing:0;font-size:15px;font-weight:600}
+.shp-card .shp-del{gap:0;border-top:1px solid var(--line)}
+.shp-card .shp-del label{border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:14px 2px;box-shadow:none;font-size:15px}
+.shp-card .shp-del label:has(input:checked){box-shadow:none;border-color:var(--line)}
+.shp-card .shp-del small{font-size:13px;margin-top:2px}
+.shp-card .shp-sum{background:none;padding:12px 0 0;border-radius:0;border-top:1px solid var(--line);font-size:15px;gap:8px}
+.shp-card .shp-sum .tot{font:600 16px/1.3 var(--f-sans)}
 .shp-talk{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
 .shp-calm a.btn{text-decoration:none;justify-content:center;text-align:center}
 .shp-sd{display:block;margin-top:2px}
@@ -2176,7 +2188,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const later = () => !!delivery.find(d => d.id === del)?.each;
   // ways a fan picks without a price (18 Dec): Bolt / inDrive / rider in Nigeria = the fan pays the driver on arrival
   const drv = d => !LINKS && !!d && ["bolt", "rider"].includes(d.way);
-  const priceOf = d => d.each ? `<small class="shp-later">${drv(d) ? "Pay the driver" : d.way ? "Added before you pay" : `Price added by ${esc(name.split(" ")[0])}`}</small>` : d.price ? money(d.price) : "Free";
+  const priceOf = d => d.each && d.way ? "" : d.each ? `<small class="shp-later">${drv(d) ? "Pay the driver" : d.way ? "Added before you pay" : `Price added by ${esc(name.split(" ")[0])}`}</small>` : d.price ? money(d.price) : "Free";
   const pickup = () => !!delivery.find(d => d.id === del)?.pickup;
 
   const box = document.getElementById("shp"), card = document.getElementById("shpCard"), fab = document.getElementById("shpBag");
@@ -2186,7 +2198,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const close = () => { box.hidden = true; document.body.style.overflow = ""; drawFab(); lastFocus?.focus?.({ preventScroll: true }); };
   const X = `<button class="shp-x" type="button" data-x aria-label="Close">&times;</button>`;
   const thumb = p => p.photos?.[0] ? `<img class="shp-th" src="${esc(p.photos[0])}" alt="">` : `<span class="shp-th">${icon(p)}</span>`;
-  const sumBox = () => `<div class="shp-sum"><div><span>Items</span><span>${money(sub())}</span></div>${del ? `<div><span>${esc(delivery.find(d => d.id === del).name)}</span><span>${later() ? `<small class="shp-later">${drv(delivery.find(d => d.id === del)) ? "Pay the driver" : `${esc(name.split(" ")[0])} adds it`}</small>` : fee() ? money(fee()) : "Free"}</span></div>` : ""}<div class="tot"><span>${later() ? (drv(delivery.find(d => d.id === del)) ? "Total" : "Total before delivery") : "Total"}</span><span>${money(sub() + fee())}</span></div>${later() ? `<div class="small"><span>${drv(delivery.find(d => d.id === del)) ? `<b>You pay for delivery.</b> ${esc(name.split(" ")[0])} books a ${delivery.find(d => d.id === del).way === "bolt" ? "driver" : "rider"} to bring it to you, and you pay them when it arrives. If ${esc(name.split(" ")[0])} has to send it another way, you'll be told before you pay and can cancel for free.` : `${esc(name.split(" ")[0])} checks the delivery price to your address and adds it when they accept. You see the full total before you pay, and you can cancel for free.`}</span></div>` : ""}${about(sub() + fee()) ? `<div class="small"><span>In your money</span><span>${about(sub() + fee())}</span></div>` : ""}</div>`;
+  const sumBox = () => `<div class="shp-sum"><div><span>Items</span><span>${money(sub())}</span></div>${del ? `<div><span>${esc(delivery.find(d => d.id === del).name)}</span><span>${later() ? `<small class="shp-later">${drv(delivery.find(d => d.id === del)) ? "Pay the driver" : `${esc(name.split(" ")[0])} adds it`}</small>` : fee() ? money(fee()) : "Free"}</span></div>` : ""}<div class="tot"><span>${later() ? (drv(delivery.find(d => d.id === del)) ? "Total" : "Total before delivery") : "Total"}</span><span>${money(sub() + fee())}</span></div>${about(sub() + fee()) ? `<div class="small"><span>In your money</span><span>${about(sub() + fee())}</span></div>` : ""}</div>`;
 
   function draw(){
     if (view === "product"){

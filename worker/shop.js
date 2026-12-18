@@ -88,7 +88,7 @@ export const EACH_DELIVERY = { id: "deliver", name: "Delivery to you", price: 0,
 export function wayOptions(shop) {
   const ng = shop.mode !== "links";
   const W = ng
-    ? { bolt: ["Bolt or inDrive", "The artist books a driver to bring it to you. You pay the driver for delivery when it arrives."], rider: ["Dispatch rider", "The artist books a rider to bring it to you. You pay the rider for delivery when it arrives."], courier: ["Courier (like GIG or DHL)", "For other states. The courier's price is added to your order before you pay."] }
+    ? { bolt: ["Bolt or inDrive", "You pay the driver when it arrives"], rider: ["Dispatch rider", "You pay the rider when it arrives"], courier: ["Courier (like GIG or DHL)", "For other states. Price added before you pay"] }
     : { courier: ["Courier (like USPS or UPS)", "The delivery price is added before you pay"], rider: ["Local delivery", "The delivery price is added before you pay"], bolt: ["Courier", "The delivery price is added before you pay"] };
   return (shop.ways || []).filter(w => !(!ng && w === "bolt")).map(w => ({ id: `way-${w}`, name: W[w][0], note: W[w][1], price: 0, pickup: false, each: true, way: w }));
 }
