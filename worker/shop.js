@@ -88,8 +88,8 @@ export const EACH_DELIVERY = { id: "deliver", name: "Delivery to you", price: 0,
 export function wayOptions(shop) {
   const ng = shop.mode !== "links";
   const W = ng
-    ? { bolt: ["Bolt or inDrive", "You pay the driver when it arrives"], rider: ["Dispatch rider", "You pay the rider when it arrives"], courier: ["Courier (like GIG or DHL)", "For other states. Price added before you pay"] }
-    : { courier: ["Courier (like USPS or UPS)", "The delivery price is added before you pay"], rider: ["Local delivery", "The delivery price is added before you pay"], bolt: ["Courier", "The delivery price is added before you pay"] };
+    ? { bolt: ["Bolt or inDrive", "You pay the driver when it arrives"], rider: ["Dispatch rider", "You pay the rider when it arrives"], courier: ["Courier (like GIG or DHL)", "Other states or abroad. Price added before you pay"] }
+    : { courier: ["Courier (like USPS, UPS or DHL)", "Any address, also abroad. Price added before you pay"], rider: ["Local delivery", "The delivery price is added before you pay"], bolt: ["Courier", "The delivery price is added before you pay"] };
   return (shop.ways || []).filter(w => !(!ng && w === "bolt")).map(w => ({ id: `way-${w}`, name: W[w][0], note: W[w][1], price: 0, pickup: false, each: true, way: w }));
 }
 export const fanDelivery = shop => (shop.deliveryMode === "each"
@@ -594,7 +594,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       const amount = money(o.total, o.currency), linkPay = o.pay_mode === "link";
       await safely("late refund email (fan)", () => mail.lateRefund(o.fan_email, { name: o.fan_name, artist, id: o.id, items: itemsText(o.items), amount, fanSide: true, link: linkPay, url: orderLink(acc, o), replyTo: support }));
       await safely("late refund email (artist)", async () => mail.lateRefund(await artistMail(acc), { name: acc.full_name || artist, artist, fan: o.fan_name, id: o.id, items: itemsText(o.items), amount, fanSide: false, link: linkPay, url: `${site}/dashboard?order=${encodeURIComponent(o.id)}`, replyTo: support }));
-      await safely("late refund email (support)", () => mail.orderProblem(support, { why: "Late: the fan asked for their money back", msg: report.msg, details: [`Order ${o.id} from ${artist}`, `Items: ${itemsText(o.items)}`, `Paid: ${amount} on ${day(o.paid_at)}`, `Promised: ${whenText(o.delivery?.when, o.plan)}`, `Buyer: ${o.fan_name} (${o.fan_email})`], replyTo: o.fan_email }));
+      await safely("late refund email (support)", () => mail.orderProblem(support, { ownerUrl: `${site}/owner`, why: "Late: the fan asked for their money back", msg: report.msg, details: [`Order ${o.id} from ${artist}`, `Items: ${itemsText(o.items)}`, `Paid: ${amount} on ${day(o.paid_at)}`, `Promised: ${whenText(o.delivery?.when, o.plan)}`, `Buyer: ${o.fan_name} (${o.fan_email})`], replyTo: o.fan_email }));
       return { ok: true };
     },
     async report(acc, b) {
@@ -613,7 +613,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       const artist = artistName(acc), details = [`Order ${o.id} from ${artist}`, `Items: ${itemsText(o.items)}`, `Paid: ${money(o.total, o.currency)} on ${day(o.paid_at)}`,
         `Buyer: ${o.fan_name} (${o.fan_email})`, `Sent: ${o.sent_at ? `${day(o.sent_at)} · ${o.ship?.method || ""} ${o.ship?.courier || ""} ${o.ship?.tracking || ""}`.trim() : "not yet"}`,
         ...photoUrls.map((u, i) => `Fan's photo ${i + 1}: ${site}${u}`)];
-      try { await mail.orderProblem(support, { why, msg, details, replyTo: o.fan_email }); } catch (e) { log("report email (support) failed", e); }
+      try { await mail.orderProblem(support, { ownerUrl: `${site}/owner`, why, msg, details, replyTo: o.fan_email }); } catch (e) { log("report email (support) failed", e); }
       try { await mail.orderProblemArtist(acc.email, { name: acc.full_name || artist, fan: o.fan_name, id: o.id, why, msg, dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(o.id)}` }); } catch (e) { log("report email (artist) failed", e); }
       try { await mail.reportReceived(o.fan_email, { name: o.fan_name, id: o.id, artist, photos: report.photos > 0 && !photoUrls.length, url: orderLink(acc, o), replyTo: support }); } catch (e) { log("report email (fan) failed", e); }
       // buyer protection: the artist's merch money stays with Paystack (and the store pauses) until it's sorted
@@ -676,7 +676,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       if (!proof.tracking && !proof.photo) return { error: "Add a tracking number or a photo." };
       await store.updateOrder(o.id, { report: { ...o.report, proof } });
       try {
-        await mail.orderProblem(support, { why: `Proof from ${artistName(acc)} for ${o.id}`, msg: proof.note || "(no note)",
+        await mail.orderProblem(support, { ownerUrl: `${site}/owner`, why: `Proof from ${artistName(acc)} for ${o.id}`, msg: proof.note || "(no note)",
           details: [`Tracking: ${proof.tracking || "none"}`, proof.photo ? `Photo: ${site}${proof.photo}` : "No photo", `Fan's report: ${o.report.why}: ${o.report.msg}`], replyTo: acc.email });
       } catch (e) { log("proof email failed", e); }
       return { ok: true };

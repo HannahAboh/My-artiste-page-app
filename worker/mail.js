@@ -180,7 +180,7 @@ export function makeMail(env, fetcher = fetch) {
     }),
     orderExpiredArtist: (to, { name, fan, id, items, unanswered, hours = 24, dashboardUrl }) => send(to, `Order ${id} was cancelled`, {
       heading: "Order cancelled", button: "Open the order", url: dashboardUrl, footer: "No money was taken. Don't send it.",
-      lines: [hi(name), unanswered ? `${fan}'s order for ${items} wasn't answered within ${span(hours)}, so it was cancelled. It counts on your record.` : `${fan} didn't pay for ${items} within ${span(hours)}, so the order was cancelled.`],
+      lines: [hi(name), unanswered ? `${fan}'s order for ${items} wasn't answered within ${span(hours)}, so it was cancelled. This counts on your store's record, so try to answer new orders the same day.` : `${fan} didn't pay for ${items} within ${span(hours)}, so the order was cancelled.`],
     }),
     // to the artist: their store was checked
     storeChecked: (to, { name, ok, reason, dashboardUrl, replyTo }) => send(to, ok ? "Your store is open" : "About your store", {
@@ -220,7 +220,7 @@ export function makeMail(env, fetcher = fetch) {
     // the morning of the delivery day (fan and artist)
     deliveryToday: (to, { name, artist, fan, id, items, when, pickup, courier, driverPays, fanSide, url }) => send(to, fanSide ? (pickup ? `Today: pick up your order from ${artist}` : courier ? `Today: ${artist} sends your order` : `Today: your order from ${artist} arrives`) : `Today: send ${fan}'s order`, {
       heading: "Today", button: fanSide ? "View my order" : "Open the order", url,
-      footer: fanSide ? `If it isn't sent today, you can cancel and get your money back on your order page.` : `If it isn't sent today, ${fan} can cancel and you must refund them within 7 days.`,
+      footer: fanSide ? `If it isn't sent today, you can cancel and get your money back on your order page.` : `You promised this day. If it isn't sent today, ${fan} can cancel and you must refund them within 7 days. Late orders count on your record.`,
       lines: fanSide ? [hi(name), when, `Order ${id}: ${items}`, ...(driverPays ? ["You pay the driver for delivery when it arrives."] : []), `${artist} will add the ${courier ? "tracking number" : pickup ? "pickup place" : "driver's details"} to your order page.`]
         : [hi(name), when, `Order ${id}: ${items} for ${fan}`, courier ? "Give it to the courier today, then tap Mark as sent and add the tracking number." : pickup ? "Tap Mark as ready for pickup and add where and when." : `Book the ${driverPays ? "driver (tell them the receiver pays on arrival)" : "driver"}, then tap Mark as sent and add their details.`],
     }),
@@ -247,8 +247,8 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), why, "Fans can't order until we reopen it. Reply to this email to tell us what happened and how you'll avoid it."],
     }, replyTo),
     // to our support inbox: a fan reported a problem with an order, or the artist sent proof (reply goes to them)
-    orderProblem: (to, { why, msg, details, replyTo }) => send(to, `Order problem: ${why}`, {
-      heading: "Order problem", footer: "Reply to this email to answer them directly. Decide within 2 working days.",
+    orderProblem: (to, { why, msg, details, replyTo, ownerUrl }) => send(to, `Order problem: ${why}`, {
+      heading: "Order problem", ...(ownerUrl && { button: "Open the owner page", url: ownerUrl }), footer: "Reply to this email to answer them directly. Decide within 2 working days.",
       lines: [why, `"${msg}"`, ...details],
     }, replyTo),
     // to the artist: a fan reported a problem

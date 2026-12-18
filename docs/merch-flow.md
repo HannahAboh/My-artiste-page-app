@@ -19,6 +19,8 @@ This is everything Joshua agreed for merch orders. PR 77 builds it.
 - **Couriers (GIG, DHL; abroad USPS, UPS…):** the artist adds the courier price on Accept, and the fan pays it with the merch.
 - **Pickup:** free, and no address is needed.
 - Products show "Sent within N days", which the artist picks from 1 to 7 days.
+- **A fan abroad on a Nigerian store** sees prices in naira with "about £X" in their own money. Courier (DHL etc.) comes first and is already picked; the phone asks for a country code. They pay by card with Paystack.
+- **Abroad artists:** Courier (USPS, UPS, DHL…, any address, also other countries), Local delivery and Pickup. No Bolt.
 
 ## Accept (artist, within 24 hours)
 - The fan's choice is preselected. The artist can switch it and pick a reason. The fan is told and can cancel for free.
@@ -35,7 +37,7 @@ This is everything Joshua agreed for merch orders. PR 77 builds it.
 - Reminder emails go out on the morning of the delivery day, to the fan and the artist.
 
 ## Talking
-- WhatsApp (the artist's optional "WhatsApp for buyers" number, shown only after accept) and Email, in both directions.
+- WhatsApp and Email buttons on BOTH sides, from accept until delivered: the fan sees the artist's "WhatsApp for buyers" number (optional in Merch > Delivery) and email; the artist sees the fan's phone and email.
 - No SMS.
 - **No pay links in chats.** Fans pay only from their order page, which they reach from the email or "Track an order", because fake links on WhatsApp are a common scam.
 

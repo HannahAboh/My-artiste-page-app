@@ -2015,7 +2015,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const P = SITE.merchProtection; if (!P || P.on === false || !document.getElementById("store")) return;
   const API = SITE.shop?.endpoint || "";
   const name = SITE.name || "the artist", days = P.reportAfterDays || 14, SHIELD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 5 6v6c0 4.4 3 7.6 7 9 4-1.4 7-4.6 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>';
-  document.getElementById("protect").innerHTML = `<p class="small">${SHIELD}<span>Sold by ${esc(name)}. You pay only after they accept your order.</span></p><button type="button" class="link-btn" id="trkOpen">Track an order</button>`;
+  document.getElementById("protect").innerHTML = `<p class="small">${SHIELD}<span>Sold and sent by ${esc(name)}. You pay only after they accept your order, and every order has buyer protection.</span></p><button type="button" class="link-btn" id="trkOpen">Track an order</button>`;
   const box = document.getElementById("trk"), body = document.getElementById("trkBody");
   const fmt = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day:"numeric", month:"long" });
   const addDays = (d, n) => { const t = new Date(d + "T12:00:00"); t.setDate(t.getDate() + n); return t.toISOString().slice(0, 10); };
@@ -2159,8 +2159,10 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const payName = l => /paypal\./i.test(l || "") ? "PayPal" : /stripe\./i.test(l || "") ? "Stripe (card, Apple Pay or Google Pay)" : "their secure payment page";
   // buyer protection in plain words: shown when ordering, after ordering and on the order page (Joshua, 17 Dec)
   const BP = () => `<details class="shp-bp"><summary>${SHIELD}<span>How buyer protection works</span></summary><ul>
-    <li>You pay only after ${esc(name)} accepts. Cancel free before you pay.</li>
+    <li>You pay only after ${esc(name)} accepts. If they decline or don't answer in 24 hours, nothing is taken. Cancel free before you pay.</li>
+    <li>When it's sent, you see how: a Track my parcel button, a Bolt or inDrive trip, or the rider's name and phone.</li>
     <li>Not sent on the promised day? Cancel and get your money back.</li>
+    <li>It counts as delivered if you don't tap "I got it": 1 day after Bolt or inDrive, 3 days after a rider or pickup, 21 days after a courier.</li>
     <li>Never arrived, damaged or wrong? Report it within 3 days (with photos). ${esc(name)} must prove delivery or refund you within 7 days.</li>
     ${LINKS ? "<li>PayPal and cards also protect you.</li>" : ""}</ul></details>`;
   const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -2177,7 +2179,10 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
   const count = () => cart.reduce((t, c) => t + c.q, 0);
   const sub = () => cart.reduce((t, c) => t + (byId(c.p)?.price || 0) * c.q, 0);
   const delivery = (S.delivery || []).filter(d => d && d.id && d.name);
-  let del = delivery.length === 1 ? delivery[0].id : "", who = {};
+  // a fan abroad on a Nigerian store (Joshua, 18 Dec): a courier is the only way out of Nigeria, so it comes first and is picked
+  // for them (they can still pick another way, e.g. a gift for someone in Lagos)
+  if (fanCur){ const c = delivery.findIndex(d => d.way === "courier"); if (c > 0) delivery.unshift(delivery.splice(c, 1)[0]); }
+  let del = delivery.length === 1 ? delivery[0].id : fanCur && delivery[0]?.way === "courier" ? delivery[0].id : "", who = {};
   try { who = JSON.parse(localStorage.getItem("cartWho") || "{}"); } catch (e) {}
   const fee = () => delivery.find(d => d.id === del)?.price || 0;
   // "Delivery to you" with no price yet: the artist adds it when they accept, and the fan sees it before paying (18 Dec)
@@ -2234,15 +2239,15 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
           ${LINKS && delivery.length > 1 ? `<div style="display:grid;gap:10px"><span class="shp-lab">${later() ? "How should it come to you?" : "Delivery"}</span><div class="shp-del">${delivery.map(d => `<label><input type="radio" name="shpDel" value="${esc(d.id)}"${d.id === del ? " checked" : ""}><span>${esc(d.name)}${d.note ? `<small>${esc(d.note)}</small>` : ""}</span><b>${priceOf(d)}</b></label>`).join("")}</div></div>` : ""}
           <label>Full name<input name="name" autocomplete="name" value="${esc(who.name || "")}" required></label>
           <div class="two"><label>Email <i>for your receipt</i><input name="email" type="email" inputmode="email" autocomplete="email" value="${esc(who.email || "")}" required></label>
-          <label>Phone <i>${S.mode === "links" ? "with your country code" : "for the delivery"}</i><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="${S.mode === "links" ? "+1 212 555 0100" : "0803 123 4567"}" value="${esc(who.phone || "")}" required></label></div>
-          ${pk ? "" : `<label>Delivery address<textarea name="address" rows="3" autocomplete="street-address" placeholder="House number, street, area, city, state" required>${esc(who.address || "")}</textarea></label>`}
+          <label>Phone <i>${S.mode === "links" || fanCur ? "with your country code" : "for the delivery"}</i><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="${S.mode === "links" ? "+1 212 555 0100" : fanCur ? "+44 7700 900123" : "0803 123 4567"}" value="${esc(who.phone || "")}" required></label></div>
+          ${pk ? "" : `<label>Delivery address<textarea name="address" rows="3" autocomplete="street-address" placeholder="${LINKS || fanCur ? "Street, city, state or region, postcode, country" : "House number, street, area, city, state"}" required>${esc(who.address || "")}</textarea></label>`}
           <label>Note for ${esc(name.split(" ")[0])} <i>optional</i><input name="note" maxlength="300" placeholder="${pk ? "For example: I'll pick it up on Saturday" : "For example: call when you're at the gate"}"></label>
           ${sumBox()}
           <p class="shp-err" id="shpErr"></p>
           <p class="shp-info"><b>Nothing to pay yet.</b> ${esc(name.split(" ")[0])} accepts within 24 hours and tells you the delivery day. Then you pay${LINKS ? ` with ${payName(byId(cart[0]?.p)?.link)}` : ""}.</p>
           ${S.endpoint ? "" : `<p class="shp-sample"><b>Sample:</b> on a live page this sends the order to ${esc(name)}. Here it only shows what the fan sees.</p>`}
           <button class="btn dark full" type="submit">Order now · pay later</button>
-          <p class="shp-note">${SHIELD}<span>${LINKS ? `You'll pay ${esc(name)} directly, in ${esc(cur)}.` : `Later you pay with Paystack: card, transfer or USSD.${fanCur ? " Cards from abroad work." : ""}`}</span></p>
+          <p class="shp-note">${SHIELD}<span>${LINKS ? `You'll pay ${esc(name)} directly, in ${esc(cur)}.` : `You pay securely with Paystack: card, bank transfer or USSD.${fanCur ? ` Cards from abroad work, and your bank changes it into ${esc(fanCur)}.` : ""}`}</span></p>
           ${BP()}
         </form></div>`;
       return;
@@ -2252,7 +2257,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       card.innerHTML = `${X}<div class="shp-in"><div class="shp-done"><span class="shp-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
         <h2 class="shp-h" style="margin:0">Order placed</h2><p class="small">Your order number</p><span class="shp-no">${esc(o.id || "")}</span>
         <p style="font-size:14px;line-height:1.55"><b>You haven't paid anything yet.</b> ${esc(name)} has 24 hours to accept your order. When they do, we'll email${o.email ? ` <b>${esc(o.email)}</b>` : " you"} a Pay button.</p>
-        <p class="small">No email? Check spam, or use <b>Track an order</b> on this page.</p>
+        <p class="small">No email? Check your spam folder. You can also open your order any time with <b>Track an order</b> at the bottom of the store.</p>
         ${o.sample ? `<p class="shp-sample"><b>Sample:</b> on a live page ${esc(name)} accepts it in their dashboard, then the fan gets an email to pay.</p>` : ""}
         ${o.key ? `<button class="btn dark full" type="button" data-myorder>See your order</button>` : ""}<button class="btn line full" type="button" data-x>Done</button></div>${BP()}</div>`;
       return;
@@ -2273,12 +2278,12 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const way = o.plan || o.way || (o.pickup ? "pickup" : "");
       const howTxt = way === "courier" ? (w.courier || t.courier || "Courier") : way === "bolt" ? "Bolt or inDrive" : way === "rider" ? (LINKS ? "Local delivery" : "Dispatch rider") : way === "pickup" ? "Pickup" : esc(o.delivery || "");
       const whenTxt = !w.date ? "" : w.arrive ? `Goes out ${dName(w.date)} · arrives by ${dName(w.arrive)}` : `${dName(w.date)}, ${t12(w.from)} to ${t12(w.to)}`;
-      const drvNote = o.driverPays && !dlv ? `<p class="small">You pay the ${way === "bolt" ? "driver" : "rider"} for delivery when it arrives.</p>` : "";
+      const drvNote = o.driverPays && !dlv ? `<p class="small">${f1} books a ${way === "bolt" ? "driver" : "rider"} to bring it. You pay them for delivery when it arrives; it isn't part of this payment.</p>` : "";
       const H = (h, p) => `<h2 class="shp-big">${h}</h2>${p ? `<p class="shp-msg">${p}</p>` : ""}`;
       let head = "", acts = "";
       if (st === "requested"){
         head = H(`Waiting for ${f1} to accept`, `You haven't paid anything. ${f1} has until <b>${esc(when(o.answerBy))}</b> to accept and tell you the delivery day.`)
-          ;
+          + `<p class="small">We'll email you when ${f1} accepts. You can also come back to this page.</p>`;
         acts = `<button class="btn line full" type="button" data-cancel>Cancel order</button>`;
       } else if (st === "accepted" && o.saidPaid){
         head = H(`Waiting for ${f1} to confirm your payment`, `${f1} checks ${payName(o.payLink)} and confirms. We'll email you, and this page updates.`)
