@@ -465,9 +465,11 @@ let fillOrders = () => {};
   const addOrder = o => {
     const STATE = { requested: "request", accepted: "await", declined: "declined", cancelled: "cancelled", expired: "expired" };
     const r = { id: o.id, who: o.name || "A fan", email: o.email || "", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", qty: 1, amt: o.total / 100, net: net.get(o.reference),
-      addr: o.delivery?.pickup ? `Picks it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || o.createdAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
+      addr: o.delivery?.pickup ? `Picking it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || o.createdAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
     // pay after the artist accepts (17 Dec): orders not paid yet
     if (STATE[o.status]) Object.assign(r, { state: STATE[o.status], plan: o.plan || "", acceptedAt: String(o.acceptedAt || "").slice(0, 16), why: o.closed?.why || "", when: String(o.createdAt || "").slice(0, 16) });
+    // how they said they'd send it on Accept: Mark as sent starts on that (paid orders too)
+    r.plan = o.plan || "";
     // the delivery price: added by the artist on Accept ("each"), or their fixed price (18 Dec)
     Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
       fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
@@ -491,6 +493,8 @@ let fillOrders = () => {};
     const v = id => $(id).value.trim(), r = HIST.order.find(x => x.id === shipId); if (!r) return;
     if (shipHow === "rider" && (!v("#shipRider") || !v("#shipPhone"))){ $("#shipErr").textContent = "Add the rider's name and phone so your fan can reach them."; $("#shipErr").hidden = false; return; }
     if (shipHow === "bolt" && (!v("#shipDriver") || !v("#shipPlate"))){ $("#shipErr").textContent = "Add the driver's name and plate number."; $("#shipErr").hidden = false; return; }
+    if (shipHow === "pickup" && !v("#shipNote")){ $("#shipErr").textContent = "Add where and when to collect it."; $("#shipErr").hidden = false; return; }
+    if (shipHow === "courier" && !v("#shipCourier")){ $("#shipErr").textContent = $("#shipCourierPick")?.value === "Other" ? "Add the courier's name." : "Choose the courier you used."; $("#shipErr").hidden = false; return; }
     const was = shipOf(r), btn = $("#shipSave"); btn.disabled = true;
     try {
       // the photo at the door is shrunk on the phone, then uploaded

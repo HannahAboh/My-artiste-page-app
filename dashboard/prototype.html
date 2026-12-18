@@ -3008,7 +3008,7 @@ function histRow(k, r){
   const st = histStatus(k, r), done = st === HIST_ST[k][1], mail = r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : "No email given";
   let main, extra, act = "";
   if (k === "money"){ main = `<b>${actMoney(r.amt)}</b> from ${esc(r.who)}`; extra = r.note ? `“${esc(r.note)}”` : ""; }
-  if (k === "order"){ main = `<b>${esc(r.item)}</b>${r.opt ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` · ×${r.qty}` : ""} · ${mxMoney(r.amt)}`; extra = `${esc(r.who)} · Send to: ${esc(r.addr)}`; if (!done) act = `<button class="btn line sm" type="button" data-hist-done="${r.id}">Mark as sent</button>`; }
+  if (k === "order"){ main = `<b>${esc(r.item)}</b>${r.opt ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` · ×${r.qty}` : ""} · ${mxMoney(r.amt)}`; extra = `${esc(r.who)} · ${/^Pick/.test(r.addr || "") ? "" : "Send to: "}${esc(r.addr)}`; if (!done) act = `<button class="btn line sm" type="button" data-hist-done="${r.id}">Mark as sent</button>`; }
   if (k === "booking"){ main = `<b>${esc(r.event)}</b> · ${esc(r.date)} · ${esc(r.place)}${r.budget ? ` · Budget ${esc(r.budget)}` : ""}`; extra = `${esc(r.who)}: “${esc(r.msg)}”`;
     act = (r.email ? `<a class="btn line sm" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Re: " + r.event + " booking")}">Reply</a>` : "") + (!done ? `<button class="btn line sm" type="button" data-hist-done="${r.id}">Mark as replied</button>` : ""); }
   return `<div class="hrow"><div class="hrow-top"><span class="hrow-main">${main}</span><span class="hst${done ? " done" : ""}">${st}</span></div>
@@ -3231,7 +3231,7 @@ histRow = function(k, r){
   if (st === "To send") act = `<button class="btn sm" type="button" data-ship="${r.id}">Mark as sent</button>`;
   else if (st === "Sent") act = `<button class="btn line sm" type="button" data-ship="${r.id}">Change delivery details</button>`;
   return `<div class="hrow"><div class="hrow-top"><span class="hrow-main"><b>${esc(r.item)}</b>${r.opt ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` · ×${r.qty}` : ""} · ${mxMoney(r.amt)}</span><span class="hst ${cls}">${lab}</span></div>
-    <p class="small hrow-x">${esc(r.who)} · Send to: ${esc(r.addr)}</p>${track}<p class="hrow-meta">Paid ${fmtWhen(r.when)} · ${mail}</p>${act ? `<div class="row">${act}</div>` : ""}</div>`;
+    <p class="small hrow-x">${esc(r.who)} · ${/^Pick/.test(r.addr || "") ? "" : "Send to: "}${esc(r.addr)}</p>${track}<p class="hrow-meta">Paid ${fmtWhen(r.when)} · ${mail}</p>${act ? `<div class="row">${act}</div>` : ""}</div>`;
 };
 // keep "to send" counts right
 HIST.order.forEach(r => { r.status = shipOf(r) ? "Sent" : "To send"; });
@@ -3350,7 +3350,7 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
     if (k !== "order" || !UNPAID(r)) return _h(k, r);
     const st = ordState(r), [cls, lab] = ST_CHIP[st], f = first(r);
     const top = `<div class="hrow-top"><span class="hrow-main"><b>${esc(r.item)}</b>${r.opt ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` · ×${r.qty}` : ""} · ${mxMoney(r.amt)}</span><span class="hst ${cls}">${lab}</span></div>
-      <p class="small hrow-x">${esc(r.who)} · Send to: ${esc(r.addr)}</p>`;
+      <p class="small hrow-x">${esc(r.who)} · ${/^Pick/.test(r.addr || "") ? "" : "Send to: "}${esc(r.addr)}</p>`;
     let body = "";
     if (st === "Request"){
       const pick = ordPick[r.id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
@@ -3359,7 +3359,7 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
           <p class="small">${f} hasn't paid anything, so there's nothing to refund. We'll tell ${f} for you.</p>
           <div class="row"><button class="btn sm" type="button" data-ord-decline="${r.id}">Decline order</button><button class="btn line sm" type="button" data-ord-keep="${r.id}">Go back</button></div></div>`
         : `<p class="ord-due">Answer by <b>${fmtT(inH(r.when, ORD_WAIT_H))}</b>. ${f} hasn't paid yet: they pay once you accept.</p>
-          <div class="ord-box"><b>How will you send it?</b><div class="ord-opts">${SEND_WAYS().map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+          ${r.pickup || r.opt === "Pickup" ? "" : `<div class="ord-box"><b>How will you send it?</b><div class="ord-opts">${SEND_WAYS().map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
           ${ordFeeBox(r, pick)}
           <div class="row"><button class="btn sm" type="button" data-ord-accept="${r.id}">Accept order</button><button class="btn line sm" type="button" data-ord-no="${r.id}">Out of stock? Decline</button></div>
           <p class="small ord-fine">If you don't answer in ${ORD_WAIT_H} hours, the order is cancelled and ${f} is told. Nobody pays anything.</p>`;
@@ -3576,6 +3576,10 @@ let colPhoto = {};
 { const _h = histRow; histRow = function(k, r){ let h = _h(k, r);
     if (k !== "order" || UNPAID(r)) return h;
     const sh = shipOf(r);
+    if (sh?.method === "pickup" && sh.collectedAt){
+      const c = String(sh.collectedAt).slice(0, 10);
+      h = h.replace(/Sent ([^·]*)· /, "Ready $1· ").replace(/<span class="small">Counted as delivered on [^<]*<\/span>/, `<span class="small">Collected on ${fmtD(c)}. ${first(r)} can report a problem until ${fmtD(addD(c, 3))}.</span>`);
+    }
     if (sh?.method === "pickup" && !sh.collectedAt && !probOf(r)){
       h = h.replace(/Sent ([^·]*)· /, "Ready $1· ").replace(/<span class="small">Waiting for [^<]*<\/span>/, `<span class="small">Waiting for ${first(r)} to collect it.</span>`);
       const box = `<div class="ord-box"><b>Has ${first(r)} collected it?</b>
@@ -3595,6 +3599,8 @@ document.addEventListener("click", async e => { const b = e.target.closest("[dat
 // the window: for pickup it's "Ready for pickup" (where and when); the photo comes later, at the handover
 { const _sh = shipShow; shipShow = function(){ _sh();
     const pk = shipHow === "pickup", r = ordFind(shipId), was = r && shipOf(r);
+    // a pickup order is always a pickup: no "How did you send it?" choice
+    { const isPk = r && (r.pickup || r.opt === "Pickup"); const wrap = $("#shipHow").parentElement; if (wrap) wrap.hidden = !!isPk; if (isPk && shipHow !== "pickup"){ shipHow = "pickup"; return shipShow(); } }
     $("#shipPhotoF").hidden = shipHow === "courier" || pk;
     $('#shipNote').closest(".field").querySelector("label").innerHTML = pk ? "Where and when to collect it" : "Note for your fan <i>Optional</i>";
     $('#shipNote').placeholder = pk ? "For example: My studio, Yaba · Saturday 2 PM" : "";
@@ -3657,14 +3663,18 @@ function sfMissing(){ const ps = usesPaystack(), m = [];
     if (st === "new" || st === "rejected"){ if (first) first.remove(); box.querySelector("div")?.insertAdjacentHTML("afterbegin", storeForm()); }
     else if (st === "waiting" && first) first.innerHTML = `<b>We're checking your store</b><span class="small">This usually takes 1 working day. We'll email you when it's done. Your page works as normal, but the merch part stays hidden from fans until your store is open.</span>`;
     else if (st === "approved" && D().storeJustOpened) box.querySelector("div")?.insertAdjacentHTML("afterbegin", `<div class="ord-check"><b>Your store is open</b><span class="small">Fans can order from your page now. That was a one-time check.</span></div>`); }; }
-document.addEventListener("input", e => { const t = e.target, k = { sfName:"name", sfPhone:"phone", sfCity:"city" }[t.id]; if (!k) return; SF[k] = t.value; t.classList.remove("bad"); });
-document.addEventListener("change", e => { if (e.target.id === "sfAgree") SF.agree = e.target.checked; });
+const sfList = m => m.length > 1 ? m.slice(0, -1).join(", ") + " and " + m[m.length - 1] : m[0];
+// once the "Please add..." message shows, it shrinks as they fill things in, and goes when nothing is missing
+const sfRecheck = () => { const el = $("#sfErr"); if (!el || el.hidden || !SF.err.startsWith("Please add")) return; const m = sfMissing();
+  SF.err = m.length ? "Please add " + sfList(m) + "." : ""; el.textContent = SF.err; el.hidden = !m.length; };
+document.addEventListener("input", e => { const t = e.target, k = { sfName:"name", sfPhone:"phone", sfCity:"city" }[t.id]; if (!k) return; SF[k] = t.value; t.classList.remove("bad"); sfRecheck(); });
+document.addEventListener("change", e => { if (e.target.id === "sfAgree"){ SF.agree = e.target.checked; sfRecheck(); } });
 document.addEventListener("click", async e => {
   const w = e.target.closest("[data-sf-way]");
-  if (w){ const v = w.dataset.sfWay; SF.ways = SF.ways.includes(v) ? SF.ways.filter(x => x !== v) : [...SF.ways, v]; w.classList.toggle("on"); w.setAttribute("aria-checked", SF.ways.includes(v)); return; }
+  if (w){ const v = w.dataset.sfWay; SF.ways = SF.ways.includes(v) ? SF.ways.filter(x => x !== v) : [...SF.ways, v]; w.classList.toggle("on"); w.setAttribute("aria-checked", SF.ways.includes(v)); sfRecheck(); return; }
   const b = e.target.closest("#sfSend"); if (!b) return;
   const m = sfMissing();
-  if (m.length){ SF.err = "Please add " + m.join(", ") + "."; $("#sfErr").textContent = SF.err; $("#sfErr").hidden = false;
+  if (m.length){ SF.err = "Please add " + sfList(m) + "."; $("#sfErr").textContent = SF.err; $("#sfErr").hidden = false;
     [["sfName", /name/], ["sfPhone", /phone/], ["sfCity", /send from/]].forEach(([id, re]) => { if (m.some(x => re.test(x))) $("#" + id)?.classList.add("bad"); }); return; }
   b.disabled = true;
   try { await storeApply({ name:SF.name.trim(), phone:SF.phone.trim(), city:SF.city.trim(), ways:SF.ways, agree:true }); SF.err = ""; renderPay(); toast("Sent. We'll check your store, usually within 1 working day."); }
@@ -3687,7 +3697,7 @@ if (/NGN/.test(D()?.supCurrency || "NGN")){
 /* ---------- first-time artist: empty screens and setup steps ---------- */
 // the preview's sample checkout: a fan "paying" there adds a sample order here, so the whole journey can be tried (prototype only)
 if (!window.LIVE) addEventListener("message", e => { const o = e.data; if (!o || o.type !== "map-sample-order" || HIST.order.some(r => r.id === o.id)) return;
-  HIST.order.unshift({ id:o.id, who:o.name, email:o.email, item:o.items, opt:o.pickup ? "Pickup" : "", qty:1, amt:o.total, addr:o.pickup ? "Picks it up from you" : o.address, when:new Date().toISOString().slice(0, 16), status:"To send", ...(o.state === "request" && { state:"request", plan:o.pickup ? "pickup" : "" }) });
+  HIST.order.unshift({ id:o.id, who:o.name, email:o.email, item:o.items, opt:o.pickup ? "Pickup" : "", qty:1, amt:o.total, addr:o.pickup ? "Picking it up from you" : o.address, when:new Date().toISOString().slice(0, 16), status:"To send", ...(o.state === "request" && { state:"request", plan:o.pickup ? "pickup" : "" }) });
   if (o.state === "request") ACT_SAMPLE.unshift({ id:"q" + o.id, kind:"order", req:true, who:o.name, item:o.items, opt:o.pickup ? "Pickup" : "", amt:o.total, at:new Date().toISOString().slice(0, 16) });
   renderEarn(); renderBadges(); try { renderActivity(); } catch (er) {} toast(o.state === "request" ? "A sample order came in. Open Earnings to accept or decline it." : "A sample order came in. Open Earnings to send it."); });
 if (FIRST_RUN){
