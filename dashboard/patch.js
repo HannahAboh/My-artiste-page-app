@@ -13,7 +13,7 @@ function fillLists(){
   HIST.money.length = 0;
   LV.earnings.filter(e => e.kind === "donation").forEach(e => {
     HIST.money.push({ id: e.reference, who: e.fan || "A fan", email: e.fan && e.fan.includes("@") ? e.fan : "", amt: e.amount / 100, net: e.net / 100, note: "", when: String(e.paidAt).slice(0, 16), status: "Received" });
-    // paid into the bank after the next payout day (daily: next working day, weekly: Friday)
+    // paid into the bank after the next payout day (daily: next working day, weekly: once a week, day set by Paystack)
     const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
     if (Date.now() - new Date(e.paidAt).getTime() > days * 864e5) PAID_OUT.add(e.reference);
   });

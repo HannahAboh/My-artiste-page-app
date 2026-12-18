@@ -784,6 +784,15 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .ord-rules > b{display:block;margin-top:14px}
 .ord-rules ol,.ord-rules ul{margin:6px 0 0;padding-left:20px;display:grid;gap:6px}
 .hrow.ord-done{opacity:.72}
+.ord-who{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ord-who b{font-size:16px;font-weight:700}
+.ord-who span{font-size:12px;color:var(--soft)}
+.ord-sec{padding:18px 0 4px}
+.ord-sec:first-child{padding-top:4px}
+.ord-sec h3{margin:0;font:700 11px/1.2 var(--f);letter-spacing:.14em;text-transform:uppercase}
+.ord-sec h3 span{display:inline-block;min-width:18px;padding:2px 6px;margin-left:6px;border-radius:99px;background:var(--line);text-align:center;letter-spacing:0}
+.ord-sec p{margin:4px 0 0}
+.ord-next{margin:0;font-size:13px;font-weight:600}
 .ord-check{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,transparent);margin-bottom:10px}
 .ord-check.bad{background:rgba(214,56,47,.1)}
 .ord-box.bad{border-color:var(--bad,#d6382f)}
@@ -1335,7 +1344,7 @@ body.rail .rail-logo{height:26px;width:auto}
             <div class="pay-step">
               <span class="label">Where your money goes</span>
               <p class="note-line">This bank account receives all your donations and merch sales.</p>
-              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack keeps it safe and sends it to this account every Friday.</p>
+              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack keeps it safe and sends it to this account once a week.</p>
               <div class="field"><label for="f-bank">Bank</label><select id="f-bank" data-k="payBank"><option value="">Choose your bank</option><option>Access Bank</option><option>Ecobank</option><option>Fidelity Bank</option><option>First Bank</option><option>FCMB</option><option>GTBank</option><option>Kuda</option><option>Moniepoint</option><option>Opay</option><option>Palmpay</option><option>Polaris Bank</option><option>Stanbic IBTC</option><option>Sterling Bank</option><option>UBA</option><option>Union Bank</option><option>Wema Bank</option><option>Zenith Bank</option></select></div>
               <div class="field"><label for="f-acct">Account number</label><input id="f-acct" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10 digits" data-k="payNumber"></div>
               <div class="acct-name" id="acctName" aria-live="polite"></div>
@@ -3303,22 +3312,22 @@ renderEarn = function(){
   if (!ps) return;
   const all = [...HIST.money.map(r => ["money", r]), ...HIST.order.map(r => ["order", r])];
   const net = all.reduce((a, [k, r]) => a + netOf(k, r), 0), paid = all.filter(([, r]) => isPaid(r)).reduce((a, [k, r]) => a + netOf(k, r), 0), M = n => fmtMoney2("money", n);
-  $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · next payout ${nextPayoutFor()}</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
-  $("#earnHow").innerHTML = `<b>Your money is kept safe by Paystack</b> and sent to your bank ${sched() === "daily" ? "every working day" : "every Friday"}. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`;
+  $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · paid to your bank once a week</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
+  $("#earnHow").innerHTML = `<b>Your money is kept safe by Paystack</b> and sent to your bank ${sched() === "daily" ? "every working day" : "once a week"}. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`;
   $$("#paySched button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Every Friday, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
+  $("#paySchedHint").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
   $$("#earnList .hrow-net .wait").forEach(el => { el.textContent = "In your balance"; });
 };
 $("#paySched").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
-  D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderEarn(); if (typeof renderSched2 === "function") renderSched2(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid every Friday."); });
+  D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderEarn(); if (typeof renderSched2 === "function") renderSched2(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid once a week."); });
 
 /* payout switch in Donations, kept in step with the one in Earnings */
 function renderSched2(){ if (!D() || !$("#paySched2")) return;
   $$("#paySched2 button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint2").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Every Friday, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
+  $("#paySchedHint2").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
   if ($("#earnNoSched")) $("#earnNoSched").hidden = usesPaystack(); }
 $("#paySched2").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
-  D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderSched2(); renderEarn(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid every Friday."); });
+  D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderSched2(); renderEarn(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid once a week."); });
 { const _r = renderEarn; renderEarn = function(){ _r(); renderSched2(); }; }
 { const _p = renderPay; renderPay = function(){ _p(); renderSched2(); }; }
 
@@ -3668,7 +3677,7 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li>Reports with no proof are closed in your favour. You can reply with your proof, and we decide within 2 working days.</li>
       <li>Fans who make false reports are blocked from ordering from any artist.</li>
     </ul>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank every Friday.</b></p>` : ""}
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank once a week.</b></p>` : ""}
   </details>`; };
 { const _e = renderEarn; renderEarn = function(){ _e(...arguments); const L = $("#earnList"); if (!L) return; $("#ordRules")?.remove();
   if (earnTab !== "money") L.insertAdjacentHTML("afterend", ordRules()); }; }
@@ -3690,7 +3699,7 @@ const storeState = () => D().storeStatus || "approved";
     <p class="small">The fan pays before you send anything. When you send it, add a tracking number, the Bolt or inDrive trip link, or your rider's photo at the door. If a fan says it never arrived, that proof closes the report in your favour. Fans who make false reports are blocked from buying on any page.</p>
     <b class="pn-sub">Buyer protection (what fans see)</b>
     <p class="small">Fans only pay once ${esc(n)} has their item. If it never arrives or comes damaged, they report it. You show proof it was sent, or refund them in full within 7 days ${ps ? "from your own bank" : "in your PayPal or Stripe"}. ${ps ? "Your merch payouts are frozen until it's sorted." : "Your store is paused until it's sorted."}</p>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank every Friday</b>, so there's time to sort out any problem.</p>` : ""}
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank once a week</b>, so there's time to sort out any problem.</p>` : ""}
   </div>`; }; }
 
 /* ---------- Merch, 18 Dec (Joshua): the delivery price is added to each order on Accept, pickup is "ready" then "collected",
@@ -3839,6 +3848,45 @@ document.addEventListener("click", async e => {
   try { await storeApply({ name:SF.name.trim(), phone:SF.phone.trim(), city:SF.city.trim(), ways:SF.ways, agree:true }); SF.err = ""; renderPay(); toast("Sent. We'll check your store, usually within 1 working day."); }
   catch (er) { SF.err = er.message || "That didn't send. Please try again."; $("#sfErr").textContent = SF.err; $("#sfErr").hidden = false; b.disabled = false; }
 });
+
+/* ---------- Orders list, 18 Dec (Joshua): sections by what needs doing, labels that say where the order stands now,
+   the fan's name and the date first, and one clear next-step button ---------- */
+Object.assign(ST_CHIP, { "To send":["new", "Paid · not sent yet"], Sent:["sent", "On its way"], Request:["new", "New order"], Awaiting:["sent", "Waiting for payment"], Ready:["sent", "Ready for pickup"] });
+const ordIsPickup = r => !!(r.pickup || r.opt === "Pickup" || r.plan === "pickup" || shipOf(r)?.method === "pickup");
+const ordNextBtn = r => ordIsPickup(r) ? "Mark as ready for pickup" : ({ bolt:"Add driver details & mark as sent", courier:"Add tracking & mark as sent", rider:"Add rider details & mark as sent", local:"Add delivery details & mark as sent" })[r.plan] || "Add delivery details & mark as sent";
+const ordGroup = r => { const st = ordState(r);
+  if (["Request", "To send", "Problem"].includes(st)) return "now";
+  if (st === "Ready" || st === "Awaiting" || st === "Sent") return "wait";
+  return "done"; };
+const ORD_GROUPS = [["now", "Needs you now", "Accept new orders, and send the ones that are paid."], ["wait", "Waiting on the fan", "Nothing to do unless something changes. We'll tell you."], ["done", "Done", ""]];
+{ const _h = histRow; histRow = function(k, r){ let h = _h(k, r); if (k !== "order") return h;
+    const st = ordState(r), d = new Date(r.when), day = d.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
+    const who = `<div class="ord-who"><b>${esc(r.who || "A fan")}</b><span>Ordered ${day}</span></div>`;
+    h = h.replace('<div class="hrow-top">', who + '<div class="hrow-top">').replace(`<p class="small hrow-x">${esc(r.who)} · `, '<p class="small hrow-x">');
+    if (st === "Delivered" && shipOf(r)?.method === "pickup") h = h.replace('>Delivered</span>', '>Collected</span>');
+    if (st === "To send" && ordIsPickup(r)) h = h.replace('>Paid · not sent yet</span>', '>Paid · not ready yet</span>');
+    if (st === "To send") h = h.replace(/(<button class="btn sm" type="button" data-ship="[^"]+">)Mark as sent(<\/button>)/, `$1${ordNextBtn(r)}$2`)
+      .replace('<div class="row"><button class="btn sm" type="button" data-ship=', `<p class="ord-next">${first(r)} has paid. ${ordIsPickup(r) ? `Tell ${first(r)} where and when to collect it.` : "Send it, then add the details so they can follow it."}</p><div class="row"><button class="btn sm" type="button" data-ship=`);
+    return h.replace('<div class="hrow', `<div data-ord-grp="${ordGroup(r)}" class="hrow`); }; }
+{ const _r = renderEarn; renderEarn = function(){ _r(...arguments); const L = $("#earnList"); if (!L || earnTab === "money" || !HIST.order.length) return;
+    const all = [...L.children].filter(el => el.classList.contains("hrow"));
+    if (earnTab === "order") L.querySelectorAll(".etag").forEach(t => t.remove());
+    if (!all.length) return;
+    const by = g => all.filter(el => el.dataset.ordGrp === g), now = by("now");
+    const head = (t, n, sub) => `<div class="ord-sec"><h3>${t} <span>${n}</span></h3>${sub ? `<p class="small">${sub}</p>` : ""}</div>`;
+    const frag = document.createElement("div");
+    if (earnTab === "order"){
+      ORD_GROUPS.forEach(([g, t, sub]) => { const els = by(g); if (!els.length) return;
+        frag.insertAdjacentHTML("beforeend", head(t, els.length, sub)); els.forEach(el => frag.append(el)); });
+    } else {
+      if (now.length){ frag.insertAdjacentHTML("beforeend", head("Needs you now", now.length, "Orders to accept or send.")); now.forEach(el => frag.append(el)); }
+      const rest = all.filter(el => !now.includes(el));
+      if (rest.length){ if (now.length) frag.insertAdjacentHTML("beforeend", head("Everything else", rest.length, "")); rest.forEach(el => frag.append(el)); }
+    }
+    L.replaceChildren(...frag.childNodes);
+    const n = now.length, sum = $("#earnSum");
+    if (sum && earnTab === "order") sum.textContent = n ? `${n} ${n === 1 ? "order needs" : "orders need"} you now` : "Nothing needs you right now";
+  }; }
 
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,
@@ -4164,7 +4212,7 @@ function fillLists(){
   HIST.money.length = 0;
   LV.earnings.filter(e => e.kind === "donation").forEach(e => {
     HIST.money.push({ id: e.reference, who: e.fan || "A fan", email: e.fan && e.fan.includes("@") ? e.fan : "", amt: e.amount / 100, net: e.net / 100, note: "", when: String(e.paidAt).slice(0, 16), status: "Received" });
-    // paid into the bank after the next payout day (daily: next working day, weekly: Friday)
+    // paid into the bank after the next payout day (daily: next working day, weekly: once a week, day set by Paystack)
     const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
     if (Date.now() - new Date(e.paidAt).getTime() > days * 864e5) PAID_OUT.add(e.reference);
   });
