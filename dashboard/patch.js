@@ -468,6 +468,9 @@ let fillOrders = () => {};
       addr: o.delivery?.pickup ? `Picks it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || o.createdAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
     // pay after the artist accepts (17 Dec): orders not paid yet
     if (STATE[o.status]) Object.assign(r, { state: STATE[o.status], plan: o.plan || "", acceptedAt: String(o.acceptedAt || "").slice(0, 16), why: o.closed?.why || "", when: String(o.createdAt || "").slice(0, 16) });
+    // the delivery price: added by the artist on Accept ("each"), or their fixed price (18 Dec)
+    Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
+      fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
     const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
@@ -506,11 +509,25 @@ let fillOrders = () => {};
   });
   // accept, decline and "I've been paid" go to the server; the fan is emailed from there
   const fresh = res => { const i = LV.orders.findIndex(x => x.id === res.order.id); if (i >= 0) LV.orders[i] = res.order; else LV.orders.unshift(res.order); fillOrders(); };
-  ordAccept = async (r, plan) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan } }));
+  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...(payLink && { payLink }) } }));
+  // pickup: "Mark as collected", with the handover photo shrunk on the phone and uploaded
+  collectFn = async (r, file) => {
+    let photo = "";
+    if (file) { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
+    const res = await LV.api("/api/orders/collected", { method: "POST", body: { id: r.id, photo } });
+    SHIP_SAMPLE[r.id] = { ...(SHIP_SAMPLE[r.id] || {}), ship: res.order.ship };
+  };
+  // the one-time store check form
+  storeApply = async b => { const res = await LV.api("/api/orders/store", { method: "POST", body: b }); D().storeStatus = res.store || "waiting"; D().storeReason = ""; };
   ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
   ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
   // is the store checked yet, and are merch payouts frozen by an open problem?
-  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeStatus = st.store || "new"; D().merchFrozen = !!st.frozen; renderPay(); }).catch(() => {});
+  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
+    // turned down: their answers are kept, so they only change what's wrong
+    if (st.apply && st.store === "rejected") Object.assign(SF, { name: st.apply.name || "", phone: st.apply.phone || "", city: st.apply.city || "", ways: st.apply.ways || [] });
+    renderPay(); }).catch(() => {});
   onLive("[data-sorted]", async b => {
     try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
     catch (x) { toast(x.message); }

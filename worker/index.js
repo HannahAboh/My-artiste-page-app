@@ -432,7 +432,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/owner/shop")) return json(await both());
       if (is("POST", "/api/owner/shop")) {
         const b = await readJson(request);
-        const r = b.store ? await shop.decideStore(String(b.store), !!b.yes) : b.report ? await shop.decideReport(String(b.report), b.side) : { error: "Unknown button." };
+        const r = b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side) : { error: "Unknown button." };
         return r.error ? json(r, 400) : json({ ok: true, ...r, ...(await both()) });
       }
     }
@@ -700,8 +700,6 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const saved = await store.savePage(acc.id, { draft: page.draft, live: page.draft, published_at: new Date().toISOString() });
         // a copy for History on the owner's page, so an earlier version can be put back (17 Dec 2026)
         await keepVersion(store, acc.id, page.draft, { byOwner: !!as });
-        // the first time a store goes live, it waits for the owner to check it (fans can't order until then)
-        try { await makeShop({ store, paystack, mail, env }).askCheck(acc, page.draft); } catch (e) { console.error("store check", e.message); }
         // paused (not paid): saved as the live version, but fans keep seeing "coming back soon" until they pay (14 Dec)
         return json({ ok: true, pageUrl, publishedAt: saved?.published_at, ...(acc.status === "locked" && { paused: true }) });
       }
@@ -875,7 +873,11 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("POST", "/api/orders/accept")) { const r = await shop.accept(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("POST", "/api/orders/decline")) { const r = await shop.decline(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("POST", "/api/orders/paid")) { const r = await shop.markPaid(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
-      if (is("GET", "/api/orders/store")) return json({ store: acc.store_status || "", frozen: !!acc.merch_frozen, weekly: !!acc.merch_subaccount });
+      if (is("POST", "/api/orders/collected")) { const r = await shop.collected(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("GET", "/api/orders/store")) return json({ store: acc.store_status || "", frozen: !!acc.merch_frozen, weekly: !!acc.merch_subaccount, reason: acc.store_reason || "",
+        apply: acc.store_apply || null, bank: acc.payout_account_name || "" });
+      // the one-time store check form; checked against the LIVE page (what fans would see)
+      if (is("POST", "/api/orders/store")) { const r = await shop.apply(acc, (await store.getPage(acc.id))?.live, await readJson(request)); return json(r, r.error ? 400 : 200); }
     }
     if (is("GET", "/api/earnings")) {
       const { user, acc } = await signedIn(request, store);
