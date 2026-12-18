@@ -227,6 +227,8 @@ try {
     await page.locator("[data-publish]:visible").first().click();
     await page.waitForFunction(() => /Published/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 8000 });
     assert.equal(w.T.pages.get(acc.id).live.sections.store, true, "naming a product switches the Store on");
+    // a new store waits for the owner's check (17 Dec); approve it like the owner would
+    assert.equal(acc.store_status, "waiting", "publishing a store asks the owner to check it"); acc.store_status = "approved";
     await fan.goto(`${w.origin}/p/${acc.slug}`);
     await fan.click('#merch [data-p]'); await fan.click("[data-add]");
     assert.match(await fan.textContent("#shpErr"), /choose a size/, "a size must be chosen");
@@ -235,21 +237,29 @@ try {
     await fan.click('[data-go="details"]');
     await fan.fill("#shpForm [name=name]", "Ada Fan"); await fan.fill("#shpForm [name=email]", "buyer@example.com"); await fan.fill("#shpForm [name=phone]", "08031234567");
     await fan.fill("#shpForm [name=address]", "12 Admiralty Way, Lekki, Lagos");
-    await fan.click('#shpForm button[type=submit]'); await fan.waitForURL(/__paystack/);
+    await fan.click('#shpForm button[type=submit]'); await fan.waitForSelector("text=Order placed");
+    const order = w.T.orders.find(o => o.account_id === acc.id);
+    assert.equal(order.status, "requested", "the fan hasn't paid yet"); assert.equal(order.total, 3300000);
+    assert.ok(w.T.mail.some(m => /New order/.test(m.subject)), "the artist is told about the order");
+    // the artist accepts in Earnings, then the fan pays from their order page
+    await page.reload(); await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
+    await go("earnings:"); await page.click(`[data-ord-way="${order.id}"][data-v="courier"]`); await page.click(`[data-ord-accept="${order.id}"]`);
+    await page.waitForFunction(id => !document.querySelector(`[data-ord-accept="${id}"]`), order.id, { timeout: 8000 });
+    assert.equal(order.status, "accepted");
+    await fan.goto(`${w.origin}/p/${acc.slug}?order=${order.id}&key=${order.fan_key}`);
+    await fan.click("[data-pay]"); await fan.waitForURL(/__paystack/);
     assert.match(await fan.textContent("body"), /buyer@example.com pays NGN 33000/, "Paystack is asked for the server's total");
     await fan.click("#pay"); await fan.waitForFunction(() => /MAP-/.test(document.querySelector(".shp-no")?.textContent || ""), null, { timeout: 10000 });
-    const order = w.T.orders.find(o => o.account_id === acc.id);
-    assert.equal(order.status, "paid"); assert.equal(order.total, 3300000);
-    assert.equal(w.T.tx.get(order.reference).subaccount, "ACCT_x", "the money goes to the artist's own Paystack subaccount");
+    assert.equal(order.status, "paid");
+    assert.ok(["ACCT_x", "ACCT_merch"].includes(w.T.tx.get(order.reference).subaccount), "the money goes to the artist's own Paystack subaccount");
     assert.ok(w.T.earnings.some(e => e.reference === order.reference && e.kind === "order"), "the order reaches Earnings");
-    assert.ok(w.T.mail.some(m => m.to === "buyer@example.com" && m.subject.includes(order.id)), "the fan gets a receipt");
-    assert.ok(w.T.mail.some(m => /New order/.test(m.subject)), "the artist is told about the order");
+    assert.ok(w.T.mail.some(m => m.to === "buyer@example.com" && /Receipt/.test(m.subject) && m.subject.includes(order.id)), "the fan gets a receipt");
     await fan.goto(`${w.origin}/p/${acc.slug}`);
     assert.match(await fan.textContent("#merch"), /Sold out/, "stock goes down: 2 in stock, 2 sold");
     await page.reload(); await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
-    await go("earnings:"); await page.click(`[data-ship="${order.id}"]`); await page.click('#shipHow [data-v="courier"]'); await page.fill("#shipCourier", "GIG"); await page.fill("#shipTrack", "GIG-123");
+    await go("earnings:"); await page.click(`[data-ship="${order.id}"]`); await page.click('#shipHow [data-v="courier"]'); await page.selectOption("#shipCourierPick", "GIG Logistics"); await page.fill("#shipTrack", "GIG-123");
     await page.click("#shipSave"); await page.waitForFunction(() => /Marked as sent/.test(document.querySelector("#toast").textContent));
-    assert.equal(order.ship.tracking, "GIG-123"); assert.ok(order.sent_at);
+    assert.equal(order.ship.tracking, "GIG-123"); assert.equal(order.ship.courier, "GIG Logistics"); assert.ok(order.sent_at);
     assert.ok(w.T.mail.some(m => m.to === "buyer@example.com" && /on its way/.test(m.subject)), "the fan is told it's on its way");
     await fan.goto(`${w.origin}/p/${acc.slug}?order=${order.id}`);
     await fan.fill("#trkEmail", "buyer@example.com"); await fan.click("#trkFind");

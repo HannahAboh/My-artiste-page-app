@@ -56,6 +56,10 @@ export function makePayouts({ store, paystack, env }) {
         settlement_schedule: SCHEDULES[schedule],
       };
       const sub = acc.payout_subaccount ? await paystack.updateSubaccount(acc.payout_subaccount, body) : await paystack.createSubaccount(body);
+      // merch money has its own subaccount (paid out weekly, see shop.js): it follows the new bank too
+      if (acc.merch_subaccount) try {
+        await paystack.updateSubaccount(acc.merch_subaccount, { business_name: `${body.business_name.slice(0, 80)} merch`, settlement_bank: bankCode, account_number: accountNumber, settlement_schedule: "weekly" });
+      } catch (e) { console.error("merch subaccount bank change failed", e.message); }
       const updated = await store.updateAccount(acc.id, {
         payout_subaccount: sub.subaccount_code || acc.payout_subaccount,
         payout_bank: bankName || sub.settlement_bank || null, payout_bank_code: bankCode,

@@ -27,7 +27,7 @@ run_worker_first = true   # so artist pages (name.yourdomain and /p/name) reach 
 # Once a day at 08:00 UTC (09:00 in Lagos): payment reminders, grace periods, pausing pages.
 # Every night at 02:30 UTC (03:30 in Lagos): a copy of the whole database into R2 (docs/backup-and-restore.md).
 [triggers]
-crons = ["0 8 * * *", "30 2 * * *"]
+crons = ["0 8 * * *", "30 2 * * *", "15 * * * *"]
 
 # Speed limit for fan forms, sign-up and "forgot password": about 10 tries a minute per visitor (worker/security.js).
 # Free, nothing to set up. Each Cloudflare location counts on its own, so it's a rough limit, not an exact one.

@@ -36,7 +36,8 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [], settings: [{ key: "signups", value: { open: true } }] }; // tests start with public sign-ups open (live default: paused)
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
-  const match = (row, f) => Object.entries(f).every(([k, v]) => { const m = v.match(/^(eq|neq|gte|in)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : m[1] === "in" ? m[2].replace(/^\(|\)$/g, "").split(",").includes(String(row[k])) : String(row[k]) >= m[2]; });
+  const match = (row, f) => Object.entries(f).every(([k, v]) => { if (v === "not.is.null") return row[k] != null; if (v === "is.null") return row[k] == null;
+    const m = v.match(/^(eq|neq|gte|lt|in)\.(.*)$/s); if (!m) return true; return m[1] === "eq" ? String(row[k]) === m[2] : m[1] === "neq" ? String(row[k]) !== m[2] : m[1] === "in" ? m[2].replace(/^\(|\)$/g, "").split(",").includes(String(row[k])) : m[1] === "lt" ? row[k] != null && String(row[k]) < m[2] : String(row[k]) >= m[2]; });
   const tokenUser = h => { const t = String(h || "").replace(/^Bearer\s+/i, ""); return T.users.find(u => u.token === t); };
 
   async function supabase(u, init = {}) {
@@ -163,8 +164,10 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     if (p.startsWith("/transaction/verify/")) { const t = T.tx.get(decodeURIComponent(p.split("/").pop())); return t ? ok(txData(t)) : res({ status: false, message: "not found" }, 400); }
     if (p === "/bank") return ok([{ name: "GTBank", code: "058", active: true, currency: "NGN" }, { name: "Opay", code: "999992", active: true, currency: "NGN" }]);
     if (p === "/bank/resolve") return url.searchParams.get("account_number") === "0123456789" ? ok({ account_name: "HANNAH ABOH" }) : res({ status: false, message: "Could not resolve" }, 422);
+    if (p === "/subaccount" && m === "POST" && body.settlement_schedule === "weekly" && /merch/.test(body.business_name || "")) { T.merchSubs = (T.merchSubs || []).concat(body); return ok({ subaccount_code: "ACCT_merch", settlement_bank: "Guaranty Trust Bank" }); }
     if (p === "/subaccount" && m === "POST") return ok({ subaccount_code: "ACCT_x", settlement_bank: "Guaranty Trust Bank" });
-    if (p.startsWith("/subaccount/") && m === "PUT") return ok({ subaccount_code: p.split("/").pop() });
+    if (p.startsWith("/subaccount/") && m === "PUT") { T.subUpdates = (T.subUpdates || []).concat({ code: p.split("/").pop(), ...body }); return ok({ subaccount_code: p.split("/").pop() }); }
+    if (p.startsWith("/subaccount/") && m === "GET") return ok({ subaccount_code: p.split("/").pop(), account_number: "0123456789", settlement_bank_code: "058", bank: { code: "058" } });
     if (p.endsWith("/manage/link")) return ok({ link: `${origin}/__paystack-manage` });
     if (p === "/subscription" && m === "POST") { T.subs = (T.subs || []).concat({ start: body.start_date, plan: body.plan, customer: body.customer }); return ok({ subscription_code: "SUB_" + (T.subs.length) }); }
     if (p === "/subscription/disable") { T.subs = (T.subs || []).concat({ off: body.code }); return ok({}); }

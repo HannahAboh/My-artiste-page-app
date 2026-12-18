@@ -79,6 +79,19 @@ button.stat:hover{border-color:var(--ink)}
 .counts button i{width:7px;height:7px;border-radius:50%}
 .counts button:hover{border-color:var(--ink)}
 /* needs a look: why, and a button to act */
+.mitem{display:grid;gap:6px;padding:14px 2px;border-bottom:1px solid var(--line)}
+.mitem:last-child{border-bottom:0}
+.mitem .small a{color:inherit}
+.mchecks{list-style:none;margin:2px 0;padding:0;display:grid;gap:4px}
+.mchecks li::before{content:"✓ ";font-weight:800;color:var(--good)}
+.mchecks li.no::before{content:"! ";color:#c0392b}
+.mside{padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.035)}
+.mside small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-top:4px}
+.mside p{margin:2px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.mrules{margin:16px 0 30px;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card,#fff)}
+.mrules summary{cursor:pointer;font-weight:700}
+.mrules > b{display:block;margin-top:14px}
+.mrules ol,.mrules ul{margin:6px 0 0;padding-left:20px;display:grid;gap:6px}
 .need{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 2px;border-bottom:1px solid var(--line)}
 .need:last-child{border-bottom:0}
 .need .who-t{cursor:pointer;text-align:left;background:none;border:0;padding:0;color:inherit}
@@ -102,6 +115,7 @@ button.stat:hover{border-color:var(--ink)}
     <button type="button" class="sr-it" data-nav="home" title="Overview"><small class="sr-cap">Overview</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Overview</span></button>
     <button type="button" class="sr-it" data-nav="artists" title="Artists"><small class="sr-cap">Artists</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/></svg><span>Artists</span></button>
     <button type="button" class="sr-it" data-nav="income" title="Income"><small class="sr-cap">Income</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/></svg><span>Income</span></button>
+    <button type="button" class="sr-it" data-nav="merch" title="Merch"><small class="sr-cap">Merch</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span>Merch</span></button>
     <button type="button" class="sr-it" data-nav="beta" title="Private beta"><small class="sr-cap">Beta</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>Private beta</span></button>
     <div class="sr-foot">
     <a class="sr-it" href="/dashboard" title="My dashboard" style="text-decoration:none"><small class="sr-cap sr-cap-long">My page</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>My artist dashboard</span></a>
@@ -145,12 +159,13 @@ const ST = {
   paused:{ t:"Paused", c:"t-paused", dot:"#c0392b" },
 };
 const ICON = {
+  merch:'<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   artists:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2a5 5 0 0 1 6 4.8"/>',
   income:'<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16 14.5h2"/>',
   beta:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
 };
-let D = null, B = null, screen = "home", filter = "all", q = "", cur = null, asking = "", err = "";
+let M = null, busyId = "", D = null, B = null, screen = "home", filter = "all", q = "", cur = null, asking = "", err = "";
 const A = () => D?.artists || [];
 const n = k => A().filter(a => a.status === k).length;
 const SCR = () => document.documentElement.classList.contains("ios-scroll") ? $("#app") : (document.scrollingElement || document.documentElement);
@@ -189,6 +204,7 @@ function home() {
     <div class="money2"><div><span class="small">Naira</span><span class="big">${cash(m.NGN, "NGN")}</span>${change(m.NGN, l.NGN, "NGN")}</div><div><span class="small">Dollars</span><span class="big">${cash(m.USD, "USD")}</span>${change(m.USD, l.USD, "USD")}</div></div></div>
   <div class="counts fade"><button type="button" data-go-f="all"><b>${A().length}</b> artists</button>${["paying","free","beta","late","paused"].map(k => `<button type="button" data-go-f="${k}"><i style="background:${ST[k].dot}"></i><b>${n(k)}</b> ${ST[k].t.toLowerCase()}</button>`).join("")}</div>
   <div class="card tight fade"><div class="spread"><span class="label">Needs a look</span><span class="chip plain">${look.length}</span></div><div>${look.map(x => `<div class="need"><span class="av" style="background:${colorFor(x.a.id)}">${esc(ini(x.a.name))}</span><button class="who-t" type="button" data-art="${esc(x.a.id)}"><b>${esc(x.a.name)}</b><span class="why">${x.why}</span></button>${x.act}</div>`).join("") || '<p class="none">Nothing right now. Every page is fine.</p>'}</div></div>
+  ${M && (M.stores?.length || M.reports?.length) ? `<div class="card tight fade"><div class="spread"><span class="label">Merch</span><button class="link small" type="button" data-go="merch">Open</button></div><p class="small">${[M.stores.length ? `<b>${M.stores.length}</b> store${M.stores.length > 1 ? "s" : ""} to check` : "", M.reports.length ? `<b>${M.reports.length}</b> problem report${M.reports.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")}</p></div>` : ""}
   <div class="card tight fade"><div class="spread"><span class="label">Newest artists</span><button class="link small" type="button" data-go-f="all">See all</button></div><div class="rows">${A().slice(0, 3).map(row).join("") || '<p class="none">No artists yet.</p>'}</div></div>`;
 }
 function artists() {
@@ -253,16 +269,53 @@ function beta() {
   h += `<div class="card tight fade"><div class="spread"><span class="label">Testers</span><span class="chip plain">${T.length}</span></div><div class="rows">${T.map(row).join("") || '<p class="none">Nobody yet.</p>'}</div></div>`;
   return h;
 }
+
+// Merch (17 Dec): new stores wait for a check, problem reports wait for a ruling, and the rules in full
+const SHIP_T = sh => !sh ? "Not marked as sent" : sh.method === "rider" ? `Dispatch rider ${esc(sh.riderName || "")} · ${esc(sh.riderPhone || "")}` : sh.method === "bolt" ? `Bolt / inDrive · driver ${esc(sh.driver || "")} · plate ${esc(sh.plate || "")}${sh.trip ? ` · <a href="${esc(sh.trip)}" target="_blank" rel="noopener">trip link</a>` : ""}`
+  : sh.method === "pickup" ? `Pickup${sh.note ? ` · ${esc(sh.note)}` : ""}` : `Courier ${esc(sh.courier || "")}${sh.tracking ? ` · tracking <b>${esc(sh.tracking)}</b>` : " · no tracking number"}${sh.courierDelivered ? ` · courier says delivered ${short(sh.courierDelivered)}` : ""}`;
+const MERCH_RULES = `<details class="mrules"><summary>The rules, in full</summary>
+  <b>How an order works</b>
+  <ol class="small"><li>A fan orders. They don't pay yet.</li><li>The artist accepts within 24 hours and picks how they'll send it, or declines. No answer = cancelled. Nobody has paid, so there's nothing to refund.</li><li>The fan pays within 24 hours. Nigeria: Paystack, straight to the artist's weekly merch payout. Abroad: the artist's own PayPal or Stripe link, and the artist taps "I've been paid". The fan can cancel before paying.</li><li>The artist sends it with proof: courier + tracking number, Bolt or inDrive trip link + driver + plate, rider's name, phone and a photo at the door, or a photo at pickup.</li><li>The fan taps "I got it". If they don't, it counts as delivered 21 days after sending, unless they report a problem.</li></ol>
+  <b>Buyer protection</b>
+  <ul class="small"><li>Fans only pay after the artist has accepted.</li><li>They can report it never arrived, came damaged or is the wrong item.</li><li>The artist has 7 days to show proof, send it again, or refund in full from their own bank (Nigeria) or PayPal/Stripe (abroad).</li><li>While a report is open, the artist's merch payouts are frozen (Nigeria) or their store is paused (abroad).</li><li>If there's no proof, you rule for the fan and the artist must refund. You never pay refunds from your own account.</li></ul>
+  <b>Seller protection</b>
+  <ul class="small"><li>The fan pays before the artist sends anything.</li><li>A courier's "delivered" status ends a "never arrived" claim.</li><li>Reports need a reason and a description; damaged or wrong items need photos and must be reported within 3 days of delivery.</li><li>Reports without proof are closed in the artist's favour. You decide within 2 working days.</li><li>Fans who make false reports are blocked from ordering from any artist.</li></ul>
+  <b>Checking a store</b>
+  <ul class="small"><li>Each artist's store is checked once, the first time they publish a product. Fans can't order until you approve it.</li><li>Look for: the bank account name matches the artist's real name, the page looks real (photo, music, socials), and the products and prices make sense.</li><li>Approving a Nigerian store sets up their weekly merch payout. Donations keep their own payout choice.</li></ul>
+</details>`;
+function merch() {
+  let h = title("Merch", "merch", "New stores to check, and problem reports to decide.");
+  if (!M) return h + `<div class="card fade"><p class="none">Loading…</p></div>`;
+  if (M.error) return h + `<div class="card fade"><p class="msg">${esc(M.error)}</p></div>${MERCH_RULES}`;
+  h += `<div class="card tight fade"><div class="spread"><span class="label">Stores to check</span><span class="chip plain">${M.stores.length}</span></div>${M.stores.map(s => `<div class="mitem">
+      <b>${esc(s.name)}</b><span class="small">${flag(s.country)} ${s.page ? `<a href="${esc(s.page)}" target="_blank" rel="noopener">${esc(s.page.replace(/^https?:\/\//, ""))}</a>` : "No page name"} · ${s.products} product${s.products === 1 ? "" : "s"} · ${esc(s.email)}</span>
+      <ul class="mchecks small"><li class="${s.links || s.bankOk ? "ok" : "no"}">${s.links ? "Uses their own PayPal or Stripe link" : s.bankOk ? `Bank connected${s.bank ? `: <b>${esc(s.bank)}</b>. Does this match their real name?` : ""}` : "No bank connected yet"}</li><li class="${s.phone ? "ok" : "no"}">${s.phone ? "Phone number on their page" : "No phone number on their page"}</li></ul>
+      <div class="acts"><button class="btn good sm" type="button" data-store-yes="${esc(s.id)}"${busyId ? " disabled" : ""}>Approve</button><button class="btn line sm" type="button" data-store-no="${esc(s.id)}"${busyId ? " disabled" : ""}>Say no</button></div></div>`).join("") || '<p class="none">No stores waiting.</p>'}</div>`;
+  h += `<div class="card tight fade"><div class="spread"><span class="label">Problem reports</span><span class="chip plain">${M.reports.length}</span></div>${M.reports.map(r => `<div class="mitem">
+      <b>${esc(r.id)} · ${esc(r.item)} · ${esc(r.amount)}</b><span class="small">${esc(r.fan)} bought from ${esc(r.artist)}${r.paidAt ? ` · paid ${short(r.paidAt)}` : ""}${r.frozen ? " · artist's payouts frozen" : ""}</span>
+      <div class="mside"><small>The fan says</small><p><b>${esc(r.report?.why || "")}</b> ${esc(r.report?.msg || "")}${r.report?.photos ? ` <span class="small">(${r.report.photos} photo${r.report.photos > 1 ? "s" : ""}, sent by email)</span>` : ""}</p></div>
+      <div class="mside"><small>How the artist sent it</small><p>${SHIP_T(r.ship)}</p>${r.report?.proof ? `<small>The artist's proof</small><p>${[r.report.proof.tracking && `Tracking <b>${esc(r.report.proof.tracking)}</b>`, r.report.proof.photo && `<a href="${esc(r.report.proof.photo)}" target="_blank" rel="noopener">Photo</a>`, r.report.proof.note && esc(r.report.proof.note)].filter(Boolean).join(" · ")}</p>` : `<p class="small">No proof from the artist yet.</p>`}</div>
+      <div class="acts"><button class="btn good sm" type="button" data-rep-artist="${esc(r.id)}"${busyId ? " disabled" : ""}>It was delivered · close it</button><button class="btn line sm" type="button" data-rep-fan="${esc(r.id)}"${busyId ? " disabled" : ""}>No proof · artist must refund</button></div></div>`).join("") || '<p class="none">No open reports.</p>'}</div>`;
+  return h + MERCH_RULES;
+}
+const loadMerch = () => api("/api/owner/shop", { signedIn: true }).then(r => { M = r; if (screen === "merch" || screen === "home") draw(false); }, e => { M = { error: e.message, stores: [], reports: [] }; if (screen === "merch") draw(false); });
+async function merchAct(body, btn, done) {
+  busyId = btn.dataset.storeYes || btn.dataset.storeNo || btn.dataset.repArtist || btn.dataset.repFan; draw(false);
+  try { M = await api("/api/owner/shop", { signedIn: true, method: "POST", body }); toast(done); }
+  catch (e) { toast(e.message || "That didn't work. Please try again."); }
+  busyId = ""; draw(false);
+}
 function draw(top = true) {
   const M = $("#main");
   if (!D) { M.innerHTML = err ? `<div class="wait"><div><p class="msg">${esc(err)}</p><p style="margin-top:14px"><a class="btn line" href="/dashboard">Go to your dashboard</a></p></div></div>` : `<div class="wait">Loading…</div>`; return; }
-  M.innerHTML = `<section class="screen">${({ home, artists, income, beta, artist })[screen]()}</section>`;
+  M.innerHTML = `<section class="screen">${({ home, artists, income, beta, artist, merch })[screen]()}</section>`;
   document.querySelectorAll("[data-nav]").forEach(b => b.classList.toggle("here", b.dataset.nav === (screen === "artist" ? "artists" : screen)));
   if (screen === "artists") { list(); $("#q").oninput = e => { q = e.target.value.trim().toLowerCase(); list(); }; }
   if (top) SCR().scrollTop = 0;
 }
 function go(s) {
   screen = s; asking = ""; err = "";
+  if (s === "merch") loadMerch();
   if (s === "beta") api("/api/owner/beta", { signedIn: true }).then(r => { B = r; if (screen === "beta") draw(false); }, e => { B = { error: e.message }; if (screen === "beta") draw(false); });
   draw();
 }
@@ -279,6 +332,10 @@ document.addEventListener("click", e => {
   if (t.hasAttribute("data-so")) { signOut(); location.href = "/login"; return; }
   if (t.dataset.nav) return go(t.dataset.nav);
   if (t.dataset.go) return go(t.dataset.go);
+  if (t.dataset.storeYes) return merchAct({ store: t.dataset.storeYes, yes: true }, t, "Store approved. The artist has been emailed.");
+  if (t.dataset.storeNo) return merchAct({ store: t.dataset.storeNo, yes: false }, t, "Store turned down. The artist has been emailed.");
+  if (t.dataset.repArtist) return merchAct({ report: t.dataset.repArtist, side: "artist" }, t, "Report closed for the artist. Both sides have been emailed.");
+  if (t.dataset.repFan) return merchAct({ report: t.dataset.repFan, side: "fan" }, t, "Ruled for the fan. The artist must refund within 7 days.");
   if (t.dataset.goF) { filter = t.dataset.goF; q = ""; return go("artists"); }
   if (t.dataset.f) { filter = t.dataset.f; return draw(false); }
   if (t.dataset.restore) { cur = A().find(a => a.id === t.dataset.restore); if (cur) { go("artist"); asking = "restore"; draw(false); } return; }
@@ -304,7 +361,7 @@ rail.addEventListener("click", e => { if (e.target.closest("[data-nav],[data-so]
 let tt;
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => el.classList.remove("on"), 2600); }
 draw();
-api("/api/owner", { signedIn: true }).then(r => { D = r; draw(); }, e => { err = e.message; draw(); });
+api("/api/owner", { signedIn: true }).then(r => { D = r; draw(); loadMerch(); }, e => { err = e.message; draw(); });
 }
 </script>
 </body>

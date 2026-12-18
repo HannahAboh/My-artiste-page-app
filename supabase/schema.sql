@@ -203,6 +203,34 @@ drop policy if exists "artists read their own orders" on public.orders;
 create policy "artists read their own orders" on public.orders
   for select to authenticated using (account_id in (select id from public.accounts where user_id = auth.uid()));
 
+-- Pay after the artist accepts (Joshua, 17 Dec 2026, see worker/shop.js). A fan's order starts as 'requested' (nothing
+-- paid). The artist accepts it within 24 hours ('accepted') or declines it ('declined'). The fan then pays within 24
+-- hours ('paid'), or cancels first ('cancelled'). Orders nobody answered or paid in time become 'expired'. Declining
+-- or cancelling before paying needs no refund. Safe to run again.
+alter table public.orders drop constraint if exists orders_status_check;
+alter table public.orders add constraint orders_status_check
+  check (status in ('requested', 'accepted', 'pending', 'paid', 'failed', 'declined', 'cancelled', 'expired'));
+alter table public.orders add column if not exists fan_key     text;         -- the secret in the fan's "pay now" link
+alter table public.orders add column if not exists answer_by   timestamptz;  -- the artist must accept or decline by then
+alter table public.orders add column if not exists reminded_at timestamptz;  -- the artist was reminded a few hours before answer_by
+alter table public.orders add column if not exists accepted_at timestamptz;
+alter table public.orders add column if not exists pay_by      timestamptz;  -- the fan must pay by then
+alter table public.orders add column if not exists plan        text;         -- how the artist said they'll send it
+alter table public.orders add column if not exists pay_mode    text;         -- 'paystack', or 'link' (the artist's own PayPal/Stripe)
+alter table public.orders add column if not exists pay_link    text;
+alter table public.orders add column if not exists closed      jsonb;        -- who declined or cancelled it, why and when
+create index if not exists orders_due_idx on public.orders (status, answer_by, pay_by);
+
+-- Stores are checked before fans can order (17 Dec 2026): 'waiting', 'approved' or 'rejected'. Merch money goes to
+-- its own Paystack subaccount on the same bank, paid out weekly; a problem report freezes it until it's sorted.
+alter table public.accounts add column if not exists store_status     text;
+alter table public.accounts add column if not exists merch_subaccount text;
+alter table public.accounts add column if not exists merch_frozen     boolean not null default false;
+-- stores that were already selling before the check started stay open
+update public.accounts set store_status = 'approved'
+  where store_status is null and id in (select account_id from public.pages
+    where jsonb_typeof(live -> 'shop' -> 'products') = 'array' and jsonb_array_length(live -> 'shop' -> 'products') > 0);
+
 -- ---------------------------------------------------------------------------------------------
 -- Domains bought in the dashboard (added 5 Dec 2026, see worker/domains.js). The artist pays us on Paystack
 -- first; then we buy the name from Cloudflare Registrar and point it at their page. Amounts in kobo (or cents).

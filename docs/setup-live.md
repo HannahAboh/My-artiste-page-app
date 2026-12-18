@@ -142,3 +142,12 @@ To switch the robot check off again, delete those two and tap **Deploy**.
 
 1. Supabase → your project → **Authentication** → **Sign In / Providers** → **Email**.
 2. **Confirm email** must be ON. Tap **Save** if you changed it.
+
+## Merch orders: pay after the artist accepts (December 2026)
+
+How it works now: the fan orders without paying, the artist accepts (or declines) within 24 hours, then the fan pays within 24 hours. New stores are checked by you once (Owner page → **Merch**) before fans can order. Problem reports freeze the artist's merch payouts (Nigeria) or pause their store (international) until it's sorted. You never pay refunds: the artist refunds from their own bank or PayPal.
+
+After merging:
+1. **Run the SQL again**: Supabase → **SQL Editor** → **New query** → paste the raw `supabase/schema.sql` → **Run**. You should see "Success. No rows returned". Stores that were already selling are approved automatically.
+2. **Deploy**: Cloudflare → Workers & Pages → `my-artiste-page-app` → **Deployments** → **Deploy**. This also adds the hourly order check (cancels unanswered or unpaid orders, sends the artist a reminder 6 hours before the deadline).
+3. Open `myartist.page/owner` → **Merch**: approve any store that's waiting.
