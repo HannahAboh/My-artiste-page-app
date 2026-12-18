@@ -10,6 +10,7 @@
 //   pays again        ->  active, everything comes back
 
 import { feeRules, withFee } from "./fees.js";
+import { isOwner } from "./beta.js";
 import { reservedSlug as isReserved } from "./pages.js";
 
 const DAY = 86400000;
@@ -273,6 +274,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
   async function paymentFailed(data) {
     const acc = await findBySubscription(data);
     if (!acc) return { ignored: "unknown account" };
+    if (isOwner(acc, env)) return { ignored: "the owner's own account never pays" };
     if (acc.status !== "active") return { account: acc };
     const updated = await store.updateAccount(acc.id, {
       status: "past_due", grace_until: iso(now().getTime() + graceDays * DAY),
@@ -429,11 +431,30 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return r.status === "paid" ? { status: "paid", email: r.account.email } : { status: r.status };
   }
 
+  /**
+   * The site owner's own account (Joshua, 18 Dec 2026: "my test shouldn't be charged"): free for good. Paystack's
+   * renewal is switched off (once; tried again the next day if Paystack doesn't answer), and the page is never paused.
+   */
+  async function ownerFree(acc, log) {
+    const patch = {};
+    if (acc.subscription_code) {
+      try { await paystack.disableSubscription(acc.subscription_code, acc.subscription_token); patch.subscription_code = null; }
+      catch (e) { if (/not active|already|cancel|not found/i.test(e.message)) patch.subscription_code = null; else console.error("owner renewal not switched off", e.message); }
+    }
+    if (acc.status !== "active") Object.assign(patch, { status: "active", grace_until: null });
+    if (acc.cancel_at_period_end || acc.reminders_sent) Object.assign(patch, { cancel_at_period_end: false, reminders_sent: 0 });
+    if (Object.keys(patch).length) { await store.updateAccount(acc.id, patch); log.push(`owner kept free ${acc.email}`); }
+  }
+
   /** Runs once a day: reminders, grace periods and locking. */
   async function dailyCheck() {
     const t = now().getTime();
     const log = [], budget = { asks: 10 }; // at most 10 questions to Paystack per day (the free plan allows 50 web calls per run)
+    for (const acc of [...await store.accountsByStatus("past_due"), ...await store.accountsByStatus("locked"), ...await store.accountsByStatus("active")]) {
+      if (isOwner(acc, env)) await ownerFree(acc, log);
+    }
     for (const acc of await store.accountsByStatus("past_due")) {
+      if (isOwner(acc, env)) continue;
       if (acc.grace_until && t >= new Date(acc.grace_until).getTime()) {
         await store.updateAccount(acc.id, { status: "locked" });
         await mail.paused(acc.email, { name: acc.full_name, payUrl: renewUrl(acc), site });
@@ -446,7 +467,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       }
     }
     for (const acc of await store.accountsByStatus("active")) {
-      if (!acc.paid_until) continue;
+      if (!acc.paid_until || isOwner(acc, env)) continue;
       const over = t - new Date(acc.paid_until).getTime();
       // free first month, not paid yet: reminders with 10 and 3 days left, then the page pauses until they pay
       if (acc.free_until && !acc.subscription_code && new Date(acc.free_until).getTime() >= new Date(acc.paid_until).getTime()) {

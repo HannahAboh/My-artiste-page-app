@@ -157,6 +157,7 @@ const ST = {
   beta:{ t:"Beta", c:"t-beta", dot:"#6d3fd1" },
   late:{ t:"Payment failed", c:"t-late", dot:"#a85a00" },
   paused:{ t:"Paused", c:"t-paused", dot:"#c0392b" },
+  owner:{ t:"Owner · free", c:"t-free", dot:"#6b6b78" },
 };
 const ICON = {
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -168,6 +169,7 @@ const QS = new URLSearchParams(location.search), unfinished = QS.has("unfinished
 let D = null, B = null, H = null, screen = "home", filter = "all", q = "", cur = null, asking = "", err = "";
 const A = () => D?.artists || [];
 const n = k => A().filter(a => a.status === k).length;
+const artistCount = () => A().filter(a => !a.you).length; // your own account isn't an artist (18 Dec 2026)
 const SCR = () => document.documentElement.classList.contains("ios-scroll") ? $("#app") : (document.scrollingElement || document.documentElement);
 
 const title = (t, ic, sub) => `<div class="head ohead"><h1 class="title"><span class="rv"><span class="rv-in">${t}</span></span><span class="ball"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="fill:none;stroke-width:2" stroke-linecap="round" stroke-linejoin="round">${ICON[ic]}</svg></span></h1><p class="sub">${sub}</p></div>`;
@@ -202,7 +204,7 @@ function home() {
   return title("Owner", "home", "Only you can see this page.") + `
   <div class="card tight fade"><div class="spread"><span class="label">Money this month</span><button class="link small" type="button" data-go="income">All income</button></div>
     <div class="money2"><div><span class="small">Naira</span><span class="big">${cash(m.NGN, "NGN")}</span>${change(m.NGN, l.NGN, "NGN")}</div><div><span class="small">Dollars</span><span class="big">${cash(m.USD, "USD")}</span>${change(m.USD, l.USD, "USD")}</div></div></div>
-  <div class="counts fade"><button type="button" data-go-f="all"><b>${A().length}</b> artists</button>${["paying","free","beta","late","paused"].map(k => `<button type="button" data-go-f="${k}"><i style="background:${ST[k].dot}"></i><b>${n(k)}</b> ${ST[k].t.toLowerCase()}</button>`).join("")}</div>
+  <div class="counts fade"><button type="button" data-go-f="all"><b>${artistCount()}</b> artists</button>${["paying","free","beta","late","paused"].map(k => `<button type="button" data-go-f="${k}"><i style="background:${ST[k].dot}"></i><b>${n(k)}</b> ${ST[k].t.toLowerCase()}</button>`).join("")}</div>
   <div class="card tight fade"><div class="spread"><span class="label">Needs a look</span><span class="chip plain">${look.length}</span></div><div>${look.map(x => `<div class="need"><span class="av" style="background:${colorFor(x.a.id)}">${esc(ini(x.a.name))}</span><button class="who-t" type="button" data-art="${esc(x.a.id)}"><b>${esc(x.a.name)}</b><span class="why">${x.why}</span></button>${x.act}</div>`).join("") || '<p class="none">Nothing right now. Every page is fine.</p>'}</div></div>
   <div class="card tight fade"><div class="spread"><span class="label">Newest artists</span><button class="link small" type="button" data-go-f="all">See all</button></div><div class="rows">${A().slice(0, 3).map(row).join("") || '<p class="none">No artists yet.</p>'}</div></div>`;
 }
@@ -223,6 +225,7 @@ function facts(a) {
   const plan = `${a.plan === "yearly" ? "Yearly" : "Monthly"}${cs ? ` (${cs})` : ""}`;
   const f = [["Country", `${flag(a.country)} ${countryName(a.country)}`.trim()], ["Joined", day(a.joined)]];
   if (a.status === "paying") f.push(["Plan", plan], ["Paid until", day(a.paidUntil)]);
+  if (a.status === "owner") f.push(["Plan", "Free for good"], ["Charged", "Never"]);
   if (a.status === "free") f.push(["Free month", `${left(a.freeUntil)} days left`], ["Ends", day(a.freeUntil)]);
   if (a.status === "beta") f.push(["Pays", "Nothing yet"], ["Free until", "You end the beta"]);
   if (a.status === "late") f.push(["Plan", plan], ["Page pauses", day(a.graceUntil)]);

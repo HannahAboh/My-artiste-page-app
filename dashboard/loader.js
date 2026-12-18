@@ -81,7 +81,11 @@ else {
     // what bringing the page back costs, fee included ("Pay ₦5,178")
     planTotal: pc ? money({ amount: pc[me.plan || "monthly"].total, currency: pc[me.plan || "monthly"].currency }) : "",
     // private beta tester (15 Dec): free until the beta ends, nothing to pay yet
-    plans: me.beta ? {
+    // the site owner's own account: free for good, never charged (Joshua, 18 Dec 2026)
+    plans: me.owner && !me.viewAs ? {
+      monthly: ["Owner", "Free: your own account", "· never charged"],
+      yearly: ["Owner", "Free: your own account", "· never charged"],
+    } : me.beta ? {
       monthly: ["Beta", "Free during the beta", "· free until the beta ends"],
       yearly: ["Beta", "Free during the beta", "· free until the beta ends"],
     } : pc ? {

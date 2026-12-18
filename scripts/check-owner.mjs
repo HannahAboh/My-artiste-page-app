@@ -57,7 +57,7 @@ let D;
   D = await call("/api/owner", { token: owner.token });
   assert.equal(D.status, 200);
   const st = Object.fromEntries(D.artists.map(a => [a.email, a.status]));
-  assert.deepEqual(st, { "hannah@example.com": "paying", "ada@example.com": "paying", "maya@example.com": "free", "grace@example.com": "beta", "tobi@example.com": "late", "liam@example.com": "paused" });
+  assert.deepEqual(st, { "hannah@example.com": "owner", "ada@example.com": "paying", "maya@example.com": "free", "grace@example.com": "beta", "tobi@example.com": "late", "liam@example.com": "paused" });
   assert.equal(D.artists[0].email, "grace@example.com", "newest first");
   assert.equal(D.artists.find(a => a.you).email, "hannah@example.com");
   assert.equal(D.artists.find(a => a.email === "maya@example.com").page, "https://maya.myartist.page");
@@ -166,6 +166,23 @@ let D;
   assert.equal((await call("/api/owner/restore", { method: "POST", body: { id, version: randomUUID() }, token: owner.token })).status, 400);
   assert.equal((await call("/api/owner/restore", { method: "POST", body: { id: maya.id, version: adas.id }, token: owner.token })).status, 400, "a version only goes back to its own artist");
   ok("the owner opens an artist's dashboard and edits, saves and publishes as them; bank, billing and the rest stay view-only; every change is in History and Put this back works (and can be undone)");
+}
+// --- the owner's own account is free for good (18 Dec 2026: "my test shouldn't be charged") ---
+{
+  const me = acc("hannah@example.com");
+  Object.assign(me, { paid_until: at(-5), status: "past_due", grace_until: at(-1), subscription_code: "SUB_secret_1", subscription_token: "tok1" });
+  const billing = makeBilling({ ...services(w.env, w.fetcher), env: w.env });
+  const sent = w.T.mail.length;
+  await billing.dailyCheck();
+  assert.equal(me.status, "active", "never paused");
+  assert.equal(me.subscription_code, null, "Paystack renewal switched off");
+  assert.ok((w.T.subs || []).some(x => x.off === "SUB_secret_1"));
+  assert.ok(!w.T.mail.slice(sent).some(m => m.to === "hannah@example.com"), "no reminder or paused emails to the owner");
+  await billing.dailyCheck();
+  assert.equal(me.status, "active");
+  await billing.handleEvent({ event: "invoice.payment_failed", data: { subscription: { subscription_code: "SUB_secret_1" }, customer: { email: "hannah@example.com" } } });
+  assert.equal(me.status, "active", "a failed card never pauses the owner");
+  ok("the owner's own account is never charged again (Paystack renewal off), never paused and gets no payment emails");
 }
 assert.deepEqual(w.T.errors, []);
 console.log(`\n${n} owner dashboard checks passed`);
