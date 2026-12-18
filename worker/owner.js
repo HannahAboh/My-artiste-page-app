@@ -100,10 +100,13 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
         byYou: k === "paused" && !!paused[a.id], pausedAt: paused[a.id]?.at || null, you: isOwner(a, env), onboarded: !!a.onboarded,
       };
     }).sort((x, y) => String(y.joined || "").localeCompare(String(x.joined || "")));
-    // money: plan payments and domains, in what we keep
+    // money: plan payments and domains, in what we keep. The owner's own account (and its test payments) isn't
+    // income, so it's left out (Joshua, 18 Dec 2026: "nobody has paid yet").
+    const mine = accounts.filter(a => isOwner(a, env)), mineIds = new Set(mine.map(a => a.id)), mineEmails = new Set(mine.map(a => String(a.email || "").toLowerCase()));
+    const notMine = r => !mineIds.has(r.account_id) && !mineEmails.has(String(r.email || "").toLowerCase());
     const money = [
-      ...payments.map(p => ({ who: byId.get(p.account_id)?.artist_name || byId.get(p.account_id)?.spotify_name || p.email, what: p.plan === "yearly" ? "Yearly plan" : p.plan === "monthly" ? "Monthly plan" : "Page plan", amount: kept(p), currency: String(p.currency || "").toUpperCase(), at: p.paid_at })),
-      ...domains.map(d => ({ who: byId.get(d.account_id)?.artist_name || byId.get(d.account_id)?.spotify_name || d.email || "", what: `Domain ${d.domain}`, amount: Number(d.price) || 0, currency: String(d.currency || "").toUpperCase(), at: d.paid_at })),
+      ...payments.filter(notMine).map(p => ({ who: byId.get(p.account_id)?.artist_name || byId.get(p.account_id)?.spotify_name || p.email, what: p.plan === "yearly" ? "Yearly plan" : p.plan === "monthly" ? "Monthly plan" : "Page plan", amount: kept(p), currency: String(p.currency || "").toUpperCase(), at: p.paid_at })),
+      ...domains.filter(notMine).map(d => ({ who: byId.get(d.account_id)?.artist_name || byId.get(d.account_id)?.spotify_name || d.email || "", what: `Domain ${d.domain}`, amount: Number(d.price) || 0, currency: String(d.currency || "").toUpperCase(), at: d.paid_at })),
     ].filter(m => m.at && m.amount > 0).sort((x, y) => String(y.at).localeCompare(String(x.at)));
     const month = iso(now()).slice(0, 7);
     const sum = (list, cur) => list.filter(m => m.currency === cur).reduce((s, m) => s + m.amount, 0);
