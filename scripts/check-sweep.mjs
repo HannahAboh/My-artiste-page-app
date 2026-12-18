@@ -283,7 +283,10 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.equal((w.T.refunds || []).length, 0, "no refunds anywhere: nobody paid before the artist accepted");
   // tracking needs the email it was paid with (or the key)
   assert.equal((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&email=someone@example.com`)).status, 404);
-  const t = await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id.toLowerCase()}&email=FAN@example.com`);
+  assert.deepEqual((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id.toLowerCase()}&email=FAN@example.com`)).open, { id: r.id, key: r.key }, "number + email open the fan's own order page");
+  const t = await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&key=${r.key}`);
+  assert.match((await fan("got", r, {})).error, /hasn't been sent/, "no 'I got it' before it's sent");
+  assert.equal(w.T.orders.find(o => o.id === r.id).got_at, undefined);
   assert.match(t.order.item, /Tee \(M\) ×2, Poster/); assert.equal(t.order.address, undefined, "tracking never shows the address");
   // 4. mark as sent: Bolt needs the driver and plate; a courier gets a Track my parcel link
   assert.match((await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "bolt", driver: "Emeka" } })).error, /plate/);

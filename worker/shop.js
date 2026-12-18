@@ -576,6 +576,8 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
     async got(acc, id, email, key) {
       const o = await this.find(acc, id, email, key);
       if (!o) return { error: "We couldn't find that order." };
+      // "I got it" only once it's on its way (a paid order not sent yet can't be delivered)
+      if (!o.sent_at) return { error: "It hasn't been sent yet." };
       if (!o.got_at) await store.updateOrder(o.id, { got_at: new Date().toISOString() });
       return { ok: true };
     },

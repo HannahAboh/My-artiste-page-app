@@ -99,17 +99,18 @@ for (const [label, opts] of sizes) {
     // sent by courier: the fan's Track my parcel button opens DHL with the number filled in
     await a.me("/api/orders/ship", { method: "POST", body: { id: o.id, method: "courier", courier: "DHL", tracking: "JD0123" } });
     await p.goto(`${w.origin}/p/${a.acc.slug}?order=${o.id}&key=${o.fan_key}`, { waitUntil: "domcontentloaded" });
-    await p.locator("[data-track]").click();
-    const go = p.locator("#trkBody .otrk-go");
-    await go.waitFor({ timeout: 8000 }).catch(async () => console.log(tag, "TRACK STUCK", await p.evaluate(() => [document.getElementById("trk")?.hidden, document.getElementById("trkBody")?.innerText.slice(0, 300), document.getElementById("shpCard").innerText.slice(0, 300)]), errs));
+    // the order page itself has Track my parcel (no second tracker screen)
+    const go = p.locator('#shpCard a[href*="dhl.com"]');
+    await go.waitFor({ timeout: 8000 }).catch(async () => console.log(tag, "TRACK STUCK", await p.evaluate(() => document.getElementById("shpCard").innerText.slice(0, 300)), errs));
     ok(/dhl\.com.*tracking-id=JD0123/.test(await go.getAttribute("href")), `${tag}: Track my parcel opens DHL with the number`);
-    const tb = await p.evaluate(() => { const c = document.getElementById("trkBody"); return { over: document.documentElement.scrollWidth - innerWidth, text: c.innerText }; });
+    ok(await p.locator("#shpCard [data-got]").count() === 1, `${tag}: "I got it" is on the order page once it's sent`);
+    const tb = await p.evaluate(() => { const c = document.getElementById("shpCard"); return { over: document.documentElement.scrollWidth - innerWidth, text: c.innerText }; });
     ok(tb.over <= 1 && /JD0123/.test(tb.text) && /Copy/.test(tb.text), `${tag}: tracking shows the number with Copy, and fits`);
     // a damaged item: the fan reports it with a photo straight from their phone (shrunk, uploaded, linked to the report)
     if (!links && ["iPhone upright", "laptop"].includes(label)) {
       const row = w.T.orders.find(x => x.id === o.id); row.paid_at = new Date(Date.now() - 15 * 864e5).toISOString(); row.ship = { ...row.ship, method: "rider", riderName: "Musa", riderPhone: "0803" };
       await p.goto(`${w.origin}/p/${a.acc.slug}?order=${o.id}&key=${o.fan_key}`, { waitUntil: "domcontentloaded" });
-      await p.locator("[data-track]").click(); await p.locator("#trkReport").click();
+      await p.locator("[data-report]").click(); await p.locator("#trkWhy").waitFor();
       await p.selectOption("#trkWhy", "It arrived damaged"); await p.fill("#trkMsg", "The shirt came torn at the collar");
       const png = await p.screenshot({ clip: { x: 0, y: 0, width: 40, height: 40 } });
       await p.setInputFiles("#trkPhotos", { name: "torn.png", mimeType: "image/png", buffer: png });

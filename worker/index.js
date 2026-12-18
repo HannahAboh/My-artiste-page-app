@@ -841,6 +841,8 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/order/status")) return json(await shop.status(acc, url.searchParams.get("reference")));
       if (is("GET", "/api/order/track")) {
         const o = await shop.find(acc, url.searchParams.get("id"), url.searchParams.get("email"), url.searchParams.get("key"));
+        // order number + email: open the fan's calm order page (same screen as the email link), not a second tracker (Joshua, 18 Dec)
+        if (o && !url.searchParams.get("key") && o.fan_key) return json({ open: { id: o.id, key: o.fan_key } });
         if (o) return json({ order: trackView(o) });
         // not paid yet: the order number + email open their order page instead (the Pay button is there once accepted)
         const open = !url.searchParams.get("key") && await shop.findOpen(acc, url.searchParams.get("id"), url.searchParams.get("email"));
