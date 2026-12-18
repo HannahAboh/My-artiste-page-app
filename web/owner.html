@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Owner · myartist.page</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <!-- The owner's dashboard (Joshua, 15 Dec 2026): only for an owner account (OWNER_PAGES / OWNER_EMAILS, worker/beta.js).
      web/owner.html is MADE from this file by "npm run dashboard": it copies in the artist dashboard's own styles
      (dashboard/prototype.html), so both dashboards always look the same. Edit this file, not web/owner.html. -->
@@ -911,6 +914,14 @@ body.rail .sr-cap{letter-spacing:0;text-transform:none}
 .btn.sm{font-size:13.5px}
 body.rail .dock .pubbar .btn{letter-spacing:0}
 .ball{box-shadow:none}
+
+/* myartist.page logo (Joshua, 18 Dec 2026: "Two arches": indigo arch = the artist, pink arch = the fans, pink dot) */
+.mk{display:block;flex:none;height:24px;width:auto;overflow:visible}
+.mk path{fill:none;stroke-width:16;stroke-linecap:round}.mk .a1{stroke:var(--band)}.mk .a2{stroke:var(--acc);opacity:.9}.mk .dt{fill:var(--acc)}
+.sr-brand .sr-wm{font:800 17px/1 var(--f);letter-spacing:-.035em;color:var(--band);text-transform:none}
+.sr-wm em{font-style:normal;color:var(--acc)}
+.sr-brand{gap:8px}
+body.rail .rail-logo{height:26px;width:auto}
 </style>
 <style>
 /* ---- owner dashboard: same parts as the artist dashboard, no preview column ---- */
