@@ -283,3 +283,27 @@ alter table public.settings enable row level security;   -- no policies: only th
 -- renew_notice: which heads-up was already sent, for example "2027-01-15:3", so each one goes out once.
 alter table public.accounts add column if not exists next_charge_at timestamptz;
 alter table public.accounts add column if not exists renew_notice text;
+
+-- ---------------------------------------------------------------------------------------------
+-- Owner opens an artist's dashboard (added 17 Dec 2026, see worker/owner.js).
+-- page_versions: a copy of the page each time it's published, so the owner can put an earlier one back.
+-- owner_log: what the owner changed while editing as an artist.
+create table if not exists public.page_versions (
+  id          uuid primary key default gen_random_uuid(),
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  live        jsonb not null,
+  by_owner    boolean not null default false,
+  note        text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists page_versions_account_idx on public.page_versions (account_id, created_at desc);
+alter table public.page_versions enable row level security;   -- no policies: only the website's server reads or writes it
+
+create table if not exists public.owner_log (
+  id          bigint generated always as identity primary key,
+  account_id  uuid not null references public.accounts (id) on delete cascade,
+  action      text not null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists owner_log_account_idx on public.owner_log (account_id, created_at desc);
+alter table public.owner_log enable row level security;

@@ -13,8 +13,8 @@ const DAY = 86400000, t0 = Date.now(), at = d => new Date(t0 + d * DAY).toISOStr
 
 const w = makeWorld({ port: 8898 });
 w.env.PLAN_CURRENCIES = "NGN,USD"; w.env.FREE_DAYS = "30"; w.env.ROOT_DOMAIN = "myartist.page";
-const call = async (path, { method = "GET", body, token } = {}) => {
-  const r = await w.handle(new Request(w.origin + path, { method, headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) }, body: body ? JSON.stringify(body) : undefined }));
+const call = async (path, { method = "GET", body, token, as } = {}) => {
+  const r = await w.handle(new Request(w.origin + path, { method, headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }), ...(as && { "X-View-As": as }) }, body: body ? JSON.stringify(body) : undefined }));
   return { status: r.status, ...(await r.json().catch(() => ({}))) };
 };
 const person = (email, acc = {}) => {
@@ -62,14 +62,15 @@ let D;
   assert.equal(D.artists.find(a => a.you).email, "hannah@example.com");
   assert.equal(D.artists.find(a => a.email === "maya@example.com").page, "https://maya.myartist.page");
   assert.equal(D.artists.find(a => a.email === "liam@example.com").byYou, false);
-  assert.deepEqual(D.income.month, { NGN: 500000 + 3800000, USD: 5000 });
+  // the owner's own payments (Hannah's plan and domain here) aren't income (18 Dec 2026)
+  assert.deepEqual(D.income.month, { NGN: 500000, USD: 5000 });
   assert.deepEqual(D.income.lastMonth, { NGN: 0, USD: 500 }, "last month, to compare");
-  assert.deepEqual(D.income.total, { NGN: 500000 + 5000000 + 3800000, USD: 5500 });
-  assert.equal(D.income.latest.length, 5);
-  assert.ok(D.income.latest.some(p => p.what === "Domain hannahaboh.com"));
+  assert.deepEqual(D.income.total, { NGN: 500000, USD: 5500 });
+  assert.equal(D.income.latest.length, 3);
+  assert.ok(!D.income.latest.some(p => p.what === "Domain hannahaboh.com" || p.who === "Hannah Aboh"), "the owner's own payments are left out");
   const text = JSON.stringify(D);
   for (const secret of ["SUB_secret", "AUTH_secret", "authorization", "subscription"]) assert.ok(!text.includes(secret), `no ${secret} in the owner's data`);
-  ok("all artists, Nigerian and international: paying, free month, beta, payment failed, paused; income in naira and dollars after Paystack's fee; no card codes");
+  ok("all artists, Nigerian and international: paying, free month, beta, payment failed, paused; income in naira and dollars after Paystack's fee, without the owner's own payments; no card codes");
 }
 
 // --- pause and restore ---
@@ -114,6 +115,57 @@ let D;
   assert.equal((await call("/api/owner/act", { method: "POST", body: { id: acc("ada@example.com").id, action: "delete" }, token: owner.token })).status, 400);
   assert.equal(acc("ada@example.com").status, "active");
   ok("the owner's own page can't be paused; unknown artists and unknown buttons do nothing");
+}
+// --- open an artist's dashboard (17 Dec 2026): edit as them, view-only bank, every change recorded, History ---
+{
+  const a = acc("ada@example.com"), id = a.id, maya = acc("maya@example.com");
+  const v1 = { name: "Ada Okafor", bio: { short: "First words" } };
+  w.T.pages.set(id, { account_id: id, draft: v1, live: v1, published_at: at(-3) });
+  // only the owner, and only with a real artist
+  assert.equal((await call("/api/me", { token: stranger.token, as: maya.id })).status, 403, "an artist can't open another artist's dashboard");
+  assert.equal((await call("/api/page", { as: id })).status, 401);
+  assert.equal((await call("/api/me", { token: owner.token, as: randomUUID() })).status, 404);
+  const me = await call("/api/me", { token: owner.token, as: id });
+  assert.equal(me.email, "ada@example.com"); assert.equal(me.viewAs.id, id); assert.equal(me.owner, undefined); assert.equal(me.needsPassword, false);
+  assert.deepEqual((await call("/api/page", { token: owner.token, as: id })).draft, v1, "the owner sees the artist's own page");
+  // edit, save, publish as Ada
+  const v2 = { name: "Ada Okafor", bio: { short: "Fixed by the owner" } };
+  assert.equal((await call("/api/page", { method: "PUT", body: { draft: v2 }, token: owner.token, as: id })).ok, true);
+  await call("/api/page", { method: "PUT", body: { draft: { ...v2, x: 1 } }, token: owner.token, as: id });
+  assert.equal(w.T.pages.get(id).draft.bio.short, "Fixed by the owner");
+  assert.deepEqual(w.T.pages.get(owner.id)?.draft, undefined, "the owner's own page is untouched");
+  await call("/api/page", { method: "PUT", body: { draft: v2 }, token: owner.token, as: id });
+  assert.equal((await call("/api/page/publish", { method: "POST", token: owner.token, as: id })).ok, true);
+  assert.equal(w.T.pages.get(id).live.bio.short, "Fixed by the owner");
+  // view-only: bank, billing, domains, orders, mailing list
+  for (const [m, pth] of [["POST", "/api/payout"], ["POST", "/api/billing/cancel"], ["POST", "/api/domains/buy"], ["DELETE", "/api/fans"], ["POST", "/api/orders/ship"], ["POST", "/api/support"]]) {
+    const r = await call(pth, { method: m, body: {}, token: owner.token, as: id });
+    assert.equal(r.status, 403, `${m} ${pth} is view-only`); assert.match(r.error, /view-only/);
+  }
+  // History: one line per kind of change (saves within 30 minutes are one line), one copy per Publish
+  let h = await call(`/api/owner/history?id=${id}`, { token: owner.token });
+  assert.deepEqual(h.log.map(l => l.action), ["Saved changes"]);
+  assert.equal(h.versions.length, 1); assert.equal(h.versions[0].byOwner, true); assert.equal(h.versions[0].current, true);
+  assert.equal((await call(`/api/owner/history?id=${id}`, { token: stranger.token })).status, 403);
+  // Ada publishes something new herself; then the owner puts back his version, and can undo that too
+  w.T.pages.set(id, { ...w.T.pages.get(id), draft: { name: "Ada Okafor", bio: { short: "Ada's own" } } });
+  await call("/api/page/publish", { method: "POST", token: stranger.token });
+  await call("/api/page/publish", { method: "POST", token: stranger.token });
+  h = await call(`/api/owner/history?id=${id}`, { token: owner.token });
+  assert.equal(h.versions.length, 2, "publishing the same thing twice keeps one copy");
+  assert.equal(h.versions[0].byOwner, false);
+  const mine = h.versions.find(v => v.byOwner);
+  assert.equal((await call("/api/owner/restore", { method: "POST", body: { id, version: mine.id }, token: stranger.token })).status, 403);
+  h = await call("/api/owner/restore", { method: "POST", body: { id, version: mine.id }, token: owner.token });
+  assert.equal(h.ok, true);
+  assert.equal(w.T.pages.get(id).live.bio.short, "Fixed by the owner"); assert.equal(w.T.pages.get(id).draft.bio.short, "Fixed by the owner");
+  assert.match(h.versions[0].note, /^Put back the version from/); assert.equal(h.versions[0].current, true);
+  const adas = h.versions.find(v => !v.byOwner);
+  await call("/api/owner/restore", { method: "POST", body: { id, version: adas.id }, token: owner.token });
+  assert.equal(w.T.pages.get(id).live.bio.short, "Ada's own", "undo");
+  assert.equal((await call("/api/owner/restore", { method: "POST", body: { id, version: randomUUID() }, token: owner.token })).status, 400);
+  assert.equal((await call("/api/owner/restore", { method: "POST", body: { id: maya.id, version: adas.id }, token: owner.token })).status, 400, "a version only goes back to its own artist");
+  ok("the owner opens an artist's dashboard and edits, saves and publishes as them; bank, billing and the rest stay view-only; every change is in History and Put this back works (and can be undone)");
 }
 assert.deepEqual(w.T.errors, []);
 console.log(`\n${n} owner dashboard checks passed`);

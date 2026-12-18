@@ -12,8 +12,53 @@
 // it back exactly. If the artist pays while paused, the normal payment code makes the page live again.
 // Restore a page that paused because it wasn't paid: RESTORE_DAYS free days (default 7), then the usual
 // reminder email and it pauses again by itself if they still haven't paid.
+//
+// Open an artist's dashboard (Joshua, 17 Dec 2026): the owner opens /dashboard?as=<artist id>. The dashboard
+// sends the header X-View-As on every /api/ call; the server checks the signed-in person is the owner and then
+// answers as that artist (see viewAs in index.js). Only the writes in VIEW_AS_WRITES are allowed (page, photos,
+// bookings); bank details, billing, domains, orders and the mailing list stay view-only. Every change is written
+// to owner_log, and every Publish keeps a copy in page_versions so History can put an earlier version back.
 
 const DAY = 86400000;
+
+/** What the owner may change while editing as an artist, and how it shows in History ("" = shown as a version). */
+export const VIEW_AS_WRITES = {
+  "PUT /api/page": "Saved changes",
+  "POST /api/page/publish": "",
+  "POST /api/page/song": "Added a song",
+  "POST /api/page/spotify": "Updated songs from Spotify",
+  // photos aren't a line of their own: the dashboard prepares them by itself (cut-outs), and a new photo shows as "Saved changes"
+  "POST /api/photos": "",
+  "DELETE /api/photos": "",
+  "POST /api/bookings/status": "Updated a booking request",
+};
+
+/** Same settings? (the database may keep keys in another order) */
+const stable = v => Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + stable(v[k])).join(",")}}` : JSON.stringify(v ?? null);
+export const samePage = (a, b) => stable(a) === stable(b);
+
+/** Keeps a copy of a published page (newest 30 per artist). Never stops a Publish if it fails (for example before the database update). */
+export async function keepVersion(store, accountId, live, { byOwner = false, note = "" } = {}, keep = 30) {
+  if (!live) return null;
+  try {
+    const last = await store.latestVersion(accountId);
+    if (last && samePage(last.live, live)) return null;
+    const v = await store.addVersion({ account_id: accountId, live, by_owner: byOwner, note: note || null });
+    const all = await store.versions(accountId, 100);
+    await store.deleteVersions(all.slice(keep).map(r => r.id));
+    return v;
+  } catch (e) { console.error("page version not kept:", e.message); return null; }
+}
+
+/** Notes a change the owner made as an artist. The same change again within 30 minutes is one line. */
+export async function logOwner(store, accountId, action, at = new Date()) {
+  if (!action) return;
+  try {
+    const [last] = await store.ownerLog(accountId, 1);
+    if (last && last.action === action && at - new Date(last.created_at) < 30 * 60000) return;
+    await store.addOwnerLog({ account_id: accountId, action });
+  } catch (e) { console.error("owner log not kept:", e.message); }
+}
 
 export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }) {
   const iso = d => new Date(d).toISOString();
@@ -55,10 +100,13 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
         byYou: k === "paused" && !!paused[a.id], pausedAt: paused[a.id]?.at || null, you: isOwner(a, env), onboarded: !!a.onboarded,
       };
     }).sort((x, y) => String(y.joined || "").localeCompare(String(x.joined || "")));
-    // money: plan payments and domains, in what we keep
+    // money: plan payments and domains, in what we keep. The owner's own account (and its test payments) isn't
+    // income, so it's left out (Joshua, 18 Dec 2026: "nobody has paid yet").
+    const mine = accounts.filter(a => isOwner(a, env)), mineIds = new Set(mine.map(a => a.id)), mineEmails = new Set(mine.map(a => String(a.email || "").toLowerCase()));
+    const notMine = r => !mineIds.has(r.account_id) && !mineEmails.has(String(r.email || "").toLowerCase());
     const money = [
-      ...payments.map(p => ({ who: byId.get(p.account_id)?.artist_name || byId.get(p.account_id)?.spotify_name || p.email, what: p.plan === "yearly" ? "Yearly plan" : p.plan === "monthly" ? "Monthly plan" : "Page plan", amount: kept(p), currency: String(p.currency || "").toUpperCase(), at: p.paid_at })),
-      ...domains.map(d => ({ who: byId.get(d.account_id)?.artist_name || byId.get(d.account_id)?.spotify_name || d.email || "", what: `Domain ${d.domain}`, amount: Number(d.price) || 0, currency: String(d.currency || "").toUpperCase(), at: d.paid_at })),
+      ...payments.filter(notMine).map(p => ({ who: byId.get(p.account_id)?.artist_name || byId.get(p.account_id)?.spotify_name || p.email, what: p.plan === "yearly" ? "Yearly plan" : p.plan === "monthly" ? "Monthly plan" : "Page plan", amount: kept(p), currency: String(p.currency || "").toUpperCase(), at: p.paid_at })),
+      ...domains.filter(notMine).map(d => ({ who: byId.get(d.account_id)?.artist_name || byId.get(d.account_id)?.spotify_name || d.email || "", what: `Domain ${d.domain}`, amount: Number(d.price) || 0, currency: String(d.currency || "").toUpperCase(), at: d.paid_at })),
     ].filter(m => m.at && m.amount > 0).sort((x, y) => String(y.at).localeCompare(String(x.at)));
     const month = iso(now()).slice(0, 7);
     const sum = (list, cur) => list.filter(m => m.currency === cur).reduce((s, m) => s + m.amount, 0);
@@ -109,5 +157,37 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
     return { error: "Unknown button." };
   }
 
-  return { overview, act };
+  const day = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
+
+  /** History on the owner's artist screen: published versions (newest first) and what the owner changed. */
+  async function history(id) {
+    const acc = id && (await store.findAccount({ id }));
+    if (!acc) return { error: "That artist wasn't found. Refresh the page and try again." };
+    let versions, log;
+    try { [versions, log] = await Promise.all([store.versions(id), store.ownerLog(id)]); }
+    catch { return { needsDb: true, versions: [], log: [] }; }
+    const page = await store.getPage(id);
+    return {
+      publishedAt: page?.published_at || null,
+      unpublished: !!page?.live && !samePage(page.draft, page.live),
+      versions: versions.map((v, i) => ({ id: v.id, at: v.created_at, byOwner: !!v.by_owner, note: v.note || "", current: i === 0 && !!page?.live })),
+      log: log.map(l => ({ action: l.action, at: l.created_at })),
+    };
+  }
+
+  /** "Put this back": makes an earlier version the live page (and the dashboard's copy). What was there is kept first, so it can be undone. */
+  async function restore(id, versionId) {
+    const acc = id && (await store.findAccount({ id }));
+    if (!acc) return { error: "That artist wasn't found. Refresh the page and try again." };
+    const v = versionId && (await store.getVersion(id, versionId).catch(() => null));
+    if (!v) return { error: "That version wasn't found. Refresh the page and try again." };
+    const page = await store.getPage(id);
+    if (page?.draft && page.live && !samePage(page.draft, page.live)) await keepVersion(store, id, page.draft, { note: "Changes that weren't published yet" });
+    if (page?.live) await keepVersion(store, id, page.live, { note: "What fans saw before you put an earlier version back" });
+    await store.savePage(id, { draft: v.live, live: v.live, published_at: iso(now()) });
+    await store.addVersion({ account_id: id, live: v.live, by_owner: true, note: `Put back the version from ${day(v.created_at)}` });
+    return { ok: true };
+  }
+
+  return { overview, act, history, restore };
 }

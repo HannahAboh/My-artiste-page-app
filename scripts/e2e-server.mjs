@@ -33,7 +33,7 @@ const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly 
 
 export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const origin = `http://localhost:${port}`;
-  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [], settings: [{ key: "signups", value: { open: true } }] }; // tests start with public sign-ups open (live default: paused)
+  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], versions: [], ownerLog: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [], settings: [{ key: "signups", value: { open: true } }] }; // tests start with public sign-ups open (live default: paused)
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
   const match = (row, f) => Object.entries(f).every(([k, v]) => { if (v === "not.is.null") return row[k] != null; if (v === "is.null") return row[k] == null;
@@ -100,7 +100,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     }
     // --- tables ---
     const table = p.split("/").pop();
-    const rows = { domains: T.domains, orders: T.orders, accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings }[table];
+    const rows = { domains: T.domains, orders: T.orders, accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings, page_versions: T.versions, owner_log: T.ownerLog }[table];
     const conflict = url.searchParams.get("on_conflict"), prefer = hdr("Prefer") || "";
     // small site-wide settings (the private beta): an upsert by key replaces the value
     if (table === "settings") {
@@ -120,7 +120,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
       if (m === "POST") {
         if (conflict) { const keys = conflict.split(","); if (rows.some(r => keys.every(k => r[k] === body[k]))) return res([], 201); }
         if (table === "accounts" && rows.some(r => r.email === body.email)) return res({ message: "duplicate key value violates unique constraint" }, 409);
-        const row = { ...(table === "accounts" && { id: randomUUID(), user_id: null, slug: null, onboarded: false, reminders_sent: 0, cancel_at_period_end: false }), ...(["fans", "bookings", "domains"].includes(table) && { id: rows.length + 1 }), created_at: new Date().toISOString(), ...body };
+        const row = { ...(table === "accounts" && { id: randomUUID(), user_id: null, slug: null, onboarded: false, reminders_sent: 0, cancel_at_period_end: false }), ...(["fans", "bookings", "domains", "owner_log"].includes(table) && { id: rows.length + 1 }), ...(table === "page_versions" && { id: randomUUID(), by_owner: false }), created_at: new Date(Date.now() + (["page_versions", "owner_log"].includes(table) ? rows.length : 0)).toISOString(), ...body };
         rows.push(row); return res(prefer.includes("return=representation") ? [row] : undefined, 201);
       }
       if (m === "PATCH") { const hit = rows.filter(r => match(r, f)); hit.forEach(r => Object.assign(r, body)); return res(prefer.includes("return=representation") ? hit : undefined); }
