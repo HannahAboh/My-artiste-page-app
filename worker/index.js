@@ -73,6 +73,7 @@ import { makeOwner, VIEW_AS_WRITES, keepVersion, logOwner, samePage } from "./ow
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug, blockedSlug } from "./pages.js";
 import { newNonce, pageCsp, withNonce, allowed, notRobot, sealBankChange, openBankChange, BANK_LINK_HOURS } from "./security.js";
 import { escHtml } from "./render.js";
+import { slugTaken, accountBySlug, rememberMove, movedFrom } from "./moved.js";
 
 const json = (data, status = 200, extra = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...extra } });
@@ -114,8 +115,7 @@ async function uniqueSlug(store, name, accId, env) {
   const base = slugify(name);
   for (let i = 1; i < 50; i++) {
     const slug = i === 1 ? base : `${base}-${i}`;
-    const taken = blockedSlug(slug, env) ? { id: "reserved" } : await store.findAccount({ slug });
-    if (!taken || taken.id === accId) return slug;
+    if (!(await slugTaken(store, env, slug, accId))) return slug;
   }
   return `${base}-${Date.now().toString(36)}`;
 }
@@ -233,7 +233,7 @@ async function firstPage(env, store, acc, b, fetcher = fetch) {
   if (!acc.slug) {
     // security 18 Dec: the address they asked for at sign-up (want_slug) is given now that they've signed in, if still free
     const want = acc.want_slug ? slugify(acc.want_slug) : "";
-    const free = want && want !== "artist" && !blockedSlug(want, env) && !(await store.findAccount({ slug: want }));
+    const free = want && want !== "artist" && !(await slugTaken(store, env, want, acc.id));
     patch.slug = free ? want : await uniqueSlug(store, name, acc.id, env);
   }
   const updated = await store.updateAccount(acc.id, patch);
@@ -386,7 +386,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const b = await readJson(request);
       if (!(await notRobot(env, request, b.botCheck, fetcher))) return robot(); // security review 18 Dec: no robot sign-ups
       const pageName = b.pageName ? slugify(b.pageName) : "";
-      if (pageName && (blockedSlug(pageName, env) || await store.findAccount({ slug: pageName }))) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
+      if (pageName && await slugTaken(store, env, pageName)) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
       const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName, claimHash: b.claimHash };
       // private beta invite link (beta.js): free until the owner ends the beta, no card, no limit for now
       if (b.invite && !b.renew) {
@@ -479,8 +479,9 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const want = String(url.searchParams.get("name") || "").slice(0, 60);
       const name = slugify(want);
       if (!want.trim() || name === "artist" && !/artist/i.test(want)) return json({ name: "", available: false });
-      const free = async n => !blockedSlug(n, env) && !(await store.findAccount({ slug: n }));
+      const free = async n => !(await slugTaken(store, env, n));
       if (await free(name)) return json({ name, available: true });
+      if (blockedSlug(name, env)) return json({ name, available: false, reserved: true, suggest: "" });
       let suggest = "";
       for (const n of [`${name}-music`, `${name}-official`, `${name}-2`]) if (await free(n)) { suggest = n; break; }
       return json({ name, available: false, suggest });
@@ -605,8 +606,8 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       return json({ ...accountSummary(r.account, env), pageUrl: pageUrlFor(r.account.slug, env, url.origin), filled: r.filled });
     }
 
-    // "Your page link" (beta sign-up, last step, Joshua 15 Dec): the link is made from their name after Spotify,
-    // and they can change it here. Only before their page has ever gone live, so no link a fan has seen breaks.
+    // Change their page address ("Your page link" in the beta sign-up, and Settings > Your web address any time,
+    // Joshua 18 Dec). If the page has been live, the old address sends fans to the new one for 90 days (worker/moved.js).
     if (is("POST", "/api/page-name")) {
       if (!(await allowed(env, request, "page-name"))) return tooFast();
       const { user, acc } = await signedIn(request, store);
@@ -614,14 +615,17 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!acc) return json({ error: "No plan found for this email." }, 404);
       const want = String((await readJson(request)).name || "").slice(0, 60);
       const slug = slugify(want);
-      const link = s => ({ slug: s, pageUrl: pageUrlFor(s, env, url.origin) });
-      if (slug === acc.slug) return json(link(slug));
+      const link = (s, moved) => ({ slug: s, pageUrl: pageUrlFor(s, env, url.origin), liveUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrlFor(s, env, url.origin), moved: moved || null });
+      if (slug === acc.slug) return json(link(slug, await movedFrom(store, acc.id)));
       if (!want.trim() || slug.length < 2 || (slug === "artist" && !/artist/i.test(want))) return json({ error: "Please type a name for your link: letters, numbers and dashes." }, 400);
-      if (acc.custom_domain || (await store.getPage(acc.id))?.live) return json({ error: "Your page is already live, so its link can't be changed here." }, 400);
       const taken = { error: "Someone has that one. Try another.", taken: true };
-      if (blockedSlug(slug, env) || await store.findAccount({ slug })) return json(taken, 400);
+      if (await slugTaken(store, env, slug, acc.id)) return json(taken, 400);
       try { await store.updateAccount(acc.id, { slug }); } catch { return json(taken, 400); } // someone took it a moment ago
-      return json(link(slug));
+      const live = !!(await store.getPage(acc.id))?.live;
+      let until = null;
+      try { until = await rememberMove(store, { accId: acc.id, from: acc.slug, to: slug, live }); }
+      catch (e) { console.error("could not keep the old address forwarding", acc.slug, e.message); }
+      return json(link(slug, until ? { slug: acc.slug, until } : null));
     }
 
     // A Spotify photo passed through our own address, so the dashboard can read its pixels (for the cut-out
@@ -661,7 +665,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (b["bot-field"] || b.company) return json({ ok: true });
       if (!(await allowed(env, request, "booking"))) return tooFast();
       if (!(await notRobot(env, request, b.botCheck, fetcher))) return robot();
-      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      const { acc } = await accountBySlug(store, url.searchParams.get("slug") || "");
       if (!acc || acc.status === "locked") return json({ error: "This page isn't taking messages right now." }, 404);
       const t = v => String(v ?? "").trim();
       const row = { account_id: acc.id, kind: t(b.kind).slice(0, 30) || "Booking", name: t(b.name).slice(0, 100), email: cleanEmail(b.email).slice(0, 200),
@@ -682,7 +686,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (b["bot-field"] || b.company) return json({ ok: true });
       if (!(await allowed(env, request, "register", cleanEmail(b.email)))) return tooFast();
       if (!(await notRobot(env, request, b.botCheck, fetcher))) return robot();
-      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      const { acc } = await accountBySlug(store, url.searchParams.get("slug") || "");
       if (!acc || acc.status === "locked") return json({ error: "This page isn't taking registrations right now." }, 404);
       const page = await store.getPage(acc.id);
       const id = String(url.searchParams.get("event") || "");
@@ -732,7 +736,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const page = await store.getPage(acc.id);
       const pageUrl = pageUrlFor(acc.slug, env, url.origin);
       if (is("GET", "/api/page")) {
-        return json({ slug: acc.slug, pageUrl, liveUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrl, locked: acc.status === "locked", draft: page?.draft || null, live: page?.live || null, publishedAt: page?.published_at || null, updatedAt: page?.updated_at || null,
+        return json({ slug: acc.slug, pageUrl, liveUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrl, moved: await movedFrom(store, acc.id), locked: acc.status === "locked", draft: page?.draft || null, live: page?.live || null, publishedAt: page?.published_at || null, updatedAt: page?.updated_at || null,
           unpublished: !!page && JSON.stringify(page.draft) !== JSON.stringify(page.live) });
       }
       if (is("PUT", "/api/page")) {
@@ -868,7 +872,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
     if (is("POST", "/api/tip")) {
       if (!(await allowed(env, request, "tip"))) return json({ error: "That's a lot of tries in a short time. Please wait a minute and try again." }, 429, tipCors(request, env) || {});
-      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      const { acc } = await accountBySlug(store, url.searchParams.get("slug") || "");
       const b = await readJson(request);
       const cors = tipCors(request, env);
       const back = cors ? `${cors["Access-Control-Allow-Origin"]}/?thanks=1#support` : `${pageUrlFor(acc?.slug || "", env, url.origin)}?thanks=1#support`;
@@ -877,7 +881,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
     // --- merch orders: fans (by the artist's web name) ---
     if (path === "/api/order" || path.startsWith("/api/order/")) {
-      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      const { acc } = await accountBySlug(store, url.searchParams.get("slug") || "");
       // a paused page takes no new orders or payments, but fans who already paid can still track and report (pen test, 18 Dec)
       if (!acc || (acc.status === "locked" && (is("POST", "/api/order") || is("POST", "/api/order/pay")))) return json({ error: "This store isn't taking orders right now." }, 404);
       const shop = makeShop({ store, paystack, mail, env }), pageUrl = pageUrlFor(acc.slug, env, url.origin);
@@ -960,7 +964,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!(await notRobot(env, request, b.botCheck, fetcher))) return robot();
       const email = cleanEmail(b.email);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return json({ error: "Please check your email address." }, 400);
-      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      const { acc } = await accountBySlug(store, url.searchParams.get("slug") || "");
       if (!acc || acc.status === "locked") return json({ error: "This page isn't taking sign-ups right now." }, 404);
       const added = await store.addFan({ account_id: acc.id, email, source: String(b.page || "page").slice(0, 40) });
       return json({ ok: true, already: !added });
@@ -1029,7 +1033,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
 
     if (is("GET", "/api/site-status")) {
-      const acc = await store.findAccount({ slug: url.searchParams.get("slug") || "" });
+      const { acc } = await accountBySlug(store, url.searchParams.get("slug") || "");
       if (!acc) return json({ live: false, reason: "not found" }, 404);
       return json({ live: acc.status !== "locked", name: acc.artist_name || acc.spotify_name || "" }, 200, { "Cache-Control": "public, max-age=60" });
     }
@@ -1046,6 +1050,11 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     if (target && root && request.method === "GET" && url.pathname.startsWith("/p/") && !url.hostname.toLowerCase().endsWith(`.${root}`) && !reservedSlug(target.slug))
       return Response.redirect(`https://${target.slug}.${root}${target.rest === "/" ? "/" : target.rest}${url.search}`, 301);
     let acc = target && (await store.findAccount({ slug: target.slug }));
+    // an address the artist changed: send fans to the new one (for 90 days, worker/moved.js)
+    if (target && !acc && request.method === "GET") {
+      const m = await accountBySlug(store, target.slug);
+      if (m.movedFrom) return Response.redirect(`${pageUrlFor(m.acc.slug, env, url.origin)}${target.rest === "/" ? "/" : target.rest}${url.search}`, 302);
+    }
     if (!target && !isOwnHost(url.hostname, env)) {
       acc = await store.findAccountByDomain(url.hostname.toLowerCase().replace(/^www\./, ""));
       if (acc) target = { slug: acc.slug, rest: url.pathname };

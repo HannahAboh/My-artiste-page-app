@@ -66,7 +66,7 @@ for (const [dev, opt, apple] of sizes) {
     // photo box
     const th = document.getElementById("photoThumb");
     out.photo = { none: th.classList.contains("none"), label: document.querySelector('label[for="photoIn"]').textContent.trim(), adjHidden: document.getElementById("photoAdj").hidden, src: th.src.slice(0, 30) };
-    out.welcome = document.querySelector('[data-screen="home"] .head .sub').textContent + " | " + document.querySelector("#setup .setup-it b").textContent;
+    out.welcome = document.querySelector('[data-screen="home"] .head .sub').textContent;
     sc.scrollTo(0, 0); return out;
   });
   ok(r.ios === apple, `${dev}: iPhone/iPad mode is ${r.ios}, expected ${apple}`);
@@ -92,8 +92,8 @@ for (const [dev, opt, apple] of sizes) {
 {
   const c = await b.newContext({ ...devices["iPhone 13"], storageState: spot }); await c.route(block, r => r.abort());
   const q = await c.newPage(); await q.goto(`${w.origin}/dashboard`); await ready(q); await q.waitForTimeout(700);
-  const r = await q.evaluate(() => { const th = document.getElementById("photoThumb"); return { welcome: document.querySelector('[data-screen="home"] .head .sub').textContent + " | " + document.querySelector("#setup .setup-it b").textContent, none: th.classList.contains("none"), src: th.getAttribute("src"), label: document.querySelector('label[for="photoIn"]').textContent.trim(), adj: document.getElementById("photoAdj").hidden }; });
-  ok(!r.none && r.src && !r.src.startsWith("data:image/svg") && r.label === "Change photo" && !r.adj && /built your page from Spotify/.test(r.welcome) && /built from Spotify/.test(r.welcome), `artist with a Spotify photo: ${JSON.stringify(r).slice(0, 200)}`);
+  const r = await q.evaluate(() => { const th = document.getElementById("photoThumb"); return { welcome: document.querySelector('[data-screen="home"] .head .sub').textContent, none: th.classList.contains("none"), src: th.getAttribute("src"), label: document.querySelector('label[for="photoIn"]').textContent.trim(), adj: document.getElementById("photoAdj").hidden }; });
+  ok(!r.none && r.src && !r.src.startsWith("data:image/svg") && r.label === "Change photo" && !r.adj && /built your page from Spotify/.test(r.welcome), `artist with a Spotify photo: ${JSON.stringify(r).slice(0, 200)}`);
   await c.close();
 }
 

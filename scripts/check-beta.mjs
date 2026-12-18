@@ -224,17 +224,17 @@ assert.deepEqual(w.T.errors, []);
   assert.equal(r.status, 200); assert.equal(r.slug, "hannah-sings"); assert.equal(acc("newlink@example.com").slug, "hannah-sings");
   r = await call("/api/page-name", { method: "POST", body: { name: "hannah-sings" }, token: t.token });
   assert.equal(r.status, 200, "keeping the same link is fine");
-  // once the page has gone live, the link stays (fans may have it)
+  // once the page has gone live it can still change (18 Dec); the old link then forwards (scripts/check-page-name.mjs)
   const a = acc("newlink@example.com"); w.T.pages.set(a.id, { ...(w.T.pages.get(a.id) || {}), live: { bio: {} } });
   r = await call("/api/page-name", { method: "POST", body: { name: "another-one" }, token: t.token });
-  assert.equal(r.status, 400); assert.equal(a.slug, "hannah-sings");
+  assert.equal(r.status, 200); assert.equal(a.slug, "another-one"); assert.equal(r.moved.slug, "hannah-sings");
   // someone who joined on the old screen (address typed first) keeps it after Spotify, and can still change it
   const ada = w.T.users.find(u => u.email === "ada@example.com") || person("ada@example.com", null);
   if (!ada.token) ada.token = "tok-" + randomUUID();
   if (!acc("ada@example.com").user_id) acc("ada@example.com").user_id = ada.id;
   r = await call("/api/onboarding", { method: "POST", body: { skip: true, artistName: "Ada Sings" }, token: ada.token });
   assert.equal(r.slug, "ada", JSON.stringify(r));
-  ok("beta testers can change their page link after Spotify, never to a taken or reserved name, and not once the page is live");
+  ok("beta testers can change their page link after Spotify, never to a taken or reserved name, and the old link forwards once the page has been live");
 }
 
 console.log(`\n${n} private beta checks passed`);

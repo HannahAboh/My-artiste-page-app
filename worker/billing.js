@@ -13,6 +13,7 @@ import { feeRules, withFee } from "./fees.js";
 import { paidToUs } from "./paystack.js";
 import { isOwner } from "./beta.js";
 import { blockedSlug } from "./pages.js";
+import { slugTaken } from "./moved.js";
 
 const DAY = 86400000;
 
@@ -169,8 +170,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const slug = name ? slugify(name) : "";
     if (!slug || slug === "artist" || blockedSlug(slug, env)) return acc;
     try {
-      const taken = await store.findAccount({ slug });
-      if (taken && taken.id !== acc.id) return acc;
+      if (await slugTaken(store, env, slug, acc.id)) return acc;
       return (await store.updateAccount(acc.id, { slug })) || acc;
     } catch (e) {
       console.error("could not keep page name", slug, e.message);
@@ -683,6 +683,7 @@ export function accountSummary(acc, env, now = new Date()) {
     onboarded: !!acc.onboarded,
     spotifyUrl: acc.spotify_url,
     currency: acc.currency || null,
+    country: acc.country || null,
     payUrl: `${site}/join?plan=${acc.plan}&currency=${acc.currency || ""}&email=${encodeURIComponent(acc.email)}&renew=1`,
   };
 }
