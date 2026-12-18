@@ -344,11 +344,14 @@ delDlg.addEventListener("click", async e => {
   if (e.target.closest("[data-del-orders]")) { delDlg.hidden = true; goTo("page:g-merch"); return; }
   const yes = e.target.closest("#delYes"); if (!yes || yes.disabled) return;
   yes.disabled = true; yes.textContent = "Deleting…"; $("#delErr").hidden = true;
+  // from here other calls may find the login gone: they mustn't send the artist to the log-in page
+  LV.leavingNow(true);
   try {
     await LV.api("/api/account/delete", { method: "POST", body: { confirm: "DELETE" } });
     // straight to a plain "deleted" page (it also forgets the login on this browser): the dashboard can't stay open
     location.replace("/deleted");
   } catch (x) {
+    LV.leavingNow(false);
     yes.disabled = false; yes.textContent = "Delete my page";
     $("#delErr").textContent = x.message === "waiting" ? "Fans are waiting on orders. Close this and open it again to see which." : (x.message || "Something went wrong. Please try again.");
     $("#delErr").hidden = false;

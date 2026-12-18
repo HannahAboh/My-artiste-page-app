@@ -1,6 +1,6 @@
 // Runs first on the live dashboard: checks the artist is signed in, loads their real page, fans,
 // earnings and bookings from the server, then starts the dashboard (the prototype's script) with them.
-import { api, session, signOut, config, money, changePassword } from "/assets/app.js";
+import { api, session, signOut, config, money, changePassword, leavingNow } from "/assets/app.js";
 
 // The owner editing as an artist (17 Dec 2026): /dashboard?as=<artist id> sends X-View-As with every call to our
 // server, which checks it's really the owner signed in (worker/index.js viewAs).
@@ -94,7 +94,7 @@ else {
       yearly: ["Yearly", `${me.freeUntil ? "Free month, then " : ""}${money(pc.yearly)} a year`, renews ? `· ${me.freeUntil ? "free until" : "renews"} ${renews}` : ""],
     } : null,
     api: (path, o = {}) => api(path, { signedIn: true, ...o }),
-    signOut, changePassword,
+    signOut, changePassword, leavingNow,
     /** The dashboard's starting state: draft = what they're editing, published = what fans see. */
     state(START, clone) {
       const draft = extra({ ...clone(START), ...dashOf(page.draft) });

@@ -29,7 +29,12 @@ const sizes0 = {
 const sizes = ONLY ? { [ONLY]: sizes0[ONLY] } : sizes0;
 const ready = p => p.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 20000 });
 const menu = async p => { await p.click("#hbBtn"); await p.waitForFunction(() => document.body.classList.contains("hb-open")); await p.waitForTimeout(450); };
-const shot = (p, name) => SHOTS ? p.screenshot({ path: `${SHOTS}/${name}.png` }) : null;
+// screenshots for Joshua: no real photos (the round profile picture shows plain initials instead)
+const shot = async (p, name) => {
+  if (!SHOTS) return;
+  await p.evaluate(() => { const i = document.querySelector("#meImg"), t = document.querySelector("#meIni"); if (i) i.hidden = true; if (t) { t.hidden = false; t.textContent = "TA"; } }).catch(() => {});
+  await p.screenshot({ path: `${SHOTS}/${name}.png` });
+};
 // the dialog card must sit fully on screen, or scroll inside itself
 const fitsDlg = async (p, what) => {
   const r = await p.evaluate(() => { const c = document.querySelector("#delCard").getBoundingClientRect(); return { l: c.left, r: c.right, t: c.top, b: c.bottom, w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth }; });
@@ -83,8 +88,8 @@ for (const [size, opt] of Object.entries(sizes)) {
   await p.fill("#delType", "delete");
   ok(!(await p.isDisabled("#delYes")), `${size}: typing delete doesn't unlock the button`);
   await shot(p, `artist-${cur}-${size}-ask`);
-  await p.click("#delYes");
-  await p.waitForFunction(() => location.pathname === "/deleted" && document.readyState === "complete", null, { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(900);
+  await Promise.all([p.waitForURL(/\/deleted$/, { timeout: 20000 }), p.click("#delYes")]);
+  await p.waitForLoadState("load"); await p.waitForTimeout(700);
   ok(new URL(p.url()).pathname === "/deleted", `${size}: not on the deleted page (${p.url()})`);
   ok(/Your page\s*is deleted/.test(await p.evaluate(() => document.querySelector("h1")?.textContent || "")), `${size}: deleted page not shown`);
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${size}: deleted page wider than the screen`);
