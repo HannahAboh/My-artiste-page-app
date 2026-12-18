@@ -245,6 +245,17 @@ export function makeStore(env, fetcher = fetch) {
       if (!tokenHash) throw new Error("Supabase did not return a login link");
       return { type, tokenHash, userId };
     },
+    /** Deletes an artist's account. The database deletes their page, photos list, fans, orders, bookings and the rest with it
+     *  (on delete cascade); payments stay, without the account, so the owner's income numbers don't change. */
+    async deleteAccount(id) {
+      const rows = await call(`/rest/v1/accounts?id=eq.${encodeURIComponent(id)}`, { method: "DELETE", headers: { Prefer: "return=representation" } });
+      return Array.isArray(rows) && rows.length > 0;
+    },
+    /** Deletes a login, so the same email can sign up again from scratch. A login that's already gone is fine. */
+    async deleteUser(id) {
+      try { await call(`/auth/v1/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" }); }
+      catch (e) { if (e.status !== 404) throw e; }
+    },
     /** A login, looked up by its id (to see whether it has ever signed in). */
     async getUser(id) {
       return call(`/auth/v1/admin/users/${encodeURIComponent(id)}`);

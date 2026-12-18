@@ -311,10 +311,52 @@ const openManage = async () => {
 };
 onLive('#st-plan [data-toast*="change your card"]', () => openManage());
 onLive('#st-plan [data-toast*="receipts"]', () => toast("Paystack emails you a receipt after every payment. Search your inbox for \"Paystack\"."));
-onLive('[data-toast*="deletes your page"]', () => {
-  goTo("help:"); $("#f-hpMsg").value = "Please delete my page and account.";
-  toast("Send this message and we'll delete everything within 2 working days.");
+// Delete my page and account (18 Dec 2026, worker/erase.js): really deletes, straight away, once they type DELETE.
+// It used to fill in a help message for the owner to do by hand.
+document.body.insertAdjacentHTML("beforeend", `<style>#delCard .btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}#delCard .btn:disabled{opacity:.45;cursor:not-allowed}#delCard .row{flex-wrap:wrap;gap:10px}#delCard input{text-transform:uppercase}</style><div class="shipdlg" id="delDlg" role="dialog" aria-modal="true" aria-labelledby="delH" hidden><div class="shipcard" id="delCard"></div></div>`);
+const delCard = $("#delCard"), delDlg = $("#delDlg");
+const delX = `<button class="ship-x" type="button" data-del-x aria-label="Close">&times;</button>`;
+const delN = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+async function delOpen() {
+  if (LV.me.viewAs) { toast("Only the artist can delete their own page. Use Delete page on the owner page instead."); return; }
+  delDlg.hidden = false;
+  delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Delete your page?</h2><p class="small">Checking…</p>`;
+  let w;
+  try { w = await LV.api("/api/account/delete"); }
+  catch (x) { delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Delete your page?</h2><p class="small ship-err">${esc(x.message || "Something went wrong. Please try again.")}</p><div class="row"><button class="btn line" type="button" data-del-x>Close</button></div>`; return; }
+  if (w.orders || w.reports) {
+    delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Finish your orders first</h2>
+      <p class="small">${w.orders ? `Fans have paid for ${delN(w.orders, "order", "orders")} you haven't sent yet. ` : ""}${w.reports ? `${delN(w.reports, "problem report isn't", "problem reports aren't")} sorted yet.` : ""}</p>
+      <p class="small">The money is already with you, so send or refund these first. Then you can delete your page.</p>
+      <div class="row"><button class="btn" type="button" data-del-orders>Open my orders</button><button class="btn line" type="button" data-del-x>Close</button></div>`;
+    return;
+  }
+  delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Delete your page?</h2>
+    <p class="small">This deletes your page, photos, songs, mailing list, orders and login for good. Fans who open your link will see nothing. <b>This can't be undone.</b></p>
+    ${w.plan ? `<p class="small">Your plan stops too, so you won't be charged again.</p>` : ""}
+    <div class="field"><label for="delType">Type DELETE to confirm</label><input id="delType" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE"></div>
+    <p class="small ship-err" id="delErr" hidden></p>
+    <div class="row"><button class="btn bad" type="button" id="delYes" disabled>Delete my page</button><button class="btn line" type="button" data-del-x>Keep my page</button></div>`;
+}
+delDlg.addEventListener("input", e => { if (e.target.id === "delType") $("#delYes").disabled = e.target.value.trim().toUpperCase() !== "DELETE"; });
+delDlg.addEventListener("click", async e => {
+  if (e.target === delDlg || e.target.closest("[data-del-x]")) { delDlg.hidden = true; return; }
+  if (e.target.closest("[data-del-orders]")) { delDlg.hidden = true; goTo("page:g-merch"); return; }
+  const yes = e.target.closest("#delYes"); if (!yes || yes.disabled) return;
+  yes.disabled = true; yes.textContent = "Deleting…"; $("#delErr").hidden = true;
+  try {
+    await LV.api("/api/account/delete", { method: "POST", body: { confirm: "DELETE" } });
+    // straight to a plain "deleted" page (it also forgets the login on this browser): the dashboard can't stay open
+    location.replace("/deleted");
+  } catch (x) {
+    yes.disabled = false; yes.textContent = "Delete my page";
+    $("#delErr").textContent = x.message === "waiting" ? "Fans are waiting on orders. Close this and open it again to see which." : (x.message || "Something went wrong. Please try again.");
+    $("#delErr").hidden = false;
+  }
 });
+// the owner's own account can't be deleted, so the button doesn't show for it
+if (LV.me.owner && !LV.me.viewAs) $$('[data-toast*="deletes your page"]').forEach(b => { b.hidden = true; });
+onLive('[data-toast*="deletes your page"]', () => delOpen());
 // Help: the message really goes to our support inbox (it used to open the email app, or nothing on a laptop)
 onLive("#hpSend", async () => {
   const msg = $("#f-hpMsg").value.trim(); $("#hpErr").hidden = !!msg; if (!msg) return;

@@ -263,12 +263,14 @@ function artist() {
   h += `</div><div class="card fade">`;
   if (err) h += `<p class="msg" role="alert">${esc(err)}</p>`;
   if (asking === "pause") h += `<div class="ask"><b>Pause ${f}'s page?</b><p>Fans will see “coming back soon” instead of the page. ${f} can still log in, but fans won't see changes. Nothing is deleted, and you can restore it any time.</p><div class="acts"><button class="btn danger fill" id="yesPause" type="button">Yes, pause the page</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
+  else if (asking === "delete") h += `<div class="ask"><b>Delete ${f}'s page and account for good?</b><p>Their page, photos, songs, mailing list, orders and login are removed, and their plan stops so they're never charged again. ${f} gets an email saying so. Their payments stay in your income. <b>This can't be undone.</b></p>${H?.id === a.id && H.openOrders ? `<p class="msg">${f} has ${H.openOrders} paid merch ${H.openOrders === 1 ? "order" : "orders"} not sent yet. Deleting doesn't refund the fan${H.openOrders === 1 ? "" : "s"}.</p>` : ""}<div class="acts"><button class="btn danger fill" id="yesDelete" type="button">Yes, delete everything</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
   else if (asking === "restore") h += `<div class="ask"><b>Restore ${f}'s page?</b><p>The page goes back up for fans straight away.${a.byYou ? "" : ` ${f} still hasn't paid, so this gives them ${D.restoreDays} more free days. After that it pauses again by itself.`}</p><div class="acts"><button class="btn good" id="yesRestore" type="button">Yes, restore it</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
   else {
     if (a.onboarded && !a.you) h += `<span class="label">What you can do</span><a class="btn brass big-open" href="/dashboard?as=${encodeURIComponent(a.id)}">Open ${f}'s dashboard</a><p class="small" style="margin-top:-6px">Edit, save and publish for ${f}. Everything you change is recorded below. Bank details stay view-only.</p>`;
-    else if (unfinished === a.id) h += `<p class="small">${f} hasn't finished setting up their page yet, so there's no dashboard to open.</p>`;
+    else if (!a.you && !a.onboarded) h += `<p class="small">${f} hasn't finished setting up their page yet, so there's no dashboard to open. You can still pause or delete it.</p>`;
     h += `${a.onboarded && !a.you ? "" : '<span class="label">What you can do</span>'}<div class="acts">${a.page ? `<a class="btn" href="${esc(a.page)}" target="_blank" rel="noopener">Open their page</a>` : ""}<a class="btn line" href="mailto:${esc(a.email)}">Email ${f}</a>`;
     h += a.you ? `</div><p class="small">This is your own account, so it can't be paused.</p>` : a.status === "paused" ? `<button class="btn good" id="restore" type="button">Restore page</button></div>` : `<button class="btn danger" id="pause" type="button">Pause page</button></div>`;
+    if (!a.you) h += `<div class="acts" style="margin-top:4px"><button class="btn danger" id="del" type="button">Delete page and account</button></div>`;
   }
   h += `</div>`;
   if (!a.you) h += historyCard(a);
@@ -405,6 +407,7 @@ async function act(action, btn) {
   btn.classList.add("busy"); err = "";
   try {
     D = await api("/api/owner/act", { signedIn: true, method: "POST", body: { id: cur.id, action } });
+    if (action === "delete") { const name = cur.name; cur = null; asking = ""; go("artists"); toast(`${name}'s page and account are deleted.`); return; }
     cur = A().find(a => a.id === cur.id) || cur; asking = ""; draw(false);
     toast(action === "pause" ? `${cur.name}'s page is paused.` : `${cur.name}'s page is back up.`);
   } catch (e) { err = e.message; asking = ""; draw(false); }
@@ -429,6 +432,8 @@ document.addEventListener("click", e => {
   if (t.id === "restore") { asking = "restore"; err = ""; return draw(false); }
   if (t.id === "no") { asking = ""; return draw(false); }
   if (t.id === "yesPause") return act("pause", t);
+  if (t.id === "del") { asking = "delete"; err = ""; return draw(false); }
+  if (t.id === "yesDelete") return act("delete", t);
   if (t.id === "yesRestore") return act("restore", t);
   if (t.id === "copy") {
     (async () => { try { await navigator.clipboard.writeText(B.link); } catch { const r = document.createRange(); r.selectNodeContents($("#blink")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); } t.textContent = "Copied"; setTimeout(() => { t.textContent = "Copy link"; }, 1800); })();

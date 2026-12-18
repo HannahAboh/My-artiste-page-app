@@ -43,7 +43,8 @@
 //   GET  /api/beta?code=          is this private beta invite link still open? (the sign-up page asks)
 //   GET|POST /api/owner/beta      the owner's beta page (myartist.page/beta): link on/off, new link, testers, end the beta
 //   GET  /api/owner               the owner's dashboard (myartist.page/owner): every artist, status, income
-//   POST /api/owner/act           the owner pauses or restores an artist's page { id, action: "pause" | "restore" }
+//   POST /api/owner/act           the owner pauses, restores or deletes an artist's page { id, action: "pause" | "restore" | "delete" }
+//   GET|POST /api/account/delete  the artist deletes their own page and account (GET: anything stopping it; POST { confirm: "DELETE" })
 //   GET  /api/owner/shop          stores to check and open problem reports;  POST /api/owner/shop { store, yes } or { report, side }
 //   POST /api/order               a fan's order (nothing paid yet);  GET /api/order/view?id&key  their order page
 //   POST /api/order/pay|cancel    the fan pays (Paystack or the artist's link) or cancels before paying
@@ -69,6 +70,7 @@ import { makeShop, trackView, storeOpen } from "./shop.js";
 export const ORDERS_CRON = "15 * * * *"; // every hour at :15. Must match wrangler.toml.
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
 import { makeBeta, isOwner } from "./beta.js";
+import { makeErase } from "./erase.js";
 import { makeOwner, VIEW_AS_WRITES, keepVersion, logOwner, samePage } from "./owner.js";
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug } from "./pages.js";
 import { newNonce, pageCsp, withNonce, allowed, notRobot, sealBankChange, openBankChange, BANK_LINK_HOURS } from "./security.js";
@@ -444,7 +446,9 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/owner")) return json(await owner.overview());
       if (is("POST", "/api/owner/act")) {
         const b = await readJson(request);
-        const r = await owner.act(String(b.id || ""), b.action);
+        const r = b.action === "delete"
+          ? await makeErase({ store, paystack, mail, env, isOwner }).erase(await store.findAccount({ id: String(b.id || "") }), { by: "owner" })
+          : await owner.act(String(b.id || ""), b.action);
         return r.error ? json(r, 400) : json({ ok: true, ...(await owner.overview()) });
       }
       // History on an artist's screen, and "Put this back" (17 Dec 2026)
@@ -540,6 +544,20 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       }
       // Same answer either way, so nobody can test which emails have accounts.
       return json({ ok: true });
+    }
+
+    // "Delete my page and account" (Settings, 18 Dec 2026, erase.js): straight away, no owner needed
+    if (path === "/api/account/delete" && (request.method === "GET" || request.method === "POST")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user) return json({ error: "Please sign in." }, 401);
+      if (!acc) return json({ error: "No account found for this email." }, 404);
+      if (as) return json({ error: "Only the artist can delete their own page. Use Delete page on the owner page instead." }, 403);
+      const erase = makeErase({ store, paystack, mail, env, isOwner });
+      if (isOwner(acc, env)) return json({ error: "This is the site owner's account, so it can't be deleted." }, 403);
+      if (request.method === "GET") return json({ ok: true, ...(await erase.waiting(acc)), plan: !!acc.subscription_code });
+      if (String((await readJson(request)).confirm || "").trim().toUpperCase() !== "DELETE") return json({ error: "Type DELETE to confirm." }, 400);
+      const r = await erase.erase(acc, { by: "artist" });
+      return json(r, r.error ? 409 : 200);
     }
 
     if (is("GET", "/api/me")) {

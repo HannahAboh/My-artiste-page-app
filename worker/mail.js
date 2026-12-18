@@ -58,6 +58,13 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), "The private beta is over. Thank you for testing and for every bit of feedback.",
         `Your page stays live and free for ${days} more days, until ${longDate(until)}. No card needed. After that it's the normal plan: pay any time before then to keep it up.`],
     }),
+    // the artist's page and account were deleted (erase.js): by them from Settings, or by the owner
+    pageDeleted: (to, { name, byOwner }) => send(to, `Your ${brand} page has been deleted`, {
+      heading: "Page deleted", footer: help,
+      lines: [hi(name), byOwner ? `Your ${brand} page and account have been deleted by our team.` : `Your ${brand} page and account have been deleted, as you asked.`,
+        "Your page, photos, mailing list and login are gone, and your plan has stopped, so you won't be charged again.",
+        "Want to come back? You can sign up again any time with this email."],
+    }),
     reset: (to, { name, link }) => send(to, `${brand}: set a new password`, {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",
       lines: [hi(name), "Tap the button to choose a new password."],
