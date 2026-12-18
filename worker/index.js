@@ -44,6 +44,10 @@
 //   GET|POST /api/owner/beta      the owner's beta page (myartist.page/beta): link on/off, new link, testers, end the beta
 //   GET  /api/owner               the owner's dashboard (myartist.page/owner): every artist, status, income
 //   POST /api/owner/act           the owner pauses or restores an artist's page { id, action: "pause" | "restore" }
+//   GET  /api/owner/shop          stores to check and open problem reports;  POST /api/owner/shop { store, yes } or { report, side }
+//   POST /api/order               a fan's order (nothing paid yet);  GET /api/order/view?id&key  their order page
+//   POST /api/order/pay|cancel    the fan pays (Paystack or the artist's link) or cancels before paying
+//   POST /api/orders/accept|decline|paid   the artist answers an order; "paid" = "I've been paid" (own PayPal/Stripe link)
 //   POST /api/domains/renew       switch yearly renewal on or off;  POST /api/domains/pay-renewal pays after a failed renewal
 //
 // And the artist pages themselves: name.ROOT_DOMAIN (once the domain is set up), a connected custom
@@ -61,7 +65,8 @@ import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
 import { withOtherLinks } from "./links.js";
 import { makeSongs } from "./songs.js";
 import { makePayouts, payoutSummary, SCHEDULES } from "./payouts.js";
-import { makeShop, trackView } from "./shop.js";
+import { makeShop, trackView, storeOpen } from "./shop.js";
+export const ORDERS_CRON = "15 * * * *"; // every hour at :15. Must match wrangler.toml.
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
 import { makeBeta, isOwner } from "./beta.js";
 import { makeOwner, VIEW_AS_WRITES, keepVersion, logOwner, samePage } from "./owner.js";
@@ -139,6 +144,13 @@ async function copyPhoto(env, store, accountId, src, fetcher) {
   } catch (e) { console.error("photo copy failed", e.message); return null; }
 }
 
+/** A photo for an order (a fan's report photo): stored like the artist's photos, but not in their photo library. */
+async function putOrderPhoto(env, accountId, body, type) {
+  const key = `a/${accountId}/${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}.${PHOTO_TYPES[type]}`;
+  await env.PHOTOS.put(key, body, { httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" } });
+  return `/media/${key}`;
+}
+
 async function servePhoto(env, key) {
   if (!env.PHOTOS || !/^a\/[0-9a-f-]{36}\/[0-9a-f]{16}\.(webp|jpg|png|avif)$/.test(key)) return new Response("Not found", { status: 404 });
   const obj = await env.PHOTOS.get(key);
@@ -174,11 +186,11 @@ async function fxRates(env, fetcher) {
 
 async function shopOpts(env, store, acc, site, fetcher = fetch) {
   const merchCheckout = !!acc.payout_subaccount && String(env.MERCH_CHECKOUT || "").toLowerCase() !== "off";
-  const counted = merchCheckout && site?.sections?.store !== false && (site?.shop?.products || []).some(p => p && p.stock !== null && p.stock !== undefined && p.stock !== "");
+  const counted = (merchCheckout || site?.shop?.mode === "links") && site?.sections?.store !== false && (site?.shop?.products || []).some(p => p && p.stock !== null && p.stock !== undefined && p.stock !== "");
   let orders = [];
-  if (counted) try { orders = await store.listOrders(acc.id, { paidOnly: true }); } catch (e) { console.error("orders for stock failed", e.message); }
+  if (counted) try { orders = await store.listOrders(acc.id, { statuses: ["paid", "accepted", "pending"] }); } catch (e) { console.error("orders for stock failed", e.message); }
   const fx = merchCheckout && site?.shop && String(site.shop.currency || "NGN").toUpperCase() === "NGN" ? await fxRates(env, fetcher) : null;
-  return { merchCheckout, orders, fx };
+  return { merchCheckout, orders, fx, storeOpen: storeOpen(acc) };
 }
 
 async function servePage(env, store, acc, target, url, fetcher = fetch) {
@@ -411,6 +423,19 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
 
     // the owner's dashboard (web/owner.html, owner.js): only for an owner account, like the beta page
+    if (path === "/api/owner/shop") {
+      const { user, acc } = await signedIn(request, store);
+      if (!user) return json({ error: "Please log in." }, 401);
+      if (!isOwner(acc, env)) return json({ error: "This page is only for the site owner." }, 403);
+      const shop = makeShop({ store, paystack, mail, env });
+      const both = async () => ({ stores: await shop.storesToCheck(), reports: await shop.openReports() });
+      if (is("GET", "/api/owner/shop")) return json(await both());
+      if (is("POST", "/api/owner/shop")) {
+        const b = await readJson(request);
+        const r = b.store ? await shop.decideStore(String(b.store), !!b.yes) : b.report ? await shop.decideReport(String(b.report), b.side) : { error: "Unknown button." };
+        return r.error ? json(r, 400) : json({ ok: true, ...r, ...(await both()) });
+      }
+    }
     if (path === "/api/owner" || path === "/api/owner/act" || path === "/api/owner/history" || path === "/api/owner/restore") {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please log in." }, 401);
@@ -675,6 +700,8 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const saved = await store.savePage(acc.id, { draft: page.draft, live: page.draft, published_at: new Date().toISOString() });
         // a copy for History on the owner's page, so an earlier version can be put back (17 Dec 2026)
         await keepVersion(store, acc.id, page.draft, { byOwner: !!as });
+        // the first time a store goes live, it waits for the owner to check it (fans can't order until then)
+        try { await makeShop({ store, paystack, mail, env }).askCheck(acc, page.draft); } catch (e) { console.error("store check", e.message); }
         // paused (not paid): saved as the live version, but fans keep seeing "coming back soon" until they pay (14 Dec)
         return json({ ok: true, pageUrl, publishedAt: saved?.published_at, ...(acc.status === "locked" && { paused: true }) });
       }
@@ -698,7 +725,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       }
       if (is("GET", "/api/page/preview")) {
         if (!page?.draft || !env.PAGE_TEMPLATE) return new Response("Nothing to preview yet.", { status: 404 });
-        return pageResponse(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.draft, fetcher)) }), { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+        return pageResponse(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.draft, fetcher)), storeOpen: true }), { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
       }
     }
 
@@ -803,15 +830,38 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         if (!(await allowed(env, request, "order"))) return tooFast();
         if (String(env.MERCH_CHECKOUT || "").toLowerCase() === "off") return json({ error: "This store isn't taking orders right now." }, 404);
         const page = await store.getPage(acc.id);
-        const r = await shop.start(acc, page?.live, await readJson(request), { pageUrl });
+        const r = await shop.request(acc, page?.live, await readJson(request), { pageUrl });
         return json(r, r.error ? 400 : 200);
       }
+      if (is("GET", "/api/order/view")) { const r = await shop.view(acc, url.searchParams.get("id"), url.searchParams.get("key")); return json(r, r.error ? 404 : 200); }
+      if (is("POST", "/api/order/pay")) {
+        if (!(await allowed(env, request, "order"))) return tooFast();
+        const r = await shop.pay(acc, await readJson(request), { pageUrl });
+        return json(r, r.error ? 400 : 200);
+      }
+      if (is("POST", "/api/order/cancel")) { const r = await shop.cancel(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("GET", "/api/order/status")) return json(await shop.status(acc, url.searchParams.get("reference")));
       if (is("GET", "/api/order/track")) {
-        const o = await shop.find(acc, url.searchParams.get("id"), url.searchParams.get("email"));
+        const o = await shop.find(acc, url.searchParams.get("id"), url.searchParams.get("email"), url.searchParams.get("key"));
         return o ? json({ order: trackView(o) }) : json({ error: "We couldn't find that order. Check the number and the email you paid with." }, 404);
       }
-      if (is("POST", "/api/order/got")) { const b = await readJson(request); const r = await shop.got(acc, b.id, b.email); return json(r, r.error ? 404 : 200); }
+      // the fan adds photos to a problem report (damaged or wrong item): uploaded from their phone, shrunk first
+      if (is("POST", "/api/order/photo")) {
+        if (!(await allowed(env, request, "order"))) return tooFast();
+        if (!env.PHOTOS) return json({ error: "Photo uploads aren't switched on yet. Please reply to our email with your photos." }, 503);
+        const o = await shop.find(acc, url.searchParams.get("id"), url.searchParams.get("email"), url.searchParams.get("key"));
+        if (!o) return json({ error: "We couldn't find that order." }, 404);
+        if ((o.fan_photos || []).length >= 6) return json({ error: "You can add up to 6 photos." }, 400);
+        const type = (request.headers.get("Content-Type") || "").split(";")[0].trim();
+        if (!PHOTO_TYPES[type]) return json({ error: "Please choose a JPG, PNG or WebP photo." }, 400);
+        const body = await request.arrayBuffer();
+        if (body.byteLength > MAX_PHOTO_BYTES) return json({ error: "That photo is too big. Please choose a smaller one." }, 413);
+        if (body.byteLength < 100) return json({ error: "That photo looks empty." }, 400);
+        const url2 = await putOrderPhoto(env, acc.id, body, type);
+        await store.updateOrder(o.id, { fan_photos: [...(o.fan_photos || []), url2] });
+        return json({ ok: true, url: url2 });
+      }
+      if (is("POST", "/api/order/got")) { const b = await readJson(request); const r = await shop.got(acc, b.id, b.email, b.key); return json(r, r.error ? 404 : 200); }
       if (is("POST", "/api/order/report")) { const r = await shop.report(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
     }
     // --- merch orders: the signed-in artist ---
@@ -822,6 +872,10 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/orders")) return json({ orders: await shop.list(acc) });
       if (is("POST", "/api/orders/ship")) { const r = await shop.ship(acc, await readJson(request), { pageUrl: pageUrlFor(acc.slug, env, url.origin) }); return json(r, r.error ? 400 : 200); }
       if (is("POST", "/api/orders/answer")) { const r = await shop.answer(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("POST", "/api/orders/accept")) { const r = await shop.accept(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("POST", "/api/orders/decline")) { const r = await shop.decline(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("POST", "/api/orders/paid")) { const r = await shop.markPaid(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("GET", "/api/orders/store")) return json({ store: acc.store_status || "", frozen: !!acc.merch_frozen, weekly: !!acc.merch_subaccount });
     }
     if (is("GET", "/api/earnings")) {
       const { user, acc } = await signedIn(request, store);
@@ -947,6 +1001,12 @@ export default {
   async scheduled(event, env, ctx) {
     // nightly copy of the whole database into R2, last 14 days kept (worker/backup.js). Its own timer, so it has the
     // free plan's 50 outside calls to itself and never slows the daily money check.
+    // merch orders: requests nobody answered and accepted orders nobody paid in 24 hours are cancelled (every hour)
+    if (event?.cron === ORDERS_CRON) {
+      const s = services(env);
+      ctx.waitUntil(makeShop({ store: s.store, paystack: s.paystack, mail: s.mail, env }).expireDue().then(r => r.expired.length && console.log("orders expired", r.expired.join(","))).catch(e => console.error("orders check", e.message)));
+      return;
+    }
     if (event?.cron === BACKUP_CRON) {
       ctx.waitUntil(makeBackup(env).run().then(log => console.log("backup", JSON.stringify(log))).catch(e => console.error("backup failed", e.stack || e.message)));
       return;

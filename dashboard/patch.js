@@ -463,14 +463,17 @@ let fillOrders = () => {};
   const day = t => (t ? String(t).slice(0, 10) : "");
   let net = new Map();
   const addOrder = o => {
+    const STATE = { requested: "request", accepted: "await", declined: "declined", cancelled: "cancelled", expired: "expired" };
     const r = { id: o.id, who: o.name || "A fan", email: o.email || "", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", qty: 1, amt: o.total / 100, net: net.get(o.reference),
-      addr: o.delivery?.pickup ? `Picks it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
+      addr: o.delivery?.pickup ? `Picks it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || o.createdAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
+    // pay after the artist accepts (17 Dec): orders not paid yet
+    if (STATE[o.status]) Object.assign(r, { state: STATE[o.status], plan: o.plan || "", acceptedAt: String(o.acceptedAt || "").slice(0, 16), why: o.closed?.why || "", when: String(o.createdAt || "").slice(0, 16) });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
     const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }
     const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
-    if (Date.now() - new Date(o.paidAt).getTime() > days * 864e5) PAID_OUT.add(o.id);
+    if (o.paidAt && Date.now() - new Date(o.paidAt).getTime() > (LV.store?.weekly ? 7 : days) * 864e5) PAID_OUT.add(o.id);
     HIST.order.push(r);
   };
   fillOrders = () => {
@@ -483,16 +486,31 @@ let fillOrders = () => {};
   // "Mark as sent": saved on the order, and the fan is emailed the details the first time
   onLive("#shipSave", async () => {
     const v = id => $(id).value.trim(), r = HIST.order.find(x => x.id === shipId); if (!r) return;
-    if (shipHow === "rider" && (!v("#shipRider") || !v("#shipPhone"))){ $("#shipErr").hidden = false; return; }
+    if (shipHow === "rider" && (!v("#shipRider") || !v("#shipPhone"))){ $("#shipErr").textContent = "Add the rider's name and phone so your fan can reach them."; $("#shipErr").hidden = false; return; }
+    if (shipHow === "bolt" && (!v("#shipDriver") || !v("#shipPlate"))){ $("#shipErr").textContent = "Add the driver's name and plate number."; $("#shipErr").hidden = false; return; }
     const was = shipOf(r), btn = $("#shipSave"); btn.disabled = true;
     try {
-      const res = await LV.api("/api/orders/ship", { method: "POST", body: { id: r.id, method: shipHow, courier: v("#shipCourier"), tracking: v("#shipTrack"), riderName: v("#shipRider"), riderPhone: v("#shipPhone"), note: v("#shipNote") } });
+      // the photo at the door is shrunk on the phone, then uploaded
+      let photo = "";
+      const pf = $("#shipPhoto")?.files?.[0];
+      if (pf && shipHow !== "courier") { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(pf); await img.decode();
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
+      const res = await LV.api("/api/orders/ship", { method: "POST", body: { id: r.id, method: shipHow, photo, courier: v("#shipCourier"), tracking: v("#shipTrack"), link: v("#shipLink"), riderName: v("#shipRider"), riderPhone: v("#shipPhone"), note: v("#shipNote"),
+        trip: v("#shipTrip"), driver: v("#shipDriver"), plate: v("#shipPlate") } });
       SHIP_SAMPLE[r.id] = { ...(SHIP_SAMPLE[r.id] || {}), ship: res.order.ship }; r.status = "Sent";
       closeShip(); renderEarn(); renderBadges();
       toast(was ? "Delivery details updated." : `Marked as sent. ${String(r.who).split(" ")[0]} has been emailed the details.`);
     } catch (x) { toast(x.message || "That didn't save. Please try again."); }
     btn.disabled = false;
   });
+  // accept, decline and "I've been paid" go to the server; the fan is emailed from there
+  const fresh = res => { const i = LV.orders.findIndex(x => x.id === res.order.id); if (i >= 0) LV.orders[i] = res.order; else LV.orders.unshift(res.order); fillOrders(); };
+  ordAccept = async (r, plan) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan } }));
+  ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
+  ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
+  // is the store checked yet, and are merch payouts frozen by an open problem?
+  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeStatus = st.store || "new"; D().merchFrozen = !!st.frozen; renderPay(); }).catch(() => {});
   onLive("[data-sorted]", async b => {
     try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
     catch (x) { toast(x.message); }
@@ -570,7 +588,8 @@ ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.
     const A = [];
     LV.earnings.filter(e => e.kind === "donation").forEach(e => A.push({ id: "m" + e.reference, kind: "money", who: e.fan || "A fan", amt: e.amount / 100, note: "", at: e.paidAt }));
     LV.orders.forEach(o => {
-      A.push({ id: "o" + o.id, kind: "order", who: o.name || "A fan", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", amt: o.total / 100, at: o.paidAt });
+      if (o.status === "requested") A.push({ id: "q" + o.id, kind: "order", req: true, who: o.name || "A fan", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", amt: o.total / 100, at: o.createdAt });
+      if (o.paidAt) A.push({ id: "o" + o.id, kind: "order", who: o.name || "A fan", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", amt: o.total / 100, at: o.paidAt });
       if (o.gotAt) A.push({ id: "g" + o.id, kind: "order", got: true, who: o.name || "A fan", item: o.item, opt: "", amt: 0, at: o.gotAt });
       if (o.report && !o.report.sorted) A.push({ id: "p" + o.id, kind: "problem", who: o.name || "A fan", item: o.item, note: o.report.why || "A problem", at: o.report.at || o.paidAt });
     });

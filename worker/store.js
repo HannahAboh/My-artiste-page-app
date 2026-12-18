@@ -145,13 +145,34 @@ export function makeStore(env, fetcher = fetch) {
       if (Object.values(filter).some(v => v == null || v === "")) return null;
       return one(await call(`/rest/v1/orders?${where(filter)}&limit=1`));
     },
-    /** onlyIf: change it only while the order still has that status (so a payment is counted once). Returns the order, or null. */
+    /** onlyIf: change it only while the order still has that status, or one of a list (so a payment is counted once,
+     *  and an order can't be accepted and cancelled at the same moment). Returns the order, or null. */
     async updateOrder(id, patch, { onlyIf } = {}) {
-      const rows = await call(`/rest/v1/orders?id=eq.${encodeURIComponent(id)}${onlyIf ? `&status=eq.${encodeURIComponent(onlyIf)}` : ""}`, { method: "PATCH", body: patch, headers: { Prefer: "return=representation" } });
+      const only = !onlyIf ? "" : Array.isArray(onlyIf) ? `&status=in.(${onlyIf.map(encodeURIComponent).join(",")})` : `&status=eq.${encodeURIComponent(onlyIf)}`;
+      const rows = await call(`/rest/v1/orders?id=eq.${encodeURIComponent(id)}${only}`, { method: "PATCH", body: patch, headers: { Prefer: "return=representation" } });
       return one(rows);
     },
-    async listOrders(accountId, { paidOnly = false } = {}) {
-      return call(`/rest/v1/orders?account_id=eq.${encodeURIComponent(accountId)}${paidOnly ? "&status=eq.paid" : ""}&order=created_at.desc&limit=5000`);
+    /** paidOnly: just paid orders. statuses: only these (for stock: paid ones, and accepted ones waiting to be paid). */
+    async listOrders(accountId, { paidOnly = false, statuses } = {}) {
+      const st = paidOnly ? "&status=eq.paid" : statuses ? `&status=in.(${statuses.map(encodeURIComponent).join(",")})` : "";
+      return call(`/rest/v1/orders?account_id=eq.${encodeURIComponent(accountId)}${st}&order=created_at.desc&limit=5000`);
+    },
+    /** Orders whose 24 hours ran out: requests nobody answered, accepted orders nobody paid (the hourly check). */
+    async dueOrders(status, field, beforeIso) {
+      return call(`/rest/v1/orders?status=eq.${encodeURIComponent(status)}&${field}=lt.${encodeURIComponent(beforeIso)}&order=created_at.asc&limit=500`);
+    },
+    /** Paid orders with a problem report that isn't sorted yet (to know when an artist's merch money can flow again). */
+    async openReports(accountId) {
+      return call(`/rest/v1/orders?account_id=eq.${encodeURIComponent(accountId)}&report=not.is.null&status=eq.paid&order=created_at.desc&limit=200`)
+        .then(rows => (rows || []).filter(o => o.report && !o.report.sorted));
+    },
+    /** Every unsorted problem report, for the owner's page. */
+    async allOpenReports() {
+      return call("/rest/v1/orders?report=not.is.null&status=eq.paid&order=created_at.desc&limit=500").then(rows => (rows || []).filter(o => o.report && !o.report.sorted));
+    },
+    /** Stores waiting for the owner to check them. */
+    async storesWaiting() {
+      return call("/rest/v1/accounts?store_status=eq.waiting&order=created_at.desc&limit=500");
     },
     // --- domains bought from the dashboard (domains.js) ---
     async addDomain(row) {
