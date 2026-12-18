@@ -1649,7 +1649,7 @@ body.rail .rail-logo{height:26px;width:auto}
     <div class="ship-f" data-how="rider" hidden>
       <div class="field"><label for="shipRider">Rider's name</label><input id="shipRider" type="text" placeholder="For example Tunde"></div>
       <div class="field"><label for="shipPhone">Rider's phone</label><input id="shipPhone" type="text" inputmode="tel" autocomplete="off" placeholder="0803 000 0000"></div>
-      <p class="small ship-tip">Riders don't have tracking, so ask your rider to take a photo at the door. Then you have proof if there's ever a problem.</p>
+      <p class="small ship-tip">Riders don't have tracking. Once it's delivered, you can add a photo at the door or a screenshot below as your proof.</p>
     </div>
     <div class="ship-f" data-how="pickup" hidden>
       <div class="field"><label for="shipNote">Note for your fan <i>Optional</i></label><input id="shipNote" type="text" placeholder="For example: picked up at the show"></div>
@@ -3474,10 +3474,10 @@ document.addEventListener("click", async e => {
   how.insertAdjacentHTML("beforeend", '<button type="button" data-v="bolt">Bolt / inDrive</button>');
   how.style.gridTemplateColumns = "repeat(2,minmax(0,1fr))";
   $('.ship-f[data-how="rider"]').insertAdjacentHTML("afterend", `<div class="ship-f" data-how="bolt" hidden>
-      <div class="field"><label for="shipTrip">Trip share link <i>Optional</i></label><input id="shipTrip" type="text" autocomplete="off" placeholder="Paste the link from Bolt or inDrive"><span class="hint">If you can't share the trip, send your fan a screenshot of it instead.</span></div>
+      <div class="field"><label for="shipTrip">Trip share link <i>Optional</i></label><input id="shipTrip" type="text" autocomplete="off" placeholder="Paste the link from Bolt or inDrive"><span class="hint">Lets your fan follow the trip live.</span></div>
       <div class="field"><label for="shipDriver">Driver's name</label><input id="shipDriver" type="text" placeholder="For example Emeka"></div>
       <div class="field"><label for="shipPlate">Plate number</label><input id="shipPlate" type="text" autocomplete="off" placeholder="For example ABJ 123 XY"></div>
-      <p class="small ship-tip">Ask the driver for a photo at the door when they hand it over. With the trip link, that's your proof.</p></div>`);
+      <p class="small ship-tip">Recommended: when Bolt or inDrive says the trip is done, take a screenshot and add it below, now or later. You don't need anything from the driver.</p></div>`);
   // Courier: a list to pick from (so the fan gets the right "Track my parcel" page); "Other" asks for the name + tracking page link
   const cIn = $("#shipCourier"), cField = cIn.closest(".field");
   cField.insertAdjacentHTML("beforebegin", `<div class="field"><label for="shipCourierPick">Which courier?</label><select id="shipCourierPick"></select></div>`);
@@ -3489,12 +3489,12 @@ document.addEventListener("click", async e => {
   const syncCourier = () => { const other = pick.value === "Other"; cField.hidden = !other; $("#shipLinkF").hidden = !other; if (!other) cIn.value = pick.value; };
   pick.addEventListener("change", () => { if (pick.value === "Other") cIn.value = ""; syncCourier(); });
   // a photo at the door (rider, Bolt / inDrive, local delivery) or at pickup: proof if a fan says it never arrived
-  $('.ship-f[data-how="pickup"]').insertAdjacentHTML("afterend", `<div class="field" id="shipPhotoF"><label for="shipPhoto"><span id="shipPhotoL">Photo at the door</span> <i>Optional · add it now or later</i></label>
+  $('.ship-f[data-how="pickup"]').insertAdjacentHTML("afterend", `<div class="field" id="shipPhotoF"><label for="shipPhoto"><span id="shipPhotoL">Photo at the door</span> <i id="shipPhotoI">Optional · add it now or later</i></label>
       <input id="shipPhoto" type="file" accept="image/*"><span class="hint" id="shipPhotoHas" hidden>You've added a photo. Choose another to replace it.</span>
       <span class="hint">Your proof if a fan says it never arrived. Ask the rider or driver to send it to you, or take it yourself.</span></div>`);
   const _show = shipShow;
   shipShow = function(){
-    $("#shipPhotoF").hidden = shipHow === "courier"; $("#shipPhotoL").textContent = shipHow === "pickup" ? "Photo when they collect it" : "Photo at the door";
+    $("#shipPhotoF").hidden = false; $("#shipPhotoL").textContent = shipHow === "pickup" ? "Photo when they collect it" : shipHow === "bolt" ? "Screenshot of the finished trip" : shipHow === "courier" ? "Screenshot showing it was delivered" : "Proof of delivery (photo or screenshot)"; $("#shipPhotoI").textContent = "Optional but recommended · add it now or later";
     const ps = usesPaystack();
     how.querySelector('[data-v="bolt"]').hidden = !ps;
     how.querySelector('[data-v="rider"]').textContent = ps ? "Dispatch rider" : "Local delivery";
@@ -3513,7 +3513,7 @@ document.addEventListener("click", async e => {
     shipShow(); };
   // the sample keeps a note that a photo was added (the live dashboard uploads it)
   let samplePhoto = false;
-  $("#shipSave").addEventListener("click", () => { samplePhoto = !!$("#shipPhoto").files.length && shipHow !== "courier" ? shipId : false; }, true);
+  $("#shipSave").addEventListener("click", () => { samplePhoto = !!$("#shipPhoto").files.length ? shipId : false; }, true);
   $("#shipSave").addEventListener("click", () => { const d = D(); if (!window.LIVE && samplePhoto && d.ship?.[samplePhoto]){ d.ship[samplePhoto].photo = "sample"; try { save(); } catch (er) {} renderEarn(); } });
   // a courier must be picked; the link for "Other" is saved with the rest
   $("#shipSave").addEventListener("click", e => {
@@ -3549,7 +3549,7 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li><b>A fan orders.</b> They don't pay yet. You get an email and a red number here.</li>
       <li><b>You answer within ${ORD_WAIT_H} hours.</b> Accept and choose how you'll send it, or decline (for example, out of stock). If you don't answer, the order is cancelled. Nobody has paid, so there's nothing to refund.</li>
       <li><b>The fan pays within ${ORD_WAIT_H} hours.</b> ${ps ? "They pay with Paystack and the money goes to your merch payout." : "They pay you with your own PayPal or Stripe link. Check you've got it, then tap \"I've been paid\"."} They can cancel before paying. If they don't pay in time, the order is cancelled.</li>
-      <li><b>You send it and tap Mark as sent.</b> Add your proof: the courier and tracking number, the Bolt or inDrive trip link with the driver and plate, or your rider's name, phone and a photo at the door. For pickups, a photo when they collect it.</li>
+      <li><b>You send it and tap Mark as sent.</b> Add your proof: the courier and tracking number, the Bolt or inDrive driver and plate (then a screenshot of the finished trip), or your rider's name, phone and a photo at the door. For pickups, a photo when they collect it.</li>
       <li><b>The fan follows it.</b> Couriers give them a Track my parcel button. They tap "I got it" when it arrives. If they don't, it counts as delivered by itself: <b>1 day</b> after a Bolt or inDrive trip, <b>3 days</b> after a ${ps ? "dispatch rider" : "local delivery"} or pickup, and <b>21 days</b> after a courier (or as soon as the courier's tracking says delivered).</li>
     </ol>
     <b>Buyer protection (what your fans are promised)</b>
@@ -3565,7 +3565,7 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li>Nobody can make you send anything before they've paid.</li>
       <li>If the courier's tracking says delivered, the fan can't say it never arrived.</li>
       <li>Reports need a reason and a description. Fans add photos of damaged or wrong items from their phone, within 3 days of delivery.</li>
-      <li>Add a photo at the door (or at pickup) when you mark it sent, or later. It's your proof if a fan says it never arrived.</li>
+      <li>Add proof of delivery when you mark it sent, or later: a photo at the door, a screenshot of the finished Bolt or inDrive trip, or the courier's tracking showing delivered. It's optional but recommended, and it's your proof if a fan says it never arrived.</li>
       <li>Reports with no proof are closed in your favour. You can reply with your proof, and we decide within 2 working days.</li>
       <li>Fans who make false reports are blocked from ordering from any artist.</li>
     </ul>
@@ -3588,7 +3588,7 @@ const storeState = () => D().storeStatus || "approved";
       <li>You send it and tap <b>Mark as sent</b> with your proof.</li>
     </ol>
     <b class="pn-sub">Seller protection</b>
-    <p class="small">The fan pays before you send anything. When you send it, add a tracking number, the Bolt or inDrive trip link, or your rider's photo at the door. If a fan says it never arrived, that proof closes the report in your favour. Fans who make false reports are blocked from buying on any page.</p>
+    <p class="small">The fan pays before you send anything. When you send it, add a tracking number, a screenshot of the finished Bolt or inDrive trip, or your rider's photo at the door. If a fan says it never arrived, that proof closes the report in your favour. Fans who make false reports are blocked from buying on any page.</p>
     <b class="pn-sub">Buyer protection (what fans see)</b>
     <p class="small">Fans only pay once ${esc(n)} has their item. If it never arrives or comes damaged, they report it. You show proof it was sent, or refund them in full within 7 days ${ps ? "from your own bank" : "in your PayPal or Stripe"}. ${ps ? "Your merch payouts are frozen until it's sorted." : "Your store is paused until it's sorted."}</p>
     ${ps ? `<p class="small"><b>Merch money is paid to your bank once a week</b>, so there's time to sort out any problem.</p>` : ""}
@@ -3632,6 +3632,12 @@ ST_CHIP.Ready = ["sent", "Ready for pickup"];
 { const _t = shipText; shipText = function(sh){
     if (sh.method === "pickup") return `Pickup${sh.note ? ` · <b>${esc(sh.note)}</b>` : ""}${sh.collectedAt ? ` · collected ${fmtD(String(sh.collectedAt).slice(0, 10))}` : ""}${sh.photo ? (/^\/media\//.test(sh.photo) ? ` · <a href="${esc(sh.photo)}" target="_blank" rel="noopener">photo</a>` : " · photo added") : ""}`;
     return _t(sh); }; }
+{ const _h = histRow; histRow = function(k, r){ let h = _h(k, r);
+    if (k !== "order" || UNPAID(r)) return h; const sh = shipOf(r);
+    if (sh && sh.method !== "pickup" && !sh.photo && !probOf(r) && ordState(r) === "Sent"){
+      const what = sh.method === "bolt" ? "a screenshot of the finished trip from Bolt or inDrive" : sh.method === "courier" ? `a screenshot of ${esc(sh.courier || "the courier")}'s tracking showing it was delivered` : "a photo at the door, or a screenshot from the delivery app";
+      h = h.replace('<p class="hrow-meta">', `<div class="ord-box"><b>Delivered? <i class="small">Optional</i></b><p class="small">We recommend adding ${what}. It's your proof if ${first(r)} ever says it didn't arrive.</p><div class="row"><button class="btn line sm" type="button" data-ship="${r.id}">Add proof of delivery</button></div></div><p class="hrow-meta">`); }
+    return h; }; }
 let colPhoto = {};
 { const _h = histRow; histRow = function(k, r){ let h = _h(k, r);
     if (k !== "order" || UNPAID(r)) return h;
@@ -3661,12 +3667,16 @@ document.addEventListener("click", async e => { const b = e.target.closest("[dat
     const pk = shipHow === "pickup", r = ordFind(shipId), was = r && shipOf(r);
     // a pickup order is always a pickup: no "How did you send it?" choice
     { const isPk = r && (r.pickup || r.opt === "Pickup"); const wrap = $("#shipHow").parentElement; if (wrap) wrap.hidden = !!isPk; if (isPk && shipHow !== "pickup"){ shipHow = "pickup"; return shipShow(); } }
-    $("#shipPhotoF").hidden = shipHow === "courier" || pk;
+    $("#shipPhotoF").hidden = pk;
+    { let h = $("#shipPhotoTip"); if (!h){ $("#shipPhoto").insertAdjacentHTML("afterend", '<span class="hint" id="shipPhotoTip"></span>'); h = $("#shipPhotoTip"); }
+      h.textContent = shipHow === "bolt" ? "When the app says the trip is done, take a screenshot." : shipHow === "courier" ? "When the courier's tracking says delivered, take a screenshot of it." : "A photo at the door, or a screenshot from the delivery app once it's delivered."; }
     $('#shipNote').closest(".field").querySelector("label").innerHTML = pk ? "Where and when to collect it" : "Note for your fan <i>Optional</i>";
     $('#shipNote').placeholder = pk ? "For example: My studio, Yaba · Saturday 2 PM" : "";
     $('.ship-f[data-how="pickup"] .ship-tip').textContent = pk ? `${r ? String(r.who).split(" ")[0] : "Your fan"} gets an email with this. After they collect it, tap Mark as collected (you can add a photo then).` : "";
     $("#shipH").textContent = was ? (pk ? "Change pickup details" : "Change delivery details") : pk ? "Ready for pickup" : "Mark as sent";
     $("#shipSave").textContent = was ? "Save" : pk ? "Mark as ready for pickup" : "Mark as sent"; }; }
+{ const _sh = shipShow; shipShow = function(){ _sh(); const r = ordFind(shipId), was = r && shipOf(r);
+    if (was && shipHow !== "pickup" && !was.photo){ $("#shipH").textContent = "Add proof of delivery"; $("#shipSave").textContent = "Save"; } }; }
 $("#shipSave").addEventListener("click", e => { if (shipHow === "pickup" && !$("#shipNote").value.trim()){ e.stopImmediatePropagation(); $("#shipErr").textContent = "Add where and when to collect it."; $("#shipErr").hidden = false; } }, true);
 
 // Delivery settings: "I'll add it for each order" (the default) or fixed prices
@@ -3804,6 +3814,11 @@ document.addEventListener("click", e => {
   const o = e.target.closest("[data-oopen]"); if (o){ ordOpen = o.dataset.oopen; renderEarn(); $("#ordSheet .os-body")?.scrollTo(0, 0); return; }
   if (e.target.closest("[data-os-close]")){ ordClose(); renderEarn(); } });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && ordOpen && $("#shipDlg").hidden) { ordClose(); renderEarn(); } });
+// a link from an order email (/dashboard?order=MAP-...) opens that order straight away
+{ const want = new URLSearchParams(location.search).get("order");
+  if (want){ let tries = 0; const t = setInterval(() => { const r = ordFind(want);
+      if (r || ++tries > 60){ clearInterval(t); try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+      if (!r) return; earnTab = "order"; ordSub = ordGroup(r); ordOpen = r.id; go("earnings"); renderEarn(); }, 300); } }
 
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,

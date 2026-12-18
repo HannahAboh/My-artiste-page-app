@@ -203,7 +203,7 @@ export function makeMail(env, fetcher = fetch) {
     // to the artist: a fan paid for merch, send it out
     newOrder: (to, { name, id, items, total, fan, phone, address, note, dashboardUrl }) => send(to, `${fan} paid. Send it out: ${items}`, {
       heading: "Paid: time to send it", button: "Open your orders", url: dashboardUrl,
-      footer: "Merch money is paid to your bank once a week. When you send it, tap Mark as sent in Earnings and add your proof (tracking number, Bolt or inDrive trip, or your rider's photo at the door).",
+      footer: "Merch money is paid to your bank once a week. When you send it, tap Mark as sent in Earnings and add your proof (tracking number, a screenshot of the finished Bolt or inDrive trip, or your rider's photo at the door).",
       lines: [hi(name), `${fan} just paid ${total} for: ${items}.`, `Order ${id}`, `Send to: ${address}`, `Phone: ${phone}`, ...(note ? [`Their note: "${note}"`] : [])],
     }),
     // to the fan: the artist marked it as sent
@@ -220,7 +220,7 @@ export function makeMail(env, fetcher = fetch) {
     // to the artist: a fan reported a problem
     orderProblemArtist: (to, { name, fan, id, why, msg, dashboardUrl }) => send(to, `${fan} reported a problem with order ${id}`, {
       heading: "Problem reported", button: "Reply with proof", url: dashboardUrl,
-      footer: "Send your proof within 7 days, like a tracking number, the Bolt or inDrive trip link, or your rider's photo at the door. Your merch payouts are frozen until it's sorted. You can also just sort it out with your fan.",
+      footer: "Send your proof within 7 days, like a tracking number, a screenshot of the finished Bolt or inDrive trip, or your rider's photo at the door. Your merch payouts are frozen until it's sorted. You can also just sort it out with your fan.",
       lines: [hi(name), `${fan} says: ${why}.`, `"${msg}"`],
     }),
     // to the fan: we got their report

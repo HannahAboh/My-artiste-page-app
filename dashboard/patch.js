@@ -501,7 +501,7 @@ let fillOrders = () => {};
       // the photo at the door is shrunk on the phone, then uploaded
       let photo = "";
       const pf = $("#shipPhoto")?.files?.[0];
-      if (pf && shipHow !== "courier") { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(pf); await img.decode();
+      if (pf) { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(pf); await img.decode();
         const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
       const res = await LV.api("/api/orders/ship", { method: "POST", body: { id: r.id, method: shipHow, photo, courier: v("#shipCourier"), tracking: v("#shipTrack"), link: v("#shipLink"), riderName: v("#shipRider"), riderPhone: v("#shipPhone"), note: v("#shipNote"),
