@@ -467,6 +467,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!want.trim() || name === "artist" && !/artist/i.test(want)) return json({ name: "", available: false });
       const free = async n => !(await slugTaken(store, env, n));
       if (await free(name)) return json({ name, available: true });
+      if (blockedSlug(name, env)) return json({ name, available: false, reserved: true, suggest: "" });
       let suggest = "";
       for (const n of [`${name}-music`, `${name}-official`, `${name}-2`]) if (await free(n)) { suggest = n; break; }
       return json({ name, available: false, suggest });
@@ -694,7 +695,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const page = await store.getPage(acc.id);
       const pageUrl = pageUrlFor(acc.slug, env, url.origin);
       if (is("GET", "/api/page")) {
-        return json({ slug: acc.slug, pageUrl, liveUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrl, locked: acc.status === "locked", draft: page?.draft || null, live: page?.live || null, publishedAt: page?.published_at || null, updatedAt: page?.updated_at || null,
+        return json({ slug: acc.slug, pageUrl, liveUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrl, moved: await movedFrom(store, acc.id), locked: acc.status === "locked", draft: page?.draft || null, live: page?.live || null, publishedAt: page?.published_at || null, updatedAt: page?.updated_at || null,
           unpublished: !!page && JSON.stringify(page.draft) !== JSON.stringify(page.live) });
       }
       if (is("PUT", "/api/page")) {

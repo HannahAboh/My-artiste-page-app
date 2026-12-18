@@ -171,6 +171,22 @@ $("#photoReset").addEventListener("click", () => { D().photo = D().origPhoto || 
 const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }
 { const _s = renderSettings; renderSettings = function(){ _s(); $("#stSub").textContent = shortUrl(); }; }
+// Change your page address (18 Dec): the real name check and change. The old address forwards for 90 days (worker/moved.js).
+pnAddr = shortUrl;
+pnParts = () => { const u = shortUrl(), m = u.match(/^(.*\/p\/)([^/]+)$/); if (m) return { pre: m[1], slug: m[2], suf: "" }; const i = u.indexOf("."); return { pre: "", slug: u.slice(0, i), suf: u.slice(i) }; };
+pnCheck = async s => {
+  if (LV.moved && LV.moved.slug === s) return { ok: true };   // going back to their own old address
+  const r = await (await fetch(`/api/name?name=${encodeURIComponent(s)}`)).json();
+  if (r.available) return { ok: true };
+  return r.reserved ? { ok: false, text: "That word is kept for the site. Try another." } : { ok: false, suggest: r.suggest || "" };
+};
+pnSave = async s => {
+  const r = await LV.api("/api/page-name", { method: "POST", body: { name: s } });
+  Object.assign(LV, { slug: r.slug, pageUrl: r.pageUrl, liveUrl: r.liveUrl || r.pageUrl, moved: r.moved || null });
+  return r;
+};
+pnMoved = () => LV.moved;
+{ const _s = renderSettings; renderSettings = function(){ _s(); pnShowMoved(); }; }
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
 // View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
 myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";

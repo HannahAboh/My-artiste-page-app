@@ -565,6 +565,26 @@ body.rail .dock .pubbar{padding-bottom:max(16px,calc(env(safe-area-inset-bottom,
 }
 .st-form{display:grid;gap:14px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .st-form[hidden],.st-steps[hidden]{display:none}
+/* change your page address (18 Dec): Home tip for the first 3 visits + Settings box */
+.pn-tip{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 9%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
+.pn-tip[hidden]{display:none}
+.pn-tip>svg{width:22px;height:22px;flex:none;color:var(--acc)}
+.pn-tip-t{display:grid;gap:1px;flex:1;min-width:0}
+.pn-tip-t b{font-weight:700;overflow-wrap:anywhere}
+.pn-tip-t .small{font-size:12.5px}
+.pn-x{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--soft);font-size:20px;line-height:1;cursor:pointer}
+.pn-x:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+@media (max-width:480px){.pn-tip{position:relative;flex-wrap:wrap;padding:14px 44px 14px 14px}.pn-tip-t{flex-basis:calc(100% - 40px)}#addrTipGo{margin-left:34px}.pn-x{position:absolute;top:6px;right:6px}}
+.pn-box{display:flex;align-items:center;border:1px solid var(--line);border-radius:var(--r);background:var(--field);overflow:hidden}
+.pn-box:focus-within{border-color:var(--ink)}
+.pn-box input[type=text]{border:0;height:50px;flex:1;min-width:0;padding:0 4px 0 16px;background:transparent}
+.pn-box #pnPre:not([hidden])+input[type=text]{padding-left:2px}
+.pn-host{padding:0 14px 0 0;color:var(--soft);font-size:15px;white-space:nowrap}
+#pnPre{padding:0 0 0 16px}
+.pn-check{font-size:13.5px;min-height:20px}
+.pn-check.ok{color:var(--good)}.pn-check.no{color:var(--bad)}
+.pn-check .link{font-size:inherit}
+#pnSave[disabled]{opacity:.35;cursor:default}
 .st-steps{display:grid;gap:10px;padding:16px;border-radius:16px;border:1px dashed var(--line)}
 .st-steps ol{margin:0;padding-left:18px;display:grid;gap:6px}
 .st-cancel{justify-self:start;color:var(--soft)}

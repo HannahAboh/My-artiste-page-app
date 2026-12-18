@@ -566,6 +566,26 @@ body.rail .dock .pubbar{padding-bottom:max(16px,calc(env(safe-area-inset-bottom,
 }
 .st-form{display:grid;gap:14px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .st-form[hidden],.st-steps[hidden]{display:none}
+/* change your page address (18 Dec): Home tip for the first 3 visits + Settings box */
+.pn-tip{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 16px;border-radius:14px;background:color-mix(in srgb,var(--acc) 9%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
+.pn-tip[hidden]{display:none}
+.pn-tip>svg{width:22px;height:22px;flex:none;color:var(--acc)}
+.pn-tip-t{display:grid;gap:1px;flex:1;min-width:0}
+.pn-tip-t b{font-weight:700;overflow-wrap:anywhere}
+.pn-tip-t .small{font-size:12.5px}
+.pn-x{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--soft);font-size:20px;line-height:1;cursor:pointer}
+.pn-x:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+@media (max-width:480px){.pn-tip{position:relative;flex-wrap:wrap;padding:14px 44px 14px 14px}.pn-tip-t{flex-basis:calc(100% - 40px)}#addrTipGo{margin-left:34px}.pn-x{position:absolute;top:6px;right:6px}}
+.pn-box{display:flex;align-items:center;border:1px solid var(--line);border-radius:var(--r);background:var(--field);overflow:hidden}
+.pn-box:focus-within{border-color:var(--ink)}
+.pn-box input[type=text]{border:0;height:50px;flex:1;min-width:0;padding:0 4px 0 16px;background:transparent}
+.pn-box #pnPre:not([hidden])+input[type=text]{padding-left:2px}
+.pn-host{padding:0 14px 0 0;color:var(--soft);font-size:15px;white-space:nowrap}
+#pnPre{padding:0 0 0 16px}
+.pn-check{font-size:13.5px;min-height:20px}
+.pn-check.ok{color:var(--good)}.pn-check.no{color:var(--bad)}
+.pn-check .link{font-size:inherit}
+#pnSave[disabled]{opacity:.35;cursor:default}
 .st-steps{display:grid;gap:10px;padding:16px;border-radius:16px;border:1px dashed var(--line)}
 .st-steps ol{margin:0;padding-left:18px;display:grid;gap:6px}
 .st-cancel{justify-self:start;color:var(--soft)}
@@ -1150,6 +1170,13 @@ body.rail .rail-logo{height:26px;width:auto}
           <p class="sub">Only you can see this dashboard. Fans only see what you publish.</p>
         </div>
 
+        <div class="pn-tip fade" id="addrTip" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+          <div class="pn-tip-t"><span class="small">Your page address</span><b id="addrTipUrl"></b><span class="small">Not the name you want? You can change it any time in Settings.</span></div>
+          <button class="btn sm brass" type="button" id="addrTipGo">Change</button>
+          <button class="pn-x" type="button" id="addrTipX" aria-label="Hide this tip">&times;</button>
+        </div>
+
         <div class="card fade setup" id="setup" hidden></div>
 
         <div class="card fade tour">
@@ -1531,7 +1558,16 @@ body.rail .rail-logo{height:26px;width:auto}
 
         <div class="card fade" id="st-domain">
           <span class="label">Your web address</span>
-          <div class="field"><span class="lab">Free address</span><div class="st-now"><b id="stSub"></b><span class="st-acts"><button class="link small" type="button" id="stCopySub">Copy</button><a class="link small" data-mypage href="#" target="_blank" rel="noopener">Open</a></span></div></div>
+          <div class="field"><span class="lab">Free address</span><div class="st-now"><b id="stSub"></b><span class="st-acts"><button class="link small" type="button" id="stCopySub">Copy</button><a class="link small" data-mypage href="#" target="_blank" rel="noopener">Open</a><button class="link small" type="button" id="pnChange">Change</button></span></div></div>
+          <div class="st-form" id="pnForm" hidden>
+            <div class="field"><label for="f-pageName">New address</label>
+              <div class="pn-box"><span class="pn-host" id="pnPre" hidden></span><input id="f-pageName" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="yourname"><span class="pn-host" id="pnSuf"></span></div>
+              <span class="pn-check" id="pnCheck" aria-live="polite"></span>
+            </div>
+            <span class="hint">Letters, numbers and dashes. Links you've already shared keep working: your old address sends fans to the new one for 90 days.</span>
+            <div class="row"><button class="btn sm" type="button" id="pnSave" disabled>Change address</button><button class="btn line sm" type="button" id="pnCancel">Cancel</button></div>
+          </div>
+          <p class="note-line" id="pnDone" hidden></p>
           <div class="dm-live" id="dmLive" hidden></div>
           <div class="field"><span class="lab">Want your own .com? <small class="opt">Optional</small></span>
             <div class="seg dm-tabs" id="dmTabs" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="new">Get a new domain</button><button type="button" data-v="own">Use one I own</button></div></div>
@@ -1752,7 +1788,7 @@ else {
   const renews = me.paidUntil ? new Date(me.paidUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
 
   window.LIVE = {
-    me, slug: page.slug, pageUrl: page.pageUrl, liveUrl: page.liveUrl || page.pageUrl, payout: p, merge,
+    me, slug: page.slug, pageUrl: page.pageUrl, liveUrl: page.liveUrl || page.pageUrl, moved: page.moved || null, payout: p, merge,
     base: page.draft,
     fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
@@ -2350,7 +2386,8 @@ function renderSummaries(){
   $("#sumRelease").textContent = D().relDate ? `${D().relType || "Single"} · ${D().relTitle || "Untitled"} · ${new Date(D().relDate + "T12:00:00").toLocaleDateString("en-GB", { day:"numeric", month:"long", year:"numeric" })}` : "No date set";
   { const ne = (D().events || []).length, nt = D().shows.length; $("#sumShows").textContent = [ne ? (ne === 1 ? "1 event" : `${ne} events`) : "", nt ? (nt === 1 ? "1 tour date" : `${nt} tour dates`) : ""].filter(Boolean).join(" · ") || "No events yet"; }
   $("#topName").textContent = $("#snName").textContent = D().name || ""; $("#hiName").textContent = (D().name || "there").split(" ")[0];
-  $("#addr").textContent = `${(D().name || "artist").toLowerCase().split(" ")[0].replace(/[^a-z0-9]/g, "") || "artist"}.yourbrand.com`;
+  $("#addr").textContent = `${D().pageSlug || (D().name || "artist").toLowerCase().split(" ")[0].replace(/[^a-z0-9]/g, "") || "artist"}.yourbrand.com`;
+  renderAddrTip();
 }
 function renderAll(){ renderSettings(); renderBadges(); renderHistAll(); fillFields(); renderPay(); renderMerch(); renderPhoto(); renderSwitches(); renderVideos(); renderSongs(); renderEvents(); renderShows(); renderThemes(); renderFans(); renderSummaries(); renderStatus(); }
 
@@ -3061,8 +3098,9 @@ function renderSettings(){
   $("#stPlanChip").textContent = d.planCancelled ? "Cancelled" : pl[0]; $("#stPlanPrice").textContent = pl[1]; $("#stPlanNext").textContent = d.planCancelled ? "· stays live until " + pl[2].replace(/· (renews|free until) /, "") : pl[2];
   $$("#stPlanSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === (d.plan || "yearly")));
   $("#stCancel").textContent = d.planCancelled ? "Restart my plan" : "Cancel my plan";
-  $("#stSub").textContent = `${(d.name || "yourname").toLowerCase().replace(/[^a-z0-9]+/g, "")}.${SITE_HOST}`;
+  $("#stSub").textContent = `${d.pageSlug || (d.name || "yourname").toLowerCase().replace(/[^a-z0-9]+/g, "")}.${SITE_HOST}`;
   $("#f-domain").value = d.customDomain || "";
+  if (typeof pnMoved === "function") pnShowMoved();
   $("#stNotify").innerHTML = NOTIFY.map(([k, t, h]) => `<div class="sw"><div class="t"><b>${t}</b>${h ? `<span>${h}</span>` : ""}</div><label class="toggle"><input type="checkbox" data-notify="${k}" ${d.notify[k] ? "checked" : ""} aria-label="${t}"><span></span></label></div>`).join("");
   $("#hpReplyTo").textContent = d.accountEmail || "hannah@example.com";
   if (SUPPORT.whatsapp){ $("#hpWa").hidden = false; $("#hpWa").href = `https://wa.me/${SUPPORT.whatsapp}`; }
@@ -3093,6 +3131,92 @@ $("#stPlanSeg").addEventListener("click", e => { const b = e.target.closest("but
 $("#stCancel").addEventListener("click", () => { const d = D(); d.planCancelled = !d.planCancelled; saveOnly(); renderSettings();
   $("#stCancelled").hidden = !d.planCancelled; $("#stCancelled").textContent = "Your plan won't renew. Your page stays live until the end of the time you've paid for, and you can restart any time."; });
 $("#stCopySub").addEventListener("click", () => { navigator.clipboard?.writeText("https://" + $("#stSub").textContent).catch(() => {}); toast("Address copied."); });
+/* ---------- change your page address (Joshua, 18 Dec) ----------
+   Settings > Your web address > Change: a box with a live check (free / taken / kept for the site), then the old
+   address sends fans to the new one for 90 days. Home shows a tip with the address for the artist's first 3 visits.
+   The real dashboard swaps pnCheck and pnSave for the server (dashboard/patch.js). */
+const PN_RESERVED = ["www","app","api","admin","dashboard","mail","email","help","support","join","login","owner","beta","account","start","welcome","privacy","terms","billing","pay","payment","payments","secure","security","verify","myartist","myartistpage","staff","team","official","p","blog","status","media","static","assets"];
+const pnSlugify = v => String(v || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+var pnAddr = () => $("#stSub").textContent;                       // their free address, without https://
+var pnParts = () => { const a = pnAddr(), i = a.indexOf("."); return { slug: a.slice(0, i), pre: "", suf: a.slice(i) }; };
+// is this name free? { ok, text, suggest }
+var pnCheck = async s => {
+  const taken = ["hannah", "hannah-aboh", "ada", "jade", "kemi-rose", "music"];
+  if (PN_RESERVED.includes(s)) return { ok:false, text:"That word is kept for the site. Try another." };
+  if (taken.includes(s)) return { ok:false, suggest:[s + "-music", s + "-official", s + "-2"].find(x => !taken.includes(x)) };
+  return { ok:true };
+};
+// change it: { slug, moved:{ slug, until } | null }
+var pnSave = async s => {
+  const d = D(), old = pnParts().slug, until = state.live ? new Date(Date.now() + 90 * 864e5).toISOString() : null;
+  d.pageSlug = s; d.pageMoved = until ? { slug: old, until } : null; saveOnly();
+  return { slug: s, moved: d.pageMoved };
+};
+var pnMoved = () => D().pageMoved || null;
+const pnLong = iso => new Date(iso).toLocaleDateString("en-GB", { day:"numeric", month:"long", year:"numeric" });
+let pnWant = "", pnOk = false, pnT = 0, pnAsk = "";
+function pnShowMoved(){
+  const m = pnMoved(), el = $("#pnDone"), p = pnParts();
+  if (!el || !m || new Date(m.until) < new Date()) { if (el) el.hidden = true; return; }
+  el.hidden = false; el.innerHTML = `Anyone who opens <b>${esc(p.pre + m.slug + p.suf)}</b> is sent to your new address until ${pnLong(m.until)}.`;
+}
+function pnOpen(){
+  const p = pnParts();
+  $("#pnPre").textContent = p.pre; $("#pnPre").hidden = !p.pre; $("#pnSuf").textContent = p.suf;
+  $("#pnForm").hidden = false; $("#pnChange").hidden = true; $("#f-pageName").value = ""; $("#pnCheck").textContent = ""; $("#pnCheck").className = "pn-check"; $("#pnSave").disabled = true; pnOk = false;
+  $("#f-pageName").focus({ preventScroll:true });
+}
+function pnClose(){ $("#pnForm").hidden = true; $("#pnChange").hidden = false; }
+function pnRun(){
+  const raw = $("#f-pageName").value, s = pnSlugify(raw), c = $("#pnCheck"), p = pnParts();
+  pnWant = s; pnOk = false; $("#pnSave").disabled = true; c.className = "pn-check"; clearTimeout(pnT);
+  if (!raw.trim()) { c.textContent = ""; return; }
+  if (s.length < 2) { c.className = "pn-check no"; c.textContent = "Use at least 2 letters or numbers."; return; }
+  if (s === p.slug) { c.textContent = "That's your address now."; return; }
+  c.textContent = "Checking\u2026";
+  pnT = setTimeout(async () => {
+    pnAsk = s; let r;
+    try { r = await pnCheck(s); } catch { r = { ok:false, text:"Couldn't check that name. Please try again." }; }
+    if (pnAsk !== s || pnWant !== s) return;
+    if (r.ok) { pnOk = true; c.className = "pn-check ok"; c.textContent = `\u2713 ${p.pre}${s}${p.suf} is free.`; $("#pnSave").disabled = false; return; }
+    c.className = "pn-check no";
+    if (r.text) c.textContent = r.text;
+    else c.innerHTML = r.suggest ? `Someone has that one. Try <button class="link" type="button" data-pn-sug="${esc(r.suggest)}">${esc(r.suggest)}</button>` : "Someone has that one. Try another.";
+  }, 400);
+}
+$("#pnChange").addEventListener("click", pnOpen);
+$("#pnCancel").addEventListener("click", pnClose);
+$("#f-pageName").addEventListener("input", pnRun);
+$("#f-pageName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (!$("#pnSave").disabled) $("#pnSave").click(); } });
+$("#pnCheck").addEventListener("click", e => { const b = e.target.closest("[data-pn-sug]"); if (b) { $("#f-pageName").value = b.dataset.pnSug; pnRun(); } });
+$("#pnSave").addEventListener("click", async () => {
+  if (!pnOk) return;
+  const b = $("#pnSave"); b.disabled = true;
+  try {
+    const r = await pnSave(pnWant);
+    pnClose(); renderSettings(); renderSummaries(); renderMyPage();
+    try { localStorage.setItem(ADDR_TIP_KEY, "done"); } catch (e) {}
+    pnShowMoved(); toast(`Address changed: ${pnAddr()}`);
+    if (!r.moved) { $("#pnDone").hidden = false; $("#pnDone").innerHTML = `Done. Your page is now at <b>${esc(pnAddr())}</b>.`; }
+  } catch (x) { b.disabled = false; $("#pnCheck").className = "pn-check no"; $("#pnCheck").textContent = x.message || "Couldn't change it. Please try again."; }
+});
+// Home tip: shows on the artist's first 3 visits to the dashboard (this phone or laptop), then goes (Joshua, 18 Dec)
+var ADDR_TIP_KEY = "artistDash.addrTip", ADDR_TIP_VISITS = 3, addrTipVisit = 0;
+try {
+  const v = localStorage.getItem(ADDR_TIP_KEY);
+  if (v !== "done") {
+    addrTipVisit = Number(v) || 0;
+    if (!sessionStorage.getItem(ADDR_TIP_KEY)) { addrTipVisit++; localStorage.setItem(ADDR_TIP_KEY, String(addrTipVisit)); sessionStorage.setItem(ADDR_TIP_KEY, "1"); }
+  } else addrTipVisit = 99;
+} catch (e) {}
+function renderAddrTip(){
+  const t = $("#addrTip"); if (!t || typeof pnAddr !== "function") return;
+  let off = addrTipVisit > ADDR_TIP_VISITS; try { off = off || localStorage.getItem(ADDR_TIP_KEY) === "done"; } catch (e) {}
+  t.hidden = off; if (!off) $("#addrTipUrl").textContent = pnAddr();
+}
+$("#addrTipX").addEventListener("click", () => { try { localStorage.setItem(ADDR_TIP_KEY, "done"); } catch (e) {} renderAddrTip(); toast("You can change your address any time in Settings."); });
+$("#addrTipGo").addEventListener("click", () => { go("settings"); pnOpen(); setTimeout(() => $("#st-domain").scrollIntoView({ behavior:"smooth", block:"start" }), 60); });
+
 $("#stDomainBtn").addEventListener("click", () => {
   const v = $("#f-domain").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v)){ toast("Type a domain like hannahaboh.com"); return; }
@@ -4461,6 +4585,22 @@ $("#photoReset").addEventListener("click", () => { D().photo = D().origPhoto || 
 const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }
 { const _s = renderSettings; renderSettings = function(){ _s(); $("#stSub").textContent = shortUrl(); }; }
+// Change your page address (18 Dec): the real name check and change. The old address forwards for 90 days (worker/moved.js).
+pnAddr = shortUrl;
+pnParts = () => { const u = shortUrl(), m = u.match(/^(.*\/p\/)([^/]+)$/); if (m) return { pre: m[1], slug: m[2], suf: "" }; const i = u.indexOf("."); return { pre: "", slug: u.slice(0, i), suf: u.slice(i) }; };
+pnCheck = async s => {
+  if (LV.moved && LV.moved.slug === s) return { ok: true };   // going back to their own old address
+  const r = await (await fetch(`/api/name?name=${encodeURIComponent(s)}`)).json();
+  if (r.available) return { ok: true };
+  return r.reserved ? { ok: false, text: "That word is kept for the site. Try another." } : { ok: false, suggest: r.suggest || "" };
+};
+pnSave = async s => {
+  const r = await LV.api("/api/page-name", { method: "POST", body: { name: s } });
+  Object.assign(LV, { slug: r.slug, pageUrl: r.pageUrl, liveUrl: r.liveUrl || r.pageUrl, moved: r.moved || null });
+  return r;
+};
+pnMoved = () => LV.moved;
+{ const _s = renderSettings; renderSettings = function(){ _s(); pnShowMoved(); }; }
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
 // View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
 myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";
