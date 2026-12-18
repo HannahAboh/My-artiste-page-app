@@ -273,6 +273,11 @@ export function makeDomains({ store, paystack, mail, env, fetcher = fetch, now =
     const row = await store.findDomain({ id: m.row });
     if (!row || row.account_id !== m.account_id || data.status !== "success") return { ignored: "unknown renewal" };
     if (row.last_renewal_ref === data.reference) return { duplicate: true };
+    // pen test, 18 Dec: a year only for a full year's price, in the domain's currency
+    if (String(data.currency || "").toUpperCase() !== String(row.currency || "").toUpperCase() || !(+data.amount >= priceFor(row.currency).total)) {
+      console.error("domain renewal too small", data.reference, data.amount, data.currency);
+      return { ignored: "renewal amount does not match" };
+    }
     const next = iso(new Date(row.expires_at || now()).getTime() + 365 * DAY);
     await store.updateDomain(row.id, { renewed_until: next, expires_at: next, renew_failed_at: null, renew_tries: 0, renew: true,
       last_renewal_ref: data.reference, authorization_code: data.authorization?.reusable ? data.authorization.authorization_code : row.authorization_code, updated_at: iso(now()) });

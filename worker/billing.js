@@ -11,7 +11,7 @@
 
 import { feeRules, withFee } from "./fees.js";
 import { isOwner } from "./beta.js";
-import { reservedSlug as isReserved } from "./pages.js";
+import { blockedSlug } from "./pages.js";
 
 const DAY = 86400000;
 
@@ -157,7 +157,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
    *  nothing changes and their artist name is used later, as before. Never stops the payment going through. */
   async function keepPageName(acc, name) {
     const slug = name ? slugify(name) : "";
-    if (!slug || slug === "artist" || isReserved(slug)) return acc;
+    if (!slug || slug === "artist" || blockedSlug(slug, env)) return acc;
     try {
       const taken = await store.findAccount({ slug });
       if (taken && taken.id !== acc.id) return acc;
@@ -276,9 +276,17 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const meta = typeof data.metadata === "object" && data.metadata ? data.metadata : {};
     if (meta.kind === PLAN_KIND && (meta.trial === true || meta.trial === "true")) return trialConfirmed(data, meta);
     const planCode = typeof data.plan === "string" ? data.plan : data.plan?.plan_code || data.plan_object?.plan_code;
-    const found = splitKey(await planFromCode(planCode)) || (meta.kind === PLAN_KIND ? splitKey(`${String(meta.currency || data.currency || "").toUpperCase()}:${meta.plan}`) : null);
+    const byCode = splitKey(await planFromCode(planCode));
+    const found = byCode || (meta.kind === PLAN_KIND ? splitKey(`${String(meta.currency || data.currency || "").toUpperCase()}:${meta.plan}`) : null);
     if (!found) return { ignored: "not an artist plan payment" };
     const { plan, currency } = found;
+    // Pen test, 18 Dec: a payment with no plan code of ours is only a plan payment if the full price was paid, in the
+    // plan's currency. Otherwise anyone with our public Paystack key could pay ₦100 with "artist-plan" written on it
+    // and get a year. (With our plan code, Paystack itself charges the plan's price.)
+    if (!byCode && (String(data.currency || "").toUpperCase() !== currency || !(+data.amount >= plans[currency][plan].amount))) {
+      console.error("plan payment too small", data.reference, data.amount, data.currency);
+      return { ignored: "amount does not match the plan" };
+    }
     const email = cleanEmail(data.customer?.email);
     const paidAt = data.paid_at || data.paidAt || data.transaction_date || iso(now());
     let acc = await store.findAccount({ email });
@@ -362,9 +370,13 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return { account: (await rememberChargeDate(updated, data.next_payment_date)) || updated };
   }
 
+  /** Pen test, 18 Dec: news about a subscription that isn't this account's current one (an old plan, an old retry) changes nothing. */
+  const otherPlan = (acc, data) => { const code = data.subscription_code || data.subscription?.subscription_code; return !!(acc.subscription_code && code && code !== acc.subscription_code); };
+
   async function paymentFailed(data) {
     const acc = await findBySubscription(data);
     if (!acc) return { ignored: "unknown account" };
+    if (otherPlan(acc, data)) return { ignored: "not the current plan" };
     if (isOwner(acc, env)) return { ignored: "the owner's own account never pays" };
     if (acc.status !== "active") return { account: acc };
     const updated = await store.updateAccount(acc.id, {
@@ -387,6 +399,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     if (!(data.paid === true || data.status === "success")) return { ignored: "invoice not paid" };
     const acc = await findBySubscription(data);
     if (!acc) return { ignored: "unknown account" };
+    if (otherPlan(acc, data)) return { ignored: "not the current plan" };
     const wasDown = acc.status !== "active";
     const updated = await store.updateAccount(acc.id, {
       status: "active", grace_until: null, reminders_sent: 0, last_reminder_at: null,

@@ -180,7 +180,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     return res({ status: false, message: "unknown" }, 400);
   }
   const txData = t => ({ reference: t.reference, status: t.status, amount: t.amount, currency: t.currency || "NGN", paid_at: t.paid_at, fees: Math.round(t.amount * 0.015),
-    customer: { email: t.email, customer_code: "CUS_" + t.email }, metadata: t.metadata, plan: t.plan || null,
+    customer: { email: t.email, customer_code: "CUS_" + t.email }, metadata: t.metadata, plan: t.plan || null, subaccount: t.subaccount ? { subaccount_code: t.subaccount } : {},
     authorization: { authorization_code: "AUTH_" + t.reference, reusable: true, signature: "SIG_" + t.email } });
 
   // --- pretend Cloudflare (Registrar + Workers custom domains). Names with "taken" in them are taken; .org costs us too much. ---
@@ -222,7 +222,8 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
 
   const env = { SITE_URL: origin, SUPABASE_URL: origin, SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", PAYSTACK_SECRET_KEY: secret,
     SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", FREE_DAYS: "0" /* paid sign-up; free-month checks switch it on */, CARD_AT_SIGNUP: "off" /* older checks: free month with no card; check-card-signup.mjs switches it on */, PAGE_TEMPLATE: TEMPLATE,
-    CF_API_TOKEN: "cf-token", CF_ACCOUNT_ID: "cf-account", WORKER_NAME: "my-artiste-page-app" };
+    CF_API_TOKEN: "cf-token", CF_ACCOUNT_ID: "cf-account", WORKER_NAME: "my-artiste-page-app",
+    OWNER_PAGES_CLAIMABLE: "yes" /* no owner account here yet, so the first Hannah may take hannah-aboh (worker/pages.js blockedSlug) */ };
   env.PHOTOS = {
     async put(k, b, o) { T.r2.set(k, { b: new Uint8Array(b), t: o.httpMetadata.contentType }); },
     async get(k) { const x = T.r2.get(k); return x && { body: x.b, httpMetadata: { contentType: x.t } }; },
