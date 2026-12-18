@@ -64,7 +64,7 @@ import { makeSpotify, parseSpotifyLink } from "./spotify.js";
 import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
 import { withOtherLinks } from "./links.js";
 import { makeSongs } from "./songs.js";
-import { makePayouts, payoutSummary, SCHEDULES } from "./payouts.js";
+import { makePayouts, payoutSummary } from "./payouts.js";
 import { makeShop, trackView, storeOpen } from "./shop.js";
 export const ORDERS_CRON = "15 * * * *"; // every hour at :15. Must match wrangler.toml.
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
@@ -432,7 +432,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/owner/shop")) return json(await both());
       if (is("POST", "/api/owner/shop")) {
         const b = await readJson(request);
-        const r = b.store ? await shop.decideStore(String(b.store), !!b.yes) : b.report ? await shop.decideReport(String(b.report), b.side) : { error: "Unknown button." };
+        const r = b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side) : { error: "Unknown button." };
         return r.error ? json(r, 400) : json({ ok: true, ...r, ...(await both()) });
       }
     }
@@ -700,8 +700,6 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const saved = await store.savePage(acc.id, { draft: page.draft, live: page.draft, published_at: new Date().toISOString() });
         // a copy for History on the owner's page, so an earlier version can be put back (17 Dec 2026)
         await keepVersion(store, acc.id, page.draft, { byOwner: !!as });
-        // the first time a store goes live, it waits for the owner to check it (fans can't order until then)
-        try { await makeShop({ store, paystack, mail, env }).askCheck(acc, page.draft); } catch (e) { console.error("store check", e.message); }
         // paused (not paid): saved as the live version, but fans keep seeing "coming back soon" until they pay (14 Dec)
         return json({ ok: true, pageUrl, publishedAt: saved?.published_at, ...(acc.status === "locked" && { paused: true }) });
       }
@@ -788,10 +786,9 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         // (to the email they paid with), so someone else using their login can't send their money elsewhere.
         if (b.accountNumber && acc.payout_subaccount) {
           if (!(await allowed(env, request, "bank"))) return tooFast();
-          if (!SCHEDULES[b.schedule || "daily"]) return json({ error: "Choose daily or weekly payouts." }, 400);
           const c = await payouts.check(b);
           if (c.error) return json(c, 400);
-          const code = await sealBankChange(env, { a: acc.id, c: String(b.bankCode), b: String(b.bankName || "").slice(0, 80), n: String(b.accountNumber), s: b.schedule || "daily", name: c.accountName, cur: acc.payout_account_last4 || "" });
+          const code = await sealBankChange(env, { a: acc.id, c: String(b.bankCode), b: String(b.bankName || "").slice(0, 80), n: String(b.accountNumber), s: "weekly", name: c.accountName, cur: acc.payout_account_last4 || "" });
           try {
             await mail.confirmBank(acc.email, { name: acc.full_name || acc.artist_name, bank: b.bankName, accountName: c.accountName, last4: String(b.accountNumber).slice(-4), oldLast4: acc.payout_account_last4, hours: BANK_LINK_HOURS, url: `${site}/bank-change?t=${code}` });
           } catch (e) { console.error("bank change email failed", e.message); return json({ error: "We couldn't send the confirmation email. Please try again in a minute." }, 502); }
@@ -843,7 +840,10 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/order/status")) return json(await shop.status(acc, url.searchParams.get("reference")));
       if (is("GET", "/api/order/track")) {
         const o = await shop.find(acc, url.searchParams.get("id"), url.searchParams.get("email"), url.searchParams.get("key"));
-        return o ? json({ order: trackView(o) }) : json({ error: "We couldn't find that order. Check the number and the email you paid with." }, 404);
+        if (o) return json({ order: trackView(o) });
+        // not paid yet: the order number + email open their order page instead (the Pay button is there once accepted)
+        const open = !url.searchParams.get("key") && await shop.findOpen(acc, url.searchParams.get("id"), url.searchParams.get("email"));
+        return open ? json({ open }) : json({ error: "We couldn't find that order. Check the number and the email you ordered with." }, 404);
       }
       // the fan adds photos to a problem report (damaged or wrong item): uploaded from their phone, shrunk first
       if (is("POST", "/api/order/photo")) {
@@ -875,7 +875,11 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("POST", "/api/orders/accept")) { const r = await shop.accept(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("POST", "/api/orders/decline")) { const r = await shop.decline(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("POST", "/api/orders/paid")) { const r = await shop.markPaid(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
-      if (is("GET", "/api/orders/store")) return json({ store: acc.store_status || "", frozen: !!acc.merch_frozen, weekly: !!acc.merch_subaccount });
+      if (is("POST", "/api/orders/collected")) { const r = await shop.collected(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("GET", "/api/orders/store")) return json({ store: acc.store_status || "", frozen: !!acc.merch_frozen, weekly: !!acc.merch_subaccount, reason: acc.store_reason || "",
+        apply: acc.store_apply || null, bank: acc.payout_account_name || "" });
+      // the one-time store check form; checked against the LIVE page (what fans would see)
+      if (is("POST", "/api/orders/store")) { const r = await shop.apply(acc, (await store.getPage(acc.id))?.live, await readJson(request)); return json(r, r.error ? 400 : 200); }
     }
     if (is("GET", "/api/earnings")) {
       const { user, acc } = await signedIn(request, store);
@@ -1014,6 +1018,8 @@ export default {
     // also keeps Supabase's free plan awake (it pauses after a week with no use)
     const s = services(env);
     ctx.waitUntil(s.billing.dailyCheck().then(log => console.log("daily check", log)));
+    // payouts are weekly for everyone (18 Dec): artists who had chosen daily are moved over at Paystack too
+    ctx.waitUntil(makePayouts({ store: s.store, paystack: s.paystack, env }).makeAllWeekly().then(r => (r.moved || r.failed) && console.log("weekly payouts", r)).catch(e => console.error("weekly payouts", e.message)));
     // private beta ended with lots of testers: move the ones not moved yet onto their free month
     ctx.waitUntil(s.beta.moveTesters().then(r => r.moved && console.log("beta", r)).catch(e => console.error("beta daily", e.message)));
     // domains: finish set-ups and collect yearly renewals (does nothing until buying domains is set up)

@@ -13,7 +13,7 @@ function fillLists(){
   HIST.money.length = 0;
   LV.earnings.filter(e => e.kind === "donation").forEach(e => {
     HIST.money.push({ id: e.reference, who: e.fan || "A fan", email: e.fan && e.fan.includes("@") ? e.fan : "", amt: e.amount / 100, net: e.net / 100, note: "", when: String(e.paidAt).slice(0, 16), status: "Received" });
-    // paid into the bank after the next payout day (daily: next working day, weekly: Friday)
+    // paid into the bank after the next payout day (daily: next working day, weekly: once a week, day set by Paystack)
     const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
     if (Date.now() - new Date(e.paidAt).getTime() > days * 864e5) PAID_OUT.add(e.reference);
   });
@@ -109,7 +109,7 @@ verifyAcct = function(){
 // "Save donations": connects the bank to Paystack (or only changes Daily/Weekly), then the page uses the saved details
 paySaveServer = async d => {
   if (!usesPaystack()) return;
-  const n = (d.payNumber || "").replace(/\D/g, ""), sched = d.payoutSchedule || "daily";
+  const n = (d.payNumber || "").replace(/\D/g, ""), sched = "weekly";
   const sameBank = LV.payout.connected && /^\*+\d{4}$/.test(d.payNumber || "");
   if (sameBank && sched === LV.payout.schedule) return;
   const p = sameBank
@@ -366,7 +366,7 @@ lookUpSong = async (link, title) => {
   return r;
 };
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
-if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.schedule || "daily") : "weekly";
+D().payoutSchedule = "weekly"; // everyone is paid weekly (18 Dec)
 // Donations set up before the Save button existed count as saved (so their page keeps its Support buttons)
 if (!D().supSaved && !payNeed()) D().supSaved = paySnap();
 renderPaySave();
@@ -465,9 +465,15 @@ let fillOrders = () => {};
   const addOrder = o => {
     const STATE = { requested: "request", accepted: "await", declined: "declined", cancelled: "cancelled", expired: "expired" };
     const r = { id: o.id, who: o.name || "A fan", email: o.email || "", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", qty: 1, amt: o.total / 100, net: net.get(o.reference),
-      addr: o.delivery?.pickup ? `Picks it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || o.createdAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
+      addr: o.delivery?.pickup ? `Picking it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || o.createdAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
     // pay after the artist accepts (17 Dec): orders not paid yet
     if (STATE[o.status]) Object.assign(r, { state: STATE[o.status], plan: o.plan || "", acceptedAt: String(o.acceptedAt || "").slice(0, 16), why: o.closed?.why || "", when: String(o.createdAt || "").slice(0, 16) });
+    // how they said they'd send it on Accept: Mark as sent starts on that (paid orders too)
+    r.plan = o.plan || "";
+    r.phone = o.phone || ""; r.payUrl = o.payUrl || "";
+    // the delivery price: added by the artist on Accept ("each"), or their fixed price (18 Dec)
+    Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
+      fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
     const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
@@ -488,12 +494,14 @@ let fillOrders = () => {};
     const v = id => $(id).value.trim(), r = HIST.order.find(x => x.id === shipId); if (!r) return;
     if (shipHow === "rider" && (!v("#shipRider") || !v("#shipPhone"))){ $("#shipErr").textContent = "Add the rider's name and phone so your fan can reach them."; $("#shipErr").hidden = false; return; }
     if (shipHow === "bolt" && (!v("#shipDriver") || !v("#shipPlate"))){ $("#shipErr").textContent = "Add the driver's name and plate number."; $("#shipErr").hidden = false; return; }
+    if (shipHow === "pickup" && !v("#shipNote")){ $("#shipErr").textContent = "Add where and when to collect it."; $("#shipErr").hidden = false; return; }
+    if (shipHow === "courier" && !v("#shipCourier")){ $("#shipErr").textContent = $("#shipCourierPick")?.value === "Other" ? "Add the courier's name." : "Choose the courier you used."; $("#shipErr").hidden = false; return; }
     const was = shipOf(r), btn = $("#shipSave"); btn.disabled = true;
     try {
       // the photo at the door is shrunk on the phone, then uploaded
       let photo = "";
       const pf = $("#shipPhoto")?.files?.[0];
-      if (pf && shipHow !== "courier") { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(pf); await img.decode();
+      if (pf) { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(pf); await img.decode();
         const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
       const res = await LV.api("/api/orders/ship", { method: "POST", body: { id: r.id, method: shipHow, photo, courier: v("#shipCourier"), tracking: v("#shipTrack"), link: v("#shipLink"), riderName: v("#shipRider"), riderPhone: v("#shipPhone"), note: v("#shipNote"),
@@ -506,11 +514,25 @@ let fillOrders = () => {};
   });
   // accept, decline and "I've been paid" go to the server; the fan is emailed from there
   const fresh = res => { const i = LV.orders.findIndex(x => x.id === res.order.id); if (i >= 0) LV.orders[i] = res.order; else LV.orders.unshift(res.order); fillOrders(); };
-  ordAccept = async (r, plan) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan } }));
+  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...(payLink && { payLink }) } }));
+  // pickup: "Mark as collected", with the handover photo shrunk on the phone and uploaded
+  collectFn = async (r, file) => {
+    let photo = "";
+    if (file) { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
+    const res = await LV.api("/api/orders/collected", { method: "POST", body: { id: r.id, photo } });
+    SHIP_SAMPLE[r.id] = { ...(SHIP_SAMPLE[r.id] || {}), ship: res.order.ship };
+  };
+  // the one-time store check form
+  storeApply = async b => { const res = await LV.api("/api/orders/store", { method: "POST", body: b }); D().storeStatus = res.store || "waiting"; D().storeReason = ""; };
   ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
   ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
   // is the store checked yet, and are merch payouts frozen by an open problem?
-  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeStatus = st.store || "new"; D().merchFrozen = !!st.frozen; renderPay(); }).catch(() => {});
+  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
+    // turned down: their answers are kept, so they only change what's wrong
+    if (st.apply && st.store === "rejected") Object.assign(SF, { name: st.apply.name || "", phone: st.apply.phone || "", city: st.apply.city || "", ways: st.apply.ways || [] });
+    renderPay(); }).catch(() => {});
   onLive("[data-sorted]", async b => {
     try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
     catch (x) { toast(x.message); }
@@ -638,7 +660,7 @@ ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.
         const on = $('.screen:not([hidden])')?.dataset.screen;
         if (on === "activity") renderActivity();
         if (on === "fans") renderFans();
-        if (on === "earnings" && !$("#shipDlg:not([hidden])") && !document.activeElement?.closest?.("#earnList")) renderEarn();
+        if (on === "earnings" && !$("#shipDlg:not([hidden])") && !document.activeElement?.closest?.("#earnList, #ordSheet")) renderEarn();
       }
     } catch (e) { /* offline for a moment: try again next time */ }
     busy = false;

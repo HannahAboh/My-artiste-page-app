@@ -788,8 +788,65 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .ord-rules > b{display:block;margin-top:14px}
 .ord-rules ol,.ord-rules ul{margin:6px 0 0;padding-left:20px;display:grid;gap:6px}
 .hrow.ord-done{opacity:.72}
+.ord-who{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ord-who b{font-size:16px;font-weight:700}
+.ord-who span{font-size:12px;color:var(--soft)}
+.ord-sec{padding:18px 0 4px}
+.ord-sec:first-child{padding-top:4px}
+.ord-sec h3{margin:0;font:700 11px/1.2 var(--f);letter-spacing:.14em;text-transform:uppercase}
+.ord-sec h3 span{display:inline-block;min-width:18px;padding:2px 6px;margin-left:6px;border-radius:99px;background:var(--line);text-align:center;letter-spacing:0}
+.ord-sec p{margin:4px 0 0}
+.ord-next{margin:0;font-size:13px;font-weight:600}
+.otabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
+.otabs button{flex:none;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink);border-radius:99px;padding:8px 13px;font:600 13.5px/1.2 var(--f)}
+.otabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.otabs i{font-style:normal;display:inline-block;min-width:19px;padding:1px 6px;margin-left:6px;border-radius:99px;background:#E02D66;color:#fff;font-size:11px;text-align:center}
+.otabs button.on i{background:#fff;color:var(--ink)}
+.otabs i.z{background:var(--line);color:var(--soft)}
+.ohint{margin:0 0 10px}
+.olist{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card,#fff)}
+.orow{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:12px 14px;font-family:var(--f);cursor:pointer}
+.orow:first-child{border-top:0}
+.orow.sel{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.oc-av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 13px/1 var(--f)}
+.oc-m{flex:1;min-width:0}
+.oc-m b{display:block;font-size:15px}
+.oc-m span{display:block;font-size:13px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.oc-r{flex:none;text-align:right;font-size:12px;color:var(--soft);line-height:1.5}
+.oc-p{display:inline-block;margin-top:3px;font:700 11px/1.2 var(--f);padding:3px 8px;border-radius:99px;background:var(--line);color:var(--ink)}
+.oc-p.act{background:#E02D66;color:#fff}
+.oc-p.ok{background:rgba(31,138,76,.12);color:#1d7a45}
+.oempty{padding:22px 16px;text-align:center;margin:0}
+.oinall{margin:8px 0;border-radius:14px}
+#ordSheet{position:fixed;inset:0;z-index:110}
+#ordSheet .os-bg{position:absolute;inset:0;background:rgba(10,10,18,.4)}
+#ordSheet .os-panel{position:absolute;left:0;right:0;bottom:0;max-height:88%;max-height:88dvh;overflow:hidden;display:flex;flex-direction:column;background:var(--bg,#fff);border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.18)}
+#ordSheet .os-body{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 18px calc(22px + env(safe-area-inset-bottom))}
+#ordSheet .os-body .hrow{border-top:0;padding-top:4px}
+#ordSheet .os-x{align-self:flex-end;margin:10px 12px 0;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--card,#fff);color:var(--ink);font-size:20px;line-height:1;cursor:pointer;flex:none}
+@media (min-width:900px) and (min-height:500px){#ordSheet .os-panel{left:auto;top:0;width:min(480px,92vw);max-height:none;border-radius:0}}
+html.os-on,html.os-on body{overflow:hidden}
 .ord-check{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 12%,transparent);margin-bottom:10px}
 .ord-check.bad{background:rgba(214,56,47,.1)}
+.ord-box.bad{border-color:var(--bad,#d6382f)}
+.ord-box .err,.store-form .err{color:var(--bad,#d6382f);font-weight:700}
+.ord-box .ord-warn{color:var(--acc-ink,var(--acc));font-weight:600}
+.ord-fee{display:flex;align-items:center;gap:6px;max-width:220px}.ord-fee input{flex:1;min-width:0}
+.ord-box input[type=url],.ord-box input[type=text]{width:100%;box-sizing:border-box}
+.col-ph{display:grid;gap:4px}.col-ph input{max-width:100%}
+.del-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0}
+.store-form{display:grid;gap:10px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.store-form input.bad{border-color:var(--bad,#d6382f)}
+.sf-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.sf-list li{display:flex;gap:10px;align-items:flex-start;font-size:14px}.sf-list li small{display:block;opacity:.75}
+.sf-list i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;border:2px solid var(--line)}
+.sf-list li.ok i{background:#e7f5ec;color:#17603a;border-color:#bfe3cc}
+.sf-multi{margin:0 0 4px;font-weight:700;color:var(--acc-ink,var(--acc))}
+.sf-ticks{display:grid;gap:8px}
+.sf-ticks button{appearance:none;display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card,#fff);border-radius:12px;padding:10px 12px;font:inherit;font-weight:700;color:inherit;cursor:pointer;min-height:46px}
+.sf-ticks i{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid currentColor;opacity:.6;display:grid;place-items:center;font-style:normal;font-size:14px}
+.sf-ticks button.on{border-color:currentColor}.sf-ticks button.on i{opacity:1;background:var(--acc);border-color:var(--acc);color:#fff}.sf-ticks button.on i::after{content:"✓"}
+.sf-agree{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer}.sf-agree input{width:20px;height:20px;flex:none;margin-top:1px}
 .hst:not(.done):not(.sent):not(.bad){background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .trk-line{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 4%,transparent)}
 .trk-line .small{display:inline-block;margin-top:2px}
@@ -960,7 +1017,7 @@ body.rail .rail-logo{height:26px;width:auto}
       <div class="pillfield dark"><input id="loginEmail" type="email" autocomplete="email" placeholder="Your email" value="hannah@example.com" aria-label="Your email"><button class="btn brass sm" type="submit">Send link</button></div>
       <span class="err" id="loginErr" hidden></span>
       <p class="hint">We'll email you a link. No password needed.</p>
-      <div class="or">or</div>
+      <div class="oc-r">or</div>
       <button class="btn ghost-dark wide" type="button" id="googleBtn"><span class="g">G</span> Continue with Google</button>
     </form>
 
@@ -1100,7 +1157,7 @@ body.rail .rail-logo{height:26px;width:auto}
           <div class="tour-list">
             <button type="button" data-tour="alerts"><b>Alerts</b><span>The bell and red numbers for money, orders, bookings, fans and problems</span></button>
             <button type="button" data-tour="earn"><b>Earnings</b><span>Every donation and order, what you get after fees, and your balance</span></button>
-            <button type="button" data-tour="sched"><b>Daily or weekly pay</b><span>Pick when your money goes to your bank</span></button>
+            <button type="button" data-tour="sched"><b>Weekly pay</b><span>When your money goes to your bank</span></button>
             <button type="button" data-tour="ship"><b>Mark an order as sent</b><span>Courier, dispatch rider, or by hand. Tracking number optional</span></button>
             <button type="button" data-tour="problem"><b>A fan reports a problem</b><span>What you see, and what happens if it isn't sorted</span></button>
             <button type="button" data-tour="protect"><b>Buyer protection</b><span>How it works, in Merch</span></button>
@@ -1323,11 +1380,11 @@ body.rail .rail-logo{height:26px;width:auto}
             <div class="pay-step">
               <span class="label">Where your money goes</span>
               <p class="note-line">This bank account receives all your donations and merch sales.</p>
-              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack keeps it safe and sends it to this account daily or weekly, whichever you pick below.</p>
+              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack keeps it safe and sends it to this account once a week.</p>
               <div class="field"><label for="f-bank">Bank</label><select id="f-bank" data-k="payBank"><option value="">Choose your bank</option><option>Access Bank</option><option>Ecobank</option><option>Fidelity Bank</option><option>First Bank</option><option>FCMB</option><option>GTBank</option><option>Kuda</option><option>Moniepoint</option><option>Opay</option><option>Palmpay</option><option>Polaris Bank</option><option>Stanbic IBTC</option><option>Sterling Bank</option><option>UBA</option><option>Union Bank</option><option>Wema Bank</option><option>Zenith Bank</option></select></div>
               <div class="field"><label for="f-acct">Account number</label><input id="f-acct" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10 digits" data-k="payNumber"></div>
               <div class="acct-name" id="acctName" aria-live="polite"></div>
-              <div class="field"><span class="lab">When we pay you</span><div class="seg" id="paySched2" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
+              <div class="field"><span class="lab">When we pay you</span><div class="seg" id="paySched2" hidden style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
               <span class="hint" id="paySchedHint2"></span></div>
             </div>
             <div class="sw-list pay-step">
@@ -1413,9 +1470,9 @@ body.rail .rail-logo{height:26px;width:auto}
         </div>
         <div class="stats fade" id="earnStats"></div>
         <p class="note-line fade earn-how" id="earnHow"></p>
-        <p class="small earn-nosched" id="earnNoSched" hidden>Daily or weekly payouts are for artists paid through Paystack (Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire). You're set up with your own payment links, so your money is already in your own account.</p>
+        <p class="small earn-nosched" id="earnNoSched" hidden>Weekly payouts are for artists paid through Paystack (Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire). You're set up with your own payment links, so your money is already in your own account.</p>
         <div class="card fade earn-sched" id="earnSched">
-          <div class="field"><span class="lab">Send my money to my bank</span><div class="seg" id="paySched" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
+          <div class="field"><span class="lab">When you're paid</span><div class="seg" id="paySched" hidden style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
           <span class="hint" id="paySchedHint"></span></div>
         </div>
         <div class="card fade" data-earn>
@@ -1605,7 +1662,7 @@ body.rail .rail-logo{height:26px;width:auto}
     <div class="ship-f" data-how="rider" hidden>
       <div class="field"><label for="shipRider">Rider's name</label><input id="shipRider" type="text" placeholder="For example Tunde"></div>
       <div class="field"><label for="shipPhone">Rider's phone</label><input id="shipPhone" type="text" inputmode="tel" autocomplete="off" placeholder="0803 000 0000"></div>
-      <p class="small ship-tip">Riders don't have tracking, so ask your rider to take a photo at the door. Then you have proof if there's ever a problem.</p>
+      <p class="small ship-tip">Riders don't have tracking. Once it's delivered, you can add a photo at the door or a screenshot below as your proof.</p>
     </div>
     <div class="ship-f" data-how="pickup" hidden>
       <div class="field"><label for="shipNote">Note for your fan <i>Optional</i></label><input id="shipNote" type="text" placeholder="For example: picked up at the show"></div>
@@ -2360,13 +2417,13 @@ function toSite(d){
       products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
         options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
         stock: p.stock === "" || p.stock == null ? null : +p.stock, stockAt:p.stockAt || "", left: p.stock === "" || p.stock == null ? null : +p.stock, soldOut:!!p.soldOut })),
-      delivery: shopDelivery(d) };
+      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed" };
     // artists outside Nigeria: the same product view on the page, and Buy opens their own Stripe or PayPal link
     else o.shop = { mode:"links", currency:d.merchCurrency || "USD", endpoint:"",
       products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
         options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
         link: mxLink(p, d), stock:null, left:null, soldOut:!!p.soldOut })).filter(p => p.link),
-      delivery: shopDelivery(d) };
+      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed" };
   }
   if (d.bookEmail) o.contact = { sample:false, email:d.bookEmail, cards:[["Bookings", d.bookEmail]] };
   return o;
@@ -2523,14 +2580,14 @@ function feeBox(p){
 const mxLink = (p, d) => /^https:\/\//.test(p.link || "") ? p.link : d.linkPaypal && p.price ? d.linkPaypal.replace(/\/?$/, "/" + p.price + (d.merchCurrency || "USD")) : "";
 // Delivery options work like Tours: nothing changes on the page until they tap Save delivery.
 // The page always uses the last saved copy (older pages that never had a Save use what's there).
-const delSnap = d => ({ delivery:(d.delivery || []).map(x => ({ id:x.id, name:String(x.name || "").trim(), price:+x.price || 0 })), pickup:!!d.pickup, pickWhere:String(d.pickWhere || "").trim() });
+let delSnap = d => ({ delivery:(d.delivery || []).map(x => ({ id:x.id, name:String(x.name || "").trim(), price:+x.price || 0 })), pickup:!!d.pickup, pickWhere:String(d.pickWhere || "").trim() });
 const delLive = d => d.deliverySaved === undefined ? delSnap(d) : d.deliverySaved || { delivery:[], pickup:false, pickWhere:"" };
 const delEmpty = s => !s.delivery.length && !s.pickup;
 function delNeed(d){ const m = {}; (d.delivery || []).forEach(x => { if (!String(x.name || "").trim()) m[x.id] = "Name this option, or remove it"; }); return m; }
 const delState = d => !d.deliverySaved ? (delEmpty(delSnap(d)) ? "none" : "new") : same(delSnap(d), d.deliverySaved) ? "saved" : "changed";
 let delTried = false, DL_SURE = "";
 // delivery options for the whole store (fans pick one at checkout), plus free pickup
-const shopDelivery = d => { const s = delLive(d); return [...s.delivery.filter(x => x.name).map(x => ({ id:x.id, name:x.name, price:x.price })),
+let shopDelivery = d => { const s = delLive(d); return [...s.delivery.filter(x => x.name).map(x => ({ id:x.id, name:x.name, price:x.price })),
   ...(s.pickup ? [{ id:"pickup", name:`Pick up from ${String(d.name || "me").split(" ")[0]}`, price:0, pickup:true, note:s.pickWhere || "" }] : [])]; };
 function delStatus(){
   const d = D(), st = delState(d);
@@ -3148,7 +3205,7 @@ function histRow(k, r){
   const st = histStatus(k, r), done = st === HIST_ST[k][1], mail = r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : "No email given";
   let main, extra, act = "";
   if (k === "money"){ main = `<b>${actMoney(r.amt)}</b> from ${esc(r.who)}`; extra = r.note ? `“${esc(r.note)}”` : ""; }
-  if (k === "order"){ main = `<b>${esc(r.item)}</b>${r.opt ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` · ×${r.qty}` : ""} · ${mxMoney(r.amt)}`; extra = `${esc(r.who)} · Send to: ${esc(r.addr)}`; if (!done) act = `<button class="btn line sm" type="button" data-hist-done="${r.id}">Mark as sent</button>`; }
+  if (k === "order"){ main = `<b>${esc(r.item)}</b>${r.opt ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` · ×${r.qty}` : ""} · ${mxMoney(r.amt)}`; extra = `${esc(r.who)} · ${/^Pick/.test(r.addr || "") ? "" : "Send to: "}${esc(r.addr)}`; if (!done) act = `<button class="btn line sm" type="button" data-hist-done="${r.id}">Mark as sent</button>`; }
   if (k === "booking"){ main = `<b>${esc(r.event)}</b> · ${esc(r.date)} · ${esc(r.place)}${r.budget ? ` · Budget ${esc(r.budget)}` : ""}`; extra = `${esc(r.who)}: “${esc(r.msg)}”`;
     act = (r.email ? `<a class="btn line sm" href="mailto:${esc(r.email)}?subject=${encodeURIComponent("Re: " + r.event + " booking")}">Reply</a>` : "") + (!done ? `<button class="btn line sm" type="button" data-hist-done="${r.id}">Mark as replied</button>` : ""); }
   return `<div class="hrow"><div class="hrow-top"><span class="hrow-main">${main}</span><span class="hst${done ? " done" : ""}">${st}</span></div>
@@ -3269,9 +3326,30 @@ renderEarn = function(){
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-nav-x]"); if (!b) return; const [t, g] = b.dataset.navX.split(":"); go(t, g || undefined); });
 
+/* ---------- the pay link, sent by the artist too (18 Dec): WhatsApp, text message or copy, in case the email doesn't arrive ---------- */
+// a phone number as WhatsApp wants it: country code first, no + or spaces
+function waNum(phone){ const raw = String(phone || "").trim(), d = raw.replace(/\D/g, ""), c = D()?.payCountry || "NG";
+  if (!d) return "";
+  if (raw.startsWith("+") || raw.startsWith("00")) return raw.startsWith("00") ? d.slice(2) : d;
+  if (c === "NG" && d.startsWith("0")) return "234" + d.slice(1);
+  if (["US", "CA"].includes(c) && d.length === 10) return "1" + d;
+  if (c === "GB" && d.startsWith("0")) return "44" + d.slice(1);
+  return d; }
+const ordPhone = r => r.phone || (String(r.addr || "").split(" · ").find(x => /\d{6,}/.test(x.replace(/\D/g, ""))) || "");
+const ordPayUrl = r => r.payUrl || `https://myartist.page/p/${String(D()?.name || "artist").toLowerCase().replace(/[^a-z0-9]+/g, "-")}?order=${r.id}`;
+function ordSendBox(r, f){
+  const url = ordPayUrl(r), num = waNum(ordPhone(r)), artist = D()?.name || "the artist";
+  const msg = `Hi ${String(r.who || "").split(" ")[0]}, ${artist} here. I've accepted your order ${r.id}. You can pay here: ${url}`;
+  return `<div class="ord-box ord-send"><b>Make sure ${f} gets the pay link</b><p class="small">We've emailed it to ${f}. You can also send it yourself, in case the email went to spam.</p>
+    <div class="row">${num ? `<a class="btn line sm" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Send on WhatsApp</a><a class="btn line sm" href="sms:${num ? "+" + num : ""}?&body=${encodeURIComponent(msg)}">Send by text</a>` : ""}<button class="btn line sm" type="button" data-ord-copy="${esc(url)}">Copy link</button></div></div>`; }
+document.addEventListener("click", async e => { const b = e.target.closest("[data-ord-copy]"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.ordCopy); toast("Link copied. Paste it in a message to your fan."); }
+  catch (er) { window.prompt("Copy this link:", b.dataset.ordCopy); } });
+
 /* ---------- payout schedule: Paystack keeps the artist's balance and pays it out daily or weekly ---------- */
 // Real version: sets settlement_schedule on the artist's Paystack subaccount ("auto" = daily, "weekly").
-const sched = () => D().payoutSchedule || "weekly";
+// weekly for everyone since 18 Dec 2026 (Paystack can only take back a chargeback before the money is paid out)
+const sched = () => "weekly";
 function nextPayoutFor(){ const t = new Date(TODAY);
   if (sched() === "daily"){ do { t.setDate(t.getDate() + 1); } while ([0, 6].includes(t.getDay())); }
   else { do { t.setDate(t.getDate() + 1); } while (t.getDay() !== 5); }
@@ -3285,22 +3363,22 @@ renderEarn = function(){
   if (!ps) return;
   const all = [...HIST.money.map(r => ["money", r]), ...HIST.order.map(r => ["order", r])];
   const net = all.reduce((a, [k, r]) => a + netOf(k, r), 0), paid = all.filter(([, r]) => isPaid(r)).reduce((a, [k, r]) => a + netOf(k, r), 0), M = n => fmtMoney2("money", n);
-  $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · next payout ${nextPayoutFor()}</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
-  $("#earnHow").innerHTML = `<b>Your money is kept safe by Paystack</b> and sent to your bank ${sched() === "daily" ? "every working day" : "every Friday"}. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`;
+  $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · paid to your bank once a week</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
+  $("#earnHow").innerHTML = `<b>Your money is kept safe by Paystack</b> and sent to your bank ${sched() === "daily" ? "every working day" : "once a week"}. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`;
   $$("#paySched button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Every Friday, we send the week's money to your bank in one payment.";
+  $("#paySchedHint").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
   $$("#earnList .hrow-net .wait").forEach(el => { el.textContent = "In your balance"; });
 };
 $("#paySched").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
-  D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderEarn(); if (typeof renderSched2 === "function") renderSched2(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid every Friday."); });
+  D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderEarn(); if (typeof renderSched2 === "function") renderSched2(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid once a week."); });
 
 /* payout switch in Donations, kept in step with the one in Earnings */
 function renderSched2(){ if (!D() || !$("#paySched2")) return;
   $$("#paySched2 button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint2").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Every Friday, we send the week's money to your bank in one payment.";
+  $("#paySchedHint2").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
   if ($("#earnNoSched")) $("#earnNoSched").hidden = usesPaystack(); }
 $("#paySched2").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
-  D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderSched2(); renderEarn(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid every Friday."); });
+  D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderSched2(); renderEarn(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid once a week."); });
 { const _r = renderEarn; renderEarn = function(){ _r(); renderSched2(); }; }
 { const _p = renderPay; renderPay = function(){ _p(); renderSched2(); }; }
 
@@ -3371,7 +3449,7 @@ histRow = function(k, r){
   if (st === "To send") act = `<button class="btn sm" type="button" data-ship="${r.id}">Mark as sent</button>`;
   else if (st === "Sent") act = `<button class="btn line sm" type="button" data-ship="${r.id}">Change delivery details</button>`;
   return `<div class="hrow"><div class="hrow-top"><span class="hrow-main"><b>${esc(r.item)}</b>${r.opt ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` · ×${r.qty}` : ""} · ${mxMoney(r.amt)}</span><span class="hst ${cls}">${lab}</span></div>
-    <p class="small hrow-x">${esc(r.who)} · Send to: ${esc(r.addr)}</p>${track}<p class="hrow-meta">Paid ${fmtWhen(r.when)} · ${mail}</p>${act ? `<div class="row">${act}</div>` : ""}</div>`;
+    <p class="small hrow-x">${esc(r.who)} · ${/^Pick/.test(r.addr || "") ? "" : "Send to: "}${esc(r.addr)}</p>${track}<p class="hrow-meta">Paid ${fmtWhen(r.when)} · ${mail}</p>${act ? `<div class="row">${act}</div>` : ""}</div>`;
 };
 // keep "to send" counts right
 HIST.order.forEach(r => { r.status = shipOf(r) ? "Sent" : "To send"; });
@@ -3490,25 +3568,27 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
     if (k !== "order" || !UNPAID(r)) return _h(k, r);
     const st = ordState(r), [cls, lab] = ST_CHIP[st], f = first(r);
     const top = `<div class="hrow-top"><span class="hrow-main"><b>${esc(r.item)}</b>${r.opt ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` · ×${r.qty}` : ""} · ${mxMoney(r.amt)}</span><span class="hst ${cls}">${lab}</span></div>
-      <p class="small hrow-x">${esc(r.who)} · Send to: ${esc(r.addr)}</p>`;
+      <p class="small hrow-x">${esc(r.who)} · ${/^Pick/.test(r.addr || "") ? "" : "Send to: "}${esc(r.addr)}</p>`;
     let body = "";
     if (st === "Request"){
-      const pick = ordPick[r.id] || r.plan || (/lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
+      const pick = ordPick[r.id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
       body = ordDecl[r.id] ? `<div class="ord-box"><b>Why can't you take it?</b>
           <div class="ord-opts">${["Out of stock", "Can't deliver there", "Something else"].map(x => `<button type="button" data-ord-why="${r.id}" data-v="${esc(x)}" class="${ordDecl[r.id] === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
           <p class="small">${f} hasn't paid anything, so there's nothing to refund. We'll tell ${f} for you.</p>
           <div class="row"><button class="btn sm" type="button" data-ord-decline="${r.id}">Decline order</button><button class="btn line sm" type="button" data-ord-keep="${r.id}">Go back</button></div></div>`
         : `<p class="ord-due">Answer by <b>${fmtT(inH(r.when, ORD_WAIT_H))}</b>. ${f} hasn't paid yet: they pay once you accept.</p>
-          <div class="ord-box"><b>How will you send it?</b><div class="ord-opts">${SEND_WAYS().map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div></div>
+          ${r.pickup || r.opt === "Pickup" ? "" : `<div class="ord-box"><b>How will you send it?</b><div class="ord-opts">${SEND_WAYS().map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
+          ${ordFeeBox(r, pick)}
           <div class="row"><button class="btn sm" type="button" data-ord-accept="${r.id}">Accept order</button><button class="btn line sm" type="button" data-ord-no="${r.id}">Out of stock? Decline</button></div>
           <p class="small ord-fine">If you don't answer in ${ORD_WAIT_H} hours, the order is cancelled and ${f} is told. Nobody pays anything.</p>`;
     } else if (st === "Awaiting"){
       const by = fmtT(inH(r.acceptedAt || r.when, ORD_WAIT_H));
       body = usesPaystack()
-        ? `<p class="ord-due">You accepted it${r.plan ? ` (${esc(wayName(r.plan))})` : ""}. Waiting for ${f} to pay by <b>${by}</b>. We'll tell you the moment they do. Don't send it yet.</p>`
+        ? `<p class="ord-due">You accepted it${r.plan ? ` (${esc(wayName(r.plan))})` : ""}${r.fee ? `, with ${mxMoney(r.fee)} delivery` : ""}. Waiting for ${f} to pay ${mxMoney(r.amt)} by <b>${by}</b>. We'll tell you the moment they do. Don't send it yet.</p>`
         : `<p class="ord-due">You accepted it${r.plan ? ` (${esc(wayName(r.plan))})` : ""}. ${f} pays you with your own payment link by <b>${by}</b>.</p>
            <div class="ord-box"><b>Check your PayPal or Stripe</b><p class="small">Look for ${mxMoney(r.amt)} from ${esc(r.who)}. Only send it once the money is there.</p>
            <div class="row"><button class="btn sm" type="button" data-ord-paid="${r.id}">I've been paid</button></div></div>`;
+      body += ordSendBox(r, f);
     } else {
       const why = st === "Declined" ? `You declined it${r.why ? `: ${esc(r.why.toLowerCase())}` : ""}.` : st === "Cancelled" ? `${f} cancelled it before paying.` : `Cancelled: nobody answered or paid within ${ORD_WAIT_H} hours.`;
       body = `<p class="small ord-fine">${why} No money was taken, so there's nothing to refund.</p>`;
@@ -3524,7 +3604,7 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
   }; }
 // the artist's choices
 const ordFind = id => HIST.order.find(x => x.id === id);
-let ordAccept = (r, way) => { r.state = "await"; r.plan = way; r.acceptedAt = new Date(Math.max(Date.now(), new Date(r.when).getTime())).toISOString().slice(0, 16); return Promise.resolve(); };
+let ordAccept = (r, way, fee = 0) => { r.sub = r.sub ?? r.amt; r.fee = way === "pickup" ? 0 : +fee || 0; r.amt = r.sub + r.fee; r.state = "await"; r.plan = way; r.acceptedAt = new Date(Math.max(Date.now(), new Date(r.when).getTime())).toISOString().slice(0, 16); return Promise.resolve(); };
 let ordDeclineFn = (r, why) => { r.state = "declined"; r.why = why; return Promise.resolve(); };
 let ordPaidFn = r => { delete r.state; r.status = "To send"; return Promise.resolve(); };
 document.addEventListener("click", async e => {
@@ -3537,7 +3617,10 @@ document.addEventListener("click", async e => {
   if (t.dataset.ordKeep){ delete ordDecl[id]; return again(); }
   t.disabled = true;
   try {
-    if (t.dataset.ordAccept){ const way = ordPick[id] || r.plan || (/lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier"); await ordAccept(r, way);
+    if (t.dataset.ordAccept){ const way = ordPick[id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
+      const fee = ordFeeOf(r, way);
+      if (fee === null){ ordFeeTried[id] = true; again(); $(`[data-ord-fee="${id}"]`)?.focus(); t.disabled = false; toast("Add the delivery price first."); return; }
+      await ordAccept(r, way, fee, (ordLink[id] || "").trim());
       toast(`Accepted. ${String(r.who).split(" ")[0]} can pay now. ${usesPaystack() ? "We'll tell you when they've paid." : "Check your PayPal or Stripe."}`); }
     if (t.dataset.ordDecline){ await ordDeclineFn(r, ordDecl[id]); delete ordDecl[id]; toast(`Declined. We've told ${String(r.who).split(" ")[0]}. Nothing was charged.`); }
     if (t.dataset.ordPaid){ await ordPaidFn(r); toast(`Marked as paid. Now send it and tap Mark as sent.`); }
@@ -3550,10 +3633,10 @@ document.addEventListener("click", async e => {
   how.insertAdjacentHTML("beforeend", '<button type="button" data-v="bolt">Bolt / inDrive</button>');
   how.style.gridTemplateColumns = "repeat(2,minmax(0,1fr))";
   $('.ship-f[data-how="rider"]').insertAdjacentHTML("afterend", `<div class="ship-f" data-how="bolt" hidden>
-      <div class="field"><label for="shipTrip">Trip share link <i>or say you'll send a screenshot</i></label><input id="shipTrip" type="text" autocomplete="off" placeholder="Paste the link from Bolt or inDrive"></div>
+      <div class="field"><label for="shipTrip">Trip share link <i>Optional</i></label><input id="shipTrip" type="text" autocomplete="off" placeholder="Paste the link from Bolt or inDrive"><span class="hint">Lets your fan follow the trip live.</span></div>
       <div class="field"><label for="shipDriver">Driver's name</label><input id="shipDriver" type="text" placeholder="For example Emeka"></div>
       <div class="field"><label for="shipPlate">Plate number</label><input id="shipPlate" type="text" autocomplete="off" placeholder="For example ABJ 123 XY"></div>
-      <p class="small ship-tip">Ask the driver for a photo at the door when they hand it over. With the trip link, that's your proof.</p></div>`);
+      <p class="small ship-tip">Recommended: when Bolt or inDrive says the trip is done, take a screenshot and add it below, now or later. You don't need anything from the driver.</p></div>`);
   // Courier: a list to pick from (so the fan gets the right "Track my parcel" page); "Other" asks for the name + tracking page link
   const cIn = $("#shipCourier"), cField = cIn.closest(".field");
   cField.insertAdjacentHTML("beforebegin", `<div class="field"><label for="shipCourierPick">Which courier?</label><select id="shipCourierPick"></select></div>`);
@@ -3565,12 +3648,12 @@ document.addEventListener("click", async e => {
   const syncCourier = () => { const other = pick.value === "Other"; cField.hidden = !other; $("#shipLinkF").hidden = !other; if (!other) cIn.value = pick.value; };
   pick.addEventListener("change", () => { if (pick.value === "Other") cIn.value = ""; syncCourier(); });
   // a photo at the door (rider, Bolt / inDrive, local delivery) or at pickup: proof if a fan says it never arrived
-  $('.ship-f[data-how="pickup"]').insertAdjacentHTML("afterend", `<div class="field" id="shipPhotoF"><label for="shipPhoto"><span id="shipPhotoL">Photo at the door</span> <i>Optional · add it now or later</i></label>
+  $('.ship-f[data-how="pickup"]').insertAdjacentHTML("afterend", `<div class="field" id="shipPhotoF"><label for="shipPhoto"><span id="shipPhotoL">Photo at the door</span> <i id="shipPhotoI">Optional · add it now or later</i></label>
       <input id="shipPhoto" type="file" accept="image/*"><span class="hint" id="shipPhotoHas" hidden>You've added a photo. Choose another to replace it.</span>
       <span class="hint">Your proof if a fan says it never arrived. Ask the rider or driver to send it to you, or take it yourself.</span></div>`);
   const _show = shipShow;
   shipShow = function(){
-    $("#shipPhotoF").hidden = shipHow === "courier"; $("#shipPhotoL").textContent = shipHow === "pickup" ? "Photo when they collect it" : "Photo at the door";
+    $("#shipPhotoF").hidden = false; $("#shipPhotoL").textContent = shipHow === "pickup" ? "Photo when they collect it" : shipHow === "bolt" ? "Screenshot of the finished trip" : shipHow === "courier" ? "Screenshot showing it was delivered" : "Proof of delivery (photo or screenshot)"; $("#shipPhotoI").textContent = "Optional but recommended · add it now or later";
     const ps = usesPaystack();
     how.querySelector('[data-v="bolt"]').hidden = !ps;
     how.querySelector('[data-v="rider"]').textContent = ps ? "Dispatch rider" : "Local delivery";
@@ -3589,7 +3672,7 @@ document.addEventListener("click", async e => {
     shipShow(); };
   // the sample keeps a note that a photo was added (the live dashboard uploads it)
   let samplePhoto = false;
-  $("#shipSave").addEventListener("click", () => { samplePhoto = !!$("#shipPhoto").files.length && shipHow !== "courier" ? shipId : false; }, true);
+  $("#shipSave").addEventListener("click", () => { samplePhoto = !!$("#shipPhoto").files.length ? shipId : false; }, true);
   $("#shipSave").addEventListener("click", () => { const d = D(); if (!window.LIVE && samplePhoto && d.ship?.[samplePhoto]){ d.ship[samplePhoto].photo = "sample"; try { save(); } catch (er) {} renderEarn(); } });
   // a courier must be picked; the link for "Other" is saved with the rest
   $("#shipSave").addEventListener("click", e => {
@@ -3625,7 +3708,7 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li><b>A fan orders.</b> They don't pay yet. You get an email and a red number here.</li>
       <li><b>You answer within ${ORD_WAIT_H} hours.</b> Accept and choose how you'll send it, or decline (for example, out of stock). If you don't answer, the order is cancelled. Nobody has paid, so there's nothing to refund.</li>
       <li><b>The fan pays within ${ORD_WAIT_H} hours.</b> ${ps ? "They pay with Paystack and the money goes to your merch payout." : "They pay you with your own PayPal or Stripe link. Check you've got it, then tap \"I've been paid\"."} They can cancel before paying. If they don't pay in time, the order is cancelled.</li>
-      <li><b>You send it and tap Mark as sent.</b> Add your proof: the courier and tracking number, the Bolt or inDrive trip link with the driver and plate, or your rider's name, phone and a photo at the door. For pickups, a photo when they collect it.</li>
+      <li><b>You send it and tap Mark as sent.</b> Add your proof: the courier and tracking number, the Bolt or inDrive driver and plate (then a screenshot of the finished trip), or your rider's name, phone and a photo at the door. For pickups, a photo when they collect it.</li>
       <li><b>The fan follows it.</b> Couriers give them a Track my parcel button. They tap "I got it" when it arrives. If they don't, it counts as delivered by itself: <b>1 day</b> after a Bolt or inDrive trip, <b>3 days</b> after a ${ps ? "dispatch rider" : "local delivery"} or pickup, and <b>21 days</b> after a courier (or as soon as the courier's tracking says delivered).</li>
     </ol>
     <b>Buyer protection (what your fans are promised)</b>
@@ -3641,11 +3724,11 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li>Nobody can make you send anything before they've paid.</li>
       <li>If the courier's tracking says delivered, the fan can't say it never arrived.</li>
       <li>Reports need a reason and a description. Fans add photos of damaged or wrong items from their phone, within 3 days of delivery.</li>
-      <li>Add a photo at the door (or at pickup) when you mark it sent, or later. It's your proof if a fan says it never arrived.</li>
+      <li>Add proof of delivery when you mark it sent, or later: a photo at the door, a screenshot of the finished Bolt or inDrive trip, or the courier's tracking showing delivered. It's optional but recommended, and it's your proof if a fan says it never arrived.</li>
       <li>Reports with no proof are closed in your favour. You can reply with your proof, and we decide within 2 working days.</li>
       <li>Fans who make false reports are blocked from ordering from any artist.</li>
     </ul>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank every Friday.</b> Donations keep your own daily or weekly choice.</p>` : ""}
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank once a week.</b></p>` : ""}
   </details>`; };
 { const _e = renderEarn; renderEarn = function(){ _e(...arguments); const L = $("#earnList"); if (!L) return; $("#ordRules")?.remove();
   if (earnTab !== "money") L.insertAdjacentHTML("afterend", ordRules()); }; }
@@ -3664,11 +3747,237 @@ const storeState = () => D().storeStatus || "approved";
       <li>You send it and tap <b>Mark as sent</b> with your proof.</li>
     </ol>
     <b class="pn-sub">Seller protection</b>
-    <p class="small">The fan pays before you send anything. When you send it, add a tracking number, the Bolt or inDrive trip link, or your rider's photo at the door. If a fan says it never arrived, that proof closes the report in your favour. Fans who make false reports are blocked from buying on any page.</p>
+    <p class="small">The fan pays before you send anything. When you send it, add a tracking number, a screenshot of the finished Bolt or inDrive trip, or your rider's photo at the door. If a fan says it never arrived, that proof closes the report in your favour. Fans who make false reports are blocked from buying on any page.</p>
     <b class="pn-sub">Buyer protection (what fans see)</b>
     <p class="small">Fans only pay once ${esc(n)} has their item. If it never arrives or comes damaged, they report it. You show proof it was sent, or refund them in full within 7 days ${ps ? "from your own bank" : "in your PayPal or Stripe"}. ${ps ? "Your merch payouts are frozen until it's sorted." : "Your store is paused until it's sorted."}</p>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank every Friday</b>, so there's time to sort out any problem. Donations keep your own daily or weekly choice.</p>` : ""}
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank once a week</b>, so there's time to sort out any problem.</p>` : ""}
   </div>`; }; }
+
+/* ---------- Merch, 18 Dec (Joshua): the delivery price is added to each order on Accept, pickup is "ready" then "collected",
+   and a one-time store check form ---------- */
+// The delivery price for one order: typed when accepting (it depends on where the fan lives), or the artist's fixed price
+const ordFee = {}, ordFeeTried = {}, ordLink = {};
+const delModeOf = d => d.delMode || ((d.delivery || []).some(x => String(x.name || "").trim()) ? "fixed" : "each");
+function ordFeeOf(r, way){
+  if (way === "pickup") return 0;
+  const typed = ordFee[r.id];
+  if (typed !== undefined && String(typed).trim() !== "") { const n = parseFloat(String(typed).replace(/[^0-9.]/g, "")); return n >= 0 ? n : null; }
+  return r.each || r.fee === undefined ? null : +r.fee || 0;
+}
+function ordFeeBox(r, pick){
+  const f = first(r), ps = usesPaystack();
+  if (pick === "pickup") return `<div class="ord-box"><b>Delivery price</b><p class="small">Pickup: no delivery price. ${f} pays ${mxMoney(r.sub ?? r.amt)}.</p></div>`;
+  const val = ordFee[r.id] !== undefined ? ordFee[r.id] : r.each || r.fee === undefined ? "" : String(r.fee);
+  const where = String(r.addr || "").split(" · ")[0];
+  const check = ps ? { bolt:"in your Bolt or inDrive app", courier:"on the courier's website or at their office", rider:"with your rider" }[pick] || "" : { courier:"on the courier's website", rider:"for your local delivery" }[pick] || "";
+  const bad = ordFeeTried[r.id] && ordFeeOf(r, pick) === null;
+  return `<div class="ord-box${bad ? " bad" : ""}"><label for="of-${r.id}"><b>Delivery price</b></label>
+    <label class="amt ord-fee"><span>${sym(D().merchCurrency).trim()}</span><input id="of-${r.id}" type="text" inputmode="decimal" data-ord-fee="${r.id}" value="${esc(val)}" placeholder="${ps ? "e.g. 3500" : "e.g. 9"}" autocomplete="off"></label>
+    <p class="small">${r.each || r.fee === undefined ? `Check the price to ${esc(where)}${check ? ` ${check}` : ""}, then type it here.` : "Filled in from your fixed price. Change it if this one costs more."} ${f} sees it before paying.</p>
+    <p class="small ord-warn">If delivery is too high, ${f} can cancel for free before paying. Use the real price.</p>
+    ${bad ? `<p class="small err">Add the delivery price for this order.</p>` : ""}
+    ${ps ? "" : `<label for="ol-${r.id}"><b>Payment link for this order</b> <i class="small">Optional</i></label><input id="ol-${r.id}" type="url" data-ord-link="${r.id}" value="${esc(ordLink[r.id] || "")}" placeholder="https://" autocomplete="off">
+    <p class="small">PayPal.me links get the total (item + delivery) added for you. For Stripe, paste a payment link for the total here.</p>`}</div>`;
+}
+document.addEventListener("input", e => { const t = e.target;
+  if (t.dataset.ordFee){ ordFee[t.dataset.ordFee] = t.value; if (ordFeeTried[t.dataset.ordFee]){ t.closest(".ord-box")?.classList.remove("bad"); t.closest(".ord-box")?.querySelector(".err")?.remove(); } }
+  if (t.dataset.ordLink) ordLink[t.dataset.ordLink] = t.value; });
+
+// Pickup: "Ready for pickup" (where and when), then "Collected" after the meet-up with an optional handover photo
+{ const _s = ordState; ordState = function(r){ const sh = shipOf(r);
+    if (sh?.method === "pickup" && !probOf(r) && !SHIP_SAMPLE[r.id]?.got) return sh.collectedAt ? "Delivered" : "Ready";
+    return _s(r); }; }
+ST_CHIP.Ready = ["sent", "Ready for pickup"];
+{ const _t = shipText; shipText = function(sh){
+    if (sh.method === "pickup") return `Pickup${sh.note ? ` · <b>${esc(sh.note)}</b>` : ""}${sh.collectedAt ? ` · collected ${fmtD(String(sh.collectedAt).slice(0, 10))}` : ""}${sh.photo ? (/^\/media\//.test(sh.photo) ? ` · <a href="${esc(sh.photo)}" target="_blank" rel="noopener">photo</a>` : " · photo added") : ""}`;
+    return _t(sh); }; }
+{ const _h = histRow; histRow = function(k, r){ let h = _h(k, r);
+    if (k !== "order" || UNPAID(r)) return h; const sh = shipOf(r);
+    if (sh && sh.method !== "pickup" && !sh.photo && !probOf(r) && ordState(r) === "Sent"){
+      const what = sh.method === "bolt" ? "a screenshot of the finished trip from Bolt or inDrive" : sh.method === "courier" ? `a screenshot of ${esc(sh.courier || "the courier")}'s tracking showing it was delivered` : "a photo at the door, or a screenshot from the delivery app";
+      h = h.replace('<p class="hrow-meta">', `<div class="ord-box"><b>Delivered? <i class="small">Optional</i></b><p class="small">We recommend adding ${what}. It's your proof if ${first(r)} ever says it didn't arrive.</p><div class="row"><button class="btn line sm" type="button" data-ship="${r.id}">Add proof of delivery</button></div></div><p class="hrow-meta">`); }
+    return h; }; }
+let colPhoto = {};
+{ const _h = histRow; histRow = function(k, r){ let h = _h(k, r);
+    if (k !== "order" || UNPAID(r)) return h;
+    const sh = shipOf(r);
+    if (sh?.method === "pickup" && sh.collectedAt){
+      const c = String(sh.collectedAt).slice(0, 10);
+      h = h.replace(/Sent ([^·]*)· /, "Ready $1· ").replace(/<span class="small">Counted as delivered on [^<]*<\/span>/, `<span class="small">Collected on ${fmtD(c)}. ${first(r)} can report a problem until ${fmtD(addD(c, 3))}.</span>`);
+    }
+    if (sh?.method === "pickup" && !sh.collectedAt && !probOf(r)){
+      h = h.replace(/Sent ([^·]*)· /, "Ready $1· ").replace(/<span class="small">Waiting for [^<]*<\/span>/, `<span class="small">Waiting for ${first(r)} to collect it.</span>`);
+      const box = `<div class="ord-box"><b>Has ${first(r)} collected it?</b>
+        <label class="field col-ph"><span>Photo of the handover <i>Optional</i></span><input type="file" accept="image/*" data-col-photo="${r.id}"></label>
+        <p class="small">For example, a photo with ${first(r)}, or of the item in their hands. It protects you if they later say they never got it.</p>
+        <div class="row"><button class="btn sm" type="button" data-collected="${r.id}">Mark as collected</button></div></div>`;
+      h = h.replace('<p class="hrow-meta">', box + '<p class="hrow-meta">').replace(">Change delivery details<", ">Change pickup details<");
+    }
+    return h; }; }
+let collectFn = (r, file) => { const d = D(); d.ship = d.ship || {}; const sh = shipOf(r); d.ship[r.id] = { ...sh, collectedAt: new Date().toISOString(), ...(file && { photo: "sample" }) }; try { save(); } catch (er) {} return Promise.resolve(); };
+document.addEventListener("click", async e => { const b = e.target.closest("[data-collected]"); if (!b) return;
+  const r = ordFind(b.dataset.collected); if (!r) return;
+  const file = document.querySelector(`[data-col-photo="${r.id}"]`)?.files?.[0] || null;
+  b.disabled = true;
+  try { await collectFn(r, file); toast(`Marked as collected. ${String(r.who).split(" ")[0]}'s order is complete.`); renderEarn(); renderBadges(); }
+  catch (er) { toast(er.message || "That didn't save. Please try again."); b.disabled = false; } });
+// the window: for pickup it's "Ready for pickup" (where and when); the photo comes later, at the handover
+{ const _sh = shipShow; shipShow = function(){ _sh();
+    const pk = shipHow === "pickup", r = ordFind(shipId), was = r && shipOf(r);
+    // a pickup order is always a pickup: no "How did you send it?" choice
+    { const isPk = r && (r.pickup || r.opt === "Pickup"); const wrap = $("#shipHow").parentElement; if (wrap) wrap.hidden = !!isPk; if (isPk && shipHow !== "pickup"){ shipHow = "pickup"; return shipShow(); } }
+    $("#shipPhotoF").hidden = pk;
+    { let h = $("#shipPhotoTip"); if (!h){ $("#shipPhoto").insertAdjacentHTML("afterend", '<span class="hint" id="shipPhotoTip"></span>'); h = $("#shipPhotoTip"); }
+      h.textContent = shipHow === "bolt" ? "When the app says the trip is done, take a screenshot." : shipHow === "courier" ? "When the courier's tracking says delivered, take a screenshot of it." : "A photo at the door, or a screenshot from the delivery app once it's delivered."; }
+    $('#shipNote').closest(".field").querySelector("label").innerHTML = pk ? "Where and when to collect it" : "Note for your fan <i>Optional</i>";
+    $('#shipNote').placeholder = pk ? "For example: My studio, Yaba · Saturday 2 PM" : "";
+    $('.ship-f[data-how="pickup"] .ship-tip').textContent = pk ? `${r ? String(r.who).split(" ")[0] : "Your fan"} gets an email with this. After they collect it, tap Mark as collected (you can add a photo then).` : "";
+    $("#shipH").textContent = was ? (pk ? "Change pickup details" : "Change delivery details") : pk ? "Ready for pickup" : "Mark as sent";
+    $("#shipSave").textContent = was ? "Save" : pk ? "Mark as ready for pickup" : "Mark as sent"; }; }
+{ const _sh = shipShow; shipShow = function(){ _sh(); const r = ordFind(shipId), was = r && shipOf(r);
+    if (was && shipHow !== "pickup" && !was.photo){ $("#shipH").textContent = "Add proof of delivery"; $("#shipSave").textContent = "Save"; } }; }
+$("#shipSave").addEventListener("click", e => { if (shipHow === "pickup" && !$("#shipNote").value.trim()){ e.stopImmediatePropagation(); $("#shipErr").textContent = "Add where and when to collect it."; $("#shipErr").hidden = false; } }, true);
+
+// Delivery settings: "I'll add it for each order" (the default) or fixed prices
+{
+  $("#merchDelHint").insertAdjacentHTML("afterend", `<div class="seg del-mode" id="merchDelMode" role="radiogroup" aria-label="How delivery is priced"><button type="button" data-v="each">I'll add it for each order</button><button type="button" data-v="fixed">Fixed prices</button></div>
+    <p class="small" id="merchDelEach">When an order comes in, you see the fan's address and type the delivery price before you accept it. The fan sees it before paying.</p>`);
+  const _snap = delSnap; delSnap = d => ({ ..._snap(d), mode: delModeOf(d) });
+  const _r = renderDelivery; renderDelivery = function(){ _r(); const d = D(), each = delModeOf(d) === "each";
+    $$("#merchDelMode button").forEach(b => b.classList.toggle("on", b.dataset.v === delModeOf(d)));
+    $("#merchDelEach").hidden = !each; $("#merchDel").hidden = each; $("#merchDelAdd").hidden = each;
+    $("#merchDelHint").textContent = each ? "How fans get their order. Delivery costs change with where the fan lives, so you can add the price to each order." : "One price for each delivery option. Fans choose one at checkout, and you can still change it on an order before you accept.";
+    $("#merchDelReq").textContent = "Required"; $("#merchDelReq").classList.add("req");
+    if (each) $("#merchDelNone").hidden = true; };
+  $("#merchDelMode").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; D().delMode = b.dataset.v; renderDelivery(); mxChanged(); });
+  // what the page gets: in "each" mode fans choose "Delivery to you" (price added later) or pickup
+  const _sd = shopDelivery; shopDelivery = d => { const all = _sd(d), mode = (d.deliverySaved || delSnap(d)).mode || delModeOf(d);
+    return mode === "each" ? [{ id:"deliver", name:"Delivery to you", price:0, each:true }, ...all.filter(x => x.pickup)] : all; };
+}
+
+// The one-time store check form: what the artist fills in before fans can order (empty boxes, faint hints)
+const STORE_WAYS = () => usesPaystack() ? [["bolt", "Bolt / inDrive"], ["courier", "Courier (GIG, DHL…)"], ["rider", "Dispatch rider"], ["pickup", "Pickup"]]
+  : [["courier", "Courier (USPS, UPS…)"], ["local", "Local delivery"], ["pickup", "Pickup"]];
+let SF = { name:"", phone:"", city:"", ways:[], agree:false, tried:false, err:"" };
+let storeApply = () => { D().storeStatus = "waiting"; return Promise.resolve(); };
+function storeForm(){
+  const d = D(), ps = usesPaystack(), shown = mxLive(d).filter(p => p.name && +p.price > 0);
+  const hasPhoto = shown.some(p => (p.photos || []).filter(Boolean).length), money = ps ? !!(d.payName || d.payNumber || window.LV?.payout?.subaccount) : shown.some(p => mxLink(p, d));
+  const tick = (ok, t, sub) => `<li class="${ok ? "ok" : ""}"><i>${ok ? "✓" : ""}</i><span>${t}${sub ? `<small>${sub}</small>` : ""}</span></li>`;
+  const rej = storeState() === "rejected";
+  return `<div class="store-form" id="storeForm">
+    ${rej ? `<div class="ord-check bad"><b>Your store wasn't approved yet</b><span class="small">${esc(d.storeReason || "Reply to our email to find out why.")} Fix it, then send it again. Your answers are kept.</span></div>` : ""}
+    <div class="ord-check"><b>You only do this once.</b><span class="small">Fans can't order until we've checked your store. After we approve it, you can add more products and take orders without being checked again.</span></div>
+    <b>Ready to sell?</b>
+    <ul class="sf-list">${tick(shown.length && hasPhoto, "At least one product with a photo and price, saved and published")}${tick(true, "How you deliver", delModeOf(d) === "each" ? "You add the delivery price to each order when you accept it. No courier needed now." : "Your fixed delivery prices")}${tick(money, ps ? "Bank account added (under Donations)" : "Your PayPal or Stripe link on your products")}</ul>
+    <div class="field"><label for="sfName">${ps ? "Your full name, as it is on your bank account" : "Your full legal name"}</label><input id="sfName" type="text" autocomplete="name" value="${esc(SF.name)}" placeholder="${ps ? "e.g. Kemi Rose Adebayo" : "e.g. Jade Rivers"}"></div>
+    <div class="field"><label for="sfPhone">Phone number</label><input id="sfPhone" type="tel" autocomplete="tel" value="${esc(SF.phone)}" placeholder="${ps ? "e.g. 0803 000 0000" : "e.g. (512) 555 0100"}"><span class="hint">Only for us, in case we need to reach you. Fans don't see it.</span></div>
+    <div class="field"><label for="sfCity">Where you send orders from (city and state)</label><input id="sfCity" type="text" value="${esc(SF.city)}" placeholder="${ps ? "e.g. Yaba, Lagos" : "e.g. Austin, TX"}"></div>
+    <div class="field"><span class="lab">How do you send orders?</span><p class="small sf-multi">Tick all the ways you send. You can pick more than one.</p>
+      <div class="sf-ticks">${STORE_WAYS().map(([v, l]) => `<button type="button" role="checkbox" aria-checked="${SF.ways.includes(v)}" data-sf-way="${v}" class="${SF.ways.includes(v) ? "on" : ""}"><i></i>${l}</button>`).join("")}</div>
+      <span class="hint">It's just so we know. You still choose for each order when you accept it.</span></div>
+    <label class="sf-agree"><input type="checkbox" id="sfAgree"${SF.agree ? " checked" : ""}><span>I'll send every paid order, and refund the fan ${ps ? "from my own bank" : "in my PayPal or Stripe"} if I can't.</span></label>
+    <button class="btn" type="button" id="sfSend">Send my store for checking</button>
+    <p class="small err" id="sfErr"${SF.err ? "" : " hidden"}>${esc(SF.err)}</p></div>`;
+}
+function sfMissing(){ const ps = usesPaystack(), m = [];
+  if (SF.name.trim().split(/\s+/).filter(Boolean).length < 2) m.push(ps ? "your full name as it is on your bank account" : "your full name");
+  if (SF.phone.replace(/\D/g, "").length < 7) m.push("a phone number");
+  if (SF.city.trim().length < 2) m.push("where you send from");
+  if (!SF.ways.length) m.push("how you send (tick at least one)");
+  if (!SF.agree) m.push("the tick to agree");
+  return m; }
+{ const _p = renderProtect; renderProtect = function(){ _p(); const box = $("#merchProtect"); if (!box) return;
+    const st = storeState(), first = box.querySelector(".ord-check");
+    if (st === "new" || st === "rejected"){ if (first) first.remove(); box.querySelector("div")?.insertAdjacentHTML("afterbegin", storeForm()); }
+    else if (st === "waiting" && first) first.innerHTML = `<b>We're checking your store</b><span class="small">This usually takes 1 working day. We'll email you when it's done. Your page works as normal, but the merch part stays hidden from fans until your store is open.</span>`;
+    else if (st === "approved" && D().storeJustOpened) box.querySelector("div")?.insertAdjacentHTML("afterbegin", `<div class="ord-check"><b>Your store is open</b><span class="small">Fans can order from your page now. That was a one-time check.</span></div>`); }; }
+const sfList = m => m.length > 1 ? m.slice(0, -1).join(", ") + " and " + m[m.length - 1] : m[0];
+// once the "Please add..." message shows, it shrinks as they fill things in, and goes when nothing is missing
+const sfRecheck = () => { const el = $("#sfErr"); if (!el || el.hidden || !SF.err.startsWith("Please add")) return; const m = sfMissing();
+  SF.err = m.length ? "Please add " + sfList(m) + "." : ""; el.textContent = SF.err; el.hidden = !m.length; };
+document.addEventListener("input", e => { const t = e.target, k = { sfName:"name", sfPhone:"phone", sfCity:"city" }[t.id]; if (!k) return; SF[k] = t.value; t.classList.remove("bad"); sfRecheck(); });
+document.addEventListener("change", e => { if (e.target.id === "sfAgree"){ SF.agree = e.target.checked; sfRecheck(); } });
+document.addEventListener("click", async e => {
+  const w = e.target.closest("[data-sf-way]");
+  if (w){ const v = w.dataset.sfWay; SF.ways = SF.ways.includes(v) ? SF.ways.filter(x => x !== v) : [...SF.ways, v]; w.classList.toggle("on"); w.setAttribute("aria-checked", SF.ways.includes(v)); sfRecheck(); return; }
+  const b = e.target.closest("#sfSend"); if (!b) return;
+  const m = sfMissing();
+  if (m.length){ SF.err = "Please add " + sfList(m) + "."; $("#sfErr").textContent = SF.err; $("#sfErr").hidden = false;
+    [["sfName", /name/], ["sfPhone", /phone/], ["sfCity", /send from/]].forEach(([id, re]) => { if (m.some(x => re.test(x))) $("#" + id)?.classList.add("bad"); }); return; }
+  b.disabled = true;
+  try { await storeApply({ name:SF.name.trim(), phone:SF.phone.trim(), city:SF.city.trim(), ways:SF.ways, agree:true }); SF.err = ""; renderPay(); toast("Sent. We'll check your store, usually within 1 working day."); }
+  catch (er) { SF.err = er.message || "That didn't send. Please try again."; $("#sfErr").textContent = SF.err; $("#sfErr").hidden = false; b.disabled = false; }
+});
+
+/* ---------- Orders list, 18 Dec (Joshua): sections by what needs doing, labels that say where the order stands now,
+   the fan's name and the date first, and one clear next-step button ---------- */
+Object.assign(ST_CHIP, { "To send":["new", "Paid · not sent yet"], Sent:["sent", "On its way"], Request:["new", "New order"], Awaiting:["sent", "Waiting for payment"], Ready:["sent", "Ready for pickup"] });
+const ordIsPickup = r => !!(r.pickup || r.opt === "Pickup" || r.plan === "pickup" || shipOf(r)?.method === "pickup");
+const ordNextBtn = r => ordIsPickup(r) ? "Mark as ready for pickup" : ({ bolt:"Add driver details & mark as sent", courier:"Add tracking & mark as sent", rider:"Add rider details & mark as sent", local:"Add delivery details & mark as sent" })[r.plan] || "Add delivery details & mark as sent";
+const ordGroup = r => { const st = ordState(r);
+  if (["Request", "To send", "Problem"].includes(st)) return "todo";
+  if (st === "Ready" || st === "Awaiting" || st === "Sent") return "wait";
+  return "done"; };
+{ const _h = histRow; histRow = function(k, r){ let h = _h(k, r); if (k !== "order") return h;
+    const st = ordState(r), d = new Date(r.when), day = d.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
+    const who = `<div class="ord-who"><b>${esc(r.who || "A fan")}</b><span>Ordered ${day}</span></div>`;
+    h = h.replace('<div class="hrow-top">', who + '<div class="hrow-top">').replace(`<p class="small hrow-x">${esc(r.who)} · `, '<p class="small hrow-x">');
+    if (st === "Delivered" && shipOf(r)?.method === "pickup") h = h.replace('>Delivered</span>', '>Collected</span>');
+    if (st === "To send" && ordIsPickup(r)) h = h.replace('>Paid · not sent yet</span>', '>Paid · not ready yet</span>');
+    if (st === "To send") h = h.replace(/(<button class="btn sm" type="button" data-ship="[^"]+">)Mark as sent(<\/button>)/, `$1${ordNextBtn(r)}$2`)
+      .replace('<div class="row"><button class="btn sm" type="button" data-ship=', `<p class="ord-next">${first(r)} has paid. ${ordIsPickup(r) ? `Tell ${first(r)} where and when to collect it.` : "Send it, then add the details so they can follow it."}</p><div class="row"><button class="btn sm" type="button" data-ship=`);
+    return h.replace('<div class="hrow', `<div data-ord-grp="${ordGroup(r)}" class="hrow`); }; }
+// Layout A (Joshua picked it, 18 Dec): Orders = tabs To do / Waiting / Done, one short line per order,
+// tap an order to open it (a sheet from the bottom on phones, a panel on the right on wide screens) with its one next step
+let ordSub = "todo", ordOpen = null;
+const ORD_TABS = [["todo", "To do"], ["wait", "Waiting"], ["done", "Done"]];
+const ORD_HINT = { todo:"Orders that need you. Tap one to see what to do.", wait:"Nothing to do. We'll tell you when something changes.", done:"Finished orders." };
+const ordDay = w => { const d = new Date(w), t = new Date(); const k = x => x.toISOString().slice(0, 10), y = new Date(t); y.setDate(t.getDate() - 1);
+  return k(d) === k(t) ? "Today" : k(d) === k(y) ? "Yesterday" : d.toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" }); };
+const ORD_COL = ["#1D2267", "#E02D66", "#7a4bc4", "#2c7a8c", "#b4572b", "#3d6b3d"];
+const ordInit = r => String(r.who || "A fan").split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join("").toUpperCase();
+const ordHue = r => ORD_COL[[...String(r.id)].reduce((a, c) => a + c.charCodeAt(0), 0) % ORD_COL.length];
+function ordPill(r){ const st = ordState(r); let lab = (ST_CHIP[st] || ["", st])[1];
+  if (st === "To send") lab = ordIsPickup(r) ? "Paid · get it ready" : "Paid · send it";
+  if (st === "Delivered" && shipOf(r)?.method === "pickup") lab = "Collected";
+  const g = ordGroup(r); return `<span class="oc-p ${g === "todo" ? "act" : g === "done" && !["Declined", "Cancelled", "Expired"].includes(st) ? "ok" : ""}">${esc(lab)}</span>`; }
+const ordRowHtml = r => `<button type="button" class="orow${ordOpen === r.id ? " sel" : ""}" data-oopen="${esc(r.id)}"><span class="oc-av" style="background:${ordHue(r)}">${esc(ordInit(r))}</span><span class="oc-m"><b>${esc(r.who || "A fan")}</b><span>${earnTab === "all" ? "Order · " : ""}${esc(r.item)}${r.opt && r.opt !== "Pickup" ? ` · ${esc(r.opt)}` : ""}</span></span><span class="oc-r">${ordDay(r.when)}<br>${ordPill(r)}</span></button>`;
+let ordEls = new Map();
+function ordSheet(){ let s = $("#ordSheet"); if (s) return s;
+  document.body.insertAdjacentHTML("beforeend", `<div id="ordSheet" hidden><div class="os-bg" data-os-close></div><div class="os-panel" role="dialog" aria-modal="true" aria-label="Order"><button class="os-x" type="button" data-os-close aria-label="Close">×</button><div class="os-body"></div></div></div>`);
+  return $("#ordSheet"); }
+function ordShow(){ const s = ordSheet(), el = ordOpen && ordEls.get(ordOpen);
+  if (!el){ s.hidden = true; document.documentElement.classList.remove("os-on"); return; }
+  const body = s.querySelector(".os-body"), y = body.scrollTop; body.replaceChildren(el); body.scrollTop = y; s.hidden = false; document.documentElement.classList.add("os-on"); }
+const ordClose = () => { ordOpen = null; ordShow(); };
+{ const _r = renderEarn; renderEarn = function(){ _r(...arguments); const L = $("#earnList"); if (!L) return;
+    if (earnTab === "money" || !HIST.order.length){ if (ordOpen) ordClose(); return; }
+    const rows = earnRows(), els = [...L.children].filter(el => el.classList.contains("hrow"));
+    ordEls = new Map(); els.forEach((el, i) => { const [k, r] = rows[i] || []; if (k === "order"){ el.querySelector(".etag")?.remove(); ordEls.set(r.id, el); } });
+    if (earnTab === "all"){ // donations stay as they are; each order becomes one short line too
+      els.forEach((el, i) => { const [k, r] = rows[i] || []; if (k !== "order") return; el.querySelector(".etag")?.remove();
+        el.insertAdjacentHTML("beforebegin", `<div class="olist oinall">${ordRowHtml(r)}</div>`); el.remove(); });
+      ordShow(); return; }
+    const ords = rows.filter(([k]) => k === "order").map(([, r]) => r), n = g => ords.filter(r => ordGroup(r) === g).length;
+    const mine = ords.filter(r => ordGroup(r) === ordSub);
+    L.innerHTML = `<div class="otabs" role="tablist">${ORD_TABS.map(([v, t]) => `<button type="button" role="tab" data-osub="${v}" aria-selected="${ordSub === v}" class="${ordSub === v ? "on" : ""}">${t}<i class="${v === "todo" && n(v) ? "" : "z"}">${n(v)}</i></button>`).join("")}</div>
+      <p class="small ohint">${ORD_HINT[ordSub]}</p>
+      <div class="olist">${mine.map(ordRowHtml).join("")
+        || `<p class="small oempty">${ordSub === "todo" ? "All done. Nothing needs you right now." : "Nothing here yet."}</p>`}</div>`;
+    const sum = $("#earnSum"), t = n("todo"); if (sum) sum.textContent = t ? `${t} ${t === 1 ? "order needs" : "orders need"} you` : "Nothing needs you right now";
+    ordShow();
+  }; }
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-osub]"); if (t){ ordSub = t.dataset.osub; ordOpen = null; renderEarn(); return; }
+  const o = e.target.closest("[data-oopen]"); if (o){ ordOpen = o.dataset.oopen; renderEarn(); $("#ordSheet .os-body")?.scrollTo(0, 0); return; }
+  if (e.target.closest("[data-os-close]")){ ordClose(); renderEarn(); } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && ordOpen && $("#shipDlg").hidden) { ordClose(); renderEarn(); } });
+// a link from an order email (/dashboard?order=MAP-...) opens that order straight away
+{ const want = new URLSearchParams(location.search).get("order");
+  if (want){ let tries = 0; const t = setInterval(() => { const r = ordFind(want);
+      if (r || ++tries > 60){ clearInterval(t); try { history.replaceState(null, "", location.pathname); } catch (e) {} }
+      if (!r) return; earnTab = "order"; ordSub = ordGroup(r); ordOpen = r.id; go("earnings"); renderEarn(); }, 300); } }
 
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,
@@ -3686,7 +3995,7 @@ if (/NGN/.test(D()?.supCurrency || "NGN")){
 /* ---------- first-time artist: empty screens and setup steps ---------- */
 // the preview's sample checkout: a fan "paying" there adds a sample order here, so the whole journey can be tried (prototype only)
 if (!window.LIVE) addEventListener("message", e => { const o = e.data; if (!o || o.type !== "map-sample-order" || HIST.order.some(r => r.id === o.id)) return;
-  HIST.order.unshift({ id:o.id, who:o.name, email:o.email, item:o.items, opt:o.pickup ? "Pickup" : "", qty:1, amt:o.total, addr:o.pickup ? "Picks it up from you" : o.address, when:new Date().toISOString().slice(0, 16), status:"To send", ...(o.state === "request" && { state:"request", plan:o.pickup ? "pickup" : "" }) });
+  HIST.order.unshift({ id:o.id, who:o.name, email:o.email, item:o.items, opt:o.pickup ? "Pickup" : "", qty:1, amt:o.total, addr:o.pickup ? "Picking it up from you" : o.address, when:new Date().toISOString().slice(0, 16), status:"To send", ...(o.state === "request" && { state:"request", plan:o.pickup ? "pickup" : "" }) });
   if (o.state === "request") ACT_SAMPLE.unshift({ id:"q" + o.id, kind:"order", req:true, who:o.name, item:o.items, opt:o.pickup ? "Pickup" : "", amt:o.total, at:new Date().toISOString().slice(0, 16) });
   renderEarn(); renderBadges(); try { renderActivity(); } catch (er) {} toast(o.state === "request" ? "A sample order came in. Open Earnings to accept or decline it." : "A sample order came in. Open Earnings to send it."); });
 if (FIRST_RUN){
@@ -3994,7 +4303,7 @@ function fillLists(){
   HIST.money.length = 0;
   LV.earnings.filter(e => e.kind === "donation").forEach(e => {
     HIST.money.push({ id: e.reference, who: e.fan || "A fan", email: e.fan && e.fan.includes("@") ? e.fan : "", amt: e.amount / 100, net: e.net / 100, note: "", when: String(e.paidAt).slice(0, 16), status: "Received" });
-    // paid into the bank after the next payout day (daily: next working day, weekly: Friday)
+    // paid into the bank after the next payout day (daily: next working day, weekly: once a week, day set by Paystack)
     const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
     if (Date.now() - new Date(e.paidAt).getTime() > days * 864e5) PAID_OUT.add(e.reference);
   });
@@ -4090,7 +4399,7 @@ verifyAcct = function(){
 // "Save donations": connects the bank to Paystack (or only changes Daily/Weekly), then the page uses the saved details
 paySaveServer = async d => {
   if (!usesPaystack()) return;
-  const n = (d.payNumber || "").replace(/\D/g, ""), sched = d.payoutSchedule || "daily";
+  const n = (d.payNumber || "").replace(/\D/g, ""), sched = "weekly";
   const sameBank = LV.payout.connected && /^\*+\d{4}$/.test(d.payNumber || "");
   if (sameBank && sched === LV.payout.schedule) return;
   const p = sameBank
@@ -4347,7 +4656,7 @@ lookUpSong = async (link, title) => {
   return r;
 };
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
-if (!D().payoutSchedule) D().payoutSchedule = LV.payout.connected ? (LV.payout.schedule || "daily") : "weekly";
+D().payoutSchedule = "weekly"; // everyone is paid weekly (18 Dec)
 // Donations set up before the Save button existed count as saved (so their page keeps its Support buttons)
 if (!D().supSaved && !payNeed()) D().supSaved = paySnap();
 renderPaySave();
@@ -4446,9 +4755,15 @@ let fillOrders = () => {};
   const addOrder = o => {
     const STATE = { requested: "request", accepted: "await", declined: "declined", cancelled: "cancelled", expired: "expired" };
     const r = { id: o.id, who: o.name || "A fan", email: o.email || "", item: o.item, opt: o.delivery?.pickup ? "Pickup" : "", qty: 1, amt: o.total / 100, net: net.get(o.reference),
-      addr: o.delivery?.pickup ? `Picks it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || o.createdAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
+      addr: o.delivery?.pickup ? `Picking it up from you · ${o.phone || ""}` : `${o.address || ""} · ${o.phone || ""}`, when: String(o.paidAt || o.createdAt || "").slice(0, 16), status: o.sentAt ? "Sent" : "To send" };
     // pay after the artist accepts (17 Dec): orders not paid yet
     if (STATE[o.status]) Object.assign(r, { state: STATE[o.status], plan: o.plan || "", acceptedAt: String(o.acceptedAt || "").slice(0, 16), why: o.closed?.why || "", when: String(o.createdAt || "").slice(0, 16) });
+    // how they said they'd send it on Accept: Mark as sent starts on that (paid orders too)
+    r.plan = o.plan || "";
+    r.phone = o.phone || ""; r.payUrl = o.payUrl || "";
+    // the delivery price: added by the artist on Accept ("each"), or their fixed price (18 Dec)
+    Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
+      fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
     const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
@@ -4469,12 +4784,14 @@ let fillOrders = () => {};
     const v = id => $(id).value.trim(), r = HIST.order.find(x => x.id === shipId); if (!r) return;
     if (shipHow === "rider" && (!v("#shipRider") || !v("#shipPhone"))){ $("#shipErr").textContent = "Add the rider's name and phone so your fan can reach them."; $("#shipErr").hidden = false; return; }
     if (shipHow === "bolt" && (!v("#shipDriver") || !v("#shipPlate"))){ $("#shipErr").textContent = "Add the driver's name and plate number."; $("#shipErr").hidden = false; return; }
+    if (shipHow === "pickup" && !v("#shipNote")){ $("#shipErr").textContent = "Add where and when to collect it."; $("#shipErr").hidden = false; return; }
+    if (shipHow === "courier" && !v("#shipCourier")){ $("#shipErr").textContent = $("#shipCourierPick")?.value === "Other" ? "Add the courier's name." : "Choose the courier you used."; $("#shipErr").hidden = false; return; }
     const was = shipOf(r), btn = $("#shipSave"); btn.disabled = true;
     try {
       // the photo at the door is shrunk on the phone, then uploaded
       let photo = "";
       const pf = $("#shipPhoto")?.files?.[0];
-      if (pf && shipHow !== "courier") { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(pf); await img.decode();
+      if (pf) { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(pf); await img.decode();
         const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
       const res = await LV.api("/api/orders/ship", { method: "POST", body: { id: r.id, method: shipHow, photo, courier: v("#shipCourier"), tracking: v("#shipTrack"), link: v("#shipLink"), riderName: v("#shipRider"), riderPhone: v("#shipPhone"), note: v("#shipNote"),
@@ -4487,11 +4804,25 @@ let fillOrders = () => {};
   });
   // accept, decline and "I've been paid" go to the server; the fan is emailed from there
   const fresh = res => { const i = LV.orders.findIndex(x => x.id === res.order.id); if (i >= 0) LV.orders[i] = res.order; else LV.orders.unshift(res.order); fillOrders(); };
-  ordAccept = async (r, plan) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan } }));
+  ordAccept = async (r, plan, fee, payLink) => fresh(await LV.api("/api/orders/accept", { method: "POST", body: { id: r.id, plan, fee, ...(payLink && { payLink }) } }));
+  // pickup: "Mark as collected", with the handover photo shrunk on the phone and uploaded
+  collectFn = async (r, file) => {
+    let photo = "";
+    if (file) { toast("Uploading your photo…"); const img = new Image(); img.src = URL.createObjectURL(file); await img.decode();
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); photo = await LV.upload(c); }
+    const res = await LV.api("/api/orders/collected", { method: "POST", body: { id: r.id, photo } });
+    SHIP_SAMPLE[r.id] = { ...(SHIP_SAMPLE[r.id] || {}), ship: res.order.ship };
+  };
+  // the one-time store check form
+  storeApply = async b => { const res = await LV.api("/api/orders/store", { method: "POST", body: b }); D().storeStatus = res.store || "waiting"; D().storeReason = ""; };
   ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
   ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
   // is the store checked yet, and are merch payouts frozen by an open problem?
-  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeStatus = st.store || "new"; D().merchFrozen = !!st.frozen; renderPay(); }).catch(() => {});
+  LV.api("/api/orders/store").then(st => { LV.store = st; D().storeStatus = st.store || "new"; D().storeReason = st.reason || ""; D().merchFrozen = !!st.frozen;
+    // turned down: their answers are kept, so they only change what's wrong
+    if (st.apply && st.store === "rejected") Object.assign(SF, { name: st.apply.name || "", phone: st.apply.phone || "", city: st.apply.city || "", ways: st.apply.ways || [] });
+    renderPay(); }).catch(() => {});
   onLive("[data-sorted]", async b => {
     try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
     catch (x) { toast(x.message); }
@@ -4619,7 +4950,7 @@ ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.
         const on = $('.screen:not([hidden])')?.dataset.screen;
         if (on === "activity") renderActivity();
         if (on === "fans") renderFans();
-        if (on === "earnings" && !$("#shipDlg:not([hidden])") && !document.activeElement?.closest?.("#earnList")) renderEarn();
+        if (on === "earnings" && !$("#shipDlg:not([hidden])") && !document.activeElement?.closest?.("#earnList, #ordSheet")) renderEarn();
       }
     } catch (e) { /* offline for a moment: try again next time */ }
     busy = false;

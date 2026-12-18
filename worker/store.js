@@ -171,6 +171,10 @@ export function makeStore(env, fetcher = fetch) {
       return call("/rest/v1/orders?report=not.is.null&status=eq.paid&order=created_at.desc&limit=500").then(rows => (rows || []).filter(o => o.report && !o.report.sorted));
     },
     /** Stores waiting for the owner to check them. */
+    // artists with a bank connected to Paystack (for moving everyone to weekly payouts, 18 Dec)
+    async accountsWithBank() {
+      return call("/rest/v1/accounts?payout_subaccount=not.is.null&select=id,payout_subaccount,payout_schedule&limit=5000");
+    },
     async storesWaiting() {
       return call("/rest/v1/accounts?store_status=eq.waiting&order=created_at.desc&limit=500");
     },

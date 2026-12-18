@@ -219,6 +219,9 @@ try {
     // a named product asks before it's deleted
     await page.click("#merchList .mx-trash"); assert.ok(await page.isVisible("#merchList .mx-sure"));
     await page.click("#merchList [data-mx-no]"); assert.equal(await page.locator("#merchList .mx").count(), 1, "Keep it keeps the product");
+    // delivery is priced per order by default (18 Dec); this artist chooses fixed prices
+    assert.ok(await page.isVisible('#merchDelMode [data-v="each"].on'), "new artists add the delivery price for each order");
+    await page.click('#merchDelMode [data-v="fixed"]');
     assert.ok(!(await page.isHidden("#merchDelNone")), "the artist is told to add a delivery option");
     await page.click("#merchDelAdd"); await page.fill(".mx-del [data-dl=name]", "Delivery in Lagos"); await page.fill(".mx-del [data-dl=price]", "3000");
     assert.match(await page.textContent("#merchDelPill"), /Not saved yet/);
@@ -228,7 +231,8 @@ try {
     await page.waitForFunction(() => /Published/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 8000 });
     assert.equal(w.T.pages.get(acc.id).live.sections.store, true, "naming a product switches the Store on");
     // a new store waits for the owner's check (17 Dec); approve it like the owner would
-    assert.equal(acc.store_status, "waiting", "publishing a store asks the owner to check it"); acc.store_status = "approved";
+    // a new store waits for the owner's check (the store check form is tested in check-orders-browser); approve it like the owner would
+    assert.notEqual(acc.store_status, "approved", "a new store isn't open yet"); acc.store_status = "approved";
     await fan.goto(`${w.origin}/p/${acc.slug}`);
     await fan.click('#merch [data-p]'); await fan.click("[data-add]");
     assert.match(await fan.textContent("#shpErr"), /choose a size/, "a size must be chosen");
@@ -243,7 +247,7 @@ try {
     assert.ok(w.T.mail.some(m => /New order/.test(m.subject)), "the artist is told about the order");
     // the artist accepts in Earnings, then the fan pays from their order page
     await page.reload(); await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
-    await go("earnings:"); await page.click(`[data-ord-way="${order.id}"][data-v="courier"]`); await page.click(`[data-ord-accept="${order.id}"]`);
+    await go("earnings:"); await page.click(`[data-oopen="${order.id}"]`); await page.click(`[data-ord-way="${order.id}"][data-v="courier"]`); await page.click(`[data-ord-accept="${order.id}"]`);
     await page.waitForFunction(id => !document.querySelector(`[data-ord-accept="${id}"]`), order.id, { timeout: 8000 });
     assert.equal(order.status, "accepted");
     await fan.goto(`${w.origin}/p/${acc.slug}?order=${order.id}&key=${order.fan_key}`);
@@ -257,7 +261,7 @@ try {
     await fan.goto(`${w.origin}/p/${acc.slug}`);
     assert.match(await fan.textContent("#merch"), /Sold out/, "stock goes down: 2 in stock, 2 sold");
     await page.reload(); await page.waitForFunction(() => document.documentElement.classList.contains("live-ready"), null, { timeout: 15000 });
-    await go("earnings:"); await page.click(`[data-ship="${order.id}"]`); await page.click('#shipHow [data-v="courier"]'); await page.selectOption("#shipCourierPick", "GIG Logistics"); await page.fill("#shipTrack", "GIG-123");
+    await go("earnings:"); await page.click(`[data-oopen="${order.id}"]`); await page.click(`[data-ship="${order.id}"]`); await page.click('#shipHow [data-v="courier"]'); await page.selectOption("#shipCourierPick", "GIG Logistics"); await page.fill("#shipTrack", "GIG-123");
     await page.click("#shipSave"); await page.waitForFunction(() => /Marked as sent/.test(document.querySelector("#toast").textContent));
     assert.equal(order.ship.tracking, "GIG-123"); assert.equal(order.ship.courier, "GIG Logistics"); assert.ok(order.sent_at);
     assert.ok(w.T.mail.some(m => m.to === "buyer@example.com" && /on its way/.test(m.subject)), "the fan is told it's on its way");

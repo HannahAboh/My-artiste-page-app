@@ -227,6 +227,9 @@ create index if not exists orders_due_idx on public.orders (status, answer_by, p
 alter table public.accounts add column if not exists store_status     text;
 alter table public.accounts add column if not exists merch_subaccount text;
 alter table public.accounts add column if not exists merch_frozen     boolean not null default false;
+-- the one-time store check form (name as on the bank account, phone, city, ways of sending) and the owner's reason for a "no" (18 Dec 2026)
+alter table public.accounts add column if not exists store_apply      jsonb;
+alter table public.accounts add column if not exists store_reason     text;
 -- stores that were already selling before the check started stay open
 update public.accounts set store_status = 'approved'
   where store_status is null and id in (select account_id from public.pages

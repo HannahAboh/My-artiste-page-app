@@ -152,10 +152,12 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), `${fan} wants to buy ${items} (${total}).`, `Order ${id}`, `Send to: ${address}`, `Check you have it, then accept it and say how you'll send it. If it's out of stock, decline it.`],
     }),
     // to the fan: accepted, pay now
-    orderAccepted: (to, { name, artist, id, items, total, how, url, hours, link }) => send(to, `Pay for your order from ${artist}`, {
+    orderAccepted: (to, { name, artist, id, items, total, itemsTotal, delivery, how, url, hours, link }) => send(to, `Pay for your order from ${artist}`, {
       heading: "Ready to pay", button: link ? "Pay now" : `Pay ${total}`, url,
       footer: `If it isn't paid within ${hours} hours, the order is cancelled. Buyer protection: if it never arrives or comes damaged, report it and ${artist} must show proof it was sent or refund you.`,
-      lines: [hi(name), `Good news: ${artist} has your ${items} and will send it ${how}.`, `Pay within ${hours} hours to keep it.`, `Order number: ${id}`, `Total: ${total}`],
+      lines: [hi(name), `Good news: ${artist} has your ${items} and will send it ${how}.`, `Pay within ${hours} hours to keep it.`, `Order number: ${id}`,
+        ...(itemsTotal && delivery ? [`Items: ${itemsTotal}`, `Delivery (added by ${artist}): ${delivery}`] : []), `Total: ${total}`,
+        `If the delivery price is more than you expected, you can cancel on your order page. You haven't paid anything.`],
     }),
     // to the fan: the artist declined
     orderDeclined: (to, { name, artist, id, items, why, url }) => send(to, `${artist} couldn't take your order`, {
@@ -178,15 +180,16 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), unanswered ? `${fan}'s order for ${items} wasn't answered within 24 hours, so it was cancelled. Try to answer new orders the same day.` : `${fan} didn't pay for ${items} within 24 hours, so the order was cancelled.`],
     }),
     // to the artist: their store was checked
-    storeChecked: (to, { name, ok, dashboardUrl, replyTo }) => send(to, ok ? "Your store is open" : "About your store", {
-      heading: ok ? "Your store is open" : "Store not approved", button: "Open your dashboard", url: dashboardUrl, footer: help,
-      lines: ok ? [hi(name), "We've checked your store and it's open. Fans can order from your page now.", "When an order comes in, accept it within 24 hours and the fan pays straight away. Merch money is paid to your bank every Friday."]
-        : [hi(name), "We couldn't approve your store yet. Reply to this email and we'll tell you what to change."],
+    storeChecked: (to, { name, ok, reason, dashboardUrl, replyTo }) => send(to, ok ? "Your store is open" : "About your store", {
+      heading: ok ? "Your store is open" : "Store not approved yet", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: ok ? [hi(name), "We've checked your store and it's open. Fans can order from your page now.", "That was a one-time check: you can add more products and take orders without being checked again.", "When an order comes in, accept it within 24 hours and add the delivery price. The fan pays after that."]
+        : [hi(name), "We couldn't open your store yet.", ...(reason ? [`Reason: ${reason}`] : []), "Fix it in your dashboard (Merch), then tap Send my store for checking again. Reply to this email if you have a question."],
     }, replyTo),
     // to our support inbox: a store to check
-    storeToCheck: (to, { artist, email, products, links, ownerUrl }) => send(to, `Store to check: ${artist}`, {
+    storeToCheck: (to, { artist, email, products, links, name, phone, city, bank, ownerUrl }) => send(to, `Store to check: ${artist}`, {
       heading: "New store to check", button: "Open the owner page", url: ownerUrl,
-      lines: [`${artist} (${email}) added ${products} product${products === 1 ? "" : "s"}.`, links ? "They're paid with their own PayPal or Stripe links." : "Paid through Paystack to their bank."],
+      lines: [`${artist} (${email}) added ${products} product${products === 1 ? "" : "s"}.`, ...(name ? [`Name they gave: ${name}${bank ? ` · bank account: ${bank}` : ""}`, `Phone: ${phone} · sends from ${city}`] : []),
+        links ? "They're paid with their own PayPal or Stripe links." : "Paid through Paystack to their bank."],
     }),
     // to the fan or the artist: what we decided about a problem report
     reportRuling: (to, { name, id, artist, fanWins, fan, amount, fanName, dashboardUrl, replyTo }) => send(to, `About the problem with order ${id}`, {
@@ -200,7 +203,7 @@ export function makeMail(env, fetcher = fetch) {
     // to the artist: a fan paid for merch, send it out
     newOrder: (to, { name, id, items, total, fan, phone, address, note, dashboardUrl }) => send(to, `${fan} paid. Send it out: ${items}`, {
       heading: "Paid: time to send it", button: "Open your orders", url: dashboardUrl,
-      footer: "Merch money is paid to your bank every Friday. When you send it, tap Mark as sent in Earnings and add your proof (tracking number, Bolt or inDrive trip, or your rider's photo at the door).",
+      footer: "Merch money is paid to your bank once a week. When you send it, tap Mark as sent in Earnings and add your proof (tracking number, a screenshot of the finished Bolt or inDrive trip, or your rider's photo at the door).",
       lines: [hi(name), `${fan} just paid ${total} for: ${items}.`, `Order ${id}`, `Send to: ${address}`, `Phone: ${phone}`, ...(note ? [`Their note: "${note}"`] : [])],
     }),
     // to the fan: the artist marked it as sent
@@ -217,7 +220,7 @@ export function makeMail(env, fetcher = fetch) {
     // to the artist: a fan reported a problem
     orderProblemArtist: (to, { name, fan, id, why, msg, dashboardUrl }) => send(to, `${fan} reported a problem with order ${id}`, {
       heading: "Problem reported", button: "Reply with proof", url: dashboardUrl,
-      footer: "Send your proof within 7 days, like a tracking number, the Bolt or inDrive trip link, or your rider's photo at the door. Your merch payouts are frozen until it's sorted. You can also just sort it out with your fan.",
+      footer: "Send your proof within 7 days, like a tracking number, a screenshot of the finished Bolt or inDrive trip, or your rider's photo at the door. Your merch payouts are frozen until it's sorted. You can also just sort it out with your fan.",
       lines: [hi(name), `${fan} says: ${why}.`, `"${msg}"`],
     }),
     // to the fan: we got their report
