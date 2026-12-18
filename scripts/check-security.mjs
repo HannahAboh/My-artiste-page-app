@@ -114,7 +114,7 @@ async function artist({ bank = false } = {}) {
   assert.ok(!w.fans.some(f => f.email === "bot@example.com"));
   // the speed limit
   let left = 2;
-  w.env.FORM_LIMIT = { limit: async ({ key }) => { assert.match(key, /^(join|booking|tip|forgot|checkout):/); return { success: left-- > 0 }; } };
+  w.env.FORM_LIMIT = { limit: async ({ key }) => { assert.match(key, /^(join|booking|tip|forgot|checkout|register)(-to)?:/); return { success: /-to:/.test(key) || left-- > 0 }; /* per-visitor count; the per-inbox key (pen test 2) has its own */ } };
   assert.equal((await join({ email: "a@example.com", botCheck: "human" })).status, 200);
   assert.equal((await join({ email: "b@example.com", botCheck: "human" })).status, 200);
   assert.equal((await join({ email: "c@example.com", botCheck: "human" })).status, 429, "too many tries in a minute");

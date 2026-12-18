@@ -10,6 +10,7 @@
 
 const MIN = { NGN: 10000 };         // ₦100 smallest donation (in kobo)
 const MAX = { NGN: 500000000 };     // ₦5,000,000 largest
+import { paidToArtist } from "./paystack.js";
 export const TIP_CURRENCIES = ["NGN"]; // USD joins once Paystack approves dollars
 
 export const SCHEDULES = { daily: "weekly", weekly: "weekly" };
@@ -43,6 +44,8 @@ export function makePayouts({ store, paystack, env }) {
     /** Saves the artist's bank: creates their Paystack subaccount the first time, updates it after. */
     async save(acc, { bankCode, bankName, accountNumber }) {
       const schedule = "weekly";
+      // pen test 2: the bank's name from Paystack's own list, never the name typed in the browser
+      if (accountNumber) bankName = (await this.banks().catch(() => [])).find(x => String(x.code) === String(bankCode))?.name || bankName;
       // only changing Daily/Weekly on a bank that's already connected
       if (!accountNumber && acc.payout_subaccount) {
         await paystack.updateSubaccount(acc.payout_subaccount, { settlement_schedule: SCHEDULES[schedule] });
@@ -106,6 +109,8 @@ export function makePayouts({ store, paystack, env }) {
       if (meta.kind !== "tip" || data.status !== "success") return { ignored: "not a donation" };
       const acc = await store.findAccount({ id: meta.account_id });
       if (!acc) return { ignored: "unknown artist" };
+      // pen test 2: a donation only shows if the money really went to this artist's account
+      if (!paidToArtist(data, [acc.payout_subaccount])) return { ignored: "not paid to this artist" };
       const fee = Number(data.fees || data.fees_split?.paystack || 0);
       const added = await store.addEarning({
         reference: data.reference, account_id: acc.id, kind: "donation",

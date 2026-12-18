@@ -222,7 +222,11 @@ f.addEventListener("submit", async e => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return showMsg(msg, "Please check your email address."), f.email.focus();
   busy(btn, true);
   try {
-    const r = await api("/api/checkout", { method: "POST", token: await maybeToken(), body: { plan: f.plan.value, currency: cur || (c && c.currency), email: f.email.value, renew: !!q.get("renew"), ...(beta && { invite }), pageName: cleanName(f.name.value).replace(/-+$/, "") } });
+    // a secret only this browser knows: the "Payment successful" screen needs it to sign in (pen test 2, 18 Dec)
+    const claim = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, "0")).join("");
+    try { localStorage.setItem("map.claim", claim); } catch {}
+    const claimHash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(claim))), b => b.toString(16).padStart(2, "0")).join("");
+    const r = await api("/api/checkout", { method: "POST", token: await maybeToken(), body: { claimHash, plan: f.plan.value, currency: cur || (c && c.currency), email: f.email.value, renew: !!q.get("renew"), ...(beta && { invite }), pageName: cleanName(f.name.value).replace(/-+$/, "") } });
     // free first month with just an email: we've emailed them a link to get in (it also proves the email is theirs)
     if (r.checkEmail) {
       busy(btn, false);

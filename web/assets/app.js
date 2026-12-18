@@ -150,7 +150,8 @@ export function cleanName(v) {
 export async function oauthStart(provider, next = location.pathname + location.search) {
   const c = await config();
   if (provider === "google" && c.googleClientId) return googleStart(c.googleClientId, next);
-  const back = new URL(next.startsWith("/") && !next.startsWith("//") ? next : "/", location.origin).href;
+  const back = new URL(safePath(next) === "/login" && next !== "/login" ? "/" : safePath(next), location.origin).href;
+  try { localStorage.setItem("map.oauth", String(Date.now())); } catch {} // oauthFinish only takes a sign-in it asked for
   location.href = `${c.supabaseUrl}/auth/v1/authorize?provider=${encodeURIComponent(provider)}&redirect_to=${encodeURIComponent(back)}`;
 }
 
@@ -161,6 +162,10 @@ export function oauthFinish() {
   const err = h.get("error_description") || q.get("error_description");
   if (!h.get("access_token") && !err) return null;
   history.replaceState(null, "", location.pathname + (err ? "" : location.search));
+  // pen test 2: a sign-in in the address that this browser didn't start (someone else's link, to sign you into THEIR
+  // account and see what you type) is ignored
+  let asked = 0; try { asked = Number(localStorage.getItem("map.oauth")) || 0; localStorage.removeItem("map.oauth"); } catch {}
+  if (!err && !(Date.now() - asked < 15 * 60e3)) return null;
   if (err) return { error: "That didn't sign you in. Please try again, or use your email." };
   save({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_in: Number(h.get("expires_in")) || 3600 });
   return { ok: true };
@@ -198,7 +203,11 @@ async function sha256Hex(text) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("");
 }
-function safePath(p) { return typeof p === "string" && p.startsWith("/") && !p.startsWith("//") ? p : "/login"; }
+/** Only an address on this site (pen test 2: "/\evil.example" and "/\t/evil" used to slip through and lead away). */
+export function safePath(p) {
+  if (typeof p !== "string" || !p.startsWith("/") || /[\\\u0000-\u001f]/.test(p)) return "/login";
+  try { const u = new URL(p, location.origin); return u.origin === location.origin ? u.pathname + u.search + u.hash : "/login"; } catch { return "/login"; }
+}
 
 async function googleStart(clientId, next) {
   const state = randomText(), nonce = randomText();

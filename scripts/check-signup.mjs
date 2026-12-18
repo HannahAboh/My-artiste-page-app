@@ -3,15 +3,23 @@
 // No email to wait for; the welcome email stays as a backup. Everything is pretend (see e2e-server.mjs). Run with: npm test
 import assert from "node:assert/strict";
 import { makeWorld } from "./e2e-server.mjs";
+import { createHash } from "node:crypto";
 
 let n = 0;
 const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
 const quiet = console.error; console.error = () => {};
 
 const w = makeWorld({ port: 8802 });
+const claims = new Map(); // reference -> the browser's secret (what join.html keeps in localStorage)
 const j = async (path, { method = "GET", body, token } = {}) => {
+  if (path === "/api/claim" && body && !("claim" in body) && claims.has(body.reference)) body = { ...body, claim: claims.get(body.reference) };
+  // like join.html: each checkout keeps a secret in this "browser"; its fingerprint goes to Paystack
+  let secret = "";
+  if (path === "/api/checkout" && body && !("claimHash" in body)) { secret = Math.random().toString(36).slice(2); body = { ...body, claimHash: createHash("sha256").update(secret).digest("hex") }; }
   const r = await w.handle(new Request(w.origin + path, { method, headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) }, body: body ? JSON.stringify(body) : undefined }));
-  return { ...(await r.json()), code: r.status };
+  const out = { ...(await r.json()), code: r.status };
+  if (secret && out.reference) claims.set(out.reference, secret);
+  return out;
 };
 const auth = async (path, body, token) => (await w.serve(new Request(`${w.origin}/auth/v1/${path}`, { method: body ? (path === "user" ? "PUT" : "POST") : "GET", headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) }, body: body ? JSON.stringify(body) : undefined }))).json();
 const LINKS = {

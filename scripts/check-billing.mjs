@@ -108,7 +108,7 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   await w.billing.handleEvent(charge());
   await w.billing.handleEvent(subCreate());
   assert.equal(w.accounts[0].subscription_code, "SUB_1");
-  assert.equal(w.accounts[0].paid_until, "2027-01-01T09:00:00Z");
+  assert.equal(new Date(w.accounts[0].paid_until).getTime(), new Date("2027-01-01T09:00:00Z").getTime()); // the time comes from the payment itself
   ok("the subscription is saved, even when Paystack's news arrives out of order");
 }
 

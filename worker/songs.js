@@ -26,6 +26,8 @@ export function platformOf(link) {
   if (!/^https?:$/.test(u.protocol)) return "";
   // the app's name must be in the address's host, not just its path (so evil.com/music.apple.com isn't read)
   const host = u.hostname.toLowerCase(), first = host + "/" + (u.pathname.split("/")[1] || "");
+  // pen test 2: and the host must END with the app's own domain (tidal.com.evil.example made our server fetch evil.example)
+  if (!/(^|\.)(spotify\.com|apple\.com|youtube\.com|youtu\.be|audiomack\.com|boomplay(music)?\.com|deezer\.com|deezer\.page\.link|boomplay\.page\.link|tidal\.com|soundcloud\.com|amazon\.[a-z]{2,3}(\.[a-z]{2})?)$/.test(host)) return "";
   return (PLATFORMS.find(([, re]) => re.test(host) || (/^(?:www\.)?amazon\.[a-z.]+\/music$/.test(first) && re.test(first))) || [""])[0];
 }
 
