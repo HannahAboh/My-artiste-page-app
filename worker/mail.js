@@ -44,10 +44,14 @@ export function makeMail(env, fetcher = fetch) {
   }
   const help = "Questions? Just reply to this email.";
   return {
-    welcome: (to, { name, link, freeUntil, beta }) => send(to, `Welcome to ${brand}: set your password`, {
+    welcome: (to, { name, link, freeUntil, beta, card, check, price, plan }) => send(to, `Welcome to ${brand}: set your password`, {
       heading: "You're in", button: "Set your password", url: link, footer: "This link works once and expires in 24 hours. " + help,
       lines: [hi(name), beta
         ? "You're in the private beta. Everything is free while we test, no card needed. When the test ends you still get your first month free."
+        : freeUntil && card
+        ? `Your first month is free. Your page stays live until ${longDate(freeUntil)}, then your plan starts on the card you added${price ? ` (${price} a ${plan === "yearly" ? "year" : "month"})` : ""}. We'll email you before we charge it, and you can cancel any time in Settings.${check ? ` We've refunded the ${check} card check. Your bank may take a few days to show it.` : ""}`
+        : freeUntil && check
+        ? `Your first month is free. Your page stays live until ${longDate(freeUntil)}. Pay any time before then to keep it up. We've refunded the ${check} card check. Your bank may take a few days to show it.`
         : freeUntil
         ? `Your first month is free, no card needed. Your page stays live until ${longDate(freeUntil)}. Pay any time before then to keep it up.`
         : "Your payment went through and your account is ready.", "If you closed the page before getting in, tap the button to set a password and finish building your page."],
@@ -87,6 +91,12 @@ export function makeMail(env, fetcher = fetch) {
     freeEnding: (to, { name, payUrl, days, until }) => send(to, `${days} day${days === 1 ? "" : "s"} left of your free month`, {
       heading: `${days} day${days === 1 ? "" : "s"} left`, button: "Keep my page live", url: payUrl, footer: help,
       lines: [hi(name), `Your free month ends on ${longDate(until)}.`, "Pay now to keep your page live for your fans. If you don't, it will show \"coming back soon\" until you do. Nothing gets deleted."],
+    }),
+    // free month with a card saved (card at sign-up, 18 Dec): 10 and 3 days before the first charge
+    trialEnding: (to, { name, days, date, amount, plan, accountUrl }) => send(to, `${days} day${days === 1 ? "" : "s"} left of your free month`, {
+      heading: `${days} day${days === 1 ? "" : "s"} left`, button: "Change card or cancel", url: accountUrl, footer: help,
+      lines: [hi(name), `Your free month ends on ${longDate(date)}. That day your plan starts and we'll charge ${amount || "your plan"} to the card you added, then every ${plan === "yearly" ? "year" : "month"}.`,
+        "Nothing to do if you're happy: your page stays live. Don't want to continue? Cancel any time before then in Settings and you won't be charged."],
     }),
     freeEnded: (to, { name, payUrl }) => send(to, "Your free month has ended", {
       heading: "Your free month has ended", button: "Pay and bring it back", url: payUrl, footer: help,

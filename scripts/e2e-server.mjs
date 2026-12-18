@@ -221,7 +221,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   };
 
   const env = { SITE_URL: origin, SUPABASE_URL: origin, SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", PAYSTACK_SECRET_KEY: secret,
-    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", FREE_DAYS: "0" /* paid sign-up; free-month checks switch it on */, PAGE_TEMPLATE: TEMPLATE,
+    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", FREE_DAYS: "0" /* paid sign-up; free-month checks switch it on */, CARD_AT_SIGNUP: "off" /* older checks: free month with no card; check-card-signup.mjs switches it on */, PAGE_TEMPLATE: TEMPLATE,
     CF_API_TOKEN: "cf-token", CF_ACCOUNT_ID: "cf-account", WORKER_NAME: "my-artiste-page-app" };
   env.PHOTOS = {
     async put(k, b, o) { T.r2.set(k, { b: new Uint8Array(b), t: o.httpMetadata.contentType }); },
