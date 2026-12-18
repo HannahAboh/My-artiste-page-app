@@ -72,6 +72,7 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
   }
 
   function kind(a, t) {
+    if (isOwner(a, env)) return "owner"; // free for good, never paused (18 Dec 2026), not counted as an artist
     if (a.status === "locked") return "paused";
     if (a.beta) return "beta";
     if (a.status === "past_due") return "late";
