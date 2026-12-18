@@ -17,6 +17,7 @@
 // Optional: DOMAINS = "off" switches buying off; DOMAIN_SANDBOX = "on" uses Cloudflare's pretend registrar (no charge);
 // DOMAIN_TLDS, DOMAIN_PRICE_NGN / DOMAIN_PRICE_USD (before Paystack's fee, in kobo / cents), DOMAIN_MAX_COST_USD, WORKER_NAME.
 
+import { paidToUs } from "./paystack.js";
 import { feeRules, withFee } from "./fees.js";
 
 const DAY = 86400000;
@@ -142,7 +143,7 @@ export function makeDomains({ store, paystack, mail, env, fetcher = fetch, now =
     const row = await store.findDomain({ reference: data.reference });
     if (!row) return { ignored: "unknown domain payment" };
     if (row.status !== "pending") return { duplicate: true, domain: view(row) };
-    if (data.status !== "success" || Number(data.amount) < Number(row.amount) || String(data.currency).toUpperCase() !== row.currency) return { ignored: "payment doesn't match" };
+    if (!paidToUs(data) || data.status !== "success" || Number(data.amount) < Number(row.amount) || String(data.currency).toUpperCase() !== row.currency) return { ignored: "payment doesn't match" };
     const auth = data.authorization?.reusable ? data.authorization.authorization_code : null;
     // claim it, so two notices at once don't buy it twice
     const claimed = await store.updateDomain(row.id, { status: "buying", paid_at: data.paid_at || data.paidAt || iso(now()), authorization_code: auth, updated_at: iso(now()) }, { onlyIf: "pending" });
@@ -273,6 +274,17 @@ export function makeDomains({ store, paystack, mail, env, fetcher = fetch, now =
     const row = await store.findDomain({ id: m.row });
     if (!row || row.account_id !== m.account_id || data.status !== "success") return { ignored: "unknown renewal" };
     if (row.last_renewal_ref === data.reference) return { duplicate: true };
+    if (!paidToUs(data)) return { ignored: "renewal not paid to us" }; // pen test 2: not paid into the artist's own account
+    // pen test, 18 Dec: a year only for a full year's price, in the domain's currency
+    if (String(data.currency || "").toUpperCase() !== String(row.currency || "").toUpperCase() || !(+data.amount >= priceFor(row.currency).total)) {
+      console.error("domain renewal too small", data.reference, data.amount, data.currency);
+      return { ignored: "renewal amount does not match" };
+    }
+    // pen test 2: each renewal payment counts once, ever (an older one sent again can't add another year)
+    try {
+      if (!(await store.addPayment({ reference: data.reference, account_id: row.account_id, email: String(data.customer?.email || "renewal").toLowerCase(), plan: null,
+        amount: +data.amount, currency: String(data.currency || row.currency).toUpperCase(), paid_at: data.paid_at || data.paidAt || iso(now()) }))) return { duplicate: true };
+    } catch (e) { console.error("renewal payment not saved", e.message); }
     const next = iso(new Date(row.expires_at || now()).getTime() + 365 * DAY);
     await store.updateDomain(row.id, { renewed_until: next, expires_at: next, renew_failed_at: null, renew_tries: 0, renew: true,
       last_renewal_ref: data.reference, authorization_code: data.authorization?.reusable ? data.authorization.authorization_code : row.authorization_code, updated_at: iso(now()) });

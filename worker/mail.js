@@ -44,10 +44,14 @@ export function makeMail(env, fetcher = fetch) {
   }
   const help = "Questions? Just reply to this email.";
   return {
-    welcome: (to, { name, link, freeUntil, beta }) => send(to, `Welcome to ${brand}: set your password`, {
+    welcome: (to, { name, link, freeUntil, beta, card, check, price, plan }) => send(to, `Welcome to ${brand}: set your password`, {
       heading: "You're in", button: "Set your password", url: link, footer: "This link works once and expires in 24 hours. " + help,
       lines: [hi(name), beta
         ? "You're in the private beta. Everything is free while we test, no card needed. When the test ends you still get your first month free."
+        : freeUntil && card
+        ? `Your first month is free. Your page stays live until ${longDate(freeUntil)}, then your plan starts on the card you added${price ? ` (${price} a ${plan === "yearly" ? "year" : "month"})` : ""}. We'll email you before we charge it, and you can cancel any time in Settings.${check ? ` We've refunded the ${check} card check. Your bank may take a few days to show it.` : ""}`
+        : freeUntil && check
+        ? `Your first month is free. Your page stays live until ${longDate(freeUntil)}. Pay any time before then to keep it up. We've refunded the ${check} card check. Your bank may take a few days to show it.`
         : freeUntil
         ? `Your first month is free, no card needed. Your page stays live until ${longDate(freeUntil)}. Pay any time before then to keep it up.`
         : "Your payment went through and your account is ready.", "If you closed the page before getting in, tap the button to set a password and finish building your page."],
@@ -63,7 +67,7 @@ export function makeMail(env, fetcher = fetch) {
       heading: "Page deleted", footer: help,
       lines: [hi(name), byOwner ? `Your ${brand} page and account have been deleted by our team.` : `Your ${brand} page and account have been deleted, as you asked.`,
         "Your page, photos, mailing list and login are gone, and your plan has stopped, so you won't be charged again.",
-        "Want to come back? You can sign up again any time with this email."],
+        "Want to come back? You can sign up again any time with this email. Your free month was already used, so the plan starts straight away."],
     }),
     reset: (to, { name, link }) => send(to, `${brand}: set a new password`, {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",
@@ -75,6 +79,11 @@ export function makeMail(env, fetcher = fetch) {
       footer: "Wasn't you? Reply to this email straight away and we'll freeze your payouts.",
       lines: [hi(name), first ? "Donations and merch sales will now be paid into this account:" : `Your payouts were moved${oldLast4 ? ` from the account ending ${oldLast4}` : ""} to this account:`,
         `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, `Changed on ${new Date().toUTCString()}.`],
+    }, env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com"),
+    payLinksChanged: (to, { name, links, dashboardUrl }) => send(to, "Your store's pay links were changed", {
+      heading: "Pay links changed", button: "Open your dashboard", url: dashboardUrl,
+      footer: "Wasn't you? Reply to this email straight away, and change your password on the log-in page (Forgot password).",
+      lines: [hi(name), "The links fans pay you through on your page were just changed. Fans now pay at:", ...links.slice(0, 10), `Changed on ${new Date().toUTCString()}.`],
     }, env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com"),
     confirmBank: (to, { name, bank, accountName, last4, oldLast4, hours, url }) => send(to, "Confirm your new payout bank", {
       heading: "Confirm your new bank", button: "Confirm the change", url,
@@ -95,6 +104,12 @@ export function makeMail(env, fetcher = fetch) {
       heading: `${days} day${days === 1 ? "" : "s"} left`, button: "Keep my page live", url: payUrl, footer: help,
       lines: [hi(name), `Your free month ends on ${longDate(until)}.`, "Pay now to keep your page live for your fans. If you don't, it will show \"coming back soon\" until you do. Nothing gets deleted."],
     }),
+    // free month with a card saved (card at sign-up, 18 Dec): 10 and 3 days before the first charge
+    trialEnding: (to, { name, days, date, amount, plan, accountUrl }) => send(to, `${days} day${days === 1 ? "" : "s"} left of your free month`, {
+      heading: `${days} day${days === 1 ? "" : "s"} left`, button: "Change card or cancel", url: accountUrl, footer: help,
+      lines: [hi(name), `Your free month ends on ${longDate(date)}. That day your plan starts and we'll charge ${amount || "your plan"} to the card you added, then every ${plan === "yearly" ? "year" : "month"}.`,
+        "Nothing to do if you're happy: your page stays live. Don't want to continue? Cancel any time before then in Settings and you won't be charged."],
+    }),
     freeEnded: (to, { name, payUrl }) => send(to, "Your free month has ended", {
       heading: "Your free month has ended", button: "Pay and bring it back", url: payUrl, footer: help,
       lines: [hi(name), "Your page now shows \"coming back soon\" to fans.", "Nothing is deleted. Pay any time and your page and dashboard come straight back."],
@@ -112,7 +127,8 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), "Thanks, your payment went through. Your page is live again."],
     }),
     // to the artist: a booking request from their page (reply goes straight to the person who asked)
-    booking: (to, { name, from, email, kind, date, venue, message, dashboardUrl }) => send(to, `${kind || "Booking"} request from ${from}`, {
+    // pen test 2: a fan's name goes into the subject short and without links or <...>, so it can't pose as "Paystack Compliance <verify at ...>"
+    booking: (to, { name, from, email, kind, date, venue, message, dashboardUrl }) => send(to, `${kind || "Booking"} request from ${String(from || "a fan").replace(/(https?:\/\/|www\.)\S*|[<>]/gi, "").trim().slice(0, 40) || "a fan"}`, {
       heading: `New ${String(kind || "booking").toLowerCase()} request`, button: "Open your dashboard", url: dashboardUrl, footer: "Reply to this email to answer them directly.",
       lines: [hi(name), `${from} (${email}) sent a message from your page.`, ...(date || venue ? [`When and where: ${[date, venue].filter(Boolean).join(" · ")}`] : []), `"${message}"`],
     }, email),

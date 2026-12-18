@@ -566,6 +566,26 @@ body.rail .dock .pubbar{padding-bottom:max(16px,calc(env(safe-area-inset-bottom,
 }
 .st-form{display:grid;gap:14px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--acc) 8%,transparent)}
 .st-form[hidden],.st-steps[hidden]{display:none}
+/* change your page address (18 Dec): Home tip for the first 3 visits + Settings box */
+.pn-tip{display:flex;align-items:center;gap:10px;padding:8px 6px 8px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 7%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 22%,transparent);font-size:13.5px;line-height:1.35}
+.pn-tip[hidden]{display:none}
+.pn-tip>svg{width:16px;height:16px;flex:none;color:var(--acc)}
+.pn-tip-t{display:grid;gap:1px;flex:1;min-width:0}
+.pn-tip-t b{font-weight:700;overflow-wrap:anywhere}
+.pn-tip-t .small{font-size:12px}
+#addrTipGo{flex:none;font-size:13px}
+.pn-x{flex:none;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--soft);font-size:18px;line-height:1;cursor:pointer}
+.pn-x:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.pn-box{display:flex;align-items:center;border:1px solid var(--line);border-radius:var(--r);background:var(--field);overflow:hidden}
+.pn-box:focus-within{border-color:var(--ink)}
+.pn-box input[type=text]{border:0;height:50px;flex:1;min-width:0;padding:0 4px 0 16px;background:transparent}
+.pn-box #pnPre:not([hidden])+input[type=text]{padding-left:2px}
+.pn-host{padding:0 14px 0 0;color:var(--soft);font-size:15px;white-space:nowrap}
+#pnPre{padding:0 0 0 16px}
+.pn-check{font-size:13.5px;min-height:20px}
+.pn-check.ok{color:var(--good)}.pn-check.no{color:var(--bad)}
+.pn-check .link{font-size:inherit}
+#pnSave[disabled]{opacity:.35;cursor:default}
 .st-steps{display:grid;gap:10px;padding:16px;border-radius:16px;border:1px dashed var(--line)}
 .st-steps ol{margin:0;padding-left:18px;display:grid;gap:6px}
 .st-cancel{justify-self:start;color:var(--soft)}
@@ -1150,6 +1170,13 @@ body.rail .rail-logo{height:26px;width:auto}
           <p class="sub">Only you can see this dashboard. Fans only see what you publish.</p>
         </div>
 
+        <div class="pn-tip fade" id="addrTip" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+          <div class="pn-tip-t"><span>Your page address: <b id="addrTipUrl"></b></span><span class="small">Not the name you want? You can change it any time in Settings.</span></div>
+          <button class="link small" type="button" id="addrTipGo">Change</button>
+          <button class="pn-x" type="button" id="addrTipX" aria-label="Hide this tip">&times;</button>
+        </div>
+
         <div class="card fade setup" id="setup" hidden></div>
 
         <div class="card fade tour">
@@ -1531,7 +1558,16 @@ body.rail .rail-logo{height:26px;width:auto}
 
         <div class="card fade" id="st-domain">
           <span class="label">Your web address</span>
-          <div class="field"><span class="lab">Free address</span><div class="st-now"><b id="stSub"></b><span class="st-acts"><button class="link small" type="button" id="stCopySub">Copy</button><a class="link small" data-mypage href="#" target="_blank" rel="noopener">Open</a></span></div></div>
+          <div class="field"><span class="lab">Free address</span><div class="st-now"><b id="stSub"></b><span class="st-acts"><button class="link small" type="button" id="stCopySub">Copy</button><a class="link small" data-mypage href="#" target="_blank" rel="noopener">Open</a><button class="link small" type="button" id="pnChange">Change</button></span></div></div>
+          <div class="st-form" id="pnForm" hidden>
+            <div class="field"><label for="f-pageName">New address</label>
+              <div class="pn-box"><span class="pn-host" id="pnPre" hidden></span><input id="f-pageName" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="yourname"><span class="pn-host" id="pnSuf"></span></div>
+              <span class="pn-check" id="pnCheck" aria-live="polite"></span>
+            </div>
+            <span class="hint">Letters, numbers and dashes. Links you've already shared keep working: your old address sends fans to the new one for 90 days.</span>
+            <div class="row"><button class="btn sm" type="button" id="pnSave" disabled>Change address</button><button class="btn line sm" type="button" id="pnCancel">Cancel</button></div>
+          </div>
+          <p class="note-line" id="pnDone" hidden></p>
           <div class="dm-live" id="dmLive" hidden></div>
           <div class="field"><span class="lab">Want your own .com? <small class="opt">Optional</small></span>
             <div class="seg dm-tabs" id="dmTabs" style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="new">Get a new domain</button><button type="button" data-v="own">Use one I own</button></div></div>
@@ -1718,6 +1754,10 @@ else {
 
   // The dashboard keeps its own easy-to-edit copy of the settings (site.dash). The first time, it's made from
   // the page Spotify built at sign-up.
+  // where a new artist is: Nigeria (bank payouts) unless their plan is in dollars; then their country, else the US
+  const ABROAD = { US: "USD", GB: "GBP", CA: "CAD" };
+  const abroad = !!me.currency && me.currency !== "NGN", there = ABROAD[me.country] ? me.country : "US";
+  const home = abroad ? { country: there, currency: ABROAD[there] } : { country: "NG", currency: "NGN" };
   function fromSite(s) {
     const so = s.socials || {}, custom = s.theme && typeof s.theme === "object";
     return defined({
@@ -1736,7 +1776,8 @@ else {
       bookEmail: s.contact?.email || "",
       sections: { ...(s.sections || {}) }, theme: custom ? "custom" : s.theme || "classic", custom: custom ? { ...s.theme } : undefined,
       corners: s.corners ?? 16, flyingNote: s.flyingNote !== false, doodles: !!s.doodles, nameStyle: s.nameStyle || "script",
-      payCountry: "NG", supCurrency: s.support?.currency || "NGN", supAmounts: s.support?.amounts?.length ? s.support.amounts : undefined, supIntro: s.support?.intro || "",
+      // artists outside Nigeria start on their own country in Donations (payment links, not a bank), 18 Dec
+      payCountry: home.country, supCurrency: s.support?.currency || home.currency, supAmounts: s.support?.amounts?.length ? s.support.amounts : abroad ? [5, 10, 25, 50] : undefined, supIntro: s.support?.intro || "",
       order: Array.isArray(s.order) ? s.order : undefined,
     });
   }
@@ -1752,7 +1793,7 @@ else {
   const renews = me.paidUntil ? new Date(me.paidUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
 
   window.LIVE = {
-    me, slug: page.slug, pageUrl: page.pageUrl, liveUrl: page.liveUrl || page.pageUrl, payout: p, merge,
+    me, slug: page.slug, pageUrl: page.pageUrl, liveUrl: page.liveUrl || page.pageUrl, moved: page.moved || null, payout: p, merge,
     base: page.draft,
     fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
@@ -2350,7 +2391,8 @@ function renderSummaries(){
   $("#sumRelease").textContent = D().relDate ? `${D().relType || "Single"} · ${D().relTitle || "Untitled"} · ${new Date(D().relDate + "T12:00:00").toLocaleDateString("en-GB", { day:"numeric", month:"long", year:"numeric" })}` : "No date set";
   { const ne = (D().events || []).length, nt = D().shows.length; $("#sumShows").textContent = [ne ? (ne === 1 ? "1 event" : `${ne} events`) : "", nt ? (nt === 1 ? "1 tour date" : `${nt} tour dates`) : ""].filter(Boolean).join(" · ") || "No events yet"; }
   $("#topName").textContent = $("#snName").textContent = D().name || ""; $("#hiName").textContent = (D().name || "there").split(" ")[0];
-  $("#addr").textContent = `${(D().name || "artist").toLowerCase().split(" ")[0].replace(/[^a-z0-9]/g, "") || "artist"}.yourbrand.com`;
+  $("#addr").textContent = `${D().pageSlug || (D().name || "artist").toLowerCase().split(" ")[0].replace(/[^a-z0-9]/g, "") || "artist"}.yourbrand.com`;
+  renderAddrTip();
 }
 function renderAll(){ renderSettings(); renderBadges(); renderHistAll(); fillFields(); renderPay(); renderMerch(); renderPhoto(); renderSwitches(); renderVideos(); renderSongs(); renderEvents(); renderShows(); renderThemes(); renderFans(); renderSummaries(); renderStatus(); }
 
@@ -3061,8 +3103,9 @@ function renderSettings(){
   $("#stPlanChip").textContent = d.planCancelled ? "Cancelled" : pl[0]; $("#stPlanPrice").textContent = pl[1]; $("#stPlanNext").textContent = d.planCancelled ? "· stays live until " + pl[2].replace(/· (renews|free until) /, "") : pl[2];
   $$("#stPlanSeg button").forEach(b => b.classList.toggle("on", b.dataset.v === (d.plan || "yearly")));
   $("#stCancel").textContent = d.planCancelled ? "Restart my plan" : "Cancel my plan";
-  $("#stSub").textContent = `${(d.name || "yourname").toLowerCase().replace(/[^a-z0-9]+/g, "")}.${SITE_HOST}`;
+  $("#stSub").textContent = `${d.pageSlug || (d.name || "yourname").toLowerCase().replace(/[^a-z0-9]+/g, "")}.${SITE_HOST}`;
   $("#f-domain").value = d.customDomain || "";
+  if (typeof pnMoved === "function") pnShowMoved();
   $("#stNotify").innerHTML = NOTIFY.map(([k, t, h]) => `<div class="sw"><div class="t"><b>${t}</b>${h ? `<span>${h}</span>` : ""}</div><label class="toggle"><input type="checkbox" data-notify="${k}" ${d.notify[k] ? "checked" : ""} aria-label="${t}"><span></span></label></div>`).join("");
   $("#hpReplyTo").textContent = d.accountEmail || "hannah@example.com";
   if (SUPPORT.whatsapp){ $("#hpWa").hidden = false; $("#hpWa").href = `https://wa.me/${SUPPORT.whatsapp}`; }
@@ -3093,6 +3136,92 @@ $("#stPlanSeg").addEventListener("click", e => { const b = e.target.closest("but
 $("#stCancel").addEventListener("click", () => { const d = D(); d.planCancelled = !d.planCancelled; saveOnly(); renderSettings();
   $("#stCancelled").hidden = !d.planCancelled; $("#stCancelled").textContent = "Your plan won't renew. Your page stays live until the end of the time you've paid for, and you can restart any time."; });
 $("#stCopySub").addEventListener("click", () => { navigator.clipboard?.writeText("https://" + $("#stSub").textContent).catch(() => {}); toast("Address copied."); });
+/* ---------- change your page address (Joshua, 18 Dec) ----------
+   Settings > Your web address > Change: a box with a live check (free / taken / kept for the site), then the old
+   address sends fans to the new one for 90 days. Home shows a small tip with the address once, on the first visit.
+   The real dashboard swaps pnCheck and pnSave for the server (dashboard/patch.js). */
+const PN_RESERVED = ["www","app","api","admin","dashboard","mail","email","help","support","join","login","owner","beta","account","start","welcome","privacy","terms","billing","pay","payment","payments","secure","security","verify","myartist","myartistpage","staff","team","official","p","blog","status","media","static","assets"];
+const pnSlugify = v => String(v || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+var pnAddr = () => $("#stSub").textContent;                       // their free address, without https://
+var pnParts = () => { const a = pnAddr(), i = a.indexOf("."); return { slug: a.slice(0, i), pre: "", suf: a.slice(i) }; };
+// is this name free? { ok, text, suggest }
+var pnCheck = async s => {
+  const taken = ["hannah", "hannah-aboh", "ada", "jade", "kemi-rose", "music"];
+  if (PN_RESERVED.includes(s)) return { ok:false, text:"That word is kept for the site. Try another." };
+  if (taken.includes(s)) return { ok:false, suggest:[s + "-music", s + "-official", s + "-2"].find(x => !taken.includes(x)) };
+  return { ok:true };
+};
+// change it: { slug, moved:{ slug, until } | null }
+var pnSave = async s => {
+  const d = D(), old = pnParts().slug, until = state.live ? new Date(Date.now() + 90 * 864e5).toISOString() : null;
+  d.pageSlug = s; d.pageMoved = until ? { slug: old, until } : null; saveOnly();
+  return { slug: s, moved: d.pageMoved };
+};
+var pnMoved = () => D().pageMoved || null;
+const pnLong = iso => new Date(iso).toLocaleDateString("en-GB", { day:"numeric", month:"long", year:"numeric" });
+let pnWant = "", pnOk = false, pnT = 0, pnAsk = "";
+function pnShowMoved(){
+  const m = pnMoved(), el = $("#pnDone"), p = pnParts();
+  if (!el || !m || new Date(m.until) < new Date()) { if (el) el.hidden = true; return; }
+  el.hidden = false; el.innerHTML = `Anyone who opens <b>${esc(p.pre + m.slug + p.suf)}</b> is sent to your new address until ${pnLong(m.until)}.`;
+}
+function pnOpen(){
+  const p = pnParts();
+  $("#pnSuf").textContent = p.suf; $("#pnPre").textContent = p.pre; $("#pnPre").hidden = !p.pre || p.pre.length > 12;  // a long start (site.com/p/) would squeeze the box
+  $("#pnForm").hidden = false; $("#pnChange").hidden = true; $("#f-pageName").value = ""; $("#pnCheck").textContent = ""; $("#pnCheck").className = "pn-check"; $("#pnSave").disabled = true; pnOk = false;
+  $("#f-pageName").focus({ preventScroll:true });
+}
+function pnClose(){ $("#pnForm").hidden = true; $("#pnChange").hidden = false; }
+function pnRun(){
+  const raw = $("#f-pageName").value, s = pnSlugify(raw), c = $("#pnCheck"), p = pnParts();
+  pnWant = s; pnOk = false; $("#pnSave").disabled = true; c.className = "pn-check"; clearTimeout(pnT);
+  if (!raw.trim()) { c.textContent = ""; return; }
+  if (s.length < 2) { c.className = "pn-check no"; c.textContent = "Use at least 2 letters or numbers."; return; }
+  if (s === p.slug) { c.textContent = "That's your address now."; return; }
+  c.textContent = "Checking\u2026";
+  pnT = setTimeout(async () => {
+    pnAsk = s; let r;
+    try { r = await pnCheck(s); } catch { r = { ok:false, text:"Couldn't check that name. Please try again." }; }
+    if (pnAsk !== s || pnWant !== s) return;
+    if (r.ok) { pnOk = true; c.className = "pn-check ok"; c.textContent = `\u2713 ${p.pre}${s}${p.suf} is free.`; $("#pnSave").disabled = false; return; }
+    c.className = "pn-check no";
+    if (r.text) c.textContent = r.text;
+    else c.innerHTML = r.suggest ? `Someone has that one. Try <button class="link" type="button" data-pn-sug="${esc(r.suggest)}">${esc(r.suggest)}</button>` : "Someone has that one. Try another.";
+  }, 400);
+}
+$("#pnChange").addEventListener("click", pnOpen);
+$("#pnCancel").addEventListener("click", pnClose);
+$("#f-pageName").addEventListener("input", pnRun);
+$("#f-pageName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); if (!$("#pnSave").disabled) $("#pnSave").click(); } });
+$("#pnCheck").addEventListener("click", e => { const b = e.target.closest("[data-pn-sug]"); if (b) { $("#f-pageName").value = b.dataset.pnSug; pnRun(); } });
+$("#pnSave").addEventListener("click", async () => {
+  if (!pnOk) return;
+  const b = $("#pnSave"); b.disabled = true;
+  try {
+    const r = await pnSave(pnWant);
+    try { localStorage.setItem(ADDR_TIP_KEY, "done"); } catch (e) {}
+    pnClose(); renderSettings(); renderSummaries(); renderMyPage(); renderAddrTip();
+    pnShowMoved(); toast(`Address changed: ${pnAddr()}`);
+    if (!r.moved) { $("#pnDone").hidden = false; $("#pnDone").innerHTML = `Done. Your page is now at <b>${esc(pnAddr())}</b>.`; }
+  } catch (x) { b.disabled = false; $("#pnCheck").className = "pn-check no"; $("#pnCheck").textContent = x.message || "Couldn't change it. Please try again."; }
+});
+// Home tip: shows once, on the artist's first visit to the dashboard (this phone or laptop), and can be closed (Joshua, 18 Dec)
+var ADDR_TIP_KEY = "artistDash.addrTip", ADDR_TIP_VISITS = 1, addrTipVisit = 0;
+try {
+  const v = localStorage.getItem(ADDR_TIP_KEY);
+  if (v !== "done") {
+    addrTipVisit = Number(v) || 0;
+    if (!sessionStorage.getItem(ADDR_TIP_KEY)) { addrTipVisit++; localStorage.setItem(ADDR_TIP_KEY, String(addrTipVisit)); sessionStorage.setItem(ADDR_TIP_KEY, "1"); }
+  } else addrTipVisit = 99;
+} catch (e) {}
+function renderAddrTip(){
+  const t = $("#addrTip"); if (!t || typeof pnAddr !== "function") return;
+  let off = addrTipVisit > ADDR_TIP_VISITS; try { off = off || localStorage.getItem(ADDR_TIP_KEY) === "done"; } catch (e) {}
+  t.hidden = off; if (!off) $("#addrTipUrl").textContent = pnAddr();
+}
+$("#addrTipX").addEventListener("click", () => { try { localStorage.setItem(ADDR_TIP_KEY, "done"); } catch (e) {} renderAddrTip(); toast("You can change your address any time in Settings."); });
+$("#addrTipGo").addEventListener("click", () => { go("settings"); pnOpen(); setTimeout(() => $("#st-domain").scrollIntoView({ behavior:"smooth", block:"start" }), 60); });
+
 $("#stDomainBtn").addEventListener("click", () => {
   const v = $("#f-domain").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v)){ toast("Type a domain like hannahaboh.com"); return; }
@@ -4013,14 +4142,10 @@ if (FIRST_RUN){
     box.querySelector("[data-hist-list]").innerHTML = empty("No booking requests yet", "When a promoter, church or event fills in your booking form, it shows up here and in your alerts."); };
 
   const anySocial = d => ["instagram", "tiktok", "threads", "facebook", "xlink", "linkedin", "youtube"].some(k => (d[k] || "").trim());
+  // Joshua (18 Dec): only the 3 things that matter most, so the list isn't too long
   const STEPS = [
-    ["spotify", "Your page is built from Spotify", "Your name, photo and songs are already in", () => true, "page:g-music"],
     ["password", "Set up your password", "So you can sign in on any phone or laptop", d => !!d.hasPassword, "settings:pw"],
-    ["bio", "Write a short bio", "Two or three lines about you", d => (d.short || "").trim().length > 0, "page:g-profile", true],
-    ["social", "Add your social links", "Instagram, TikTok, YouTube and more", anySocial, "page:g-contact", true],
     ["money", usesPaystack() ? "Add your bank so fans can pay you" : "Add a payment link so fans can pay you", usesPaystack() ? "For donations and merch" : "PayPal, Stripe, Cash App or Ko-fi", d => !!d.payName || [d.linkStripe, d.linkPaypal, d.linkCashapp, d.linkKofi].some(x => (x || "").trim()), "page:g-payouts"],
-    ["video", "Add a video", "Paste a YouTube link", d => (d.videos || []).length > 0, "page:g-videos"],
-    ["look", "Pick your colours", "Or keep the ones from your photo", d => !!d.lookSeen, "look:"],
     ["publish", "Publish your page", "So fans can see it", () => !!state.live, ""],
   ];
   function renderSetup(){ if (!D()) return;
@@ -4032,9 +4157,7 @@ if (FIRST_RUN){
       <div class="setup-bar"><i style="width:${Math.round(done / need.length * 100)}%"></i></div>
       ${all ? `<p class="small">Your page is live. Share your link everywhere: <b>${esc($("#addr").textContent)}</b></p>` : ""}
       <div class="setup-list">${STEPS.map(([id, t, sub, ok, nav, opt]) => { const on = ok(d);
-        // signed up without Spotify (15 Dec): don't say the page came from Spotify
-        if (id === "spotify" && !(d.spotifyArtist || "").trim()) { t = "Your page is set up"; sub = "Add your songs any time in Music links"; }
-        return `<button type="button" class="setup-it${on ? " ok" : ""}" ${id === "publish" ? "data-setup-pub" : `data-nav-x="${nav}"`}><span class="tick">${on ? "✓" : ""}</span><span><b>${t}${opt ? ` <i class="opt">Optional</i>` : ""}</b><small>${on && id === "spotify" ? sub : on ? "Done" : sub}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>`; }).join("")}</div>`;
+        return `<button type="button" class="setup-it${on ? " ok" : ""}" ${id === "publish" ? "data-setup-pub" : `data-nav-x="${nav}"`}><span class="tick">${on ? "✓" : ""}</span><span><b>${t}${opt ? ` <i class="opt">Optional</i>` : ""}</b><small>${on ? "Done" : sub}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>`; }).join("")}</div>`;
   }
   document.addEventListener("click", e => {
     if (e.target.closest("[data-setup-pub]")){ state.live = true; state.published = clone(state.draft); save(); renderStatus(); renderSetup(); livePublish(); return; }
@@ -4461,6 +4584,22 @@ $("#photoReset").addEventListener("click", () => { D().photo = D().origPhoto || 
 const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }
 { const _s = renderSettings; renderSettings = function(){ _s(); $("#stSub").textContent = shortUrl(); }; }
+// Change your page address (18 Dec): the real name check and change. The old address forwards for 90 days (worker/moved.js).
+pnAddr = shortUrl;
+pnParts = () => { const u = shortUrl(), m = u.match(/^(.*\/p\/)([^/]+)$/); if (m) return { pre: m[1], slug: m[2], suf: "" }; const i = u.indexOf("."); return { pre: "", slug: u.slice(0, i), suf: u.slice(i) }; };
+pnCheck = async s => {
+  if (LV.moved && LV.moved.slug === s) return { ok: true };   // going back to their own old address
+  const r = await (await fetch(`/api/name?name=${encodeURIComponent(s)}`)).json();
+  if (r.available) return { ok: true };
+  return r.reserved ? { ok: false, text: "That word is kept for the site. Try another." } : { ok: false, suggest: r.suggest || "" };
+};
+pnSave = async s => {
+  const r = await LV.api("/api/page-name", { method: "POST", body: { name: s } });
+  Object.assign(LV, { slug: r.slug, pageUrl: r.pageUrl, liveUrl: r.liveUrl || r.pageUrl, moved: r.moved || null });
+  return r;
+};
+pnMoved = () => LV.moved;
+{ const _s = renderSettings; renderSettings = function(){ _s(); pnShowMoved(); }; }
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
 // View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
 myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";
@@ -4810,7 +4949,7 @@ let fillOrders = () => {};
     Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
       fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
-    const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
+    const rep = o.report && !o.report.sorted && !o.report.artistSorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }
     const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
@@ -4869,7 +5008,7 @@ let fillOrders = () => {};
     if (st.apply && st.store === "rejected") Object.assign(SF, { name: st.apply.name || "", phone: st.apply.phone || "", city: st.apply.city || "", ways: st.apply.ways || [] });
     renderPay(); }).catch(() => {});
   onLive("[data-sorted]", async b => {
-    try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
+    try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Thanks. We'll check with your fan, then your merch payouts start again."); }
     catch (x) { toast(x.message); }
   });
   onLive("[data-pf-send]", async b => {

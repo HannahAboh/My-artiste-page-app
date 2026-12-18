@@ -226,6 +226,17 @@ let D;
   assert.ok(!w.T.mail.slice(sent).some(m => m.to !== "kemi@example.com"), "nothing for the owner to do, so no email to the owner");
   assert.equal((await call("/api/name?name=kemi")).available ?? true, true);
   assert.equal((await call("/api/me", { token: kemi.token })).status, 401, "their old sign-in no longer works");
+  // coming back with the same email (any spelling): no second free month, the plan is paid from day one
+  assert.ok((w.T.settings.find(x => x.key === "free_used")?.value || {})["kemi@example.com"], "the used free month is remembered");
+  const back = await call("/api/checkout", { method: "POST", body: { email: "Kemi+again@example.com", plan: "monthly", currency: "NGN", country: "NG" } });
+  assert.equal(back.status, 200); assert.ok(back.url); assert.notEqual(back.trial, true, "no second free month after deleting");
+  const fresh = await call("/api/checkout", { method: "POST", body: { email: "newface@example.com", plan: "monthly", currency: "NGN", country: "NG" } });
+  assert.equal(fresh.free, true, "a new person still gets the free month");
+  assert.ok(!back.free && !back.freeUntil, "no free month without a card either");
+  w.env.CARD_AT_SIGNUP = "on"; // card at sign-up (PR 79): the same rule
+  const back2 = await call("/api/checkout", { method: "POST", body: { email: "k.emi@example.com".replace(".", ""), plan: "monthly", currency: "NGN", country: "NG" } });
+  assert.ok(back2.url && back2.trial !== true, "card at sign-up: still no second free month");
+  w.env.CARD_AT_SIGNUP = "off";
   ok("an artist deletes their own page straight away after typing DELETE (not while a paid order is unsent): account, page, photos, fans, orders, login gone, plan stopped, email sent");
 }
 {

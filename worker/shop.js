@@ -14,6 +14,7 @@
 // Prices, stock and delivery fees always come from the artist's LIVE page settings on the server, never from what
 // the fan's browser sends. Stores only open to fans after the owner approves them (store_status "approved").
 
+import { paidToArtist } from "./paystack.js";
 import { pageUrlFor } from "./pages.js";
 import { trackLink, trackPaste } from "./couriers.js";
 
@@ -38,6 +39,9 @@ const REMIND_HOURS = 6; // remind the artist when this many hours are left to an
 export const SEND_WAYS = ["courier", "bolt", "rider", "pickup"]; // bolt = Bolt Send / inDrive (Nigeria)
 /** Orders that hold stock: paid ones, and accepted ones waiting to be paid. */
 export const HOLDS_STOCK = ["paid", "accepted", "pending"];
+/** Pay links typed for one order must be a real payment site (pen test, 18 Dec: any https page could be a fake card form). */
+const PAY_HOSTS = /(^|\.)(paypal\.me|paypal\.com|stripe\.com|cash\.app|ko-fi\.com|venmo\.com|revolut\.me|monzo\.me|wise\.com|square\.link|squareup\.com|gumroad\.com|selar\.co|flutterwave\.com|paystack\.com|paystack\.shop)$/i;
+const payHost = u => { try { return PAY_HOSTS.test(new URL(u).hostname); } catch { return false; } };
 /** Can fans order from this artist? Approved by the owner, and not paused because of an open problem. */
 export const storeOpen = acc => !!acc && acc.store_status === "approved" && !acc.merch_frozen && acc.status !== "locked";
 
@@ -166,18 +170,30 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
   /** Freeze or unfreeze an artist's merch money: their merch subaccount stops (Paystack keeps what's waiting) and the store pauses. */
   async function freeze(acc, on) {
     if (!acc || !!acc.merch_frozen === on) return;
-    if (acc.merch_subaccount) await safely("merch subaccount " + (on ? "freeze" : "unfreeze"), () =>
-      paystack.updateSubaccount(acc.merch_subaccount, { business_name: String(artistName(acc)).slice(0, 100), active: !on }));
+    // pen test, 18 Dec: stores with no separate merch subaccount are paid into the donations one, so that's the one to stop
+    const sub = acc.merch_subaccount || acc.payout_subaccount;
+    if (sub) await safely("merch subaccount " + (on ? "freeze" : "unfreeze"), () =>
+      paystack.updateSubaccount(sub, { business_name: String(artistName(acc)).slice(0, 100), active: !on }));
     await store.updateAccount(acc.id, { merch_frozen: on });
   }
 
   return {
+    /** A fan's bank disputed (charged back) an order payment: treat it like a problem report, so the artist's merch
+     *  money stops leaving Paystack until the owner decides (pen test 2, 18 Dec). */
+    async chargeback(reference, what) {
+      const o = reference && (await store.findOrder({ reference: str(reference, 60) }));
+      if (!o || o.status !== "paid") return null;
+      if (!o.report || o.report.sorted) await store.updateOrder(o.id, { report: { why: "Chargeback", msg: `The fan's bank disputed this payment (${what}).`, at: iso(now()), photos: 0, photoUrls: [] } });
+      const acc = await store.findAccount({ id: o.account_id });
+      await safely("chargeback freeze", () => freeze(acc, true));
+      return { order: o.id, artist: acc ? artistName(acc) : "" };
+    },
     /** A fan's order: checks it against the live settings and saves it as a request. Nothing is paid yet. */
     async request(acc, live, body, { pageUrl }) {
       if (!acc || !storeOpen(acc)) return { error: "This store isn't taking orders right now." };
       const shop = shopOf(live);
       if (!shop || live.sections?.store === false || !shop.products.length) return { error: "This store isn't taking orders right now." };
-      const links = shop.mode === "links";
+      const links = shop.mode === "links" && !acc.payout_subaccount; // pen test, 18 Dec: a Paystack store stays on Paystack
       if (!links && !acc.payout_subaccount) return { error: "This store isn't taking orders right now." };
       if (!links && !SHOP_CURRENCIES.includes(shop.currency)) return { error: "Orders in this currency aren't available yet." };
       const lines = Array.isArray(body.items) ? body.items.slice(0, 30) : [];
@@ -261,7 +277,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       // artists paid through their own link: a link for this order's total (PayPal.me takes the amount in the link)
       let payLink = o.pay_link || "";
       if (o.pay_mode === "link") {
-        const own = /^https:\/\/\S+$/.test(str(b.payLink, 500)) ? str(b.payLink, 500) : "";
+        const own = /^https:\/\/\S+$/.test(str(b.payLink, 500)) && payHost(str(b.payLink, 500)) ? str(b.payLink, 500) : "";
         const pp = /^https:\/\/(www\.)?paypal\.me\/([A-Za-z0-9_.-]+)\/?$/i.exec(String(payLink).replace(/\/[0-9.]+[A-Z]{0,3}\/?$/i, ""));
         payLink = own || (pp ? `https://paypal.me/${pp[2]}/${(total / 100).toFixed(total % 100 ? 2 : 0)}${o.currency}` : payLink);
       }
@@ -323,17 +339,30 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
     async paid(data) {
       const meta = typeof data.metadata === "object" && data.metadata ? data.metadata : {};
       if (meta.kind !== "order" || data.status !== "success") return { ignored: "not an order" };
-      const o = await store.findOrder({ reference: data.reference });
+      let o = await store.findOrder({ reference: data.reference }), older = false;
+      // Pen test, 18 Dec: a fan who tapped Pay twice and finished on the FIRST Paystack tab (or a bank transfer that
+      // landed later) paid with an older reference. Find the order by its number instead, but only if the money went to
+      // this artist's own Paystack account, so a payment made anywhere else can't mark someone's order as paid.
+      if (!o && meta.order_id) {
+        const byId = await store.findOrder({ id: str(meta.order_id, 20).toUpperCase() }).catch(() => null);
+        const owner = byId && byId.account_id === meta.account_id ? await store.findAccount({ id: byId.account_id }).catch(() => null) : null;
+        const sub = typeof data.subaccount === "string" ? data.subaccount : data.subaccount?.subaccount_code || "";
+        if (owner && sub && [owner.merch_subaccount, owner.payout_subaccount].filter(Boolean).includes(sub) && String(data.reference || "").startsWith(byId.id.toLowerCase() + "-")) { o = byId; older = true; }
+      }
       if (!o) return { ignored: "unknown order" };
       if (o.status === "paid") return { ok: true, duplicate: true, order: o };
+      if (!older) { // pen test 2: the money must have gone to this artist's own account
+        const artist = await store.findAccount({ id: o.account_id }).catch(() => null);
+        if (artist && !paidToArtist(data, [artist.merch_subaccount, artist.payout_subaccount])) return { ignored: "not paid to this artist" };
+      }
       if (+data.amount !== +o.total || String(data.currency).toUpperCase() !== o.currency) {
         log("order amount mismatch", `${o.id}: paid ${data.amount} ${data.currency}, expected ${o.total} ${o.currency}`);
         return { ignored: "amount mismatch" };
       }
       const paidAt = data.paid_at || data.paidAt || new Date().toISOString();
-      // a fan whose Paystack page was still open after the order was cancelled or ran out has paid all the same:
-      // the order goes ahead (the artist is told), so no refund is needed
-      const updated = await store.updateOrder(o.id, { status: "paid", paid_at: paidAt }, { onlyIf: ["accepted", "pending", "cancelled", "expired"] });
+      // a fan whose Paystack page was still open after the order was cancelled, declined or ran out has paid all the same:
+      // the order goes ahead (the artist is told, and sends it or refunds), so the money never goes unseen (pen test, 18 Dec: declined was missing)
+      const updated = await store.updateOrder(o.id, { status: "paid", paid_at: paidAt, ...(older && { reference: data.reference }) }, { onlyIf: ["accepted", "pending", "cancelled", "expired", "declined"] });
       if (!updated) return { ok: true, duplicate: true, order: o };
       return this.afterPaid(updated, { fee: Number(data.fees || data.fees_split?.paystack || 0), paidAt });
     },
@@ -383,7 +412,14 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         try { rows = await store.dueOrders(status, field, t); } catch (e) { log("due orders", e); continue; }
         for (const o of rows) {
           // a Paystack payment may have gone through without the webhook reaching us: ask before cancelling
-          if (status === "pending") try { const v = await paystack.verify(o.reference); if (v?.status === "success") { await this.paid(v); continue; } } catch (e) { log("verify before expiring", e); }
+          if (status === "pending") try { const v = await paystack.verify(o.reference); if (v?.status === "success") {
+            const r = await this.paid(v);
+            if (!r.ignored) continue;
+            // pen test 2: a payment that doesn't match the order (wrong amount, or not to this artist) used to keep the order
+            // "pending" for ever, holding its stock. Now the order closes and support is told, to refund it in Paystack.
+            await safely("odd payment email", () => mail.orderProblem(support, { why: `Payment for ${o.id} didn't match the order (${r.ignored})`, msg: "The order was closed. Please check it in Paystack and refund it if needed.",
+              details: [`Reference ${o.reference}: ${v.amount} ${v.currency}, expected ${o.total} ${o.currency}`], replyTo: o.fan_email }));
+          } } catch (e) { log("verify before expiring", e); }
           const updated = await store.updateOrder(o.id, { status: "expired", closed: { by: "time", why, at: t } }, { onlyIf: status });
           if (!updated) continue;
           done.push(o.id);
@@ -498,12 +534,17 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       const o = await store.findOrder({ id: str(b.id, 20) });
       if (!o || o.account_id !== acc.id || !o.report) return { error: "We couldn't find that report." };
       if (b.sorted) {
-        await store.updateOrder(o.id, { report: { ...o.report, sorted: true, sortedAt: new Date().toISOString(), ...(b.refunded && { refunded: true }) } });
-        // no other open problems: merch money flows again
-        if (!(await store.openReports(acc.id)).length) await safely("unfreeze merch payouts", () => freeze(acc, false));
-        return { ok: true };
+        // Pen test, 18 Dec: the artist saying "sorted" no longer unfreezes their own payouts (they could do it the moment
+        // a fan reported, and the money left before anyone looked). It goes to the owner, who confirms it in /owner
+        // ("Delivered / sorted" there unfreezes), after checking with the fan.
+        if (o.report.sorted) return { ok: true };
+        await store.updateOrder(o.id, { report: { ...o.report, artistSorted: new Date().toISOString(), ...(b.refunded && { refunded: true }) } });
+        await safely("artist says sorted email", () => mail.orderProblem(support, { why: `${artistName(acc)} says ${o.id} is sorted`, msg: "Please check with the fan, then decide it in the owner page (myartist.page/owner). Merch payouts stay frozen until then.",
+          details: [`Fan: ${o.fan_name} (${o.fan_email})`, `Fan's report: ${o.report.why}: ${o.report.msg}`, b.refunded ? "Artist says they refunded the fan." : ""].filter(Boolean), replyTo: acc.email }));
+        return { ok: true, waiting: true };
       }
-      const proof = { tracking: str(b.tracking, 60), photo: str(b.photo, 200), note: str(b.note, 1000), at: new Date().toISOString() };
+      // pen test 2: the photo must be one of their own uploads (it's shown as a link on the owner page)
+      const ph = str(b.photo, 200), proof = { tracking: str(b.tracking, 60), photo: new RegExp(`^/media/a/${acc.id}/[0-9a-f]{16}\\.(webp|jpg|png|avif)$`).test(ph) ? ph : "", note: str(b.note, 1000), at: new Date().toISOString() };
       if (!proof.tracking && !proof.photo) return { error: "Add a tracking number or a photo." };
       await store.updateOrder(o.id, { report: { ...o.report, proof } });
       try {

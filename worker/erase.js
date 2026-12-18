@@ -10,10 +10,24 @@
 //   3. the account row goes; the database removes their page, versions, fans, orders, bookings, earnings,
 //      domains list and owner notes with it (on delete cascade). Payments stay (without the account) so income totals don't change.
 //   4. their login goes, so the same email can sign up again from scratch, and the page name is free again
+//      (but without a second free month: the email is remembered in settings "free_used", see hadFreeMonth)
 //   5. an email to the artist saying it's done
 //
 // The artist can't delete while a fan has paid for merch that hasn't been sent, or a problem report is open:
 // the fan's money is already with the artist, so the order must be sent or refunded first. The owner can still delete.
+
+import { emailKey } from "./billing.js";
+
+/** Settings key for emails whose account was deleted after its free month started: coming back means paying
+ *  from day one, so deleting and signing up again can't give a second free month (keeps the pen test 2 rule). */
+export const FREE_USED = "free_used";
+
+/** True if this email (however it's spelled) already had a free month on an account that was later deleted. */
+export async function hadFreeMonth(store, email) {
+  const k = emailKey(email);
+  if (!k) return false;
+  try { return !!((await store.getSetting(FREE_USED)) || {})[k]; } catch { return false; }
+}
 
 export function makeErase({ store, paystack, mail, env, isOwner }) {
   /** Paid merch orders not sent yet, and open problem reports: these stop an artist deleting by themselves. */
@@ -51,6 +65,11 @@ export function makeErase({ store, paystack, mail, env, isOwner }) {
       catch (e) { console.error("plan not stopped on delete:", e.message); return { error: "We couldn't stop your plan with Paystack just now, so nothing was deleted. Please try again in a minute." }; }
     }
     try { await removePhotos(acc.id); } catch (e) { console.error("photos not removed on delete:", e.message); }
+    // remember the free month was used (see FREE_USED) before the account, and its free_key, are gone
+    try {
+      const k = acc.free_key || emailKey(acc.email);
+      if (k) { const used = (await store.getSetting(FREE_USED)) || {}; used[k] = new Date().toISOString(); await store.setSetting(FREE_USED, used); }
+    } catch (e) { console.error("free month not remembered on delete:", e.message); }
     await store.deleteAccount(acc.id);
     if (acc.user_id) { try { await store.deleteUser(acc.user_id); } catch (e) { console.error("login not removed on delete:", e.message); } }
     try {

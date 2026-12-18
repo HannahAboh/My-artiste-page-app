@@ -171,6 +171,22 @@ $("#photoReset").addEventListener("click", () => { D().photo = D().origPhoto || 
 const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }
 { const _s = renderSettings; renderSettings = function(){ _s(); $("#stSub").textContent = shortUrl(); }; }
+// Change your page address (18 Dec): the real name check and change. The old address forwards for 90 days (worker/moved.js).
+pnAddr = shortUrl;
+pnParts = () => { const u = shortUrl(), m = u.match(/^(.*\/p\/)([^/]+)$/); if (m) return { pre: m[1], slug: m[2], suf: "" }; const i = u.indexOf("."); return { pre: "", slug: u.slice(0, i), suf: u.slice(i) }; };
+pnCheck = async s => {
+  if (LV.moved && LV.moved.slug === s) return { ok: true };   // going back to their own old address
+  const r = await (await fetch(`/api/name?name=${encodeURIComponent(s)}`)).json();
+  if (r.available) return { ok: true };
+  return r.reserved ? { ok: false, text: "That word is kept for the site. Try another." } : { ok: false, suggest: r.suggest || "" };
+};
+pnSave = async s => {
+  const r = await LV.api("/api/page-name", { method: "POST", body: { name: s } });
+  Object.assign(LV, { slug: r.slug, pageUrl: r.pageUrl, liveUrl: r.liveUrl || r.pageUrl, moved: r.moved || null });
+  return r;
+};
+pnMoved = () => LV.moved;
+{ const _s = renderSettings; renderSettings = function(){ _s(); pnShowMoved(); }; }
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
 // View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
 myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";
@@ -520,7 +536,7 @@ let fillOrders = () => {};
     Object.assign(r, { sub: (o.subtotal || 0) / 100, each: !!o.delivery?.each && o.status === "requested", pickup: !!o.delivery?.pickup,
       fee: o.delivery?.each && o.status === "requested" ? undefined : (o.deliveryFee || 0) / 100 });
     if (o.note) r.addr += ` · Note: "${o.note}"`;
-    const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
+    const rep = o.report && !o.report.sorted && !o.report.artistSorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }
     const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
@@ -579,7 +595,7 @@ let fillOrders = () => {};
     if (st.apply && st.store === "rejected") Object.assign(SF, { name: st.apply.name || "", phone: st.apply.phone || "", city: st.apply.city || "", ways: st.apply.ways || [] });
     renderPay(); }).catch(() => {});
   onLive("[data-sorted]", async b => {
-    try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
+    try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Thanks. We'll check with your fan, then your merch payouts start again."); }
     catch (x) { toast(x.message); }
   });
   onLive("[data-pf-send]", async b => {

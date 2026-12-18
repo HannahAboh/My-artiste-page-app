@@ -158,6 +158,8 @@ import { api, signOut } from "/assets/app.js";
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+// links and pictures artists or fans gave us: only web links and our own /media/ files (pen test 2: no javascript: links)
+const U = u => { const t = String(u ?? "").trim(); return /^(https?:\/\/|\/(?![\/\\]))/i.test(t) ? esc(t) : "#"; };
 const DAY = 864e5;
 const day = d => d ? new Date(d).toLocaleDateString("en-GB", { day:"numeric", month:"short", year:"numeric" }) : "";
 const short = d => d ? new Date(d).toLocaleDateString("en-GB", { day:"numeric", month:"short" }) : "";
@@ -215,7 +217,7 @@ function needs() {
     if (a.status === "paused" && a.byYou) return { a, why: `<b>You paused this page</b> on ${short(a.pausedAt)}. Fans see “coming back soon”.`, act: `<button class="btn good sm nact" type="button" data-restore="${esc(a.id)}">Restore</button>` };
     if (a.status === "paused") return { a, why: `<b>Paused: didn't pay</b> after ${a.freeUntil ? "the free month" : "the plan ended"} (${short(a.paidUntil)}).`, act: `<button class="btn good sm nact" type="button" data-restore="${esc(a.id)}">Restore</button>` };
     const d = left(a.freeUntil);
-    return { a, why: `<b>Free month ends ${d <= 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`}</b> (${short(a.freeUntil)}). No card yet.`, act: `<a class="btn line sm nact" href="mailto:${esc(a.email)}">Email ${f}</a>` };
+    return { a, why: `<b>Free month ends ${d <= 0 ? "today" : d === 1 ? "tomorrow" : `in ${d} days`}</b> (${short(a.freeUntil)}). ${a.card ? "Card saved: the plan starts then." : "No card yet."}`, act: `<a class="btn line sm nact" href="mailto:${esc(a.email)}">Email ${f}</a>` };
   });
 }
 function home() {
@@ -268,7 +270,7 @@ function artist() {
   else {
     if (a.onboarded && !a.you) h += `<span class="label">What you can do</span><a class="btn brass big-open" href="/dashboard?as=${encodeURIComponent(a.id)}">Open ${f}'s dashboard</a><p class="small" style="margin-top:-6px">Edit, save and publish for ${f}. Everything you change is recorded below. Bank details stay view-only.</p>`;
     else if (!a.you && !a.onboarded) h += `<p class="small">${f} hasn't finished setting up their page yet, so there's no dashboard to open. You can still pause or delete it.</p>`;
-    h += `${a.onboarded && !a.you ? "" : '<span class="label">What you can do</span>'}<div class="acts">${a.page ? `<a class="btn" href="${esc(a.page)}" target="_blank" rel="noopener">Open their page</a>` : ""}<a class="btn line" href="mailto:${esc(a.email)}">Email ${f}</a>`;
+    h += `${a.onboarded && !a.you ? "" : '<span class="label">What you can do</span>'}<div class="acts">${a.page ? `<a class="btn" href="${U(a.page)}" target="_blank" rel="noopener">Open their page</a>` : ""}<a class="btn line" href="mailto:${esc(a.email)}">Email ${f}</a>`;
     h += a.you ? `</div><p class="small">This is your own account, so it can't be paused.</p>` : a.status === "paused" ? `<button class="btn good" id="restore" type="button">Restore page</button></div>` : `<button class="btn danger" id="pause" type="button">Pause page</button></div>`;
     if (!a.you) h += `<div class="acts" style="margin-top:4px"><button class="btn danger" id="del" type="button">Delete page and account</button></div>`;
   }
@@ -330,7 +332,7 @@ function beta() {
 }
 
 // Merch (17 Dec): new stores wait for a check, problem reports wait for a ruling, and the rules in full
-const SHIP_T = sh => !sh ? "Not marked as sent" : sh.method === "rider" ? `Dispatch rider ${esc(sh.riderName || "")} · ${esc(sh.riderPhone || "")}` : sh.method === "bolt" ? `Bolt / inDrive · driver ${esc(sh.driver || "")} · plate ${esc(sh.plate || "")}${sh.trip ? ` · <a href="${esc(sh.trip)}" target="_blank" rel="noopener">trip link</a>` : ""}`
+const SHIP_T = sh => !sh ? "Not marked as sent" : sh.method === "rider" ? `Dispatch rider ${esc(sh.riderName || "")} · ${esc(sh.riderPhone || "")}` : sh.method === "bolt" ? `Bolt / inDrive · driver ${esc(sh.driver || "")} · plate ${esc(sh.plate || "")}${sh.trip ? ` · <a href="${U(sh.trip)}" target="_blank" rel="noopener">trip link</a>` : ""}`
   : sh.method === "pickup" ? `Pickup${sh.note ? ` · ${esc(sh.note)}` : ""}` : `Courier ${esc(sh.courier || "")}${sh.tracking ? ` · tracking <b>${esc(sh.tracking)}</b>` : " · no tracking number"}${sh.courierDelivered ? ` · courier says delivered ${short(sh.courierDelivered)}` : ""}`;
 const MERCH_RULES = `<details class="mrules"><summary>The rules, in full</summary>
   <b>How an order works</b>
@@ -347,12 +349,12 @@ function merch() {
   if (!M) return h + `<div class="card fade"><p class="none">Loading…</p></div>`;
   if (M.error) return h + `<div class="card fade"><p class="msg">${esc(M.error)}</p></div>${MERCH_RULES}`;
   h += `<div class="card tight fade"><div class="spread"><span class="label">Stores to check</span><span class="chip plain">${M.stores.length}</span></div>${M.stores.map(s => `<div class="mitem">
-      <b>${esc(s.name)}</b><span class="small">${flag(s.country)} ${s.page ? `<a href="${esc(s.page)}" target="_blank" rel="noopener">${esc(s.page.replace(/^https?:\/\//, ""))}</a>` : "No page name"} · ${s.products} product${s.products === 1 ? "" : "s"} · ${esc(s.email)}</span>
+      <b>${esc(s.name)}</b><span class="small">${flag(s.country)} ${s.page ? `<a href="${U(s.page)}" target="_blank" rel="noopener">${esc(s.page.replace(/^https?:\/\//, ""))}</a>` : "No page name"} · ${s.products} product${s.products === 1 ? "" : "s"} · ${esc(s.email)}</span>
       ${storeCard(s)}</div>`).join("") || '<p class="none">No stores waiting.</p>'}</div>`;
   h += `<div class="card tight fade"><div class="spread"><span class="label">Problem reports</span><span class="chip plain">${M.reports.length}</span></div>${M.reports.map(r => `<div class="mitem">
       <b>${esc(r.id)} · ${esc(r.item)} · ${esc(r.amount)}</b><span class="small">${esc(r.fan)} bought from ${esc(r.artist)}${r.paidAt ? ` · paid ${short(r.paidAt)}` : ""}${r.frozen ? " · artist's payouts frozen" : ""}</span>
-      <div class="mside"><small>The fan says</small><p><b>${esc(r.report?.why || "")}</b> ${esc(r.report?.msg || "")}${r.report?.photoUrls?.length ? "" : r.report?.photos ? ` <span class="small">(${r.report.photos} photo${r.report.photos > 1 ? "s" : ""}, sent by email)</span>` : ""}</p>${(r.report?.photoUrls || []).length ? `<div class="mphotos">${r.report.photoUrls.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="The fan's photo" loading="lazy"></a>`).join("")}</div>` : ""}</div>
-      <div class="mside"><small>How the artist sent it</small><p>${SHIP_T(r.ship)}${r.ship?.photo ? ` · <a href="${esc(r.ship.photo)}" target="_blank" rel="noopener">${r.ship.method === "pickup" ? "photo at pickup" : "photo at the door"}</a>` : ""}</p>${r.report?.proof ? `<small>The artist's proof</small><p>${[r.report.proof.tracking && `Tracking <b>${esc(r.report.proof.tracking)}</b>`, r.report.proof.photo && `<a href="${esc(r.report.proof.photo)}" target="_blank" rel="noopener">Photo</a>`, r.report.proof.note && esc(r.report.proof.note)].filter(Boolean).join(" · ")}</p>` : `<p class="small">No proof from the artist yet.</p>`}</div>
+      <div class="mside"><small>The fan says</small><p><b>${esc(r.report?.why || "")}</b> ${esc(r.report?.msg || "")}${r.report?.photoUrls?.length ? "" : r.report?.photos ? ` <span class="small">(${r.report.photos} photo${r.report.photos > 1 ? "s" : ""}, sent by email)</span>` : ""}</p>${(r.report?.photoUrls || []).length ? `<div class="mphotos">${r.report.photoUrls.map(u => `<a href="${U(u)}" target="_blank" rel="noopener"><img src="${U(u)}" alt="The fan's photo" loading="lazy"></a>`).join("")}</div>` : ""}</div>
+      <div class="mside"><small>How the artist sent it</small><p>${SHIP_T(r.ship)}${r.ship?.photo ? ` · <a href="${U(r.ship.photo)}" target="_blank" rel="noopener">${r.ship.method === "pickup" ? "photo at pickup" : "photo at the door"}</a>` : ""}</p>${r.report?.proof ? `<small>The artist's proof</small><p>${[r.report.proof.tracking && `Tracking <b>${esc(r.report.proof.tracking)}</b>`, r.report.proof.photo && `<a href="${U(r.report.proof.photo)}" target="_blank" rel="noopener">Photo</a>`, r.report.proof.note && esc(r.report.proof.note)].filter(Boolean).join(" · ")}</p>` : `<p class="small">No proof from the artist yet.</p>`}</div>
       <div class="acts"><button class="btn good sm" type="button" data-rep-artist="${esc(r.id)}"${busyId ? " disabled" : ""}>It was delivered · close it</button><button class="btn line sm" type="button" data-rep-fan="${esc(r.id)}"${busyId ? " disabled" : ""}>No proof · artist must refund</button></div></div>`).join("") || '<p class="none">No open reports.</p>'}</div>`;
   return h + MERCH_RULES;
 }
@@ -370,12 +372,12 @@ function storeCard(s) {
   const kv = (k, v) => `<div class="mkv"><span>${k}</span><b>${v}</b></div>`;
   return `<div class="mside">
     ${a ? kv("Name they gave", esc(a.name)) : `<p class="small">They haven't filled in the form (store from before 18 Dec).</p>`}
-    ${s.links ? kv("Pay link", s.productList?.[0]?.link ? `<a href="${esc(s.productList[0].link)}" target="_blank" rel="noopener">Open it</a> <span class="mbadge">Check it opens</span>` : "None")
+    ${s.links ? kv("Pay link", s.productList?.[0]?.link ? `<a href="${U(s.productList[0].link)}" target="_blank" rel="noopener">Open it</a> <span class="mbadge">Check it opens</span>` : "None")
       : kv("Name on bank account", s.bankOk ? `${esc(s.bank || "Not shown")}${s.nameMatch === true ? ' <span class="mbadge ok">Matches</span>' : s.nameMatch === false ? ' <span class="mbadge no">Doesn\'t match</span>' : ""}` : '<span class="mbadge no">No bank connected</span>')}
     ${a ? kv("Phone", `${esc(a.phone)} · <a href="tel:${esc(tel)}">Call</a>${s.links ? "" : ` · <a href="https://wa.me/${esc(tel.replace(/^0/, "234").replace(/^\+/, ""))}" target="_blank" rel="noopener">WhatsApp</a>`}`) : ""}
     ${a ? kv("Sends from", esc(a.city)) : ""}
     ${a ? kv("Usually sends by", esc((a.ways || []).map(w => WAY_NAMES[w] || w).join(", "))) : ""}
-    ${(s.productList || []).length ? `<small>Products (${s.products})</small><div class="mphotos">${s.productList.map(p => p.photo ? `<a href="${esc(p.photo)}" target="_blank" rel="noopener" title="${esc(p.name)} · ${esc(p.price)}"><img src="${esc(p.photo)}" alt="${esc(p.name)}" loading="lazy"></a>` : "").join("")}</div><p class="small">${s.productList.map(p => `${esc(p.name)} · ${esc(p.price)}`).join("<br>")}</p>` : ""}
+    ${(s.productList || []).length ? `<small>Products (${s.products})</small><div class="mphotos">${s.productList.map(p => p.photo ? `<a href="${U(p.photo)}" target="_blank" rel="noopener" title="${esc(p.name)} · ${esc(p.price)}"><img src="${U(p.photo)}" alt="${esc(p.name)}" loading="lazy"></a>` : "").join("")}</div><p class="small">${s.productList.map(p => `${esc(p.name)} · ${esc(p.price)}`).join("<br>")}</p>` : ""}
   </div>
   <div class="acts"><button class="btn good sm" type="button" data-store-yes="${esc(s.id)}"${busyId ? " disabled" : ""}>Approve</button></div>
   <label class="small mwhy"><span>Or say no, because…</span><select data-store-why="${esc(s.id)}">${REASONS(s).map((r, i) => `<option value="${i}"${+(storeWhy[s.id] || 0) === i ? " selected" : ""}>${esc(r[0])}</option>`).join("")}</select></label>
