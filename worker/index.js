@@ -55,7 +55,7 @@
 //
 // Once a day (see wrangler.toml) it sends reminders and locks pages whose grace period is over.
 
-import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currencyFor, PLAN_KIND } from "./billing.js";
+import { makeBilling, accountSummary, parseSpotify, slugify, cleanEmail, currencyFor, PLAN_KIND, planMoney, paidTx } from "./billing.js";
 import { makePaystack, validSignature } from "./paystack.js";
 import { makeBackup, BACKUP_CRON } from "./backup.js";
 import { makeStore, supabaseBase } from "./store.js";
@@ -277,7 +277,7 @@ async function sameLogin(request, store, acc) {
 }
 
 export async function canStartHere(store, acc, tx, now = Date.now(), viaLogin = null) {
-  if (!acc || !tx || tx.status !== "success") return false;
+  if (!acc || !tx || !paidTx(tx)) return false;
   if (tx.metadata?.kind !== PLAN_KIND) return false;
   if (cleanEmail(tx.customer?.email) !== cleanEmail(acc.email)) return false;
   const paid = new Date(tx.paid_at || tx.paidAt || tx.transaction_date || 0).getTime();
@@ -367,8 +367,9 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         // the price we keep (amount), Paystack's fee added on top (fee), and what the artist pays (total)
         plans: Object.fromEntries(Object.entries(plans).map(([c, set]) => [c, { monthly: view(set.monthly), yearly: view(set.yearly) }])),
         prices: { monthly: view(plans[currency].monthly), yearly: view(plans[currency].yearly) },
-        // first month free for new artists: how many days (no card needed)
-        free: { days: billing.free.days },
+        // first month free for new artists: how many days, and the small card check (kobo / cents, refunded at once;
+        // null = no card asked for). Card at sign-up: Joshua, 18 Dec 2026.
+        free: { days: billing.free.days, check: billing.free.check },
         // public sign-ups paused (owner switch on /beta, default paused): /join shows "Coming soon" without an invite
         signupsOpen: await beta.signupsOpen(),
       }, 200, { "Cache-Control": "private, max-age=60" });
@@ -394,7 +395,13 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       // have an account (renewing, paying after their free month) carry on as before.
       const known = await store.findAccount({ email: cleanEmail(b.email) });
       if (!known && !(await beta.signupsOpen())) return json({ error: "We're not open to everyone yet. myartist.page is opening soon.", paused: true }, 403);
-      // new artists: first month free with no card (Joshua, 13 Dec). Renewing or returning artists pay as before.
+      // new artists: first month free (Joshua, 13 Dec). They add a card with a small refunded check (Joshua, 18 Dec),
+      // and the plan starts on it when the month ends. Renewing or returning artists pay as before.
+      if (billing.free.days > 0 && !b.renew && !known && billing.free.check) {
+        const r = await billing.startTrial(args);
+        return json(r, r.error ? 400 : 200);
+      }
+      // CARD_AT_SIGNUP = "off": the free month with just an email, as before
       if (billing.free.days > 0 && !b.renew && !known) {
         const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
         const user = token ? await store.userFromToken(token).catch(() => null) : null;
@@ -477,7 +484,10 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const r = await billing.checkPayment(url.searchParams.get("reference"));
       if (r.status !== "paid") return json({ status: r.status });
       const via = await sameLogin(request, store, r.account);
-      return json({ status: "paid", email: r.account.email, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via) });
+      const m = r.tx?.metadata && typeof r.tx.metadata === "object" ? r.tx.metadata : {};
+      // card at sign-up: the welcome screen says "Card saved" and that the check was refunded, not "Payment successful"
+      const trial = m.trial === true || m.trial === "true" ? { trial: true, check: planMoney(r.tx.amount, String(r.tx.currency || "NGN").toUpperCase()), freeUntil: r.account.free_until || null, cardSaved: !!r.account.subscription_code } : {};
+      return json({ status: "paid", email: r.account.email, ...trial, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via) });
     }
 
     if (is("POST", "/api/claim")) {
