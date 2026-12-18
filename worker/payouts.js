@@ -1,7 +1,7 @@
 // Donations and payouts for artists in Nigeria.
 // Joshua never holds artist money: each artist has a Paystack "subaccount" tied to their own bank account.
 // A fan's donation is charged through our Paystack account but split 100% to the artist's subaccount,
-// and Paystack pays it into their bank once a week. (Weekly for everyone since 18 Dec 2026: Paystack can only take a
+// and Paystack pays it into their bank. Paystack support (18 Dec 2026): NGN split payouts always go the next working day, whatever settlement_schedule says; we still set weekly (harmless). (Weekly for everyone since 18 Dec 2026: Paystack can only take a
 // chargeback from an artist's share before it's paid out, so the week gives time to catch one. "daily" from older
 // dashboards is treated as weekly.) Paystack's fee comes out of
 // the donation (bearer: subaccount), so nothing is taken from or owed by us.

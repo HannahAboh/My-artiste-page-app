@@ -13,8 +13,8 @@ function fillLists(){
   HIST.money.length = 0;
   LV.earnings.filter(e => e.kind === "donation").forEach(e => {
     HIST.money.push({ id: e.reference, who: e.fan || "A fan", email: e.fan && e.fan.includes("@") ? e.fan : "", amt: e.amount / 100, net: e.net / 100, note: "", when: String(e.paidAt).slice(0, 16), status: "Received" });
-    // paid into the bank after the next payout day (daily: next working day, weekly: once a week, day set by Paystack)
-    const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
+    // paid into the bank the next working day (Paystack support, 18 Dec: split payouts are always next working day)
+    const days = 2; // Paystack pays split payments the next working day
     if (Date.now() - new Date(e.paidAt).getTime() > days * 864e5) PAID_OUT.add(e.reference);
   });
   HIST.booking.length = 0;
@@ -366,7 +366,7 @@ lookUpSong = async (link, title) => {
   return r;
 };
 // Payouts: the dashboard and Paystack agree on Daily or Weekly (the screen showed Weekly while Paystack was set to Daily)
-D().payoutSchedule = "weekly"; // everyone is paid weekly (18 Dec)
+D().payoutSchedule = "weekly"; // stored setting stays weekly (what we ask Paystack for); Paystack still pays splits the next working day, and the dashboard says so
 // Donations set up before the Save button existed count as saved (so their page keeps its Support buttons)
 if (!D().supSaved && !payNeed()) D().supSaved = paySnap();
 renderPaySave();
@@ -478,7 +478,7 @@ let fillOrders = () => {};
     const rep = o.report && !o.report.sorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }
-    const days = (LV.payout.schedule || "daily") === "weekly" ? 7 : 2;
+    const days = 2; // Paystack pays split payments the next working day
     if (o.paidAt && Date.now() - new Date(o.paidAt).getTime() > (LV.store?.weekly ? 7 : days) * 864e5) PAID_OUT.add(o.id);
     HIST.order.push(r);
   };
