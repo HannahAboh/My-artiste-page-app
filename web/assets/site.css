@@ -60,10 +60,11 @@ button{font-family:inherit}
 /* top bar */
 .top{position:sticky;top:0;z-index:30;padding:12px 0;padding-top:max(12px,env(safe-area-inset-top));background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.brand{display:flex;white-space:nowrap;align-items:center;gap:10px;font:900 15px/1 var(--f);letter-spacing:-.02em;text-decoration:none}
-.brand em{font-style:normal;font-weight:700;color:var(--soft)}
-.brand b{width:30px;height:30px;border-radius:50%;background:var(--ink);display:grid;place-items:center;flex:none}
-.brand b svg{width:15px;height:15px;fill:var(--bg)}
+.brand{display:flex;white-space:nowrap;align-items:center;gap:9px;font:800 20px/1 var(--f);letter-spacing:-.035em;color:var(--band);text-decoration:none}
+.brand em{font-style:normal;color:var(--acc)}
+/* the logo (Joshua, 18 Dec 2026: "Two arches": indigo arch = the artist, pink arch = the fans, pink dot) */
+.brand .mk{display:block;flex:none;height:27px;width:auto;overflow:visible}
+.mk path{fill:none;stroke-width:16;stroke-linecap:round}.mk .a1{stroke:var(--band)}.mk .a2{stroke:var(--acc);opacity:.9}.mk .dt{fill:var(--acc)}
 .top nav{display:flex;align-items:center;gap:8px}
 .top .pill{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px}
 .top .txt{font:700 14px/40px var(--f);padding:0 12px;text-decoration:none}
@@ -148,7 +149,7 @@ button{font-family:inherit}
 .reveal.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}*{animation:none!important}}
 
-@media (max-width:420px){.brand{font-size:14px;gap:8px}.brand b{width:26px;height:26px}.top .pill{padding:4px}.top nav .btn.small{padding:0 12px;letter-spacing:.13em;height:36px}.top .txt{padding:0 8px}.card{padding:26px 20px}}
+@media (max-width:420px){.brand{font-size:17px;gap:7px}.brand .mk{height:23px}.top .pill{padding:4px}.top nav .btn.small{padding:0 12px;letter-spacing:.13em;height:36px}.top .txt{padding:0 8px}.card{padding:26px 20px}}
 
 /* "Continue with Google / Apple" (only shown once switched on) */
 [data-social]{display:grid;gap:16px}
