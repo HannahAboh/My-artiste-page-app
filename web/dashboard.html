@@ -1754,6 +1754,10 @@ else {
 
   // The dashboard keeps its own easy-to-edit copy of the settings (site.dash). The first time, it's made from
   // the page Spotify built at sign-up.
+  // where a new artist is: Nigeria (bank payouts) unless their plan is in dollars; then their country, else the US
+  const ABROAD = { US: "USD", GB: "GBP", CA: "CAD" };
+  const abroad = !!me.currency && me.currency !== "NGN", there = ABROAD[me.country] ? me.country : "US";
+  const home = abroad ? { country: there, currency: ABROAD[there] } : { country: "NG", currency: "NGN" };
   function fromSite(s) {
     const so = s.socials || {}, custom = s.theme && typeof s.theme === "object";
     return defined({
@@ -1772,7 +1776,8 @@ else {
       bookEmail: s.contact?.email || "",
       sections: { ...(s.sections || {}) }, theme: custom ? "custom" : s.theme || "classic", custom: custom ? { ...s.theme } : undefined,
       corners: s.corners ?? 16, flyingNote: s.flyingNote !== false, doodles: !!s.doodles, nameStyle: s.nameStyle || "script",
-      payCountry: "NG", supCurrency: s.support?.currency || "NGN", supAmounts: s.support?.amounts?.length ? s.support.amounts : undefined, supIntro: s.support?.intro || "",
+      // artists outside Nigeria start on their own country in Donations (payment links, not a bank), 18 Dec
+      payCountry: home.country, supCurrency: s.support?.currency || home.currency, supAmounts: s.support?.amounts?.length ? s.support.amounts : abroad ? [5, 10, 25, 50] : undefined, supIntro: s.support?.intro || "",
       order: Array.isArray(s.order) ? s.order : undefined,
     });
   }
@@ -4140,7 +4145,7 @@ if (FIRST_RUN){
   // Joshua (18 Dec): only the 3 things that matter most, so the list isn't too long
   const STEPS = [
     ["password", "Set up your password", "So you can sign in on any phone or laptop", d => !!d.hasPassword, "settings:pw"],
-    ["profile", "Add your photo and a short bio", "It's the first thing fans see", d => !$("#photoThumb").classList.contains("none") && (d.short || "").trim().length > 0, "page:g-profile"],
+    ["money", usesPaystack() ? "Add your bank so fans can pay you" : "Add a payment link so fans can pay you", usesPaystack() ? "For donations and merch" : "PayPal, Stripe, Cash App or Ko-fi", d => !!d.payName || [d.linkStripe, d.linkPaypal, d.linkCashapp, d.linkKofi].some(x => (x || "").trim()), "page:g-payouts"],
     ["publish", "Publish your page", "So fans can see it", () => !!state.live, ""],
   ];
   function renderSetup(){ if (!D()) return;

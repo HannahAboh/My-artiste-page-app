@@ -4003,7 +4003,7 @@ if (FIRST_RUN){
   // Joshua (18 Dec): only the 3 things that matter most, so the list isn't too long
   const STEPS = [
     ["password", "Set up your password", "So you can sign in on any phone or laptop", d => !!d.hasPassword, "settings:pw"],
-    ["profile", "Add your photo and a short bio", "It's the first thing fans see", d => !$("#photoThumb").classList.contains("none") && (d.short || "").trim().length > 0, "page:g-profile"],
+    ["money", usesPaystack() ? "Add your bank so fans can pay you" : "Add a payment link so fans can pay you", usesPaystack() ? "For donations and merch" : "PayPal, Stripe, Cash App or Ko-fi", d => !!d.payName || [d.linkStripe, d.linkPaypal, d.linkCashapp, d.linkKofi].some(x => (x || "").trim()), "page:g-payouts"],
     ["publish", "Publish your page", "So fans can see it", () => !!state.live, ""],
   ];
   function renderSetup(){ if (!D()) return;

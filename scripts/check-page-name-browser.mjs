@@ -54,7 +54,7 @@ for (const [cc, cur] of [["ng", "NGN"], ["us", "USD"]]) {
     ok(t.vis && t.inside && t.h <= 130, `${cc} ${dev}: tip ${JSON.stringify(t)}`);
     ok(t.url.includes(acc.slug), `${cc} ${dev}: tip shows ${t.url}`);
     ok(t.over <= 1, `${cc} ${dev}: dashboard is ${t.over}px wider than the screen`);
-    ok(JSON.stringify(t.steps) === JSON.stringify(["Set up your password", "Add your photo and a short bio", "Publish your page"]), `${cc} ${dev}: to-do list is ${JSON.stringify(t.steps)}`);
+    ok(JSON.stringify(t.steps) === JSON.stringify(["Set up your password", cc === "ng" ? "Add your bank so fans can pay you" : "Add a payment link so fans can pay you", "Publish your page"]), `${cc} ${dev}: to-do list is ${JSON.stringify(t.steps)}`);
     // Change opens Settings with the box ready and on screen
     await q.click("#addrTipGo"); await q.waitForTimeout(800);
     const f = await q.evaluate(() => { const e = document.getElementById("f-pageName"), r = e.getBoundingClientRect(); return { vis: !document.getElementById("pnForm").hidden, inside: r.left >= -1 && r.right <= innerWidth + 1 && r.width > 80 }; });

@@ -39,6 +39,10 @@ else {
 
   // The dashboard keeps its own easy-to-edit copy of the settings (site.dash). The first time, it's made from
   // the page Spotify built at sign-up.
+  // where a new artist is: Nigeria (bank payouts) unless their plan is in dollars; then their country, else the US
+  const ABROAD = { US: "USD", GB: "GBP", CA: "CAD" };
+  const abroad = !!me.currency && me.currency !== "NGN", there = ABROAD[me.country] ? me.country : "US";
+  const home = abroad ? { country: there, currency: ABROAD[there] } : { country: "NG", currency: "NGN" };
   function fromSite(s) {
     const so = s.socials || {}, custom = s.theme && typeof s.theme === "object";
     return defined({
@@ -57,7 +61,8 @@ else {
       bookEmail: s.contact?.email || "",
       sections: { ...(s.sections || {}) }, theme: custom ? "custom" : s.theme || "classic", custom: custom ? { ...s.theme } : undefined,
       corners: s.corners ?? 16, flyingNote: s.flyingNote !== false, doodles: !!s.doodles, nameStyle: s.nameStyle || "script",
-      payCountry: "NG", supCurrency: s.support?.currency || "NGN", supAmounts: s.support?.amounts?.length ? s.support.amounts : undefined, supIntro: s.support?.intro || "",
+      // artists outside Nigeria start on their own country in Donations (payment links, not a bank), 18 Dec
+      payCountry: home.country, supCurrency: s.support?.currency || home.currency, supAmounts: s.support?.amounts?.length ? s.support.amounts : abroad ? [5, 10, 25, 50] : undefined, supIntro: s.support?.intro || "",
       order: Array.isArray(s.order) ? s.order : undefined,
     });
   }

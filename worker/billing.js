@@ -647,6 +647,7 @@ export function accountSummary(acc, env, now = new Date()) {
     onboarded: !!acc.onboarded,
     spotifyUrl: acc.spotify_url,
     currency: acc.currency || null,
+    country: acc.country || null,
     payUrl: `${site}/join?plan=${acc.plan}&currency=${acc.currency || ""}&email=${encodeURIComponent(acc.email)}&renew=1`,
   };
 }
