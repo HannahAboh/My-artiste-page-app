@@ -196,7 +196,8 @@ export const RECORD_WARN = 5, RECORD_PAUSE = 10, RECORD_MIN = 10;
 export function recordOf(orders, t = Date.now()) {
   const since = new Date(+new Date(t) - 90 * 864e5).toISOString();
   const rows = (orders || []).filter(o => String(o.created_at || "") >= since && !["failed", "requested"].includes(o.status) && !(o.status === "cancelled" && o.closed?.by === "fan"));
-  const bad = rows.filter(o => (o.status === "declined" && /stock/i.test(o.closed?.why || "")) || (o.status === "expired" && o.closed?.by === "time" && /answer/i.test(o.closed?.why || "")) || o.report?.late);
+  // an order the owner took off the record (the artist showed it wasn't their fault, Terms "If we got it wrong") never counts
+  const bad = rows.filter(o => !o.report?.cleared).filter(o => (o.status === "declined" && /stock/i.test(o.closed?.why || "")) || (o.status === "expired" && o.closed?.by === "time" && /answer/i.test(o.closed?.why || "")) || o.report?.late);
   const pct = rows.length ? Math.round((bad.length / rows.length) * 1000) / 10 : 0;
   return { orders: rows.length, bad: bad.length, pct, outOfStock: bad.filter(o => o.status === "declined").length, unanswered: bad.filter(o => o.status === "expired").length, late: bad.filter(o => o.report?.late).length,
     warn: pct >= RECORD_WARN && bad.length > 0, pause: rows.length >= RECORD_MIN && pct >= RECORD_PAUSE };
@@ -255,11 +256,26 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
   const mine = async (acc, id) => { const o = await store.findOrder({ id: str(id, 20).toUpperCase() }); return o && acc && o.account_id === acc.id ? o : null; };
   const fanOrder = async (acc, id, key) => { const o = await mine(acc, id); return o && o.fan_key && str(key, 40) === o.fan_key ? o : null; };
 
+  /** Fans stopped from ordering after a false report (owner's choice when closing a report for the artist). */
+  const blockedList = async () => { try { const v = await store.getSetting("blocked_fans"); return Array.isArray(v?.emails) ? v.emails : []; } catch { return []; } };
+  async function blockedFan(email) { return (await blockedList()).includes(String(email || "").trim().toLowerCase()); }
+  async function blockFan(email) {
+    const e = String(email || "").trim().toLowerCase(), list = await blockedList();
+    if (e && !list.includes(e)) await store.setSetting("blocked_fans", { emails: [...list, e].slice(-5000) });
+  }
+
+  /** True if the owner's donation hold (first-payout check, dispute, Stop payouts) covers this artist. Fails closed. */
+  async function donationHeld(acc) {
+    try { return !!((await store.getSetting("donation_holds")) || {})[acc.id]; } catch { return true; }
+  }
+
   /** Freeze or unfreeze an artist's merch money: their merch subaccount stops (Paystack keeps what's waiting) and the store pauses. */
   async function freeze(acc, on) {
     if (!acc || !!acc.merch_frozen === on) return;
     // pen test, 18 Dec: stores with no separate merch subaccount are paid into the donations one, so that's the one to stop
     const sub = acc.merch_subaccount || acc.payout_subaccount;
+    // round 3 review: unfreezing must never switch on a donations account that a payout check or dispute is holding
+    if (!on && sub === acc.payout_subaccount && await donationHeld(acc)) { await store.updateAccount(acc.id, { merch_frozen: on }); return; }
     if (sub) await safely("merch subaccount " + (on ? "freeze" : "unfreeze"), () =>
       paystack.updateSubaccount(sub, { business_name: String(artistName(acc)).slice(0, 100), active: !on }));
     await store.updateAccount(acc.id, { merch_frozen: on });
@@ -319,6 +335,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       const name = str(body.name, 100), email = str(body.email, 200).toLowerCase(), phone = str(body.phone, 30), address = pickup ? "" : str(body.address, 400);
       if (!name) return { error: "Please add your name." };
       if (!EMAIL.test(email)) return { error: "Please check your email address." };
+      if (await blockedFan(email)) return { error: "We can't take orders from this email. If you think this is a mistake, email us." };
       if (phone.replace(/\D/g, "").length < 7) return { error: "Please add a phone number, so the delivery can reach you." };
       if (!pickup && address.length < 8) return { error: "Please add your full delivery address." };
       const subtotal = items.reduce((t, i) => t + i.price * i.qty, 0) * 100, fee = (del?.price || 0) * 100, total = subtotal + fee;
@@ -776,6 +793,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       if (!acc) return { error: "That artist wasn't found. Refresh the page and try again." };
       if (!yes) {
         const why = str(reason, 300);
+        if (!why) return { error: "Pick a reason. The artist is told why (our Terms promise it)." };
         await store.updateAccount(acc.id, { store_status: "rejected", store_reason: why || null });
         await safely("store rejected email", () => mail.storeChecked(acc.email, { name: acc.full_name || artistName(acc), ok: false, reason: why, dashboardUrl: `${site}/dashboard`, replyTo: support }));
         return { ok: true };
@@ -789,6 +807,11 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
           description: "Merch sales, paid out weekly",
         });
         if (made?.subaccount_code) patch.merch_subaccount = made.subaccount_code;
+        // round 3 review: a store approved while the first-payout check (or a dispute) holds donations starts switched off too
+        if (made?.subaccount_code && await donationHeld(acc)) {
+          await paystack.updateSubaccount(made.subaccount_code, { business_name: `${String(artistName(acc)).slice(0, 80)} merch`, active: false });
+          patch.merch_frozen = true;
+        }
       } catch (e) { log("merch subaccount", e); } // orders then use the donations subaccount, as before
       await store.updateAccount(acc.id, patch);
       await safely("store approved email", () => mail.storeChecked(acc.email, { name: acc.full_name || artistName(acc), ok: true, dashboardUrl: `${site}/dashboard`, replyTo: support }));
@@ -803,12 +826,14 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         fan: o.fan_name, fanEmail: o.fan_email, paidAt: o.paid_at, sentAt: o.sent_at, ship: o.ship || null, report: o.report, frozen: !!accs.get(o.account_id)?.merch_frozen }));
     },
     /** The owner decides a report: "artist" (it was delivered: closed, money flows again) or "fan" (the artist must refund). */
-    async decideReport(id, side) {
+    async decideReport(id, side, { block = false, clear = false } = {}) {
       const o = await store.findOrder({ id: str(id, 20).toUpperCase() });
       if (!o || !o.report) return { error: "That report wasn't found." };
       const acc = await store.findAccount({ id: o.account_id }), artist = acc ? artistName(acc) : "the artist", at = iso(now());
       if (side === "artist") {
-        await store.updateOrder(o.id, { report: { ...o.report, sorted: true, sortedAt: at, ruling: "artist" } });
+        await store.updateOrder(o.id, { report: { ...o.report, sorted: true, sortedAt: at, ruling: "artist", ...(clear && { cleared: at }) } });
+        // a false report (Terms section 9): the owner can stop that fan ordering anywhere on the site
+        if (block && o.fan_email) await safely("block fan", () => blockFan(o.fan_email));
         if (acc && !(await store.openReports(acc.id)).length) await safely("unfreeze merch payouts", () => freeze(acc, false));
         await safely("ruling email (fan)", () => mail.reportRuling(o.fan_email, { name: o.fan_name, id: o.id, artist, fanWins: false, fan: true, ...(acc && { url: orderLink(acc, o) }), replyTo: support }));
         if (acc) await safely("ruling email (artist)", () => mail.reportRuling(acc.email, { name: acc.full_name || artist, id: o.id, artist, fanWins: false, fan: false, dashboardUrl: `${site}/dashboard?order=${encodeURIComponent(o.id)}`, replyTo: support }));

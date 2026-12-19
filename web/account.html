@@ -49,7 +49,13 @@ $("#rows").innerHTML = [
   row("Email", esc(me.email)),
 ].join("");
 const A = $("#actions");
-if (me.locked) {
+if (me.locked && me.heldByUs) {
+  // the owner paused it (not a missed payment): the reason and how to appeal, never a Pay button (round 3 review)
+  $("#kicker").textContent = "Your page is paused";
+  $("#t").innerHTML = "We're<br>checking";
+  $("#p").textContent = "We've paused your page while we check something, and emailed you why. Fans see \"coming back soon\" for now. Nothing is deleted. To appeal, reply to that email with your proof within 14 days.";
+  A.innerHTML = `<a class="btn wide" href="/terms#appeals">How appeals work</a>` + (c.dashboardUrl && me.onboarded ? `<a class="btn line wide" href="${c.dashboardUrl}">Open your dashboard</a>` : "");
+} else if (me.locked) {
   $("#kicker").textContent = "Your page is paused";
   $("#t").innerHTML = "Coming<br>back soon";
   $("#p").textContent = "Fans see a \"coming back soon\" page for now. Nothing is deleted: pay and everything comes straight back.";

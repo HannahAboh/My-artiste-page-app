@@ -316,3 +316,34 @@ alter table public.owner_log enable row level security;
 -- Security 18 Dec 2026: the page address asked for at a free sign-up waits here until the email is proven
 -- (first sign-in), so nobody can grab names with emails that aren't theirs.
 alter table public.accounts add column if not exists want_slug text;
+
+-- Terms of Service (19 Dec 2026): every "I agree" (ticked at sign-up, or "I agree to the new terms" in the dashboard)
+-- with the version, where, when, IP and browser. Kept when an account is deleted (account_id is emptied), as proof.
+create table if not exists public.terms_acceptances (
+  id           bigint generated always as identity primary key,
+  email        text not null,
+  account_id   uuid references public.accounts (id) on delete set null,
+  version      text not null,
+  place        text not null,
+  ip           text,
+  user_agent   text,
+  accepted_at  timestamptz not null default now()
+);
+create index if not exists terms_acceptances_email_idx on public.terms_acceptances (email, version);
+alter table public.terms_acceptances enable row level security;   -- no policies: only the website's server reads or writes it
+
+-- 30-day heads-up before a domain renewal charge (domains.js, 19 Dec 2026): the expiry date it was sent for
+alter table public.domains add column if not exists renew_notice text;
+
+-- Terms v2 review round 2 (19 Dec 2026): deleting an account KEEPS its merch orders and donations (without the
+-- account), so the records the Terms promise to keep for disputes, chargebacks and tax are still there.
+alter table public.orders alter column account_id drop not null;
+alter table public.orders drop constraint if exists orders_account_id_fkey;
+alter table public.orders add constraint orders_account_id_fkey foreign key (account_id) references public.accounts (id) on delete set null;
+alter table public.earnings alter column account_id drop not null;
+alter table public.earnings drop constraint if exists earnings_account_id_fkey;
+alter table public.earnings add constraint earnings_account_id_fkey foreign key (account_id) references public.accounts (id) on delete set null;
+
+-- Mailing lists (Terms v2 review round 2): what the fan agreed to and when, and a secret for their "Leave this list" link
+alter table public.fans add column if not exists consent   jsonb;  -- { text, page, at }
+alter table public.fans add column if not exists leave_key text;

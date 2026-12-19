@@ -75,6 +75,9 @@ import { makeOwner, VIEW_AS_WRITES, keepVersion, logOwner, samePage } from "./ow
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug, blockedSlug } from "./pages.js";
 import { newNonce, pageCsp, withNonce, allowed, notRobot, sealBankChange, openBankChange, BANK_LINK_HOURS } from "./security.js";
 import { escHtml } from "./render.js";
+import { makeTerms, TERMS } from "./terms.js";
+// TERMS_AT_SIGNUP = "off" (test worlds only) switches off the sign-up box, the dashboard box and the lock after the start date
+const termsAtSignup = env => String(env.TERMS_AT_SIGNUP ?? "on").toLowerCase() !== "off";
 import { slugTaken, accountBySlug, rememberMove, movedFrom } from "./moved.js";
 
 const json = (data, status = 200, extra = {}) =>
@@ -93,6 +96,13 @@ export function services(env, fetcher = fetch) {
   const paystack = makePaystack(env, fetcher);
   const mail = makeMail(env, fetcher);
   return { store, paystack, mail, billing: makeBilling({ store, paystack, mail, env }), domains: makeDomains({ store, paystack, mail, env, fetcher }), beta: makeBeta({ store, mail, env }) };
+}
+
+/** True while the owner holds this artist's payouts (settings "donation_holds") or their store is frozen. Fails closed. */
+async function payoutHeldFor(store, acc) {
+  if (!acc) return false;
+  if (acc.merch_frozen) return true;
+  try { return !!((await store.getSetting("donation_holds")) || {})[acc.id]; } catch { return true; }
 }
 
 /** Joshua, 19 Dec: this many disputed donations for one artist pauses their page automatically. */
@@ -215,7 +225,7 @@ async function servePage(env, store, acc, target, url, fetcher = fetch) {
     const home = url.pathname.slice(0, url.pathname.length - target.rest.length) || "/";
     return Response.redirect(new URL(home, url.origin).toString(), 302);
   }
-  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount, botKey: env.TURNSTILE_SITE_KEY || "", ...(await shopOpts(env, store, acc, page.live, fetcher)) });
+  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount, payoutHeld: await payoutHeldFor(store, acc), botKey: env.TURNSTILE_SITE_KEY || "", ...(await shopOpts(env, store, acc, page.live, fetcher)) });
   return pageResponse(html, { "Cache-Control": "public, max-age=30" });
 }
 
@@ -374,7 +384,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const currency = currencyFor(plans, country);
       const view = p => ({ amount: p.price, fee: p.fee, total: p.amount, currency: p.currency });
       return json({
-        brand: env.BRAND_NAME || "My Artiste Page",
+        brand: env.BRAND_NAME || "myartist.page",
         supabaseUrl: supabaseBase(env),
         supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
         botKey: env.TURNSTILE_SITE_KEY || "", // Cloudflare's robot check on sign-up and "Forgot password", once it's set up
@@ -393,6 +403,8 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         free: { days: billing.free.days, check: billing.free.check },
         // public sign-ups paused (owner switch on /beta, default paused): /join shows "Coming soon" without an invite
         signupsOpen: await beta.signupsOpen(),
+        // Terms of Service (19 Dec 2026): /join shows the "I agree" box and sends this version back. TERMS_AT_SIGNUP "off" hides it (test worlds).
+        terms: termsAtSignup(env) ? TERMS.version : "",
       }, 200, { "Cache-Control": "private, max-age=60" });
     }
 
@@ -403,6 +415,14 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const pageName = b.pageName ? slugify(b.pageName) : "";
       if (pageName && await slugTaken(store, env, pageName)) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
       const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName, claimHash: b.claimHash };
+      // Terms of Service (19 Dec 2026): a new artist must tick "I agree" first, and we keep a record of it.
+      // Artists who already have an account (renewing, paying after the free month) agree in the dashboard instead.
+      // round 3 review: "renew" only skips the box for an email that really has an account, and a failed save stops here
+      if (termsAtSignup(env) && !(await store.findAccount({ email: cleanEmail(b.email) }))) {
+        if (String(b.terms || "") !== TERMS.version) return json({ error: "Please tick the box to agree to the Terms of Service first.", terms: true }, 400);
+        const t = await makeTerms({ store }).accept({ email: cleanEmail(b.email), place: b.invite ? "beta" : "signup", request });
+        if (t.error) return json({ error: t.error }, 503);
+      }
       // private beta invite link (beta.js): free until the owner ends the beta, no card, no limit for now
       if (b.invite && !b.renew) {
         const inv = await beta.check(b.invite);
@@ -468,7 +488,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/owner/shop")) return json(await both());
       if (is("POST", "/api/owner/shop")) {
         const b = await readJson(request);
-        const r = b.resume ? await pays.resume(String(b.resume)) : b.hold ? await pays.hold(String(b.hold)) : b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side) : { error: "Unknown button." };
+        const r = b.askProof ? await pays.askProof(String(b.askProof)) : b.refundFans ? await pays.refundFans(String(b.refundFans)) : b.resume ? await pays.resume(String(b.resume)) : b.hold ? await pays.hold(String(b.hold)) : b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side, { block: b.block === true, clear: b.clear === true }) : { error: "Unknown button." };
         return r.error ? json(r, 400) : json({ ok: true, ...r, ...(await both()) });
       }
     }
@@ -476,14 +496,14 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please log in." }, 401);
       if (!isOwner(acc, env)) return json({ error: "This page is only for the site owner." }, 403);
-      const owner = makeOwner({ store, env, plans: billing.plans, isOwner });
+      const owner = makeOwner({ store, env, plans: billing.plans, isOwner, mail, billing });
       if (is("GET", "/api/owner")) return json(await owner.overview());
       if (is("POST", "/api/owner/act")) {
         const b = await readJson(request);
         const r = b.action === "delete"
           ? await makeErase({ store, paystack, mail, env, isOwner }).erase(await store.findAccount({ id: String(b.id || "") }), { by: "owner", why: String(b.why || "") })
-          : await owner.act(String(b.id || ""), b.action);
-        return r.error ? json(r, 400) : json({ ok: true, ...(await owner.overview()) });
+          : await owner.act(String(b.id || ""), b.action, { why: String(b.why || ""), note: String(b.note || ""), mistake: b.mistake === true });
+        return r.error ? json(r, 400) : json({ ok: true, ...(r.days && { days: r.days }), ...(await owner.overview()) });
       }
       // History on an artist's screen, and "Put this back" (17 Dec 2026)
       if (is("GET", "/api/owner/history")) { const r = await owner.history(String(url.searchParams.get("id") || "")); return json(r, r.error ? 404 : 200); }
@@ -586,7 +606,9 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         if (t.ok && !t.duplicate && (await wantsEmail(store, evt.data.metadata.account_id, "money"))) {
           const a = await store.findAccount({ id: evt.data.metadata.account_id });
           const amount = new Intl.NumberFormat("en-NG", { style: "currency", currency: evt.data.currency, maximumFractionDigits: 0 }).format(Math.floor((Number(evt.data.metadata.gift) || evt.data.amount - Number(evt.data.fees || 0)) / 100)); // the amount the fan gave (they paid the fee on top)
-          try { await mail.donation(a.email, { name: a.artist_name || a.full_name, amount, fan: evt.data.metadata.fan_name, dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("donation email failed", e.message); }
+          let firstCheck = false;
+          try { firstCheck = !!((await store.getSetting("donation_holds")) || {})[a.id]?.newArtist; } catch {}
+          try { await mail.donation(a.email, { name: a.artist_name || a.full_name, amount, fan: evt.data.metadata.fan_name, firstCheck, dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("donation email failed", e.message); }
         }
         return json({ ok: true, ...t });
       }
@@ -642,8 +664,28 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please sign in." }, 401);
       if (!acc) return json({ error: "No plan found for this email." }, 404);
-      return json({ ...accountSummary(acc, env), needsPassword: user.user_metadata?.needs_password === true, ...(isOwner(acc, env) && { owner: true }),
+      // Terms of Service: has this artist agreed to the current version? (the dashboard asks if not; never when the owner views as them)
+      const terms = as ? null : (termsAtSignup(env) ? await makeTerms({ store }).status(acc) : null);
+      // the owner paused this page (not a missed payment): show why and how to appeal, never a pay button
+      let held = null;
+      if (acc.status === "locked") { try { const op = (await store.getSetting("owner_paused")) || {}; if (op[acc.id]) held = { why: op[acc.id].why || "other", at: op[acc.id].at || null }; } catch {} }
+      // "check payments first": a new artist's first payout waits for the owner's one-time check
+      let payoutCheck = false;
+      try { const dh = (await store.getSetting("donation_holds")) || {}; payoutCheck = !!dh[acc.id]?.newArtist && !dh[acc.id]?.refundedAt; } catch {}
+      return json({ ...accountSummary(acc, env), terms, ...(held && { heldByUs: held }), ...(payoutCheck && { payoutCheck: true }), needsPassword: user.user_metadata?.needs_password === true, ...(isOwner(acc, env) && { owner: true }),
         ...(as && { viewAs: { id: acc.id, name: acc.artist_name || acc.spotify_name || acc.slug || "" }, needsPassword: false }) });
+    }
+
+    // "I agree to the new terms" in the dashboard (dashboard/loader.js). Not while the owner is viewing as the artist.
+    if (is("POST", "/api/terms/accept")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user) return json({ error: "Please sign in." }, 401);
+      if (!acc) return json({ error: "No plan found for this email." }, 404);
+      if (as) return json({ error: "Only the artist can agree to the terms." }, 403);
+      const b = await readJson(request);
+      if (String(b.version || "") !== TERMS.version) return json({ error: "These terms have changed. Please refresh the page.", stale: true }, 409);
+      const r = await makeTerms({ store }).accept({ email: acc.email, accountId: acc.id, place: "dashboard", request });
+      return json(r, r.error ? 500 : 200);
     }
 
     if (is("POST", "/api/onboarding")) {
@@ -793,6 +835,12 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!acc || !acc.slug) return json({ error: "Finish setting up first." }, 404);
       const page = await store.getPage(acc.id);
       const pageUrl = pageUrlFor(acc.slug, env, url.origin);
+      // Terms v2: once the new terms start, artists who haven't agreed (old artists, beta testers) must tap
+      // "I agree" before saving or publishing again. Fans still see the page; the owner viewing as them isn't blocked.
+      if ((is("PUT", "/api/page") || is("POST", "/api/page/publish")) && !as) {
+        const t = (termsAtSignup(env) ? await makeTerms({ store }).status(acc) : null);
+        if (t && t.mustNow && !t.agreed) return json({ error: "Please agree to the updated Terms of Service first. Refresh the page to see them.", terms: true }, 403);
+      }
       if (is("GET", "/api/page")) {
         return json({ slug: acc.slug, pageUrl, liveUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrl, moved: await movedFrom(store, acc.id), locked: acc.status === "locked", draft: page?.draft || null, live: page?.live || null, publishedAt: page?.published_at || null, updatedAt: page?.updated_at || null,
           unpublished: !!page && JSON.stringify(page.draft) !== JSON.stringify(page.live) });
@@ -838,7 +886,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       }
       if (is("GET", "/api/page/preview")) {
         if (!page?.draft || !env.PAGE_TEMPLATE) return new Response("Nothing to preview yet.", { status: 404 });
-        return pageResponse(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.draft, fetcher)), storeOpen: true }), { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+        return pageResponse(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount, payoutHeld: await payoutHeldFor(store, acc), ...(await shopOpts(env, store, acc, page.draft, fetcher)), storeOpen: true }), { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
       }
     }
 
@@ -868,6 +916,17 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
 
     // --- the "Confirm your new bank" link from the email (no sign-in needed: having the email is the proof) ---
+    // A fan leaves an artist's mailing list from the link in the artist's emails. Opening only asks; the button removes
+    // (email apps that open links by themselves can't take anyone off a list).
+    if (path === "/leave" && (request.method === "GET" || request.method === "POST")) {
+      const form = request.method === "POST" ? await request.formData().catch(() => null) : null;
+      const id = String((form ? form.get("f") : url.searchParams.get("f")) || ""), key = String((form ? form.get("k") : url.searchParams.get("k")) || "");
+      if (!form) return bankPage("Leave this mailing list?", ["You won't get any more emails from this artist through myartist.page."], null, null, 200,
+        `<form method="post" action="/leave"><input type="hidden" name="f" value="${escHtml(id)}"><input type="hidden" name="k" value="${escHtml(key)}"><button type="submit">Yes, take me off</button></form>`);
+      if (!(await allowed(env, request, "join"))) return tooFast();
+      const gone = await store.leaveList(id, key).catch(() => false);
+      return bankPage(gone ? "You're off the list" : "You're not on this list", [gone ? "We've removed your email from this artist's mailing list. The artist can't add you back without you joining again." : "This link was already used, or the list no longer exists. Either way, you won't get emails from this list."]);
+    }
     if (path === "/bank-change" && (request.method === "GET" || request.method === "POST")) {
       const form = request.method === "POST" ? await request.formData().catch(() => null) : null;
       const code = form ? String(form.get("t") || "") : url.searchParams.get("t") || "";
@@ -891,7 +950,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     if (path.startsWith("/api/payout")) {
       const { user, acc } = await signedIn(request, store);
       if (!user || !acc) return json({ error: "Please sign in." }, 401);
-      const payouts = makePayouts({ store, paystack, env });
+      const payouts = makePayouts({ store, paystack, env, isOwner });
       if (is("GET", "/api/payout/banks")) return json({ banks: await payouts.banks() }, 200, { "Cache-Control": "private, max-age=86400" });
       if (is("POST", "/api/payout/check")) { if (!(await allowed(env, request, "bank"))) return tooFast(); const r = await payouts.check(await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("GET", "/api/payout")) return json(payoutSummary(acc));
@@ -916,7 +975,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const first = !acc.payout_subaccount;
         const r = await payouts.save(acc, b);
         if (!r.error && first && b.accountNumber) {
-          try { await mail.bankChanged(acc.email, { name: acc.full_name || acc.artist_name, bank: r.bank, accountName: r.accountName, last4: r.last4, first: true, dashboardUrl: `${site}/dashboard` }); }
+          try { await mail.bankChanged(acc.email, { name: acc.full_name || acc.artist_name, bank: r.bank, accountName: r.accountName, last4: r.last4, first: true, checking: String(env.PAYOUT_CHECK ?? "on").toLowerCase() !== "off" && !isOwner(acc, env), dashboardUrl: `${site}/dashboard` }); }
           catch (e) { console.error("bank email failed", e.message); }
         }
         return json(r, r.error ? 400 : 200);
@@ -1032,16 +1091,23 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return json({ error: "Please check your email address." }, 400);
       const { acc } = await accountBySlug(store, url.searchParams.get("slug") || "");
       if (!acc || acc.status === "locked") return json({ error: "This page isn't taking sign-ups right now." }, 404);
-      const added = await store.addFan({ account_id: acc.id, email, source: String(b.page || "page").slice(0, 40) });
+      // Terms v2 round 2: only with the tick, and we keep what they agreed to (UK PECR / US CAN-SPAM / NDPA)
+      if (b.consent !== true) return json({ error: "Tick the box to agree, then press Join." }, 400);
+      const name = acc.artist_name || acc.spotify_name || acc.full_name || "this artist";
+      const added = await store.addFan({ account_id: acc.id, email, source: String(b.page || "page").slice(0, 40),
+        consent: { text: `I agree to receive emails from ${name}. Unsubscribe anytime.`, page: acc.slug || "", at: new Date().toISOString() },
+        leave_key: [...crypto.getRandomValues(new Uint8Array(24))].map(x => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 56]).join("") });
       return json({ ok: true, already: !added });
     }
     if (is("GET", "/api/fans")) {
       const { user, acc } = await signedIn(request, store);
       if (!user || !acc) return json({ error: "Please sign in." }, 401);
-      const fans = (await store.listFans(acc.id)).map(f => ({ id: f.id, email: f.email, joined: f.created_at, source: f.source }));
+      const leave = f => f.leave_key ? `${site}/leave?f=${f.id}&k=${f.leave_key}` : "";
+      const fans = (await store.listFans(acc.id)).map(f => ({ id: f.id, email: f.email, joined: f.created_at, source: f.source, leaveLink: leave(f) }));
       if (url.searchParams.get("format") === "csv") {
         const q = v => `"${(typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? "'" : "")}${String(v ?? "").replace(/"/g, '""')}"`; // a leading = + - @ would run as a formula in Excel (pen test, 18 Dec)
-        const csv = ["Email,Joined,Where", ...fans.map(f => [f.email, f.joined, f.source].map(q).join(","))].join("\r\n");
+        // each fan's own "Leave this list" link: put it in every email you send them (Terms section 11)
+        const csv = ["Email,Joined,Where,Unsubscribe link", ...fans.map(f => [f.email, f.joined, f.source, f.leaveLink].map(q).join(","))].join("\r\n");
         return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${acc.slug || "mailing"}-list.csv"`, "Cache-Control": "no-store" } });
       }
       return json({ count: fans.length, fans });
@@ -1164,8 +1230,12 @@ export default {
     }
     // also keeps Supabase's free plan awake (it pauses after a week with no use)
     const s = services(env);
+    // Terms v2: the 30-day "We've updated our terms" email, and no renewal for artists past their date without agreeing
+    if (termsAtSignup(env)) ctx.waitUntil(makeTerms({ store: s.store }).daily({ mail: s.mail, billing: s.billing, site: String(env.SITE_URL || "").replace(/\/$/, "") }).then(l => l.length && console.log("terms", l.join("; "))).catch(e => console.error("terms daily", e.message)));
     ctx.waitUntil(s.billing.dailyCheck().then(log => console.log("daily check", log)));
     // payouts are weekly for everyone (18 Dec): artists who had chosen daily are moved over at Paystack too
+    // first-payout checks nobody acted on: remind the owner (day 3, 10), release after 10 working days (Terms section 8)
+    ctx.waitUntil(makePayouts({ store: s.store, paystack: s.paystack, env, mail: s.mail }).checkDue().then(l => l.length && console.log("payout checks", l.join("; "))).catch(e => console.error("payout checks", e.message)));
     ctx.waitUntil(makePayouts({ store: s.store, paystack: s.paystack, env }).makeAllWeekly().then(r => (r.moved || r.failed) && console.log("weekly payouts", r)).catch(e => console.error("weekly payouts", e.message)));
     // private beta ended with lots of testers: move the ones not moved yet onto their free month
     ctx.waitUntil(s.beta.moveTesters().then(r => r.moved && console.log("beta", r)).catch(e => console.error("beta daily", e.message)));

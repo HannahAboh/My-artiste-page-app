@@ -9,7 +9,10 @@ if (LV.plans) Object.assign(PLANS, LV.plans);
 // Real fans, donations and booking requests instead of samples (filled again when new ones arrive, see Alerts below)
 function fillLists(){
   FANS.length = 0;
-  LV.fans.forEach(f => { const w = String(f.joined || "").slice(0, 16); FANS.push([f.email, f.email, "Your page", w.slice(0, 10), w]); });
+  LV.fans.forEach(f => { const w = String(f.joined || "").slice(0, 16); FANS.push([f.email, f.email, "Your page", w.slice(0, 10), w, f.leaveLink || ""]); });
+  // Terms v2 round 2: each fan's own "Leave this list" link goes in the spreadsheet, to put in every email you send them
+  fansCsv = () => [["Email", "Joined", "Unsubscribe link"], ...FANS.map(f => [f[1], fanWhen(f), f[5] || ""])].map(r => r.map(c => `"${String(c).replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`).join(",")).join("\n");
+  { const p = document.querySelector('#dlCsv')?.closest('.card')?.querySelector('p.small'); if (p) p.textContent = "Every fan who joined, with the date and time they signed up. The spreadsheet has each fan's own unsubscribe link: put it in every email you send them, and stop emailing anyone who leaves."; }
   HIST.money.length = 0;
   LV.earnings.filter(e => e.kind === "donation").forEach(e => {
     HIST.money.push({ id: e.reference, who: e.fan || "A fan", email: e.fan && e.fan.includes("@") ? e.fan : "", amt: e.amount / 100, net: e.net / 100, note: "", when: String(e.paidAt).slice(0, 16), status: "Received" });
@@ -190,7 +193,7 @@ pnMoved = () => LV.moved;
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
 // View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
 myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";
-{ const _v = viewNote; viewNote = () => LV.me?.locked ? "Your page is paused, so your link shows \u201ccoming back soon\u201d until you pay." : _v(); }
+{ const _v = viewNote; viewNote = () => LV.me?.locked ? (LV.me.heldByUs ? "Your page is paused while we check something, so your link shows \u201ccoming back soon\u201d for now." : "Your page is paused, so your link shows \u201ccoming back soon\u201d until you pay.") : _v(); }
 renderMyPage();
 $("#signOut").addEventListener("click", () => { LV.signOut(); location.href = "/login"; });
 $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); location.href = "/login"; }));
@@ -347,8 +350,15 @@ async function delOpen() {
       <div class="row"><button class="btn" type="button" data-del-orders>Open my orders</button><button class="btn line" type="button" data-del-x>Close</button></div>`;
     return;
   }
+  if (w.disputes || w.recent || w.held) {
+    delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">You can't delete just yet</h2>
+      <p class="small">${w.disputes ? "A fan's bank is checking one of your payments, so we have to keep your account until that's settled." : w.held ? "Some donations are waiting for your first-payout check. Once that's done, you can delete." : `A fan paid you in the last 120 days. Their bank can still ask for that money back, so you can delete 120 days after your last paid order or donation.`}</p>
+      <p class="small">You can still pause your plan in Settings so you aren't charged again. Questions? Use Help.</p>
+      <div class="row"><button class="btn line" type="button" data-del-x>Close</button></div>`;
+    return;
+  }
   delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Delete your page?</h2>
-    <p class="small">This deletes your page, photos, songs, mailing list, orders and login for good. Fans who open your link will see nothing. <b>This can't be undone.</b></p>
+    <p class="small">This deletes your page, photos, songs, mailing list and login for good. We keep a record of payments and orders, because the law and fans' banks need it. Fans who open your link will see nothing. <b>This can't be undone.</b></p>
     ${w.plan ? `<p class="small">Your plan stops too, so you won't be charged again.</p>` : ""}
     <div class="field"><label for="delType">Type DELETE to confirm</label><input id="delType" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE"></div>
     <p class="small ship-err" id="delErr" hidden></p>
@@ -845,14 +855,27 @@ ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.
 }
 
 
+/* ---------- First payout check (Joshua, 19 Dec): tell new artists why donations haven't reached their bank yet ---------- */
+if (LV.me?.payoutCheck) {
+  const msg = "Your first payout is waiting for a one-time safety check that this page is really yours. Your money is safe with Paystack. Once approved (usually within 2 working days), it's paid to your bank, and all future donations go to you automatically.";
+  for (const id of ["paySchedHint", "paySchedHint2"]) {
+    const card = document.getElementById(id)?.closest(".card") || document.getElementById(id)?.parentElement;
+    if (card && !card.querySelector(".pay-check")) { const p = document.createElement("p"); p.className = "note-line pay-check"; p.style.cssText = "margin:10px 0 0;font-weight:600"; p.textContent = msg; card.appendChild(p); }
+  }
+}
+
 /* ---------- Page paused or payment due (Joshua, 14 Dec): the dashboard stays open, with a clear way to pay ---------- */
 {
   const me = LV.me, paused = !!me.locked, due = me.status === "past_due";
   if (paused || due) {
     const price = LV.planTotal || "", payUrl = me.payUrl;
     const longDate = t => (t ? new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "");
-    const title = paused ? (me.freeEnded ? "Your free month has ended" : "Your page is paused") : "Your payment didn't go through";
-    const text = paused
+    const held = paused && me.heldByUs;
+    const WHY = { reports: "problem reports or a payment dispute", fraud: "payments that may have used stolen cards", fake: "that this page really belongs to the artist it shows", content: "something on your page that may break our Terms", copyright: "a copyright complaint", other: "something on your account" };
+    const title = held ? "We've paused your page" : paused ? (me.freeEnded ? "Your free month has ended" : "Your page is paused") : "Your payment didn't go through";
+    const text = held
+      ? `We're checking ${esc(WHY[held.why] || WHY.other)}. Fans see "coming back soon" for now. Nothing is deleted, and your dashboard still works. We emailed you the details: to appeal, reply to that email with your proof within 14 days.`
+      : paused
       ? `Fans see "coming back soon" on your page. Pay ${esc(price)} to bring it back straight away. You can keep using your dashboard, and everything you change is saved.`
       : `Your page stays live until ${esc(longDate(me.graceUntil))}. Pay ${esc(price)} now to keep it up.`;
     const st = document.createElement("style");
@@ -865,16 +888,17 @@ body[data-tab="home"] .paybar{display:none}`;
     document.head.appendChild(st);
     const card = document.createElement("div");
     card.className = "card fade paycard"; card.id = "payCard";
-    card.innerHTML = `<span class="label">${paused ? "Your page is paused" : "Payment needed"}</span><h2>${esc(title)}</h2><p>${text}</p><a class="btn" href="${esc(payUrl)}">Pay ${esc(price)}</a>`;
+    card.innerHTML = `<span class="label">${paused ? "Your page is paused" : "Payment needed"}</span><h2>${esc(title)}</h2><p>${text}</p>${held ? `<a class="btn" href="/terms#appeals" target="_blank" rel="noopener">How appeals work</a>` : `<a class="btn" href="${esc(payUrl)}">Pay ${esc(price)}</a>`}`;
     const home = document.querySelector('[data-screen="home"] .head');
     if (home) home.after(card);
     const bar = document.createElement("div");
     bar.className = "paybar"; bar.id = "payBar";
-    bar.innerHTML = `<span>${paused ? "Your page is paused. Fans see “coming back soon”." : `Payment needed by ${esc(longDate(me.graceUntil))}.`}</span><a href="${esc(payUrl)}">Pay ${esc(price)}</a>`;
+    bar.innerHTML = held ? `<span>We've paused your page while we check something. Fans see “coming back soon”.</span><a href="/terms#appeals" target="_blank" rel="noopener">Appeal</a>`
+      : `<span>${paused ? "Your page is paused. Fans see “coming back soon”." : `Payment needed by ${esc(longDate(me.graceUntil))}.`}</span><a href="${esc(payUrl)}">Pay ${esc(price)}</a>`;
     document.querySelector("main.main")?.prepend(bar);
     if (paused) {
       const _rs = renderStatus;
-      renderStatus = function(){ _rs(); const l = $("#liveLabel"); if (l) l.innerHTML = `<span class="dot" style="background:#c2410c"></span>Paused until you pay`; };
+      renderStatus = function(){ _rs(); const l = $("#liveLabel"); if (l) l.innerHTML = `<span class="dot" style="background:#c2410c"></span>${held ? "Paused while we check" : "Paused until you pay"}`; };
       renderStatus();
     }
   }

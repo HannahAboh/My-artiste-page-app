@@ -655,6 +655,7 @@ html.no-doodles body::before,html.linkmode body::before{display:none}
 .sup-pay input:focus{outline:none;border-color:var(--ink)}
 .sup-pay .btn{width:100%;justify-content:center}
 .sup-pay .sup-fee{font-size:13px;line-height:1.4;text-align:center;margin:-2px 0 0;color:var(--soft)}
+.btns > .sup-fee{flex-basis:100%;font-size:13px;line-height:1.4;text-align:center;margin:2px 0 0;color:var(--soft)}
 .sup-pay .sup-msg{min-height:1em;font-size:14px;text-align:center;margin:0;color:var(--soft)}
 .sup-thanks{text-align:center;padding:14px 18px;border-radius:16px;border:1px solid var(--line);margin:0 auto 6px;max-width:420px}
 .amts button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
@@ -1086,7 +1087,7 @@ html.themed .note-fly .ring{border-color:var(--t-icon)}
         <input type="hidden" name="joined" value="">
         <p hidden><label>Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label></p>
         <div class="field"><input id="email" name="email" type="email" placeholder="Your email" aria-label="Your email" autocomplete="email"><button type="submit">Join <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8h11M9 4l4 4-4 4"/></svg></button></div>
-        <label class="consent"><input id="consent" name="consent" value="yes" type="checkbox"><span>I agree to receive emails from <span data-t="name"></span>. Unsubscribe anytime.</span></label>
+        <label class="consent"><input id="consent" name="consent" value="yes" type="checkbox"><span>I agree to receive emails from <span data-t="name"></span>. Unsubscribe anytime. <a href="https://myartist.page/terms#fans" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Fan terms</a></span></label>
         <p id="msg" role="status"></p>
       </form>
       <div class="join-apps" id="joinApps"></div>
@@ -1176,6 +1177,9 @@ const BIO_IMG = { get photo(){ return SITE.bio?.photo || ""; }, get cut(){ retur
      Empty means a sepia placeholder is shown.
    ====================================================================== */
 const SITE = /*@SITE*/{}/*@END*/;  // this artist's settings, filled in by the build (see artists/<name>/settings.json)
+// Fan terms (Terms of Service section 12, 19 Dec 2026): a short line by every button where a fan pays or gives details
+const FAN_TERMS = (SITE.termsUrl || "https://myartist.page/terms") + "#fans";
+const fanTerms = (lead, label = "fan terms") => `${lead} <a href="${FAN_TERMS}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">${label}</a>.`;
 // Template-wide: when a song has no link yet for these platforms, the button searches the platform instead.
 // (14 Dec: every page shows all the main services. A real link found at sign-up, or typed in by the artist,
 // always wins; Apple Music's search button is swapped for the real song link as soon as the page finds it.)
@@ -1736,7 +1740,7 @@ document.getElementById('shows')?.addEventListener('click', e => {
   const r = e.target.closest('[data-reg]'); if (!r) return;
   const row = r.closest('.show'); if (row.querySelector('.ev-reg')) { row.querySelector('.ev-reg input')?.focus(); return; }
   const ev = (SITE.events[+r.dataset.reg] || [])[8] || {};
-  row.insertAdjacentHTML('beforeend', `<form class="ev-reg" novalidate><input name="name" autocomplete="name" placeholder="Your name" aria-label="Your name"><input name="email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email"><button class="btn dark" type="submit">Register</button><p class="ev-msg" role="status"></p></form>`);
+  row.insertAdjacentHTML('beforeend', `<form class="ev-reg" novalidate><input name="name" autocomplete="name" placeholder="Your name" aria-label="Your name"><input name="email" type="email" inputmode="email" autocomplete="email" placeholder="Your email" aria-label="Your email"><button class="btn dark" type="submit">Register</button><p class="ev-msg" role="status"></p><p class="ev-msg" style="opacity:.8">${fanTerms("Your name and email go to " + esc(SITE.name || "the artist") + ". See the")}</p></form>`);
   const fm = row.querySelector('.ev-reg'), msg = fm.querySelector('.ev-msg'); fm.name.focus();
   fm.addEventListener('submit', async e2 => {
     e2.preventDefault();
@@ -1953,6 +1957,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
         ? `<a class="btn dark" href="${esc(u)}"${out(u)}>Pay ${carries(k) ? money(amt) + " " : ""}${how}</a>`
         : `<a class="btn line" href="${esc(u)}"${out(u)}>${before && S.naira ? "From abroad? Pay " : "Pay "}${how}</a>`;
     });
+    if (html) html += `<p class="sup-fee" style="flex-basis:100%">${fanTerms("Payments go straight to " + esc(SITE.name || "the artist") + " through their own link. See the")}</p>`;
     $('#supBtns').innerHTML = html;
   };
   // Live system: artists with a connected bank take donations of ANY amount through Paystack
@@ -1966,6 +1971,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       <input id="supEmail" type="email" inputmode="email" autocomplete="email" placeholder="Your email, for the receipt" aria-label="Your email" required>
       <button class="btn dark" type="submit" id="supGo"></button>
       <p class="sup-fee" id="supFee"></p>
+      <p class="sup-fee">${fanTerms(esc(SITE.name || "The artist") + " gets this as a gift. By paying you agree to the")}</p>
       <p class="sup-msg" id="supMsg" role="status"></p></form>`;
     const go = $('#supGo'), oth = $('#supOther'), msgEl = $('#supMsg');
     // Fans pay Paystack's fee on top, so the artist gets the whole amount (same sum as worker/fees.js; the server decides
@@ -2260,6 +2266,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
           <p class="shp-info"><b>Nothing to pay yet.</b> ${esc(name.split(" ")[0])} accepts within 24 hours and tells you the delivery day. Then you pay${LINKS ? ` with ${payName(byId(cart[0]?.p)?.link)}` : ""}.</p>
           ${S.endpoint ? "" : `<p class="shp-sample"><b>Sample:</b> on a live page this sends the order to ${esc(name)}. Here it only shows what the fan sees.</p>`}
           <button class="btn dark full" type="submit">Order now · pay later</button>
+          <p class="shp-note"><span>${fanTerms("You're buying from " + esc(name) + ". By ordering you agree to the")}</span></p>
           <p class="shp-note">${SHIELD}<span>${LINKS ? `You'll pay ${esc(name)} directly, in ${esc(cur)}.` : `You pay securely with Paystack: card, bank transfer or USSD.${fanCur ? ` Cards from abroad work, and your bank changes it into ${esc(fanCur)}.` : ""}`}</span></p>
           ${BP()}
         </form></div>`;

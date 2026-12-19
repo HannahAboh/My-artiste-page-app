@@ -42,7 +42,7 @@ export function makePaystack(env, fetcher = fetch) {
         if (hit) return hit.plan_code;
         if (!list || list.length < 100) break;
       }
-      const made = await call("POST", "/plan", { name: p.name, interval: p.interval, amount: p.amount, currency: p.currency, description: "My Artiste Page plan" });
+      const made = await call("POST", "/plan", { name: p.name, interval: p.interval, amount: p.amount, currency: p.currency, description: "myartist.page plan" });
       return made.plan_code;
     },
   };

@@ -180,7 +180,7 @@ import { world, ACC } from "./test-world.mjs";
 {
   const w = world();
   await w.call("/api/onboarding", { method: "POST", body: { spotifyUrl: "https://open.spotify.com/artist/5YKklNWFgD4II8iXeaXGjf" } });
-  const join = body => w.call("/api/fans/join?slug=hannah-aboh", { method: "POST", body, token: "" });
+  const join = body => w.call("/api/fans/join?slug=hannah-aboh", { method: "POST", body: { consent: true, ...body }, token: "" });
   assert.equal((await join({ email: "Fan@Example.com", page: "https://x" })).status, 200);
   assert.equal((await (await join({ email: "fan@example.com" })).json()).already, true);
   assert.equal((await join({ email: "not-an-email" })).status, 400);
@@ -189,7 +189,7 @@ import { world, ACC } from "./test-world.mjs";
   const list = await (await w.call("/api/fans")).json();
   assert.deepEqual(list.fans.map(f => f.email), ["fan@example.com"]);
   const csv = await (await w.call("/api/fans?format=csv")).text();
-  assert.match(csv, /^Email,Joined,Where\r\n"fan@example.com"/);
+  assert.match(csv, /^Email,Joined,Where,Unsubscribe link\r\n"fan@example.com"/);
   ok("fans join the mailing list from the page, and the artist can download it");
 }
 

@@ -72,7 +72,7 @@ export function siteFromSpotify({ slug, name, spotify }) {
   } else {
     const g = (sp.genres || []).slice(0, 2).map(x => x.replace(/\b\w/g, c => c.toUpperCase()));
     if (g.length) site.descriptor = g.join(" · ");
-    site.bio.short = `${who} makes music${g.length ? ` rooted in ${g.join(" and ").toLowerCase()}` : ""}. Welcome to the official page.`;
+    site.bio.short = `${who} makes music${g.length ? ` rooted in ${g.join(" and ").toLowerCase()}` : ""}.`;
   }
   site.discography = releasesFromSpotify(sp);
   if (site.discography.length || sp.url) site.sections.listen = true;

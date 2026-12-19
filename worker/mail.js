@@ -19,7 +19,7 @@ ${footer ? `<tr><td style="font-size:12px;line-height:1.5;color:#7a6c5f;padding-
 }
 
 export function makeMail(env, fetcher = fetch) {
-  const brand = env.BRAND_NAME || "My Artiste Page";
+  const brand = env.BRAND_NAME || "myartist.page";
   const shortDate = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
   const longDate = d => new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   const hi = name => (name ? `Hi ${String(name).split(/\s+/)[0]},` : "Hi,");
@@ -64,26 +64,57 @@ export function makeMail(env, fetcher = fetch) {
         `Your page stays live and free for ${days} more days, until ${longDate(until)}. No card needed. After that it's the normal plan: pay any time before then to keep it up.`],
     }),
     // the artist's page and account were deleted (erase.js): by them from Settings, or by the owner
-    // why (owner only, pen test 3, 19 Dec): "fraud" (payments with cards used without their owners' permission), "terms", or none
+    // why (owner only): "fraud" (payments with cards used without their owners' permission), "terms" (after the 14-day warning), "asked" (they asked us), or none (they deleted it)
     pageDeleted: (to, { name, byOwner, why = "", replyTo }) => send(to, `Your ${brand} page has been deleted`, {
       heading: "Page deleted", footer: help,
       lines: [hi(name), byOwner ? `Your ${brand} page and account have been deleted by our team.` : `Your ${brand} page and account have been deleted, as you asked.`,
         ...(why === "fraud" ? ["We did this because payments to your page were made with cards used without their owners' permission. This breaks our Terms (myartist.page/terms), and banks take that money back."]
           : why === "terms" ? ["We did this because your page broke our Terms (myartist.page/terms)."] : []),
-        ...(why ? ["If you think this is a mistake, reply to this email and tell us what happened. We read every reply."] : []),
+        ...(why === "asked" ? ["We did this because you asked us to."] : []),
+        ...(why === "fraud" || why === "terms" ? ["If you think this is a mistake, reply to this email and tell us what happened. We read every reply."] : []),
         "Your page, photos, mailing list and login are gone, and your plan has stopped, so you won't be charged again.",
-        ...(why ? [] : ["Want to come back? You can sign up again any time with this email. Your free month was already used, so the plan starts straight away."])],
+        ...(why === "terms" || why === "asked" ? ["If you'd paid for time you hadn't used yet, we'll refund it to your card. Your bank may take a few days to show it."] : []),
+        ...(why === "fraud" || why === "terms" ? [] : ["Want to come back? You can sign up again any time with this email. Your free month was already used, so the plan starts straight away."])],
+    }, replyTo),
+    // The owner paused a page (owner.js act "pause"), with the reason (Terms section 14, 19 Dec 2026): what, why,
+    // how to appeal within 14 days. why: "reports" | "fraud" | "content" | "copyright" | "other"; note = the owner's own words.
+    pagePaused: (to, { name, why = "other", note = "", dashboardUrl, replyTo }) => send(to, `Your ${brand} page is paused`, {
+      heading: "Your page is paused", button: "Open your dashboard", url: dashboardUrl,
+      footer: "This is how to appeal: reply to this email within 14 days. A real person reads every reply, and we aim to decide within 5 working days.",
+      lines: [hi(name), "We've paused your page while we look into something. Fans see \u201ccoming back soon\u201d for now. Your dashboard still works, nothing is deleted, and money from fans that's waiting in Paystack stays yours.",
+        { reports: "Why: we're checking problem reports or a payment dispute on your page.", fraud: "Why: some payments to your page may have been made with cards used without their owners' permission.", fake: "Why: we couldn't confirm that this page belongs to the artist it shows (myartist.page/terms, section 3). If it's yours, reply with proof, such as a post on your official Instagram, X or YouTube linking to your page.",
+          content: "Why: something on your page may break our Terms (myartist.page/terms, section 7).", copyright: "Why: we received a copyright complaint about something on your page.",
+          other: "Why: we need to check something on your page." }[why] || "Why: we need to check something on your page.",
+        ...(note ? [`Our note: ${String(note).slice(0, 600)}`] : []),
+        "If you think this is a mistake, reply with your proof, such as a tracking page, a delivery photo, a receipt, or proof you own the music or photo. If you prove it was a mistake, we put everything back straight away."],
+    }, replyTo),
+    // Terms section 15 (round 3 review): the owner warns before closing an account for breaking the Terms.
+    // They get 14 days to answer or fix it, and can download their mailing list in the meantime.
+    closeWarning: (to, { name, note = "", by, dashboardUrl, replyTo }) => send(to, `Action needed: your ${brand} account may be closed`, {
+      heading: "Please fix this within 14 days", button: "Open your dashboard", url: dashboardUrl,
+      footer: "Reply to this email to answer. A real person reads every reply.",
+      lines: [hi(name), "Something on your page or account breaks our Terms (myartist.page/terms).",
+        ...(note ? [`What we found: ${String(note).slice(0, 600)}`] : []),
+        `Please fix it, or reply to tell us why you think we're wrong, by ${longDate(by)}. If it's fixed or we agree with you, nothing changes.`,
+        "If we don't hear from you and it isn't fixed by then, we'll close your account. Before that date you can download your mailing list from the dashboard (Menu > Mailing list > Download as spreadsheet). If you'd paid for time you won't get to use, we'll refund it."],
+    }, replyTo),
+    // The owner restored a page they had paused (owner.js act "restore"). days = free days added when it was our mistake.
+    pageRestored: (to, { name, days = 0, dashboardUrl, replyTo }) => send(to, `Your ${brand} page is back up`, {
+      heading: "Your page is back up", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: [hi(name), "We've finished checking, and your page is back up for fans.",
+        ...(days > 0 ? [`The pause was our mistake, so we've added ${days} free ${days === 1 ? "day" : "days"} to your plan. Sorry about that.`] : [])],
     }, replyTo),
     reset: (to, { name, link }) => send(to, `${brand}: set a new password`, {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",
       lines: [hi(name), "Tap the button to choose a new password."],
     }),
     // Always sent (it can't be switched off), to the email they paid with, whenever the payout bank is connected or changed
-    bankChanged: (to, { name, bank, accountName, last4, first, oldLast4, dashboardUrl }) => send(to, first ? "Your bank is connected for payouts" : "Your payout bank was changed", {
+    bankChanged: (to, { name, bank, accountName, last4, first, oldLast4, dashboardUrl, checking = false }) => send(to, first ? "Your bank is connected for payouts" : "Your payout bank was changed", {
       heading: first ? "Bank connected" : "Bank changed", button: "Open your dashboard", url: dashboardUrl,
       footer: "Wasn't you? Reply to this email straight away and we'll freeze your payouts.",
       lines: [hi(name), first ? "Donations and merch sales will now be paid into this account:" : `Your payouts were moved${oldLast4 ? ` from the account ending ${oldLast4}` : ""} to this account:`,
-        `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, `Changed on ${new Date().toUTCString()}.`],
+        `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, `Changed on ${new Date().toUTCString()}.`,
+        ...(checking ? ["Your first payout waits for a one-time safety check that this page is really yours (we do this once for every new artist). Fans can donate straight away and your money is safe with Paystack. Once approved, usually within 2 working days, it's paid to your bank, and all future donations go to you automatically."] : [])],
     }, env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com"),
     payLinksChanged: (to, { name, links, dashboardUrl }) => send(to, "Your store's pay links were changed", {
       heading: "Pay links changed", button: "Open your dashboard", url: dashboardUrl,
@@ -148,9 +179,10 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), `${from} (${email}) registered for ${event}.`, `That's ${count === 1 ? "1 person" : `${count} people`} so far.`],
     }),
     // to the artist: a fan sent a donation
-    donation: (to, { name, amount, fan, dashboardUrl }) => send(to, `You received ${amount}`, {
-      heading: "New donation", button: "See your earnings", url: dashboardUrl, footer: "Paystack pays it into your bank on your payout schedule. " + help,
-      lines: [hi(name), `${fan || "A fan"} just sent you ${amount}. Nice!`],
+    donation: (to, { name, amount, fan, dashboardUrl, firstCheck = false }) => send(to, `You received ${amount}`, {
+      heading: "New donation", button: "See your earnings", url: dashboardUrl, footer: "Paystack pays it into your bank on its payout schedule, usually within a few working days. " + help,
+      lines: [hi(name), `${fan || "A fan"} just sent you ${amount}. Nice!`,
+        ...(firstCheck ? ["Your first payout is waiting for a one-time safety check that this page is really yours. Your money is safe with Paystack. Once approved (usually within 2 working days), it's paid to your bank, and all future donations go to you automatically."] : [])],
     }),
     // --- merch orders (shop.js) ---
     // to the fan: their receipt, with the order number they need to track it
@@ -235,7 +267,7 @@ export function makeMail(env, fetcher = fetch) {
     // to the artist: a fan paid for merch, send it out
     newOrder: (to, { name, id, items, total, fan, phone, address, note, when, dashboardUrl }) => send(to, `${fan} paid. Send it out: ${items}`, {
       heading: "Paid: time to send it", button: "Open the order", url: dashboardUrl,
-      footer: "Merch money is paid to your bank the next working day. When you send it, tap Mark as sent in Earnings and add your proof (tracking number, a screenshot of the finished Bolt or inDrive trip, or your rider's photo at the door).",
+      footer: "Merch money is paid to your bank automatically, usually within a few working days. When you send it, tap Mark as sent in Earnings and add your proof (tracking number, a screenshot of the finished Bolt or inDrive trip, or your rider's photo at the door).",
       lines: [hi(name), `${fan} just paid ${total} for: ${items}.`, `Order ${id}`, `Send to: ${address}`, `Phone: ${phone}`, ...(when ? [`You promised: ${when}`] : []), ...(note ? [`Their note: "${note}"`] : [])],
     }),
     // to the fan: the artist marked it as sent
@@ -280,9 +312,27 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), `Fans' banks have now asked about ${count} donations to your page. To protect you and your fans, we've paused your page while we look into it. Fans see "coming back soon". Nothing is deleted.`,
         "This is a safety step, not a decision. Reply to this email and tell us what you know about these donations, and we'll update you within 2 working days."],
     }, replyTo),
-    payoutsResumed: (to, { name, dashboardUrl }) => send(to, "Your payouts are back on", {
-      heading: "Payouts back on", button: "Open your dashboard", url: dashboardUrl, footer: help,
-      lines: [hi(name), "We've finished checking the donation. Your payouts are back on and go to your bank as usual."],
+    termsUpdated: (to, { name, date, termsUrl, dashboardUrl }) => send(to, "We've updated our terms", {
+      heading: "New terms", button: "Read the new terms", url: termsUrl, footer: help,
+      lines: [hi(name), "We've written full Terms of Service for myartist.page, in plain words. The main changes:",
+        "• Store rules for selling merch, and how fan money and chargebacks work.", "• A one-time safety check before a new artist's first payout.",
+        "• How to appeal if we ever pause something, and what we put right if we got it wrong.", "• You can't delete your account within 120 days of a fan's payment, and there's a limit on what we owe.",
+        `They apply to you from ${date}. Before then, open your dashboard and tap "I agree to the new terms". If you don't agree, you can cancel before that date. Carrying on using the site does not count as agreeing.`,
+        `Your dashboard: ${dashboardUrl}`],
+    }),
+    proofNeeded: (to, { name, artist, days, dashboardUrl, replyTo }) => send(to, "Please show us this page is yours", {
+      heading: "Proof needed", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: [hi(name), `Before your first payout, we check that each new page belongs to the artist it shows${artist ? ` (${artist})` : ""}, or to someone they allow to manage it. We couldn't confirm that yet.`,
+        "Please reply to this email within " + days + " days with one of these: a post on the artist's official Instagram, X or YouTube that links to your myartist.page page; a letter or email from the artist's manager or label; or proof that the bank account is in the artist's, manager's or label's name.",
+        `If we don't hear back within ${days} days, or the proof shows the page isn't yours, the donations waiting for your first payout go back to the fans who paid them. Money already paid to you is never taken back this way. You can also appeal: see myartist.page/terms, section 14.`],
+    }, replyTo),
+    fansRefunded: (to, { name, count, replyTo }) => send(to, "We've refunded the donations to your page", {
+      heading: "Donations refunded", footer: help,
+      lines: [hi(name), `We didn't get proof that this page belongs to the artist it shows, so ${count} donation${count === 1 ? "" : "s"} waiting for the first payout went back to the fans who paid, through Paystack.`, "If you think this is a mistake, reply to this email with your proof."],
+    }, replyTo),
+    payoutsResumed: (to, { name, dashboardUrl, first = false }) => send(to, first ? "Your donation payouts are switched on" : "Your payouts are back on", {
+      heading: first ? "Payouts switched on" : "Payouts back on", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: [hi(name), first ? "We've checked your new page. Donations that came in while we checked are on their way to your bank, and all future donations go to you automatically." : "We've finished checking the donation. Your payouts are back on and go to your bank as usual."],
     }),
     storePaused: (to, { name, why, dashboardUrl, replyTo }) => send(to, "Your store is paused", {
       heading: "Store paused", button: "Open your dashboard", url: dashboardUrl, footer: help,
@@ -323,6 +373,12 @@ export function makeMail(env, fetcher = fetch) {
     domainFailed: (to, { name, domain, refunded, dashboardUrl }) => send(to, `We couldn't get ${domain}`, {
       heading: "Domain not bought", button: "Try another name", url: dashboardUrl, footer: help,
       lines: [hi(name), `Sorry, we couldn't buy ${domain} for you.`, refunded ? "We've refunded your payment in full. Paystack usually returns it to your card within a few working days." : "We'll refund your payment in full within 2 working days."],
+    }),
+    // 30 days before we charge for another year of their domain (domains.js dailyCheck, Terms v2)
+    domainRenewing: (to, { name, domain, date, amount, dashboardUrl }) => send(to, `${domain} renews on ${date}`, {
+      heading: "Your domain renews soon", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: [hi(name), `${domain} renews for another year on ${date}. We'll charge ${amount} to the card you used for it.`,
+        "Want to stop it? Switch off renewal in your dashboard under Settings before that date. Nothing else changes."],
     }),
     domainRenewFailed: (to, { name, domain, expires, dashboardUrl }) => send(to, `Your payment for ${domain} didn't go through`, {
       heading: "Domain renewal failed", button: "Pay now", url: dashboardUrl, footer: help,
@@ -385,7 +441,7 @@ async function viaBrevo(env, fetcher, { to, subject, html, text, reply }) {
 export async function brevoKeepAlive(env, fetcher = fetch, now = new Date()) {
   if (!env.BREVO_API_KEY || !env.EMAIL_FROM) return "off";
   if (![1, 15].includes(now.getUTCDate())) return "not today";
-  const to = env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", brand = env.BRAND_NAME || "My Artiste Page";
+  const to = env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", brand = env.BRAND_NAME || "myartist.page";
   const msg = (subject, heading, lines) => ({ to, subject, html: emailHtml({ brand, heading, lines }), text: [heading, ...lines].join("\n\n") });
   try {
     await viaBrevo(env, fetcher, msg("Backup email check: working", "Backup email works", [

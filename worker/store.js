@@ -102,6 +102,13 @@ export function makeStore(env, fetcher = fetch) {
       if (!ids.length) return;
       await call(`/rest/v1/page_versions?id=in.(${ids.map(encodeURIComponent).join(",")})`, { method: "DELETE" });
     },
+    // --- Terms of Service acceptances (terms.js): kept even if the account is deleted, as proof ---
+    async addTermsAcceptance(row) {
+      await call("/rest/v1/terms_acceptances", { method: "POST", body: row });
+    },
+    async termsAccepted(email, version) {
+      return !!one(await call(`/rest/v1/terms_acceptances?select=id&email=eq.${encodeURIComponent(email)}&version=eq.${encodeURIComponent(version)}&limit=1`));
+    },
     async addOwnerLog(row) {
       await call("/rest/v1/owner_log", { method: "POST", body: row });
     },
@@ -122,6 +129,12 @@ export function makeStore(env, fetcher = fetch) {
     },
     async listFans(accountId) {
       return call(`/rest/v1/fans?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=10000`);
+    },
+    /** A fan's "Leave this list" link: removes them if the secret matches. Returns true if a row went. */
+    async leaveList(id, key) {
+      if (!/^\d{1,15}$/.test(String(id)) || !/^[A-Za-z0-9]{16,64}$/.test(String(key))) return false;
+      const rows = await call(`/rest/v1/fans?id=eq.${encodeURIComponent(id)}&leave_key=eq.${encodeURIComponent(key)}`, { method: "DELETE", headers: { Prefer: "return=representation" } });
+      return Array.isArray(rows) && rows.length > 0;
     },
     async removeFan(accountId, id) {
       await call(`/rest/v1/fans?account_id=eq.${encodeURIComponent(accountId)}&id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });

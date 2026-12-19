@@ -103,7 +103,7 @@ export function world({ status = "active", spotify = true } = {}) {
     async delete(k) { r2.delete(k); },
   };
   const env = { SITE_URL: "https://my-artiste-page.joshua.workers.dev", SUPABASE_URL: "https://p.supabase.co", SUPABASE_SERVICE_ROLE_KEY: "service",
-    PAYSTACK_SECRET_KEY: "sk_test_x", SPOTIFY_CLIENT_ID: spotify ? "id" : "", SPOTIFY_CLIENT_SECRET: spotify ? "secret" : "", PAGE_TEMPLATE: TEMPLATE, PHOTOS, OWNER_PAGES_CLAIMABLE: "yes" };
+    PAYSTACK_SECRET_KEY: "sk_test_x", SPOTIFY_CLIENT_ID: spotify ? "id" : "", SPOTIFY_CLIENT_SECRET: spotify ? "secret" : "", PAGE_TEMPLATE: TEMPLATE, PHOTOS, OWNER_PAGES_CLAIMABLE: "yes", PAYOUT_CHECK: "off" /* no settings table in this small world; check-terms.mjs covers the payout check */ };
   const call = (path, { method = "GET", body, token = "good", host = "my-artiste-page.joshua.workers.dev", raw, type } = {}) =>
     handle(new Request(`https://${host}${path}`, { method, headers: { ...(token && { Authorization: `Bearer ${token}` }), "Content-Type": type || "application/json" }, body: raw ?? (body ? JSON.stringify(body) : undefined) }), env, fetcher);
   return { mails, accounts, pages, fans, photos, r2, earnings, bookings, paystackCalls, env, call, fetcher };

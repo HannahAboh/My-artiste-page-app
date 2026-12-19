@@ -69,7 +69,7 @@ export function cardCheck(env) {
  * email saying the date and the amount, with a link to change the card or cancel. Monthly plans: 3 days before.
  * Yearly plans: 7 days before and again 3 days before. Each email goes out once per renewal.
  */
-export const RENEW_NOTICE = { monthly: [3], yearly: [7, 3] };
+export const RENEW_NOTICE = { monthly: [3], yearly: [30, 7, 3] }; // yearly 30 days too (Terms v2, California and FCCPC draft rules on yearly renewals)
 
 /** A Paystack transaction that went through. The sign-up card check counts even once we've refunded it
  *  (Paystack then calls it "reversed"). */
@@ -123,6 +123,18 @@ export function parseSpotify(input) {
   const type = m[1].toLowerCase();
   return { type, id: m[2], url: `https://open.spotify.com/${type}/${m[2]}` };
 }
+
+/** Round 3 review: a seal on payments WE started (HMAC of the email and amount with our Paystack secret). Someone
+ *  using our public Paystack key straight can't make one, so their ₦50 card checks are refunded and ignored. */
+export async function sealFor(env, ...parts) {
+  const key = String(env?.PAYSTACK_SECRET_KEY || env?.SEAL_KEY || "");
+  if (!key) return "";
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(parts.map(x => String(x ?? "").toLowerCase()).join("|")));
+  return [...new Uint8Array(sig)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+// one card (Paystack's authorization.signature) can start at most this many free months
+export const CHECKS_PER_CARD = 2, CARD_CHECKS = "card_checks";
 
 export function makeBilling({ store, paystack, mail, env, now = () => new Date() }) {
   const plans = planSettings(env);
@@ -222,11 +234,12 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     // pen test 2: one free month per person, however they spell their email
     try { const fkey = emailKey(email); if (fkey && (await store.findAccount({ free_key: fkey }))) return { error: "This email already had a free month. Log in instead.", signIn: true }; } catch (e) { console.warn("free_key not checked (run supabase/schema.sql)", e.message); }
     const amount = free.check[currency] || free.check.NGN;
+    const seal = await sealFor(env, "trial", email, amount, currency);
     const init = await paystack.initialize({
       email, amount, currency,
       callback_url: `${site}/welcome`,
       channels: ["card"],
-      metadata: { kind: PLAN_KIND, trial: true, plan, currency, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "",
+      metadata: { kind: PLAN_KIND, trial: true, ...(seal && { seal }), plan, currency, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "",
         ...(/^[0-9a-f]{64}$/.test(String(claimHash || "")) && { claim_hash: String(claimHash) }) }, // pen test 2: see /api/claim
     });
     return { url: init.authorization_url, reference: init.reference, trial: true, check: amount, currency };
@@ -281,6 +294,24 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const fresh = await store.addPayment({ reference: data.reference, account_id: acc?.id || null, email, plan: CHECK_PLAN, amount: data.amount, currency: data.currency || currency, paid_at: data.paid_at || data.paidAt || iso(now()) });
     if (!fresh && acc) return { account: acc, duplicate: true, trial: true };
     if (!acc) {
+      // Round 3 review: only card checks WE started (sealed in startTrial) make accounts. A check paid straight on
+      // Paystack with our public key (card testing with stolen cards) is refunded and ignored. And one card can
+      // start at most CHECKS_PER_CARD free months.
+      const refundOut = async why => {
+        try { await paystack.refund(data.reference); } catch (e) { if (!/already|fully refunded/i.test(e.message)) console.error("blocked card check refund failed", data.reference, e.message); }
+        console.error("card check outside the rules", data.reference, why);
+        return { ignored: why };
+      };
+      const want = await sealFor(env, "trial", email, data.amount, String(data.currency || currency).toUpperCase());
+      if (want && meta.seal !== want) return refundOut("card check we didn't start");
+      const sigKey = String(data.authorization?.signature || "");
+      if (sigKey) {
+        let cards = {}; try { cards = (await store.getSetting(CARD_CHECKS)) || {}; } catch {}
+        const seen = (cards[sigKey] || []).filter(e => e !== email);
+        if (seen.length >= CHECKS_PER_CARD) return refundOut("this card already started free months");
+        cards[sigKey] = [...seen, email].slice(-5);
+        try { await store.setSetting(CARD_CHECKS, cards); } catch {}
+      }
       // Pen test 3, 19 Dec: someone can pay the card check straight on Paystack with our public key, skipping /api/checkout.
       // So the sign-up rules are checked again here: public sign-ups open, and one free month per person.
       const why = await trialBlocked(email);
@@ -357,9 +388,10 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       return { account: acc, created: true };
     }
 
-    const wasDown = acc.status !== "active";
+    const held = await ownerHeld(acc);
+    const wasDown = acc.status !== "active" && !held;
     acc = await store.updateAccount(acc.id, {
-      plan, currency, status: "active", paid_until: later(acc.paid_until && new Date(acc.paid_until) > now() ? acc.paid_until : null, until),
+      plan, currency, status: held ? "locked" : "active", paid_until: later(acc.paid_until && new Date(acc.paid_until) > now() ? acc.paid_until : null, until),
       grace_until: null, reminders_sent: 0, last_reminder_at: null,
       paystack_customer: data.customer?.customer_code || acc.paystack_customer,
       ...(acc.beta && { beta: false }), // a beta tester who pays is a paying artist from now on
@@ -456,9 +488,10 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     // pen test 2: the renewal money must have come to us (a subscription can be split to someone's own account)
     const ref = data.transaction?.reference;
     if (ref) { const tx = await paystack.verify(ref).catch(() => null); if (tx && !paidToUs(tx)) return { ignored: "renewal went to a subaccount" }; }
-    const wasDown = acc.status !== "active";
+    const held = await ownerHeld(acc);
+    const wasDown = acc.status !== "active" && !held;
     const updated = await store.updateAccount(acc.id, {
-      status: "active", grace_until: null, reminders_sent: 0, last_reminder_at: null,
+      status: held ? "locked" : "active", grace_until: null, reminders_sent: 0, last_reminder_at: null,
       paid_until: later(acc.paid_until, data.subscription?.next_payment_date || null),
     });
     if (wasDown) await mail.restored(acc.email, { name: acc.full_name, site });
@@ -559,6 +592,49 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const updated = await store.updateAccount(acc.id, { cancel_at_period_end: true });
     try { await mail.planCancelled(acc.email, { name: acc.full_name, until: acc.paid_until, payUrl: renewUrl(acc), site }); } catch (e) { console.error("cancel email", e.message); }
     return { account: updated };
+  }
+
+  /**
+   * Free days back after a pause that was our mistake (Terms section 14, Joshua 19 Dec 2026). The paid-up date moves
+   * on by `days`; if Paystack charges their card on a plan, that plan is booked again on the same card so the next
+   * charge moves by the same days (Paystack can't move a charge date, so: stop the old one, start a new one).
+   * Returns { account, moved } or { error }. If Paystack won't rebook, the days still count here and support is told.
+   */
+  /** The owner paused this page (worker/owner.js "owner_paused"): paying keeps the plan going but must NOT bring the
+   *  page back (round 2 review, 19 Dec). The pause remembers "active" so Restore puts it back as a paid page. */
+  async function ownerHeld(acc) {
+    if (!acc || acc.status !== "locked") return false;
+    let paused;
+    try { paused = (await store.getSetting("owner_paused")) || {}; } catch { return true; } // can't tell: keep it paused (fails closed)
+    const mine = paused[acc.id];
+    if (!mine) return false;
+    try { paused[acc.id] = { ...mine, prev: { status: "active", grace_until: null } }; await store.setSetting("owner_paused", paused); } catch {}
+    return true;
+  }
+
+  async function addFreeDays(acc, days) {
+    days = Math.max(0, Math.min(366, Math.round(Number(days) || 0)));
+    if (!acc || !days) return { account: acc, moved: false };
+    const later = d => iso(Math.max(new Date(d || 0).getTime(), now().getTime()) + days * DAY);
+    const patch = { paid_until: later(acc.paid_until) };
+    if (acc.free_until && new Date(acc.free_until) > now()) patch.free_until = later(acc.free_until);
+    let moved = false;
+    if (acc.subscription_code && !acc.cancel_at_period_end) {
+      try {
+        const sub = await paystack.fetchSubscription(acc.subscription_code);
+        const auth = sub?.authorization?.authorization_code, plan = sub?.plan?.plan_code, customer = sub?.customer?.customer_code || acc.email;
+        if (!auth || !plan) throw new Error("no saved card or plan on the subscription");
+        const fresh = await paystack.createSubscription({ customer, plan, authorization: auth, start_date: patch.paid_until });
+        if (!fresh?.subscription_code) throw new Error("Paystack didn't return a new subscription");
+        try { await paystack.disableSubscription(acc.subscription_code, acc.subscription_token); } catch (e) { if (!/not active|already|cancel/i.test(e.message)) throw e; }
+        Object.assign(patch, { subscription_code: fresh.subscription_code, subscription_token: fresh.email_token || null, renew_notice: null });
+        moved = true;
+      } catch (e) {
+        console.error("free days: next charge not moved", acc.email, e.message);
+        try { await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { artist: acc.artist_name || acc.spotify_name || "", email: acc.email, page: acc.slug || "", topic: "Move a charge date by hand", message: `We added ${days} free days to ${acc.email}'s plan (now paid until ${patch.paid_until.slice(0, 10)}), but Paystack wouldn't move their next card charge: ${e.message}. Please check their subscription in Paystack.` }); } catch {}
+      }
+    }
+    return { account: await store.updateAccount(acc.id, patch), moved };
   }
 
   /** Changed their mind before the plan ran out: Paystack starts charging again on the same date. */
@@ -674,7 +750,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return log;
   }
 
-  return { plans, free, startFree, startTrial, startCheckout, handleEvent, confirmReference, checkPayment, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan };
+  return { plans, free, startFree, startTrial, startCheckout, handleEvent, confirmReference, checkPayment, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan, addFreeDays };
 }
 
 /** What the artist's own pages and dashboard need to know about their account. */

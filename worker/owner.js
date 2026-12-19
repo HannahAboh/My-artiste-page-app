@@ -20,6 +20,8 @@
 // to owner_log, and every Publish keeps a copy in page_versions so History can put an earlier version back.
 
 const DAY = 86400000;
+// Terms section 15: closing for breaking the Terms needs a warning and 14 days to answer (erase.js checks it)
+export const CLOSE_WARNINGS = "close_warnings", CLOSE_NOTICE_DAYS = 14;
 
 /** What the owner may change while editing as an artist, and how it shows in History ("" = shown as a version). */
 export const VIEW_AS_WRITES = {
@@ -60,7 +62,7 @@ export async function logOwner(store, accountId, action, at = new Date()) {
   } catch (e) { console.error("owner log not kept:", e.message); }
 }
 
-export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }) {
+export function makeOwner({ store, env, plans, isOwner, mail = null, billing = null, now = () => new Date() }) {
   const iso = d => new Date(d).toISOString();
   const restoreDays = () => Math.max(1, parseInt(env.RESTORE_DAYS ?? "7", 10) || 7);
   const root = String(env.ROOT_DOMAIN || "").trim();
@@ -69,6 +71,10 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
 
   async function pausedList() {
     try { return (await store.getSetting("owner_paused")) || {}; } catch { return {}; }
+  }
+  // "We'll close your account in 14 days" warnings (Terms section 15, round 3 review): { [account id]: { at, note } }
+  async function warnList() {
+    try { return (await store.getSetting(CLOSE_WARNINGS)) || {}; } catch { return {}; }
   }
 
   function kind(a, t) {
@@ -90,8 +96,8 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
 
   async function overview() {
     const t = now().getTime();
-    const [accounts, payments, domains, paused] = await Promise.all([
-      store.allAccounts(), store.allPayments(), store.paidDomains().catch(() => []), pausedList(),
+    const [accounts, payments, domains, paused, warned] = await Promise.all([
+      store.allAccounts(), store.allPayments(), store.paidDomains().catch(() => []), pausedList(), warnList(),
     ]);
     const byId = new Map(accounts.map(a => [a.id, a]));
     const artists = accounts.map(a => {
@@ -101,6 +107,7 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
         page: pageUrl(a.slug), country: a.country || "", currency: a.currency || "", plan: a.plan, status: k,
         joined: a.created_at || null, card: !!a.subscription_code, paidUntil: a.paid_until || null, freeUntil: a.free_until || null, graceUntil: a.grace_until || null,
         byYou: k === "paused" && !!paused[a.id], pausedAt: paused[a.id]?.at || null, you: isOwner(a, env), onboarded: !!a.onboarded,
+        warnedAt: warned[a.id]?.at || null, // closing warning sent (Terms section 15): delete for "Broke our Terms" 14 days after
         bank: !!a.payout_subaccount, // Nigerian artists with payouts (owner can stop / resume them, 19 Dec)
       };
     }).sort((x, y) => String(y.joined || "").localeCompare(String(x.joined || "")));
@@ -129,17 +136,48 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
     };
   }
 
-  /** Pause or Restore one artist's page. */
-  async function act(id, action) {
+  const PAUSE_WHY = new Set(["reports", "fraud", "fake", "content", "copyright", "other"]);
+  const dash = () => `${String(env.SITE_URL || "").replace(/\/$/, "")}${env.DASHBOARD_URL || "/dashboard"}`;
+  const support = () => env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com";
+
+  /**
+   * Pause or Restore one artist's page. Terms section 14 (19 Dec 2026): when the owner picks a reason (why), the
+   * artist is emailed what was paused, why, and how to appeal. Restoring emails them it's back; mistake = the pause
+   * was ours, so the paused days are added to their plan free (billing.addFreeDays moves their next card charge too).
+   * The automatic pause after 3 disputed donations (index.js) passes no why: it sends its own email.
+   */
+  async function act(id, action, { why = "", note = "", mistake = false } = {}) {
     const acc = id && (await store.findAccount({ id }));
     if (!acc) return { error: "That artist wasn't found. Refresh the page and try again." };
     if (isOwner(acc, env)) return { error: "This is your own account, so it can't be paused from here." };
     const paused = await pausedList();
     if (action === "pause") {
-      if (acc.status === "locked") return { ok: true };
-      await store.updateAccount(acc.id, { status: "locked" });
-      paused[acc.id] = { at: iso(now()), prev: { status: acc.status, grace_until: acc.grace_until || null } };
+      // already locked (unpaid): still record OUR pause, so paying later doesn't bring it back (round 3 review)
+      if (acc.status === "locked" && paused[acc.id]) return { ok: true };
+      if (acc.status !== "locked") await store.updateAccount(acc.id, { status: "locked" });
+      paused[acc.id] = { at: iso(now()), prev: { status: acc.status, grace_until: acc.grace_until || null }, ...(PAUSE_WHY.has(why) && { why }) };
       await store.setSetting("owner_paused", paused);
+      if (mail && PAUSE_WHY.has(why)) {
+        try { await mail.pagePaused(acc.email, { name: acc.full_name, why, note: String(note || "").slice(0, 600), dashboardUrl: dash(), replyTo: support() }); }
+        catch (e) { console.error("page paused email", acc.email, e.message); }
+      }
+      return { ok: true };
+    }
+    // Terms section 15: before closing an account for breaking the Terms (not fraud), tell the artist and give them
+    // 14 days to answer or fix it. Delete with "Broke our Terms" only works 14 days after this.
+    if (action === "warn") {
+      const warned = await warnList();
+      warned[acc.id] = { at: iso(now()), note: String(note || "").slice(0, 600) };
+      await store.setSetting(CLOSE_WARNINGS, warned);
+      if (mail?.closeWarning) {
+        try { await mail.closeWarning(acc.email, { name: acc.full_name, note: String(note || "").slice(0, 600), by: new Date(now().getTime() + CLOSE_NOTICE_DAYS * 864e5), dashboardUrl: dash(), replyTo: support() }); }
+        catch (e) { console.error("closing warning email", acc.email, e.message); }
+      }
+      return { ok: true };
+    }
+    if (action === "unwarn") {
+      const warned = await warnList();
+      if (warned[acc.id]) { delete warned[acc.id]; await store.setSetting(CLOSE_WARNINGS, warned); }
       return { ok: true };
     }
     if (action === "restore") {
@@ -155,9 +193,19 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
         const until = iso(now().getTime() + restoreDays() * DAY);
         patch = { status: "active", paid_until: until, grace_until: null, reminders_sent: 0, last_reminder_at: null, cancel_at_period_end: false, ...(!acc.subscription_code && { free_until: until }) };
       }
-      await store.updateAccount(acc.id, patch);
+      let fresh = await store.updateAccount(acc.id, patch);
+      // our mistake: the days it was paused come back free (whole days, at least 1)
+      let days = 0;
+      if (mistake && mine?.at && billing) {
+        days = Math.max(1, Math.ceil((now() - new Date(mine.at)) / DAY));
+        try { fresh = (await billing.addFreeDays(fresh || { ...acc, ...patch }, days)).account || fresh; } catch (e) { console.error("free days", acc.email, e.message); days = 0; }
+      }
       if (mine) { delete paused[acc.id]; await store.setSetting("owner_paused", paused); }
-      return { ok: true };
+      if (mail && mine) {
+        try { await mail.pageRestored(acc.email, { name: acc.full_name, days, dashboardUrl: dash(), replyTo: support() }); }
+        catch (e) { console.error("page restored email", acc.email, e.message); }
+      }
+      return { ok: true, days };
     }
     return { error: "Unknown button." };
   }

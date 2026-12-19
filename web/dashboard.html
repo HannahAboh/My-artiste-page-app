@@ -1474,11 +1474,11 @@ body.rail .rail-logo{height:26px;width:auto}
             <div class="pay-step">
               <span class="label">Where your money goes</span>
               <p class="note-line">This bank account receives all your donations and merch sales.</p>
-              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack sends it to this account the next working day.</p>
+              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack sends it to this account automatically, usually within a few working days.</p>
               <div class="field"><label for="f-bank">Bank</label><select id="f-bank" data-k="payBank"><option value="">Choose your bank</option><option>Access Bank</option><option>Ecobank</option><option>Fidelity Bank</option><option>First Bank</option><option>FCMB</option><option>GTBank</option><option>Kuda</option><option>Moniepoint</option><option>Opay</option><option>Palmpay</option><option>Polaris Bank</option><option>Stanbic IBTC</option><option>Sterling Bank</option><option>UBA</option><option>Union Bank</option><option>Wema Bank</option><option>Zenith Bank</option></select></div>
               <div class="field"><label for="f-acct">Account number</label><input id="f-acct" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10 digits" data-k="payNumber"></div>
               <div class="acct-name" id="acctName" aria-live="polite"></div>
-              <div class="field"><span class="lab">When we pay you</span><div class="seg" id="paySched2" hidden style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
+              <div class="field"><span class="lab">When you're paid</span><div class="seg" id="paySched2" hidden style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
               <span class="hint" id="paySchedHint2"></span></div>
             </div>
             <div class="sw-list pay-step">
@@ -1683,7 +1683,7 @@ body.rail .rail-logo{height:26px;width:auto}
         <span class="label hp-faq-l">Quick answers</span>
         <details class="card group fade faq"><summary><span class="sum-t"><span class="item-t">How do I make my changes show on my page?</span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="inner"><p class="small">Your changes are saved as a draft. Tap Publish at the bottom of the screen and fans see them straight away.</p></div></details>
         <details class="card group fade faq"><summary><span class="sum-t"><span class="item-t">How do fans pay me?</span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="inner"><p class="small">In Donations, add your bank account (Nigeria, Ghana, Kenya, South Africa or Côte d'Ivoire) or your own payment links if you live elsewhere. Fans then see pay buttons on your page.</p></div></details>
-        <details class="card group fade faq"><summary><span class="sum-t"><span class="item-t">When do I get my money?</span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="inner"><p class="small">Paystack usually sends it to your bank the next working day. Money paid through Stripe, PayPal, Cash App or Ko-fi goes straight to your account with them.</p></div></details>
+        <details class="card group fade faq"><summary><span class="sum-t"><span class="item-t">When do I get my money?</span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="inner"><p class="small">Paystack sends it to your bank automatically, usually within a few working days. A new artist's first payout waits for a one-time safety check. Money paid through Stripe, PayPal, Cash App or Ko-fi goes straight to your account with them.</p></div></details>
         <details class="card group fade faq"><summary><span class="sum-t"><span class="item-t">Can I change my email or password?</span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="inner"><p class="small">Yes. Go to Settings, then Your account. A new email only takes effect once you tap the link we send to it.</p></div></details>
         <details class="card group fade faq"><summary><span class="sum-t"><span class="item-t">Can I use my own .com?</span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="inner"><p class="small">Yes. Go to Settings, then Your web address, and type your domain. We'll show you two quick steps to connect it.</p></div></details>
         <details class="card group fade faq"><summary><span class="sum-t"><span class="item-t">How do I cancel?</span></span><span class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></span></summary><div class="inner"><p class="small">Go to Settings, then Plan and billing, and tap Cancel my plan. Your page stays live until the end of the time you've paid for.</p></div></details>
@@ -1912,6 +1912,39 @@ else {
   run.textContent = main.textContent;
   document.body.appendChild(run);
   document.documentElement.classList.add("live-ready");
+
+  // Terms of Service (19 Dec 2026): artists who haven't agreed to the current version see this box once per visit.
+  // Before the start date they can tap "Remind me later"; from then on the box stays until they agree.
+  // Agreeing is saved on the server with the version, time and device (worker/terms.js). Never shown to the owner viewing as them.
+  const T = me.terms;
+  if (T && !T.agreed && !me.viewAs) {
+    let later = false;
+    try { later = !T.mustNow && sessionStorage.getItem("map.termsLater") === T.version; } catch {}
+    if (!later) {
+      const starts = new Date(T.starts + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      const d = document.createElement("div");
+      d.className = "shipdlg"; d.id = "termsDlg"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-labelledby", "termsH");
+      d.innerHTML = `<div class="shipcard" style="gap:12px">
+        <div style="font-size:13px;color:var(--soft);font-weight:600">Please read</div>
+        <h2 id="termsH" style="margin:0;font-size:24px;line-height:1.2">We've updated our terms</h2>
+        <p style="margin:0">We've written full Terms of Service, in plain words. The main changes:</p>
+        <ul style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Store rules for selling merch</li><li>How fan money and chargebacks work</li><li>A one-time safety check before a new artist's first payout</li><li>How to appeal if we ever pause something</li><li>No deleting within 120 days of a fan's payment, and a limit on what we owe</li></ul>
+        <p style="margin:0;font-size:14px;color:var(--soft)">${T.mustNow ? "Please agree to keep editing your page. Your plan won't renew until you do." : `They apply to you from ${starts}. Until then, the old terms apply. If you don't agree, you can cancel before then.`}</p>
+        <a class="btn line" href="/terms" target="_blank" rel="noopener" style="text-align:center">Read the terms</a>
+        <button class="btn" type="button" id="termsOk">I agree to the new terms</button>
+        <p id="termsErr" role="alert" style="margin:0;font-size:14px;color:#b3261e" hidden></p>
+        ${T.mustNow ? "" : `<button type="button" id="termsLater" style="background:none;border:0;color:var(--soft);font:inherit;font-size:14px;cursor:pointer;padding:6px">Remind me later</button>`}
+      </div>`;
+      document.body.appendChild(d);
+      d.querySelector("#termsOk").addEventListener("click", async e => {
+        const b = e.currentTarget, err = d.querySelector("#termsErr");
+        b.disabled = true; err.hidden = true;
+        try { await api("/api/terms/accept", { signedIn: true, method: "POST", body: { version: T.version } }); d.remove(); }
+        catch (x) { err.textContent = x.message || "That didn't save. Please try again."; err.hidden = false; b.disabled = false; }
+      });
+      d.querySelector("#termsLater")?.addEventListener("click", () => { try { sessionStorage.setItem("map.termsLater", T.version); } catch {} d.remove(); });
+    }
+  }
 }
 
 </script>
@@ -2441,7 +2474,7 @@ function copy(text, msg){
   try { navigator.clipboard.writeText(text).then(() => { box.hidden = true; toast(msg); }, fallback); } catch(e){ fallback(); }
 }
 $("#copyEmails").addEventListener("click", () => copy(FANS.map(f => f[1]).join(", "), `${FANS.length} emails copied.`));
-const fansCsv = () => [["Name", "Email", "City", "Joined"], ...FANS.map(f => [f[0], f[1], f[2], fanWhen(f)])].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+let fansCsv = () => [["Name", "Email", "City", "Joined"], ...FANS.map(f => [f[0], f[1], f[2], fanWhen(f)])].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
 $("#copyCsv").addEventListener("click", () => copy(fansCsv(), "Copied. Paste it into Google Sheets or Excel."));
 $("#dlCsv").addEventListener("click", () => saveCsv("mailing-list.csv", fansCsv()));
 
@@ -3513,7 +3546,7 @@ renderEarn = function(){
     ? `<div class="stat"><b>${M(net)}</b><small>Total you've received</small></div><div class="stat"><b>${M(paid)}</b><small>Already in your bank</small></div><div class="stat"><b>${M(net - paid)}</b><small>On its way · ${nextPayout()}</small></div>`
     : `<div class="stat"><b>${M(net)}</b><small>Total you've received</small></div><div class="stat"><b>${M(HIST.money.reduce((a, r) => a + netOf("money", r), 0))}</b><small>From donations</small></div><div class="stat"><b>${M(HIST.order.reduce((a, r) => a + netOf("order", r), 0))}</b><small>From merch</small></div>`;
   $("#earnHow").innerHTML = ps
-    ? `<b>No need to withdraw.</b> Your money is sent to your bank automatically, usually the next working day. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`
+    ? `<b>No need to withdraw.</b> Your money is sent to your bank automatically, usually within a few working days. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`
     : `<b>No need to withdraw.</b> Fans pay you through your own links, so the money goes straight to your PayPal, Stripe, Cash App or Ko-fi account. Move it to your bank from there. Amounts below are after their fees.`;
   // each row: what you get after fees, and where the money is
   const rows = earnRows();
@@ -3564,10 +3597,10 @@ renderEarn = function(){
   if (!ps) return;
   const all = [...HIST.money.map(r => ["money", r]), ...HIST.order.map(r => ["order", r])];
   const net = all.reduce((a, [k, r]) => a + netOf(k, r), 0), paid = all.filter(([, r]) => isPaid(r)).reduce((a, [k, r]) => a + netOf(k, r), 0), M = n => fmtMoney2("money", n);
-  $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · paid to your bank the next working day</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
+  $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · paid to your bank automatically</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
   $("#earnHow").innerHTML = `<b>Your money is kept safe by Paystack</b> and sent to your bank ${sched() === "daily" ? "every working day" : "once a week"}. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`;
   $$("#paySched button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint").textContent = sched() === "daily" ? "Paystack sends each payment to your bank the next working day, automatically." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
+  $("#paySchedHint").textContent = sched() === "daily" ? "Paystack sends each payment to your bank automatically, usually within a few working days." : "Paystack pays it into your bank on its payout schedule, usually within a few working days. We never hold your money ourselves.";
   $$("#earnList .hrow-net .wait").forEach(el => { el.textContent = "In your balance"; });
 };
 $("#paySched").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
@@ -3576,7 +3609,7 @@ $("#paySched").addEventListener("click", e => { const b = e.target.closest("butt
 /* payout switch in Donations, kept in step with the one in Earnings */
 function renderSched2(){ if (!D() || !$("#paySched2")) return;
   $$("#paySched2 button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint2").textContent = sched() === "daily" ? "Paystack sends each payment to your bank the next working day, automatically." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
+  $("#paySchedHint2").textContent = sched() === "daily" ? "Paystack sends each payment to your bank automatically, usually within a few working days." : "Paystack pays it into your bank on its payout schedule, usually within a few working days. We never hold your money ourselves.";
   if ($("#earnNoSched")) $("#earnNoSched").hidden = usesPaystack(); }
 $("#paySched2").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
   D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderSched2(); renderEarn(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid once a week."); });
@@ -3715,7 +3748,7 @@ function renderProtect(){ if (!D() || !$("#merchProtect")) return;
       <li><b>Silence isn't a complaint.</b> If a fan never taps "I got it", it still counts as delivered after ${AUTO_DAYS} days.</li>
       <li><b>Reports need proof.</b> A fan has to give a reason, and photos if the item is damaged or wrong, within 3 days of delivery. Reports without proof are closed in your favour.</li>
       <li><b>You get to reply.</b> Send your tracking number or your rider's photo before anything is decided.</li>
-      <li><b>False reports get blocked.</b> Fans with repeated false reports can't order from any artist on our site.</li>
+      <li><b>False reports can get fans blocked.</b> We can stop fans who make false reports from ordering again.</li>
     </ol></div>`; }
 { const _p = renderPay; renderPay = function(){ _p(); renderProtect(); }; }
 // alerts: a problem report, and a fan who got their order
@@ -3921,8 +3954,8 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li>The fan taps "I got it". If not, it counts as delivered after 1 day (Bolt), 3 days (${ps ? "rider" : "local"} or pickup) or 21 days (courier).</li>
     </ol>
     <b>Buyer protection</b><ul class="small"><li>Fans pay only after you accept.</li><li>If it never arrives, or comes damaged or wrong, they can report it within 3 days.</li><li>You then show proof, send it again, or refund them within 7 days. Until then your store is paused.</li></ul>
-    <b>Seller protection</b><ul class="small"><li>Nobody can make you send anything before they've paid.</li><li>Your proof (tracking, trip screenshot or door photo) closes a false report in your favour.</li><li>Fans who make false reports are blocked from ordering from any artist.</li></ul>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank the next working day.</b></p>` : ""}
+    <b>Seller protection</b><ul class="small"><li>Nobody can make you send anything before they've paid.</li><li>Your proof (tracking, trip screenshot or door photo) closes a false report in your favour.</li><li>We can stop fans who make false reports from ordering again.</li></ul>
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank automatically, usually within a few working days.</b></p>` : ""}
   </details>`; };
 { const _e = renderEarn; renderEarn = function(){ _e(...arguments); const L = $("#earnList"); if (!L) return; $("#ordRules")?.remove();
   if (earnTab !== "money") L.insertAdjacentHTML("afterend", ordRules()); }; }
@@ -3944,7 +3977,7 @@ const storeState = () => D().storeStatus || "approved";
     <p class="small">The fan pays before you send anything. Your proof (tracking, a trip screenshot or a door photo) closes a false report in your favour.</p>
     <b class="pn-sub">Buyer protection</b>
     <p class="small">If it never arrives or comes damaged, the fan reports it. You show proof, or refund them in full within 7 days.</p>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank the next working day.</b></p>` : ""}
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank automatically, usually within a few working days.</b></p>` : ""}
   </div>`; }; }
 
 /* ---------- Merch, 18 Dec (Joshua): the delivery price is added to each order on Accept, pickup is "ready" then "collected",
@@ -4909,7 +4942,10 @@ if (LV.plans) Object.assign(PLANS, LV.plans);
 // Real fans, donations and booking requests instead of samples (filled again when new ones arrive, see Alerts below)
 function fillLists(){
   FANS.length = 0;
-  LV.fans.forEach(f => { const w = String(f.joined || "").slice(0, 16); FANS.push([f.email, f.email, "Your page", w.slice(0, 10), w]); });
+  LV.fans.forEach(f => { const w = String(f.joined || "").slice(0, 16); FANS.push([f.email, f.email, "Your page", w.slice(0, 10), w, f.leaveLink || ""]); });
+  // Terms v2 round 2: each fan's own "Leave this list" link goes in the spreadsheet, to put in every email you send them
+  fansCsv = () => [["Email", "Joined", "Unsubscribe link"], ...FANS.map(f => [f[1], fanWhen(f), f[5] || ""])].map(r => r.map(c => `"${String(c).replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"`).join(",")).join("\n");
+  { const p = document.querySelector('#dlCsv')?.closest('.card')?.querySelector('p.small'); if (p) p.textContent = "Every fan who joined, with the date and time they signed up. The spreadsheet has each fan's own unsubscribe link: put it in every email you send them, and stop emailing anyone who leaves."; }
   HIST.money.length = 0;
   LV.earnings.filter(e => e.kind === "donation").forEach(e => {
     HIST.money.push({ id: e.reference, who: e.fan || "A fan", email: e.fan && e.fan.includes("@") ? e.fan : "", amt: e.amount / 100, net: e.net / 100, note: "", when: String(e.paidAt).slice(0, 16), status: "Received" });
@@ -5090,7 +5126,7 @@ pnMoved = () => LV.moved;
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
 // View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
 myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";
-{ const _v = viewNote; viewNote = () => LV.me?.locked ? "Your page is paused, so your link shows \u201ccoming back soon\u201d until you pay." : _v(); }
+{ const _v = viewNote; viewNote = () => LV.me?.locked ? (LV.me.heldByUs ? "Your page is paused while we check something, so your link shows \u201ccoming back soon\u201d for now." : "Your page is paused, so your link shows \u201ccoming back soon\u201d until you pay.") : _v(); }
 renderMyPage();
 $("#signOut").addEventListener("click", () => { LV.signOut(); location.href = "/login"; });
 $$("[data-so]").forEach(b => b.addEventListener("click", () => { LV.signOut(); location.href = "/login"; }));
@@ -5247,8 +5283,15 @@ async function delOpen() {
       <div class="row"><button class="btn" type="button" data-del-orders>Open my orders</button><button class="btn line" type="button" data-del-x>Close</button></div>`;
     return;
   }
+  if (w.disputes || w.recent || w.held) {
+    delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">You can't delete just yet</h2>
+      <p class="small">${w.disputes ? "A fan's bank is checking one of your payments, so we have to keep your account until that's settled." : w.held ? "Some donations are waiting for your first-payout check. Once that's done, you can delete." : `A fan paid you in the last 120 days. Their bank can still ask for that money back, so you can delete 120 days after your last paid order or donation.`}</p>
+      <p class="small">You can still pause your plan in Settings so you aren't charged again. Questions? Use Help.</p>
+      <div class="row"><button class="btn line" type="button" data-del-x>Close</button></div>`;
+    return;
+  }
   delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Delete your page?</h2>
-    <p class="small">This deletes your page, photos, songs, mailing list, orders and login for good. Fans who open your link will see nothing. <b>This can't be undone.</b></p>
+    <p class="small">This deletes your page, photos, songs, mailing list and login for good. We keep a record of payments and orders, because the law and fans' banks need it. Fans who open your link will see nothing. <b>This can't be undone.</b></p>
     ${w.plan ? `<p class="small">Your plan stops too, so you won't be charged again.</p>` : ""}
     <div class="field"><label for="delType">Type DELETE to confirm</label><input id="delType" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE"></div>
     <p class="small ship-err" id="delErr" hidden></p>
@@ -5745,14 +5788,27 @@ ACT_KIND.reg = { nav: "page:g-shows", label: "Registrations", icon: '<rect x="3.
 }
 
 
+/* ---------- First payout check (Joshua, 19 Dec): tell new artists why donations haven't reached their bank yet ---------- */
+if (LV.me?.payoutCheck) {
+  const msg = "Your first payout is waiting for a one-time safety check that this page is really yours. Your money is safe with Paystack. Once approved (usually within 2 working days), it's paid to your bank, and all future donations go to you automatically.";
+  for (const id of ["paySchedHint", "paySchedHint2"]) {
+    const card = document.getElementById(id)?.closest(".card") || document.getElementById(id)?.parentElement;
+    if (card && !card.querySelector(".pay-check")) { const p = document.createElement("p"); p.className = "note-line pay-check"; p.style.cssText = "margin:10px 0 0;font-weight:600"; p.textContent = msg; card.appendChild(p); }
+  }
+}
+
 /* ---------- Page paused or payment due (Joshua, 14 Dec): the dashboard stays open, with a clear way to pay ---------- */
 {
   const me = LV.me, paused = !!me.locked, due = me.status === "past_due";
   if (paused || due) {
     const price = LV.planTotal || "", payUrl = me.payUrl;
     const longDate = t => (t ? new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "");
-    const title = paused ? (me.freeEnded ? "Your free month has ended" : "Your page is paused") : "Your payment didn't go through";
-    const text = paused
+    const held = paused && me.heldByUs;
+    const WHY = { reports: "problem reports or a payment dispute", fraud: "payments that may have used stolen cards", fake: "that this page really belongs to the artist it shows", content: "something on your page that may break our Terms", copyright: "a copyright complaint", other: "something on your account" };
+    const title = held ? "We've paused your page" : paused ? (me.freeEnded ? "Your free month has ended" : "Your page is paused") : "Your payment didn't go through";
+    const text = held
+      ? `We're checking ${esc(WHY[held.why] || WHY.other)}. Fans see "coming back soon" for now. Nothing is deleted, and your dashboard still works. We emailed you the details: to appeal, reply to that email with your proof within 14 days.`
+      : paused
       ? `Fans see "coming back soon" on your page. Pay ${esc(price)} to bring it back straight away. You can keep using your dashboard, and everything you change is saved.`
       : `Your page stays live until ${esc(longDate(me.graceUntil))}. Pay ${esc(price)} now to keep it up.`;
     const st = document.createElement("style");
@@ -5765,16 +5821,17 @@ body[data-tab="home"] .paybar{display:none}`;
     document.head.appendChild(st);
     const card = document.createElement("div");
     card.className = "card fade paycard"; card.id = "payCard";
-    card.innerHTML = `<span class="label">${paused ? "Your page is paused" : "Payment needed"}</span><h2>${esc(title)}</h2><p>${text}</p><a class="btn" href="${esc(payUrl)}">Pay ${esc(price)}</a>`;
+    card.innerHTML = `<span class="label">${paused ? "Your page is paused" : "Payment needed"}</span><h2>${esc(title)}</h2><p>${text}</p>${held ? `<a class="btn" href="/terms#appeals" target="_blank" rel="noopener">How appeals work</a>` : `<a class="btn" href="${esc(payUrl)}">Pay ${esc(price)}</a>`}`;
     const home = document.querySelector('[data-screen="home"] .head');
     if (home) home.after(card);
     const bar = document.createElement("div");
     bar.className = "paybar"; bar.id = "payBar";
-    bar.innerHTML = `<span>${paused ? "Your page is paused. Fans see “coming back soon”." : `Payment needed by ${esc(longDate(me.graceUntil))}.`}</span><a href="${esc(payUrl)}">Pay ${esc(price)}</a>`;
+    bar.innerHTML = held ? `<span>We've paused your page while we check something. Fans see “coming back soon”.</span><a href="/terms#appeals" target="_blank" rel="noopener">Appeal</a>`
+      : `<span>${paused ? "Your page is paused. Fans see “coming back soon”." : `Payment needed by ${esc(longDate(me.graceUntil))}.`}</span><a href="${esc(payUrl)}">Pay ${esc(price)}</a>`;
     document.querySelector("main.main")?.prepend(bar);
     if (paused) {
       const _rs = renderStatus;
-      renderStatus = function(){ _rs(); const l = $("#liveLabel"); if (l) l.innerHTML = `<span class="dot" style="background:#c2410c"></span>Paused until you pay`; };
+      renderStatus = function(){ _rs(); const l = $("#liveLabel"); if (l) l.innerHTML = `<span class="dot" style="background:#c2410c"></span>${held ? "Paused while we check" : "Paused until you pay"}`; };
       renderStatus();
     }
   }

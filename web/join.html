@@ -37,6 +37,8 @@
       <label class="field" id="emailBox"><span>Your email</span><input name="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com"><small>You'll log in with this. Your receipt goes here too.</small></label>
       <div class="msg" id="msg" role="alert" hidden></div>
       <div class="sum" id="sum" hidden><div><span id="sPlan">Monthly plan</span><span id="sP"></span></div><div><span>Paystack fee</span><span id="sF"></span></div><div id="sFree" hidden><span>First month</span><span class="ok">Free</span></div><div class="t"><span>Today</span><span id="sT"></span></div></div>
+      <label class="agree" id="agree" hidden><input type="checkbox" id="agreeBox"><span>I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and I've read the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span></label>
+      <p class="agree-err" id="agreeErr" role="alert" hidden>Please tick the box to agree to the terms first.</p>
       <button class="btn wide" id="go">Continue to payment</button>
       <p class="free-note" id="freeNote" hidden></p>
       <p class="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Secure card payment by Paystack. Cancel any time.</p>
@@ -182,6 +184,8 @@ document.addEventListener("click", e => {
 
 config().then(conf => {
   c = conf; addr = pageAddress(c);
+  // Terms of Service (19 Dec 2026): new artists tick "I agree" before they go on. Renewing artists already have an account.
+  $("#agree").hidden = !c.terms || !!q.get("renew");
   document.querySelectorAll("[data-pre]").forEach(e => { e.textContent = addr.pre; e.hidden = !addr.pre; });
   document.querySelectorAll("[data-suf]").forEach(e => { e.textContent = addr.suf; e.hidden = !addr.suf; });
   const curs = Object.keys(c.plans || {}), want = (q.get("currency") || "").toUpperCase();
@@ -214,19 +218,21 @@ signedInAs().then(u => {
     signOut(); w.hidden = true; $("#emailBox").hidden = false; f.email.value = ""; delete sb.dataset.off; if (sb.innerHTML) sb.hidden = false; f.email.focus();
   });
 });
+$("#agreeBox").addEventListener("change", () => { $("#agreeErr").hidden = true; $("#agree").classList.remove("bad"); });
 f.addEventListener("submit", async e => {
   e.preventDefault();
   const btn = $("#go"), msg = $("#msg");
   showMsg(msg, "");
   if (!nameOk) return showMsg(msg, "That page address is taken. Please try another, or leave it empty."), f.name.focus();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.value.trim())) return showMsg(msg, "Please check your email address."), f.email.focus();
+  if (!$("#agree").hidden && !$("#agreeBox").checked) { $("#agreeErr").hidden = false; $("#agree").classList.add("bad"); $("#agree").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
   busy(btn, true);
   try {
     // a secret only this browser knows: the "Payment successful" screen needs it to sign in (pen test 2, 18 Dec)
     const claim = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, "0")).join("");
     try { localStorage.setItem("map.claim", claim); } catch {}
     const claimHash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(claim))), b => b.toString(16).padStart(2, "0")).join("");
-    const r = await api("/api/checkout", { method: "POST", token: await maybeToken(), body: { claimHash, botCheck: await botToken(), plan: f.plan.value, currency: cur || (c && c.currency), email: f.email.value, renew: !!q.get("renew"), ...(beta && { invite }), pageName: cleanName(f.name.value).replace(/-+$/, "") } });
+    const r = await api("/api/checkout", { method: "POST", token: await maybeToken(), body: { claimHash, botCheck: await botToken(), plan: f.plan.value, currency: cur || (c && c.currency), email: f.email.value, renew: !!q.get("renew"), terms: c && c.terms && $("#agreeBox").checked ? c.terms : "", ...(beta && { invite }), pageName: cleanName(f.name.value).replace(/-+$/, "") } });
     // free first month with just an email: we've emailed them a link to get in (it also proves the email is theirs)
     if (r.checkEmail) {
       busy(btn, false);
@@ -241,6 +247,7 @@ f.addEventListener("submit", async e => {
   } catch (err) {
     busy(btn, false);
     if (err.data?.paused) return showSoon("");
+    if (err.data?.terms) { $("#agree").hidden = false; $("#agreeErr").hidden = false; $("#agree").classList.add("bad"); return; }
     showMsg(msg, err.message);
     if (err.data?.signIn) msg.insertAdjacentHTML("beforeend", ' <a href="/login">Log in</a>');
   }
