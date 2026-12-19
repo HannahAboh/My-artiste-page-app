@@ -175,7 +175,7 @@ details.group .inner{padding:4px 20px 22px;display:grid;gap:16px;border-top:1px 
 .field>label,.field>.lab{font:600 10px/1 var(--f);letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
 .hint{font-size:12.5px;color:var(--soft)}
 .err{font-size:12.5px;color:var(--bad);font-weight:600}
-input[type=text],input[type=email],input[type=url],input[type=date],input[type=time],textarea,select{width:100%;min-width:0;height:50px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--field);font:400 16px/1.4 var(--f);color:var(--ink);-webkit-appearance:none;appearance:none}
+input[type=text],input[type=tel],input[type=email],input[type=url],input[type=date],input[type=time],textarea,select{width:100%;min-width:0;height:50px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--field);font:400 16px/1.4 var(--f);color:var(--ink);-webkit-appearance:none;appearance:none}
 textarea{height:auto;min-height:110px;padding:14px 16px;resize:vertical;line-height:1.5}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a6c5f' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;padding-right:40px}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
@@ -790,6 +790,69 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .hrow .hst.new,.hst.new{background:var(--acc);color:#fff}
 .hrow .hst.off,.hst.off{background:var(--line);color:var(--soft)}
 .ord-due{margin:2px 0 0;font-size:14px;line-height:1.45}
+#ordSheet .ord-box{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0 2px;gap:10px}
+#ordSheet .ord-box>b:first-child{font-size:15px;font-weight:600}
+#ordSheet .small{font-size:13px;line-height:1.5}
+#ordSheet .ord-due,#ordSheet .ord-next{font-size:15px;line-height:1.5}
+#ordSheet .o-calm{display:grid;gap:0;padding:2px 2px 8px;font-size:15px;line-height:1.55;color:var(--ink)}
+#ordSheet .o-h{font:600 20px/1.3 var(--f);letter-spacing:0;text-transform:none;margin:0 0 6px}
+#ordSheet .o-p{margin:0 0 14px;font-size:15px;line-height:1.55;color:var(--ink)}
+#ordSheet .o-p b{font-weight:600}
+#ordSheet .o-sec{border-top:1px solid var(--line);padding:14px 0 6px}
+#ordSheet .o-sec .ord-box{padding:0;border:0;background:none}
+#ordSheet .o-q{margin:0 0 10px;font-size:15px;font-weight:600}
+#ordSheet .o-q2{margin-top:14px}
+#ordSheet .o-s{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--soft)}
+#ordSheet .o-ok{color:#1d7a45}
+#ordSheet .o-bad{color:#c0392b;font-weight:600}
+#ordSheet .okv{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+#ordSheet .okv:last-child{border-bottom:0}
+#ordSheet .okv span{color:var(--soft);font-size:13px;flex:none}
+#ordSheet .okv b{font-weight:400;text-align:right;min-width:0;overflow-wrap:anywhere}
+#ordSheet .o-main{display:block;width:100%;margin:18px 0 0;padding:15px;font-size:15px;font-weight:600;border-radius:99px;text-transform:none;letter-spacing:0}
+#ordSheet .o-wide{display:block;width:100%;margin:14px 0 0;padding:13px;font-size:15px;font-weight:600;text-align:center;text-transform:none;letter-spacing:0;border-radius:99px}
+#ordSheet .o-quiet{display:block;width:100%;margin:6px 0 0;padding:12px;border:0;background:none;color:var(--soft);font:600 14px/1.3 var(--f);cursor:pointer}
+#ordSheet .o-talk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 4px}
+#ordSheet .o-talk .btn{width:100%;padding:12px;font-size:14px;font-weight:600;text-align:center;text-transform:none;letter-spacing:0;border-radius:99px}
+#ordSheet .o-talk .btn:only-child{grid-column:1/-1}
+#ordSheet .o-lbl{margin:22px 0 2px;font-size:13px;color:var(--soft)}
+#ordSheet .ord-opts button{font-size:14px}
+/* calm Accept + Orders-only view (18 Dec 20:41) */
+#ordSheet .ca-q{margin:0 0 26px}
+#ordSheet .ca-l{display:block;margin:0 0 10px;font-size:14px;font-weight:600;color:var(--ink)}
+#ordSheet .ca-v{margin:0;font-size:15px;color:var(--ink)}
+#ordSheet .ca-s{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--soft)}
+#ordSheet .ca-err{margin:8px 0 0;font-size:13px;line-height:1.5;color:#c0392b;font-weight:600}
+#ordSheet .ca-in{width:100%;box-sizing:border-box;margin-top:10px;font:inherit;font-size:16px;color:var(--ink);padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card,#fff)}
+#ordSheet .ca-q > .ca-in:first-of-type{margin-top:0}
+#ordSheet .ca-more{margin-top:10px;font-size:13px;color:var(--soft)}
+#ordSheet .ca-more summary{cursor:pointer}
+#ordSheet .o-h + .o-p{margin-bottom:26px}
+#ordSheet .o-sec{border-top:0;padding:4px 0 10px}
+#ordSheet .ord-when-f label span{font-size:13px}
+/* status as quiet coloured text, not filled pills (Shopify / Apple order lists) */
+.oc-p{background:none !important;padding:0 !important;font:600 12px/1.3 var(--f) !important;color:var(--soft)}
+.oc-p.act{color:#C0244F}
+.oc-p.ok{color:#1d7a45}
+.screen.ord-mode .hist-tools,.screen.ord-mode #earnSum,.screen.ord-mode .ohint{display:none !important}
+.screen.ord-mode #earnStats,.screen.ord-mode #earnHow,.screen.ord-mode #earnSched,.screen.ord-mode #earnNoSched,.screen.ord-mode .head .sub,.screen.ord-mode #earnCsv{display:none !important}
+.ord-when .ord-range{margin:0;font-size:15px;line-height:1.45}
+.ord-when-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ord-when-f label{display:grid;gap:4px;font-size:13px;color:var(--soft);min-width:0}
+.ord-when-f .ow-day{grid-column:1/-1}
+.ord-when-f input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card,#fff);-webkit-appearance:none;appearance:none;min-height:44px}
+.ord-err{margin:0;color:#c0392b;font-size:14px;font-weight:600}
+.ord-when-l{display:grid;gap:2px;margin:0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.ord-when-l b,.rules-l span,.rec-l .small{font-size:13px;font-weight:400;color:var(--soft)}
+.ord-when-l b{font-weight:600}
+.ord-late{margin:0;font-size:14px;line-height:1.45;color:#a6461a}
+.ord-talk{display:flex;flex-wrap:wrap;gap:8px}
+.mx-rules{display:grid;gap:10px;padding-top:6px}
+.rules-l{margin:0;padding:0;list-style:none;display:grid;gap:0}
+.rules-l li{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
+.rules-l b{font-weight:600}
+.rec-l{display:grid;gap:3px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.rec-l.warn b{color:#a6461a}.rec-l.bad b{color:#c0392b}
 .ord-box{display:grid;gap:8px;padding:12px 14px;border-radius:12px;background:var(--field);border:1px solid var(--line);font-size:14px}
 .ord-box p{margin:0}
 .ord-opts{display:flex;flex-wrap:wrap;gap:8px}
@@ -817,6 +880,7 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .otabs i{font-style:normal;display:inline-block;min-width:19px;padding:1px 6px;margin-left:6px;border-radius:99px;background:#E02D66;color:#fff;font-size:11px;text-align:center}
 .otabs button.on i{background:#fff;color:var(--ink)}
 .otabs i.z{background:var(--line);color:var(--soft)}
+.opause{margin:0 0 12px;padding:10px 0;border-top:1px solid #f1c4c1;border-bottom:1px solid #f1c4c1;color:#a3271f;font-size:14px;line-height:1.45}.opause b{font-weight:600}
 .ohint{margin:0 0 10px}
 .olist{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card,#fff)}
 .orow{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:12px 14px;font-family:var(--f);cursor:pointer}
@@ -851,12 +915,15 @@ html.os-on,html.os-on body{overflow:hidden}
 .del-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0}
 .store-form{display:grid;gap:10px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .store-form input.bad{border-color:var(--bad,#d6382f)}
+#sfTop .store-form{margin:6px 0 4px}#sfBottom .sf-send{margin:16px 0 0;padding:14px 0 0;border-top:1px solid var(--line);border-bottom:0}.sf-step{font-size:16px}
 .sf-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .sf-list li{display:flex;gap:10px;align-items:flex-start;font-size:14px}.sf-list li small{display:block;opacity:.75}
 .sf-list i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;border:2px solid var(--line)}
 .sf-list li.ok i{background:#e7f5ec;color:#17603a;border-color:#bfe3cc}
 .sf-multi{margin:0 0 4px;font-weight:700;color:var(--acc-ink,var(--acc))}
 .sf-ticks{display:grid;gap:8px}
+.ord-chg{display:grid;gap:6px;margin-top:6px}
+.ord-chg .ord-opts button{font-size:13px}
 .sf-ticks button{appearance:none;display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card,#fff);border-radius:12px;padding:10px 12px;font:inherit;font-weight:700;color:inherit;cursor:pointer;min-height:46px}
 .sf-ticks i{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid currentColor;opacity:.6;display:grid;place-items:center;font-style:normal;font-size:14px}
 .sf-ticks button.on{border-color:currentColor}.sf-ticks button.on i{opacity:1;background:var(--acc);border-color:var(--acc);color:#fff}.sf-ticks button.on i::after{content:"✓"}
@@ -1178,7 +1245,7 @@ body.rail .rail-logo{height:26px;width:auto}
           <div class="tour-list">
             <button type="button" data-tour="alerts"><b>Alerts</b><span>The bell and red numbers for money, orders, bookings, fans and problems</span></button>
             <button type="button" data-tour="earn"><b>Earnings</b><span>Every donation and order, what you get after fees, and your balance</span></button>
-            <button type="button" data-tour="sched"><b>Weekly pay</b><span>When your money goes to your bank</span></button>
+            <button type="button" data-tour="sched"><b>When you're paid</b><span>When your money goes to your bank</span></button>
             <button type="button" data-tour="ship"><b>Mark an order as sent</b><span>Courier, dispatch rider, or by hand. Tracking number optional</span></button>
             <button type="button" data-tour="problem"><b>A fan reports a problem</b><span>What you see, and what happens if it isn't sorted</span></button>
             <button type="button" data-tour="protect"><b>Buyer protection</b><span>How it works, in Merch</span></button>
@@ -1401,7 +1468,7 @@ body.rail .rail-logo{height:26px;width:auto}
             <div class="pay-step">
               <span class="label">Where your money goes</span>
               <p class="note-line">This bank account receives all your donations and merch sales.</p>
-              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack keeps it safe and sends it to this account once a week.</p>
+              <p class="small">When a fan taps Support on your page, they pay through Paystack. Paystack sends it to this account the next working day.</p>
               <div class="field"><label for="f-bank">Bank</label><select id="f-bank" data-k="payBank"><option value="">Choose your bank</option><option>Access Bank</option><option>Ecobank</option><option>Fidelity Bank</option><option>First Bank</option><option>FCMB</option><option>GTBank</option><option>Kuda</option><option>Moniepoint</option><option>Opay</option><option>Palmpay</option><option>Polaris Bank</option><option>Stanbic IBTC</option><option>Sterling Bank</option><option>UBA</option><option>Union Bank</option><option>Wema Bank</option><option>Zenith Bank</option></select></div>
               <div class="field"><label for="f-acct">Account number</label><input id="f-acct" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10 digits" data-k="payNumber"></div>
               <div class="acct-name" id="acctName" aria-live="polite"></div>
@@ -1444,7 +1511,7 @@ body.rail .rail-logo{height:26px;width:auto}
               <p class="note-line" id="merchDelNone" hidden><b>Add at least one delivery option</b> (or switch on pickup). Your Store shows on your page once fans have a way to get their order.</p>
               <div class="mx-dels" id="merchDel"></div>
               <button class="btn line sm" type="button" id="merchDelAdd" style="justify-self:start">Add a delivery option</button>
-              <div class="sw-list"><div class="sw"><div class="t"><b>Fans can pick it up from me</b><span>Free. Fans don't pay for delivery and don't give an address.</span></div><label class="toggle"><input type="checkbox" id="merchPick" aria-label="Fans can pick it up from me"><span></span></label></div></div>
+              <div class="sw-list"><div class="sw"><div class="t"><b>Fans can pick it up from me</b><span>Free. Fans don't pay for delivery or give an address.</span></div><label class="toggle"><input type="checkbox" id="merchPick" aria-label="Fans can pick it up from me"><span></span></label></div></div>
               <div class="field" id="merchPickWhere" hidden><label>Where they pick it up <small class="opt">Optional</small></label><input type="text" id="f-pickWhere" maxlength="80" placeholder="For example, Lekki, Lagos (you'll arrange the exact place with them)"></div>
               <div class="ev-save"><button class="btn sm" type="button" id="merchDelSave">Save delivery</button><span id="merchDelPill"></span><span class="hint" id="merchDelSaveHint"></span></div>
             </div>
@@ -1491,7 +1558,7 @@ body.rail .rail-logo{height:26px;width:auto}
         </div>
         <div class="stats fade" id="earnStats"></div>
         <p class="note-line fade earn-how" id="earnHow"></p>
-        <p class="small earn-nosched" id="earnNoSched" hidden>Weekly payouts are for artists paid through Paystack (Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire). You're set up with your own payment links, so your money is already in your own account.</p>
+        <p class="small earn-nosched" id="earnNoSched" hidden>Automatic bank payouts are for artists paid through Paystack (Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire). You're set up with your own payment links, so your money is already in your own account.</p>
         <div class="card fade earn-sched" id="earnSched">
           <div class="field"><span class="lab">When you're paid</span><div class="seg" id="paySched" hidden style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
           <span class="hint" id="paySchedHint"></span></div>
@@ -2317,13 +2384,13 @@ function toSite(d){
       products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
         options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
         stock: p.stock === "" || p.stock == null ? null : +p.stock, stockAt:p.stockAt || "", left: p.stock === "" || p.stock == null ? null : +p.stock, soldOut:!!p.soldOut })),
-      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed" };
+      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed", whatsapp: (d.deliverySaved || {}).wa || "", ways: (d.deliverySaved || {}).ways || [], sendDays: (d.deliverySaved || {}).sendDays || 0 };
     // artists outside Nigeria: the same product view on the page, and Buy opens their own Stripe or PayPal link
     else o.shop = { mode:"links", currency:d.merchCurrency || "USD", endpoint:"",
       products: shown.filter(p => p.name && +p.price > 0).map(p => ({ id:p.id, name:p.name, price:+p.price, desc:p.desc || "",
         options: mxSized(p) ? String(p.options || "").split(",").map(x => x.trim()).filter(Boolean) : [], photos:(p.photos || []).filter(Boolean),
         link: mxLink(p, d), stock:null, left:null, soldOut:!!p.soldOut })).filter(p => p.link),
-      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed" };
+      delivery: shopDelivery(d), deliveryMode: shopDelivery(d)[0]?.each ? "each" : "fixed", whatsapp: (d.deliverySaved || {}).wa || "", ways: (d.deliverySaved || {}).ways || [], sendDays: (d.deliverySaved || {}).sendDays || 0 };
   }
   if (d.bookEmail) o.contact = { sample:false, email:d.bookEmail, cards:[["Bookings", d.bookEmail]] };
   return o;
@@ -2512,8 +2579,8 @@ function renderDelivery(){
   $("#merchDelReq").textContent = ps ? "Required" : "Optional"; $("#merchDelReq").classList.toggle("req", ps);
   $("#merchDelHint").textContent = ps ? "How fans get their order. At checkout they choose one, and its price is added to their order. You send the order yourself."
     : "Shown to fans on each product, so they know the cost before they pay. Your payment link collects the money, so add the delivery price to it (Stripe can ask for the address and add shipping for you).";
-  $("#merchIntro").textContent = ps ? "Fans pick a product on your page and pay with Paystack. The money goes to the account in Donations. You'll get an alert for every order so you can send it out."
-    : "Fans pick a product on your page and tap Buy now, which opens your own Stripe or PayPal payment page. They pay you directly, in your currency, and you send the order out.";
+  $("#merchIntro").textContent = ps ? "Fans order from your page and pay with Paystack after you accept. The money goes to the account in Donations, and we tell you about every order."
+    : "Fans order from your page. After you accept, they pay you directly with your own PayPal or Stripe link.";
   delStatus();
 }
 $("#merchDel").addEventListener("input", e => { const row = e.target.closest(".mx-del"), x = row && D().delivery.find(y => y.id === row.dataset.id); if (!x) return;
@@ -2572,14 +2639,14 @@ function renderMerch(){
   const mo = merchCurOptions(); if (!mo.includes(d.merchCurrency)) d.merchCurrency = mo[0];
   $("#merchCur").innerHTML = mo.map(c => `<option value="${c}"${c === d.merchCurrency ? " selected" : ""}>${CUR[c][0]} (${CUR[c][1].trim()})</option>`).join(""); $("#merchCur").disabled = mo.length < 2;
   $("#merchCurHint").innerHTML = (usesPaystack()
-    ? `Paystack takes card payments for your store in ${CUR[mo[0]][0].toLowerCase()}. Fans abroad still pay by card, and your page shows them about how much it is in their own money.`
-    : "Pick the money your fans pay in. Use the same currency in your Stripe or PayPal payment links.")
-    + ` The choices follow your country, which you can change in <button class="link" type="button" data-nav-x="page:g-payouts">Donation/Payout</button>.`;
+    ? `Fans abroad still pay by card, and see about how much it is in their own money.`
+    : "Use the same currency in your PayPal or Stripe links.")
+    + ` The choices follow your country in <button class="link" type="button" data-nav-x="page:g-payouts">Donation/Payout</button>.`;
   $("#merchTip").innerHTML = !usesPaystack()
-    ? "<b>Tip:</b> Stripe and PayPal keep a small fee from each sale, usually about 3% plus a few cents. Add it to your price so you don't lose profit."
+    ? "PayPal and Stripe keep about 3% plus a few cents of each sale. Add it to your price so you don't lose profit."
     : d.payCountry === "NG" || !d.payCountry
-    ? "<b>Tip:</b> Paystack keeps a small fee from each sale: 1.5% + ₦100 for Nigerian cards (no ₦100 under ₦2,500, and never more than ₦2,000), or 3.9% + ₦100 for cards from abroad. Add it to your price so you don't lose profit."
-    : "<b>Tip:</b> Paystack keeps a small fee from each sale, usually under 4%. Add it to your price so you don't lose profit.";
+    ? "Paystack keeps 1.5% + ₦100 of each sale (no ₦100 under ₦2,500, never more than ₦2,000). Add it to your price so you don't lose profit."
+    : "Paystack keeps under 4% of each sale. Add it to your price so you don't lose profit.";
   $("#merchOff").hidden = d.sections.store !== false;
   renderPaySummary();
   d.merch.forEach(p => { if (p.saved === undefined) p.saved = Object.keys(mxNeed(p, d)).length ? null : mxSnap(p); });
@@ -2798,7 +2865,9 @@ function renderPay(){
 function donFeeText(){
   const d = D(), a = (d.supAmounts || []).find(n => +n > 0); if (!a) return "";
   if (!usesPaystack()) return `Stripe and PayPal keep a small fee from each payment, usually about 3% plus a few cents. <i>Estimate</i>`;
-  if (d.supCurrency === "NGN") return `On a ${naira(a)} donation you'll receive about <b>${naira(a - paystackFee(a, "local"))}</b> after Paystack's fee. <i>Estimate</i>`;
+  // fans pay Paystack's fee on top (Joshua, 19 Dec 2026), so the artist receives the whole amount
+  if (d.supCurrency === "NGN") { let t = Math.ceil(a / 0.985); if (t >= 2500) t = Math.ceil((+a + 100) / 0.985); t = Math.min(t, +a + 2000); while (t - paystackFee(t, "local") < a) t++;
+    return `Fans pay Paystack's fee on top, so you receive the full amount. On a ${naira(a)} donation the fan pays <b>${naira(t)}</b> and you get <b>${naira(a)}</b>.`; }
   if (d.supCurrency === "USD") return `On a $${a} donation you'll receive about <b>$${(a * (1 - PAYSTACK_FEES.intl.pct)).toFixed(2)}</b> after Paystack's fee. <i>Estimate</i>`;
   return `Paystack keeps a small fee from each payment, usually under 4%. <i>Estimate</i>`;
 }
@@ -3324,11 +3393,14 @@ function waNum(phone){ const raw = String(phone || "").trim(), d = raw.replace(/
   return d; }
 const ordPhone = r => r.phone || (String(r.addr || "").split(" · ").find(x => /\d{6,}/.test(x.replace(/\D/g, ""))) || "");
 const ordPayUrl = r => r.payUrl || `https://myartist.page/p/${String(D()?.name || "artist").toLowerCase().replace(/[^a-z0-9]+/g, "-")}?order=${r.id}`;
-function ordSendBox(r, f){
+// pay links are never sent in chats (Joshua, 18 Dec: look-alike links on WhatsApp are a common scam). Fans pay only from
+// their order page on the artist's own site, reached from our email or "Track an order".
+function ordSendBox(r, f){ return ""; }
+function ordSendBoxOld(r, f){
   const url = ordPayUrl(r), num = waNum(ordPhone(r)), artist = D()?.name || "the artist";
   const msg = `Hi ${String(r.who || "").split(" ")[0]}, ${artist} here. I've accepted your order ${r.id}. You can pay here: ${url}`;
   return `<div class="ord-box ord-send"><b>Make sure ${f} gets the pay link</b><p class="small">We've emailed it to ${f}. You can also send it yourself, in case the email went to spam.</p>
-    <div class="row">${num ? `<a class="btn line sm" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Send on WhatsApp</a><a class="btn line sm" href="sms:${num ? "+" + num : ""}?&body=${encodeURIComponent(msg)}">Send by text</a>` : ""}<button class="btn line sm" type="button" data-ord-copy="${esc(url)}">Copy link</button></div></div>`; }
+    <div class="row">${num ? `<a class="btn line sm" href="https://wa.me/${num}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Send on WhatsApp</a>` : ""}<button class="btn line sm" type="button" data-ord-copy="${esc(url)}">Copy link</button></div></div>`; }
 document.addEventListener("click", async e => { const b = e.target.closest("[data-ord-copy]"); if (!b) return;
   try { await navigator.clipboard.writeText(b.dataset.ordCopy); toast("Link copied. Paste it in a message to your fan."); }
   catch (er) { window.prompt("Copy this link:", b.dataset.ordCopy); } });
@@ -3336,7 +3408,7 @@ document.addEventListener("click", async e => { const b = e.target.closest("[dat
 /* ---------- payout schedule: Paystack keeps the artist's balance and pays it out daily or weekly ---------- */
 // Real version: sets settlement_schedule on the artist's Paystack subaccount ("auto" = daily, "weekly").
 // weekly for everyone since 18 Dec 2026 (Paystack can only take back a chargeback before the money is paid out)
-const sched = () => "weekly";
+const sched = () => "daily"; // Paystack pays split payments out the next working day (Paystack support, 18 Dec)
 function nextPayoutFor(){ const t = new Date(TODAY);
   if (sched() === "daily"){ do { t.setDate(t.getDate() + 1); } while ([0, 6].includes(t.getDay())); }
   else { do { t.setDate(t.getDate() + 1); } while (t.getDay() !== 5); }
@@ -3350,10 +3422,10 @@ renderEarn = function(){
   if (!ps) return;
   const all = [...HIST.money.map(r => ["money", r]), ...HIST.order.map(r => ["order", r])];
   const net = all.reduce((a, [k, r]) => a + netOf(k, r), 0), paid = all.filter(([, r]) => isPaid(r)).reduce((a, [k, r]) => a + netOf(k, r), 0), M = n => fmtMoney2("money", n);
-  $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · paid to your bank once a week</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
+  $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · paid to your bank the next working day</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
   $("#earnHow").innerHTML = `<b>Your money is kept safe by Paystack</b> and sent to your bank ${sched() === "daily" ? "every working day" : "once a week"}. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`;
   $$("#paySched button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
+  $("#paySchedHint").textContent = sched() === "daily" ? "Paystack sends each payment to your bank the next working day, automatically." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
   $$("#earnList .hrow-net .wait").forEach(el => { el.textContent = "In your balance"; });
 };
 $("#paySched").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
@@ -3362,7 +3434,7 @@ $("#paySched").addEventListener("click", e => { const b = e.target.closest("butt
 /* payout switch in Donations, kept in step with the one in Earnings */
 function renderSched2(){ if (!D() || !$("#paySched2")) return;
   $$("#paySched2 button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint2").textContent = sched() === "daily" ? "Each working day, we send yesterday's money to your bank." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
+  $("#paySchedHint2").textContent = sched() === "daily" ? "Paystack sends each payment to your bank the next working day, automatically." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
   if ($("#earnNoSched")) $("#earnNoSched").hidden = usesPaystack(); }
 $("#paySched2").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
   D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderSched2(); renderEarn(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid once a week."); });
@@ -3373,7 +3445,10 @@ $("#paySched2").addEventListener("click", e => { const b = e.target.closest("but
 // Real version: saved on the order in Supabase; the fan's tracking page reads the same record.
 const AUTO_DAYS = 21, REPORT_DAYS = 14, SORT_DAYS = 7;
 // counts as delivered: Bolt / inDrive 1 day, rider, local delivery and pickup 3 days, courier 21 days (same as worker/shop.js AUTO_DAYS)
-const autoDaysOf = sh => ({ bolt: 1, rider: 3, pickup: 3 })[sh?.method] || AUTO_DAYS;
+const autoDaysOf = (sh, r) => { const base = ({ bolt: 1, rider: 3, pickup: 3 })[sh?.method] || AUTO_DAYS;
+  // couriers have no time limit (19 Dec): 21 days, or 7 days after the "arrives by" day if that's later (same as worker/shop.js autoDaysFor)
+  const arrive = r?.whenDel?.arrive; if ((sh?.method || "courier") !== "courier" || !arrive || !sh?.at) return base;
+  return Math.max(base, Math.ceil((new Date(arrive + "T23:59:59Z") - new Date(sh.at)) / 864e5) + 7); };
 const SHIP_SAMPLE = {
   o3:{ ship:{ method:"courier", courier:"GIG Logistics", tracking:"GIG-582913", at:"2026-11-26" }, got:"2026-11-27" },
   o4:{ ship:{ method:"rider", riderName:"Tunde", riderPhone:"0803 555 0142", at:"2026-11-12" }, problem:{ why:"It never arrived", msg:"The rider said he'd come on Friday but nobody came.", at:"2026-11-26" } },
@@ -3395,10 +3470,10 @@ function ordState(r){
   if (probOf(r)) return "Problem";
   if (SHIP_SAMPLE[r.id]?.got) return "Delivered";
   if (sh.courierDelivered) return "Delivered";
-  return addD(sh.at, autoDaysOf(sh)) <= TODAY ? "Delivered" : "Sent";
+  return addD(sh.at, autoDaysOf(sh, r)) <= TODAY ? "Delivered" : "Sent";
 }
 function shipText(sh){
-  if (sh.method === "rider") return `Dispatch rider${sh.riderName ? ` <b>${esc(sh.riderName)}</b>` : ""}${sh.riderPhone ? ` · ${esc(sh.riderPhone)}` : ""}`;
+  if (sh.method === "rider") return `${usesPaystack() ? "Dispatch rider" : "Local delivery"}${sh.riderName ? ` <b>${esc(sh.riderName)}</b>` : ""}${sh.riderPhone ? ` · ${esc(sh.riderPhone)}` : ""}`;
   if (sh.method === "pickup") return `By hand or pickup${sh.note ? ` · ${esc(sh.note)}` : ""}`;
   return `Courier${sh.courier ? ` <b>${esc(sh.courier)}</b>` : ""}${sh.tracking ? ` · tracking ${esc(sh.tracking)}` : " · no tracking number"}`;
 }
@@ -3413,8 +3488,8 @@ histRow = function(k, r){
     const got = SHIP_SAMPLE[r.id]?.got;
     const when = got ? `${first(r)} confirmed it arrived on ${fmtD(got)}.`
       : sh.courierDelivered ? `<span class="proof-ok">✓ ${esc(sh.courier || "The courier")} tracking shows it was delivered on ${fmtD(sh.courierDelivered)}. That's your proof.</span>`
-      : st === "Delivered" ? `Counted as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh)))}. No problem was reported.`
-      : st === "Sent" ? `Waiting for ${first(r)} to tap "I got it". If there's no problem, it counts as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh)))}.` : "";
+      : st === "Delivered" ? `Counted as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh, r)))}. No problem was reported.`
+      : st === "Sent" ? `Waiting for ${first(r)} to tap "I got it". If there's no problem, it counts as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh, r)))}.` : "";
     track = `<div class="trk-line"><span class="trk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span><span>Sent ${fmtD(sh.at)} · ${shipText(sh)}${when ? `<br><span class="small">${when}</span>` : ""}</span></div>`;
   }
   if (pr){
@@ -3529,7 +3604,7 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-tour
    artist's own PayPal/Stripe link for artists elsewhere (the artist taps "I've been paid"). A decline or a cancel
    before paying needs no refund. After payment, buyer and seller protection work as before.
    r.state: "request" | "await" (accepted, waiting for payment) | "declined" | "cancelled" | "expired" | undefined (paid) */
-const ORD_WAIT_H = 24;
+const ORD_WAIT_H = 24, ORD_ANS_H = 24; // pay within 24 hours; accept within 24 hours (store rules, 18 Dec)
 const UNPAID = r => ["request", "await", "declined", "cancelled", "expired"].includes(r.state);
 const SEND_WAYS = () => usesPaystack()
   ? [["courier", "Courier"], ["bolt", "Bolt Send / inDrive"], ["rider", "Dispatch rider"], ["pickup", "Pickup"]]
@@ -3558,16 +3633,16 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
       <p class="small hrow-x">${esc(r.who)} · ${/^Pick/.test(r.addr || "") ? "" : "Send to: "}${esc(r.addr)}</p>`;
     let body = "";
     if (st === "Request"){
-      const pick = ordPick[r.id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
+      const pick = ordPick[r.id] || r.plan || wayGuess(r);
       body = ordDecl[r.id] ? `<div class="ord-box"><b>Why can't you take it?</b>
           <div class="ord-opts">${["Out of stock", "Can't deliver there", "Something else"].map(x => `<button type="button" data-ord-why="${r.id}" data-v="${esc(x)}" class="${ordDecl[r.id] === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
           <p class="small">${f} hasn't paid anything, so there's nothing to refund. We'll tell ${f} for you.</p>
           <div class="row"><button class="btn sm" type="button" data-ord-decline="${r.id}">Decline order</button><button class="btn line sm" type="button" data-ord-keep="${r.id}">Go back</button></div></div>`
-        : `<p class="ord-due">Answer by <b>${fmtT(inH(r.when, ORD_WAIT_H))}</b>. ${f} hasn't paid yet: they pay once you accept.</p>
-          ${r.pickup || r.opt === "Pickup" ? "" : `<div class="ord-box"><b>How will you send it?</b><div class="ord-opts">${SEND_WAYS().map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
+        : `<p class="ord-due">Answer by <b>${fmtT(inH(r.when, ORD_ANS_H))}</b>. ${f} hasn't paid yet: they pay once you accept.</p>
+          ${r.pickup || r.opt === "Pickup" ? "" : `<div class="ord-box"><b>How will you send it?</b><div class="ord-opts">${SEND_WAYS().filter(([v]) => wayOk(r, v)).map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div></div>`}
           ${ordFeeBox(r, pick)}
           <div class="row"><button class="btn sm" type="button" data-ord-accept="${r.id}">Accept order</button><button class="btn line sm" type="button" data-ord-no="${r.id}">Out of stock? Decline</button></div>
-          <p class="small ord-fine">If you don't answer in ${ORD_WAIT_H} hours, the order is cancelled and ${f} is told. Nobody pays anything.</p>`;
+          <p class="small ord-fine">If you don't answer in 24 hours, the order is cancelled and ${f} is told. It counts on your store's record.</p>`;
     } else if (st === "Awaiting"){
       const by = fmtT(inH(r.acceptedAt || r.when, ORD_WAIT_H));
       body = usesPaystack()
@@ -3577,7 +3652,7 @@ Object.assign(ST_CHIP, { Request:["new", "New order"], Awaiting:["sent", "Waitin
            <div class="row"><button class="btn sm" type="button" data-ord-paid="${r.id}">I've been paid</button></div></div>`;
       body += ordSendBox(r, f);
     } else {
-      const why = st === "Declined" ? `You declined it${r.why ? `: ${esc(r.why.toLowerCase())}` : ""}.` : st === "Cancelled" ? `${f} cancelled it before paying.` : `Cancelled: nobody answered or paid within ${ORD_WAIT_H} hours.`;
+      const why = st === "Declined" ? `You declined it${r.why ? `: ${esc(r.why.toLowerCase())}` : ""}.` : st === "Cancelled" ? `${f} cancelled it before paying.` : `Cancelled: nobody answered or paid in time.`;
       body = `<p class="small ord-fine">${why} No money was taken, so there's nothing to refund.</p>`;
     }
     return `<div class="hrow ${["Declined", "Cancelled", "Expired"].includes(st) ? "ord-done" : ""}">${top}${body}<p class="hrow-meta">Ordered ${fmtWhen(r.when)}${r.email ? ` · <a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ""}</p></div>`;
@@ -3604,9 +3679,10 @@ document.addEventListener("click", async e => {
   if (t.dataset.ordKeep){ delete ordDecl[id]; return again(); }
   t.disabled = true;
   try {
-    if (t.dataset.ordAccept){ const way = ordPick[id] || r.plan || (r.pickup ? "pickup" : /lagos|abuja|ibadan|port harcourt/i.test(r.addr) && usesPaystack() ? "bolt" : "courier");
+    if (t.dataset.ordAccept){ const way = ordPick[id] || r.plan || wayGuess(r);
       const fee = ordFeeOf(r, way);
       if (fee === null){ ordFeeTried[id] = true; again(); $(`[data-ord-fee="${id}"]`)?.focus(); t.disabled = false; toast("Add the delivery price first."); return; }
+      const we = typeof ordWhenErr === "function" ? ordWhenErr(r, way) : ""; if (we){ ordWhenTried[id] = true; again(); t.disabled = false; toast(we); return; }
       await ordAccept(r, way, fee, (ordLink[id] || "").trim());
       toast(`Accepted. ${String(r.who).split(" ")[0]} can pay now. ${usesPaystack() ? "We'll tell you when they've paid." : "Check your PayPal or Stripe."}`); }
     if (t.dataset.ordDecline){ await ordDeclineFn(r, ordDecl[id]); delete ordDecl[id]; toast(`Declined. We've told ${String(r.who).split(" ")[0]}. Nothing was charged.`); }
@@ -3622,7 +3698,8 @@ document.addEventListener("click", async e => {
   $('.ship-f[data-how="rider"]').insertAdjacentHTML("afterend", `<div class="ship-f" data-how="bolt" hidden>
       <div class="field"><label for="shipTrip">Trip share link <i>Optional</i></label><input id="shipTrip" type="text" autocomplete="off" placeholder="Paste the link from Bolt or inDrive"><span class="hint">Lets your fan follow the trip live.</span></div>
       <div class="field"><label for="shipDriver">Driver's name</label><input id="shipDriver" type="text" placeholder="For example Emeka"></div>
-      <div class="field"><label for="shipPlate">Plate number</label><input id="shipPlate" type="text" autocomplete="off" placeholder="For example ABJ 123 XY"></div>
+      <div class="field"><label for="shipPlate">Car and plate number</label><input id="shipPlate" type="text" autocomplete="off" placeholder="For example Toyota Corolla · KJA 123 XY"></div>
+      <div class="field"><label for="shipDriverPhone">Driver's phone</label><input id="shipDriverPhone" type="text" inputmode="tel" autocomplete="off" placeholder="For example 0801 234 5678"><span class="hint">Your fan gets a Call button for the driver.</span></div>
       <p class="small ship-tip">Recommended: when Bolt or inDrive says the trip is done, take a screenshot and add it below, now or later. You don't need anything from the driver.</p></div>`);
   // Courier: a list to pick from (so the fan gets the right "Track my parcel" page); "Other" asks for the name + tracking page link
   const cIn = $("#shipCourier"), cField = cIn.closest(".field");
@@ -3654,8 +3731,12 @@ document.addEventListener("click", async e => {
   const _open = openShip;
   openShip = function(id){ _open(id); const r = ordFind(id), sh = shipOf(r) || {};
     if (!shipOf(r) && r?.plan){ shipHow = r.plan === "bolt" && !usesPaystack() ? "courier" : r.plan; }
-    $("#shipTrip").value = sh.trip || ""; $("#shipDriver").value = sh.driver || ""; $("#shipPlate").value = sh.plate || ""; $("#shipLink").value = sh.link || "";
+    $("#shipTrip").value = sh.trip || ""; $("#shipDriver").value = sh.driver || ""; $("#shipPlate").value = sh.plate || ""; if ($("#shipDriverPhone")) $("#shipDriverPhone").value = sh.driverPhone || ""; $("#shipLink").value = sh.link || "";
     $("#shipPhoto").value = ""; $("#shipPhotoHas").hidden = !sh.photo;
+    // what they chose on Accept fills itself in: the courier, and where to collect a pickup
+    const wd = r?.whenDel || {};
+    if (!shipOf(r) && wd.courier && !$("#shipCourier").value.trim()) $("#shipCourier").value = wd.courier;
+    if (!shipOf(r) && wd.place && !$("#shipNote").value.trim()) $("#shipNote").value = `${wd.place}, ${whenLine(wd, "pickup").replace(/^Pickup at .*? on /, "").replace(/\.$/, "")}`;
     shipShow(); };
   // the sample keeps a note that a photo was added (the live dashboard uploads it)
   let samplePhoto = false;
@@ -3672,8 +3753,8 @@ document.addEventListener("click", async e => {
     if (shipHow !== "bolt") return;
     e.stopImmediatePropagation();
     const v = k => $(k).value.trim(), r = ordFind(shipId), was = shipOf(r);
-    if (!v("#shipDriver") || !v("#shipPlate")){ $("#shipErr").textContent = "Add the driver's name and plate number."; $("#shipErr").hidden = false; return; }
-    const sh = { method:"bolt", trip:v("#shipTrip"), driver:v("#shipDriver"), plate:v("#shipPlate"), at: was?.at || TODAY.toISOString().slice(0, 10) };
+    if (!v("#shipDriver") || !v("#shipPlate") || !v("#shipDriverPhone")){ $("#shipErr").textContent = "Add the driver's name, car and plate, and phone."; $("#shipErr").hidden = false; return; }
+    const sh = { method:"bolt", trip:v("#shipTrip"), driver:v("#shipDriver"), plate:v("#shipPlate"), driverPhone:v("#shipDriverPhone"), at: was?.at || TODAY.toISOString().slice(0, 10) };
     boltSave(r, sh, was).then(() => { closeShip(); renderEarn(); renderBadges(); toast(was ? "Delivery details updated." : `Marked as sent. ${String(r.who).split(" ")[0]} has been emailed the trip details.`); })
       .catch(er => { $("#shipErr").textContent = er.message || "That didn't save. Please try again."; $("#shipErr").hidden = false; });
   }, true);
@@ -3686,36 +3767,20 @@ let boltSave = (r, sh) => { const d = D(); d.ship = d.ship || {}; d.ship[r.id] =
   if (ph) return (sh.method === "bolt" ? `Bolt / inDrive${sh.driver ? ` <b>${esc(sh.driver)}</b>` : ""}${sh.plate ? ` · ${esc(sh.plate)}` : ""}${sh.trip ? ` · <a href="${esc(sh.trip)}" target="_blank" rel="noopener">trip link</a>` : ""}` : _t(sh)) + ph;
   return sh.method === "bolt" ? `Bolt / inDrive${sh.driver ? ` <b>${esc(sh.driver)}</b>` : ""}${sh.plate ? ` · ${esc(sh.plate)}` : ""}${sh.trip ? ` · <a href="${esc(sh.trip)}" target="_blank" rel="noopener">trip link</a>` : ""}` : _t(sh); }; }
 // alerts and red numbers: new order requests count as something to do
-{ const _l = actLine; actLine = function(a){ if (a.kind === "order" && a.req) return [`<b>${esc(a.who)}</b> wants to order`, `${esc(a.item)}${a.opt ? " · " + esc(a.opt) : ""} · accept or decline within ${ORD_WAIT_H} hours`]; return _l(a); }; }
+{ const _l = actLine; actLine = function(a){ if (a.kind === "order" && a.req) return [`<b>${esc(a.who)}</b> wants to order`, `${esc(a.item)}${a.opt ? " · " + esc(a.opt) : ""} · accept or decline within 24 hours`]; return _l(a); }; }
 // The full rules under the orders list in Earnings: each step, then buyer and seller protection
 const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
-  return `<details class="ord-rules" id="ordRules"><summary>How orders work, and how you and your fans are protected</summary>
-    <b>Each step</b>
+  return `<details class="ord-rules" id="ordRules"><summary>How orders work</summary>
     <ol class="small">
-      <li><b>A fan orders.</b> They don't pay yet. You get an email and a red number here.</li>
-      <li><b>You answer within ${ORD_WAIT_H} hours.</b> Accept and choose how you'll send it, or decline (for example, out of stock). If you don't answer, the order is cancelled. Nobody has paid, so there's nothing to refund.</li>
-      <li><b>The fan pays within ${ORD_WAIT_H} hours.</b> ${ps ? "They pay with Paystack and the money goes to your merch payout." : "They pay you with your own PayPal or Stripe link. Check you've got it, then tap \"I've been paid\"."} They can cancel before paying. If they don't pay in time, the order is cancelled.</li>
-      <li><b>You send it and tap Mark as sent.</b> Add your proof: the courier and tracking number, the Bolt or inDrive driver and plate (then a screenshot of the finished trip), or your rider's name, phone and a photo at the door. For pickups, a photo when they collect it.</li>
-      <li><b>The fan follows it.</b> Couriers give them a Track my parcel button. They tap "I got it" when it arrives. If they don't, it counts as delivered by itself: <b>1 day</b> after a Bolt or inDrive trip, <b>3 days</b> after a ${ps ? "dispatch rider" : "local delivery"} or pickup, and <b>21 days</b> after a courier (or as soon as the courier's tracking says delivered).</li>
+      <li>A fan orders. They don't pay yet. You get an email and a red number here.</li>
+      <li>You accept within 24 hours, choose how you'll send it and pick the day. Or decline, for example if it's out of stock. No answer means the order is cancelled.</li>
+      <li>The fan pays within ${ORD_WAIT_H} hours${ps ? "" : ", then you tap \"I've been paid\""}.</li>
+      <li>You send it, tap Mark as sent and add proof: tracking, a trip screenshot or a door photo.</li>
+      <li>The fan taps "I got it". If not, it counts as delivered after 1 day (Bolt), 3 days (${ps ? "rider" : "local"} or pickup) or 21 days (courier).</li>
     </ol>
-    <b>Buyer protection (what your fans are promised)</b>
-    <ul class="small">
-      <li>Fans only pay after you've said you have their item.</li>
-      <li>If it never arrives, comes damaged or is the wrong item, they can report it from their order page.</li>
-      <li>You then have 7 days to show proof it was delivered, send it again, or refund them in full ${ps ? "from your own bank" : "in your PayPal or Stripe"}.</li>
-      <li>${ps ? "Your merch payouts are frozen until it's sorted." : "Your store is paused until it's sorted."} If you have no proof, we rule for the fan and you must refund them.</li>
-      ${ps ? "" : "<li>PayPal and card companies also protect fans who pay you directly.</li>"}
-    </ul>
-    <b>Seller protection (how you're protected)</b>
-    <ul class="small">
-      <li>Nobody can make you send anything before they've paid.</li>
-      <li>If the courier's tracking says delivered, the fan can't say it never arrived.</li>
-      <li>Reports need a reason and a description. Fans add photos of damaged or wrong items from their phone, within 3 days of delivery.</li>
-      <li>Add proof of delivery when you mark it sent, or later: a photo at the door, a screenshot of the finished Bolt or inDrive trip, or the courier's tracking showing delivered. It's optional but recommended, and it's your proof if a fan says it never arrived.</li>
-      <li>Reports with no proof are closed in your favour. You can reply with your proof, and we decide within 2 working days.</li>
-      <li>Fans who make false reports are blocked from ordering from any artist.</li>
-    </ul>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank once a week.</b></p>` : ""}
+    <b>Buyer protection</b><ul class="small"><li>Fans pay only after you accept.</li><li>If it never arrives, or comes damaged or wrong, they can report it within 3 days.</li><li>You then show proof, send it again, or refund them within 7 days. Until then your store is paused.</li></ul>
+    <b>Seller protection</b><ul class="small"><li>Nobody can make you send anything before they've paid.</li><li>Your proof (tracking, trip screenshot or door photo) closes a false report in your favour.</li><li>Fans who make false reports are blocked from ordering from any artist.</li></ul>
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank the next working day.</b></p>` : ""}
   </details>`; };
 { const _e = renderEarn; renderEarn = function(){ _e(...arguments); const L = $("#earnList"); if (!L) return; $("#ordRules")?.remove();
   if (earnTab !== "money") L.insertAdjacentHTML("afterend", ordRules()); }; }
@@ -3728,16 +3793,16 @@ const storeState = () => D().storeStatus || "approved";
     ${storeState() === "new" ? `<div class="ord-check"><b>Your store gets checked before fans can order</b><span class="small">When you publish your page with a product, we check your store. It usually takes 1 working day.</span></div>` : storeState() === "waiting" ? `<div class="ord-check"><b>We're checking your store</b><span class="small">This usually takes 1 working day. Fans can't order yet. You can keep adding products.</span></div>` : storeState() === "rejected" ? `<div class="ord-check bad"><b>Your store wasn't approved</b><span class="small">Reply to our email to find out why.</span></div>` : ""}
     <b>How orders work</b>
     <ol class="small">
-      <li>A fan orders. <b>They don't pay yet.</b></li>
-      <li>You accept it within ${ORD_WAIT_H} hours and say how you'll send it, or decline if it's out of stock. Declining costs nobody anything.</li>
-      <li>The fan pays within ${ORD_WAIT_H} hours ${ps ? "with Paystack" : "with your own PayPal or Stripe link, then you tap \"I've been paid\""}.</li>
-      <li>You send it and tap <b>Mark as sent</b> with your proof.</li>
+      <li>A fan orders. They don't pay yet.</li>
+      <li>You accept within 24 hours and pick the day.</li>
+      <li>The fan pays${ps ? "" : ", then you tap \"I've been paid\""}.</li>
+      <li>You send it and add proof.</li>
     </ol>
     <b class="pn-sub">Seller protection</b>
-    <p class="small">The fan pays before you send anything. When you send it, add a tracking number, a screenshot of the finished Bolt or inDrive trip, or your rider's photo at the door. If a fan says it never arrived, that proof closes the report in your favour. Fans who make false reports are blocked from buying on any page.</p>
-    <b class="pn-sub">Buyer protection (what fans see)</b>
-    <p class="small">Fans only pay once ${esc(n)} has their item. If it never arrives or comes damaged, they report it. You show proof it was sent, or refund them in full within 7 days ${ps ? "from your own bank" : "in your PayPal or Stripe"}. ${ps ? "Your merch payouts are frozen until it's sorted." : "Your store is paused until it's sorted."}</p>
-    ${ps ? `<p class="small"><b>Merch money is paid to your bank once a week</b>, so there's time to sort out any problem.</p>` : ""}
+    <p class="small">The fan pays before you send anything. Your proof (tracking, a trip screenshot or a door photo) closes a false report in your favour.</p>
+    <b class="pn-sub">Buyer protection</b>
+    <p class="small">If it never arrives or comes damaged, the fan reports it. You show proof, or refund them in full within 7 days.</p>
+    ${ps ? `<p class="small"><b>Merch money is paid to your bank the next working day.</b></p>` : ""}
   </div>`; }; }
 
 /* ---------- Merch, 18 Dec (Joshua): the delivery price is added to each order on Accept, pickup is "ready" then "collected",
@@ -3828,12 +3893,12 @@ $("#shipSave").addEventListener("click", e => { if (shipHow === "pickup" && !$("
 // Delivery settings: "I'll add it for each order" (the default) or fixed prices
 {
   $("#merchDelHint").insertAdjacentHTML("afterend", `<div class="seg del-mode" id="merchDelMode" role="radiogroup" aria-label="How delivery is priced"><button type="button" data-v="each">I'll add it for each order</button><button type="button" data-v="fixed">Fixed prices</button></div>
-    <p class="small" id="merchDelEach">When an order comes in, you see the fan's address and type the delivery price before you accept it. The fan sees it before paying.</p>`);
+    <p class="small" id="merchDelEach">Delivery costs depend on where the fan lives, so you add the price when you accept each order. The fan sees it before paying.</p>`);
   const _snap = delSnap; delSnap = d => ({ ..._snap(d), mode: delModeOf(d) });
   const _r = renderDelivery; renderDelivery = function(){ _r(); const d = D(), each = delModeOf(d) === "each";
     $$("#merchDelMode button").forEach(b => b.classList.toggle("on", b.dataset.v === delModeOf(d)));
     $("#merchDelEach").hidden = !each; $("#merchDel").hidden = each; $("#merchDelAdd").hidden = each;
-    $("#merchDelHint").textContent = each ? "How fans get their order. Delivery costs change with where the fan lives, so you can add the price to each order." : "One price for each delivery option. Fans choose one at checkout, and you can still change it on an order before you accept.";
+    $("#merchDelHint").textContent = each ? "How fans get their order. You see their address before you accept." : "One price for each way. You can still change it on an order before you accept.";
     $("#merchDelReq").textContent = "Required"; $("#merchDelReq").classList.add("req");
     if (each) $("#merchDelNone").hidden = true; };
   $("#merchDelMode").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; D().delMode = b.dataset.v; renderDelivery(); mxChanged(); });
@@ -3856,13 +3921,13 @@ function storeForm(){
     ${rej ? `<div class="ord-check bad"><b>Your store wasn't approved yet</b><span class="small">${esc(d.storeReason || "Reply to our email to find out why.")} Fix it, then send it again. Your answers are kept.</span></div>` : ""}
     <div class="ord-check"><b>You only do this once.</b><span class="small">Fans can't order until we've checked your store. After we approve it, you can add more products and take orders without being checked again.</span></div>
     <b>Ready to sell?</b>
-    <ul class="sf-list">${tick(shown.length && hasPhoto, "At least one product with a photo and price, saved and published")}${tick(true, "How you deliver", delModeOf(d) === "each" ? "You add the delivery price to each order when you accept it. No courier needed now." : "Your fixed delivery prices")}${tick(money, ps ? "Bank account added (under Donations)" : "Your PayPal or Stripe link on your products")}</ul>
+    <ul class="sf-list">${tick(shown.length && hasPhoto, "At least one product with a photo and a price, saved")}${tick(true, "How you deliver", delModeOf(d) === "each" ? "Fans pick from the ways you tick below. No delivery prices needed now." : "Your fixed delivery prices")}${tick(money, ps ? "Bank account added (under Donations)" : "Your PayPal or Stripe link on your products")}</ul>
     <div class="field"><label for="sfName">${ps ? "Your full name, as it is on your bank account" : "Your full legal name"}</label><input id="sfName" type="text" autocomplete="name" value="${esc(SF.name)}" placeholder="${ps ? "e.g. Kemi Rose Adebayo" : "e.g. Jade Rivers"}"></div>
     <div class="field"><label for="sfPhone">Phone number</label><input id="sfPhone" type="tel" autocomplete="tel" value="${esc(SF.phone)}" placeholder="${ps ? "e.g. 0803 000 0000" : "e.g. (512) 555 0100"}"><span class="hint">Only for us, in case we need to reach you. Fans don't see it.</span></div>
     <div class="field"><label for="sfCity">Where you send orders from (city and state)</label><input id="sfCity" type="text" value="${esc(SF.city)}" placeholder="${ps ? "e.g. Yaba, Lagos" : "e.g. Austin, TX"}"></div>
     <div class="field"><span class="lab">How do you send orders?</span><p class="small sf-multi">Tick all the ways you send. You can pick more than one.</p>
       <div class="sf-ticks">${STORE_WAYS().map(([v, l]) => `<button type="button" role="checkbox" aria-checked="${SF.ways.includes(v)}" data-sf-way="${v}" class="${SF.ways.includes(v) ? "on" : ""}"><i></i>${l}</button>`).join("")}</div>
-      <span class="hint">It's just so we know. You still choose for each order when you accept it.</span></div>
+      <span class="hint">Fans can only pick the ways you tick. You can change them later in Merch &gt; Delivery.</span><p class="small sf-tip" id="sfTip"${sfTipOn(SF.ways) ? "" : " hidden"}>Selling in your own city? Adding Bolt or a rider is usually faster and cheaper.</p></div>
     <label class="sf-agree"><input type="checkbox" id="sfAgree"${SF.agree ? " checked" : ""}><span>I'll send every paid order, and refund the fan ${ps ? "from my own bank" : "in my PayPal or Stripe"} if I can't.</span></label>
     <button class="btn" type="button" id="sfSend">Send my store for checking</button>
     <p class="small err" id="sfErr"${SF.err ? "" : " hidden"}>${esc(SF.err)}</p></div>`;
@@ -3893,7 +3958,7 @@ document.addEventListener("click", async e => {
   if (m.length){ SF.err = "Please add " + sfList(m) + "."; $("#sfErr").textContent = SF.err; $("#sfErr").hidden = false;
     [["sfName", /name/], ["sfPhone", /phone/], ["sfCity", /send from/]].forEach(([id, re]) => { if (m.some(x => re.test(x))) $("#" + id)?.classList.add("bad"); }); return; }
   b.disabled = true;
-  try { await storeApply({ name:SF.name.trim(), phone:SF.phone.trim(), city:SF.city.trim(), ways:SF.ways, agree:true }); SF.err = ""; renderPay(); toast("Sent. We'll check your store, usually within 1 working day."); }
+  try { await storeApply({ name:SF.name.trim(), phone:SF.phone.trim(), city:SF.city.trim(), ways:SF.ways, agree:true }); SF.err = ""; renderPay(); toast("Sent, and your page is published. We'll check your store, usually within 1 working day."); }
   catch (er) { SF.err = er.message || "That didn't send. Please try again."; $("#sfErr").textContent = SF.err; $("#sfErr").hidden = false; b.disabled = false; }
 });
 
@@ -3903,7 +3968,7 @@ Object.assign(ST_CHIP, { "To send":["new", "Paid · not sent yet"], Sent:["sent"
 const ordIsPickup = r => !!(r.pickup || r.opt === "Pickup" || r.plan === "pickup" || shipOf(r)?.method === "pickup");
 const ordNextBtn = r => ordIsPickup(r) ? "Mark as ready for pickup" : ({ bolt:"Add driver details & mark as sent", courier:"Add tracking & mark as sent", rider:"Add rider details & mark as sent", local:"Add delivery details & mark as sent" })[r.plan] || "Add delivery details & mark as sent";
 const ordGroup = r => { const st = ordState(r);
-  if (["Request", "To send", "Problem"].includes(st)) return "todo";
+  if (["Request", "To send", "Problem", "Refund"].includes(st) || (st === "Awaiting" && r.saidPaid)) return "todo";
   if (st === "Ready" || st === "Awaiting" || st === "Sent") return "wait";
   return "done"; };
 { const _h = histRow; histRow = function(k, r){ let h = _h(k, r); if (k !== "order") return h;
@@ -3911,6 +3976,7 @@ const ordGroup = r => { const st = ordState(r);
     const who = `<div class="ord-who"><b>${esc(r.who || "A fan")}</b><span>Ordered ${day}</span></div>`;
     h = h.replace('<div class="hrow-top">', who + '<div class="hrow-top">').replace(`<p class="small hrow-x">${esc(r.who)} · `, '<p class="small hrow-x">');
     if (st === "Delivered" && shipOf(r)?.method === "pickup") h = h.replace('>Delivered</span>', '>Collected</span>');
+    if (st === "Awaiting" && r.saidPaid) h = h.replace('>Waiting for payment</span>', '>Says they paid</span>');
     if (st === "To send" && ordIsPickup(r)) h = h.replace('>Paid · not sent yet</span>', '>Paid · not ready yet</span>');
     if (st === "To send") h = h.replace(/(<button class="btn sm" type="button" data-ship="[^"]+">)Mark as sent(<\/button>)/, `$1${ordNextBtn(r)}$2`)
       .replace('<div class="row"><button class="btn sm" type="button" data-ship=', `<p class="ord-next">${first(r)} has paid. ${ordIsPickup(r) ? `Tell ${first(r)} where and when to collect it.` : "Send it, then add the details so they can follow it."}</p><div class="row"><button class="btn sm" type="button" data-ship=`);
@@ -3928,6 +3994,7 @@ const ordHue = r => ORD_COL[[...String(r.id)].reduce((a, c) => a + c.charCodeAt(
 function ordPill(r){ const st = ordState(r); let lab = (ST_CHIP[st] || ["", st])[1];
   if (st === "To send") lab = ordIsPickup(r) ? "Paid · get it ready" : "Paid · send it";
   if (st === "Delivered" && shipOf(r)?.method === "pickup") lab = "Collected";
+  if (st === "Awaiting" && r.saidPaid) lab = "Says they paid";
   const g = ordGroup(r); return `<span class="oc-p ${g === "todo" ? "act" : g === "done" && !["Declined", "Cancelled", "Expired"].includes(st) ? "ok" : ""}">${esc(lab)}</span>`; }
 const ordRowHtml = r => `<button type="button" class="orow${ordOpen === r.id ? " sel" : ""}" data-oopen="${esc(r.id)}"><span class="oc-av" style="background:${ordHue(r)}">${esc(ordInit(r))}</span><span class="oc-m"><b>${esc(r.who || "A fan")}</b><span>${earnTab === "all" ? "Order · " : ""}${esc(r.item)}${r.opt && r.opt !== "Pickup" ? ` · ${esc(r.opt)}` : ""}</span></span><span class="oc-r">${ordDay(r.when)}<br>${ordPill(r)}</span></button>`;
 let ordEls = new Map();
@@ -3948,7 +4015,11 @@ const ordClose = () => { ordOpen = null; ordShow(); };
       ordShow(); return; }
     const ords = rows.filter(([k]) => k === "order").map(([, r]) => r), n = g => ords.filter(r => ordGroup(r) === g).length;
     const mine = ords.filter(r => ordGroup(r) === ordSub);
-    L.innerHTML = `<div class="otabs" role="tablist">${ORD_TABS.map(([v, t]) => `<button type="button" role="tab" data-osub="${v}" aria-selected="${ordSub === v}" class="${ordSub === v ? "on" : ""}">${t}<i class="${v === "todo" && n(v) ? "" : "z"}">${n(v)}</i></button>`).join("")}</div>
+    // store paused (late refund owed, or paused by its record): one calm line above the tabs
+    const owe = ords.filter(r => ordState(r) === "Refund"), names = owe.map(r => first(r)).filter((x, i, a) => a.indexOf(x) === i);
+    const pausedLine = owe.length ? `<p class="opause"><b>Your store is paused</b> until you refund ${esc(names.slice(0, 2).join(" and "))}${names.length > 2 ? ` and ${names.length - 2} more` : ""}. Open the order and tap "I've refunded" when it's done.</p>`
+      : storeState() === "paused" ? `<p class="opause"><b>Your store is paused.</b> Fans can't order right now. Reply to our email and we'll look at reopening it.</p>` : "";
+    L.innerHTML = `${pausedLine}<div class="otabs" role="tablist">${ORD_TABS.map(([v, t]) => `<button type="button" role="tab" data-osub="${v}" aria-selected="${ordSub === v}" class="${ordSub === v ? "on" : ""}">${t}<i class="${v === "todo" && n(v) ? "" : "z"}">${n(v)}</i></button>`).join("")}</div>
       <p class="small ohint">${ORD_HINT[ordSub]}</p>
       <div class="olist">${mine.map(ordRowHtml).join("")
         || `<p class="small oempty">${ordSub === "todo" ? "All done. Nothing needs you right now." : "Nothing here yet."}</p>`}</div>`;
@@ -3965,6 +4036,422 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && ordOpen &&
   if (want){ let tries = 0; const t = setInterval(() => { const r = ordFind(want);
       if (r || ++tries > 60){ clearInterval(t); try { history.replaceState(null, "", location.pathname); } catch (e) {} }
       if (!r) return; earnTab = "order"; ordSub = ordGroup(r); ordOpen = r.id; go("earnings"); renderEarn(); }, 300); } }
+
+/* ---------- Who pays for delivery (Joshua, 18 Dec) ----------
+   Nigeria: Bolt / inDrive and dispatch riders: the fan pays the driver when it arrives, so the order is the merch price only.
+   Couriers (GIG, DHL, UPS…), everywhere: the artist pays the courier when they send it, and adds the courier's price on Accept.
+   Fans get a "Chat on WhatsApp" button once the artist accepts, if the artist added a WhatsApp number under Delivery. */
+const DRIVER_WAYS = ["bolt", "rider"];
+// only when the artist prices delivery per order ("each"); artists with fixed prices keep charging their price
+const driverPays = (way, r) => usesPaystack() && DRIVER_WAYS.includes(way) && (!r || !!r.each || r.fee === undefined || !!r.want || r.driverPays);
+{ const _f = ordFeeOf; ordFeeOf = (r, way) => driverPays(way, r) ? 0 : _f(r, way); }
+{ const _b = ordFeeBox; ordFeeBox = function(r, pick){
+    const f = first(r), who = pick === "bolt" ? "driver" : "rider";
+    if (driverPays(pick, r) && !(r.pickup || r.opt === "Pickup")) return `<div class="ord-box ord-drv"><b>Delivery: ${f} pays the ${who}</b>
+      <p class="small">You book the ${pick === "bolt" ? "Bolt or inDrive driver" : "rider"} to take it to ${f}. ${f} pays them for delivery when it arrives. You don't add a delivery price: ${f} pays you ${mxMoney(r.sub ?? r.amt)} for the merch only.</p>
+      <p class="small">When you book, tell the ${who} the receiver pays on arrival.</p></div>`;
+    let h = _b(r, pick);
+    if (pick === "courier") h = h.replace('<p class="small ord-warn">', `<p class="small ord-paycourier"><b>You pay the courier.</b> You pay ${usesPaystack() ? "GIG, DHL or whichever courier you use" : "the courier"} when you drop it off. Add their price here, so ${f} pays it back to you with the merch.</p><p class="small ord-warn">`);
+    return h; }; }
+{ const _h = histRow; histRow = function(k, r){ let h = _h(k, r);
+    if (k === "order" && r.state === "await" && r.driverPays) h = h.replace("Don't send it yet.</p>", `Don't send it yet. ${first(r)} pays the ${r.plan === "bolt" ? "driver" : "rider"} for delivery when it arrives.</p>`);
+    if (k === "order" && !UNPAID(r) && r.driverPays && ordState(r) === "To send") h = h.replace('<p class="hrow-meta">', `<p class="small ord-drvnote">Delivery: ${first(r)} pays the ${(r.plan || shipOf(r)?.method) === "bolt" ? "driver" : "rider"} when it arrives.</p><p class="hrow-meta">`);
+    return h; }; }
+// the artist's WhatsApp for buyers (optional), saved with Delivery
+{
+  $("#merchDelBox .ev-save").insertAdjacentHTML("beforebegin", `<div class="field" id="merchWaF"><label for="f-shopWa">WhatsApp number for buyers <small class="opt">Optional</small></label><input id="f-shopWa" type="tel" autocomplete="off" maxlength="30" placeholder="e.g. 0803 000 0000"><span class="hint" id="merchWaHint"></span></div>`);
+  const _snap = delSnap; delSnap = d => { const s = _snap(d), w = String(d.shopWa || "").trim(); return w ? { ...s, wa: w } : s; };
+  const _r = renderDelivery; renderDelivery = function(){ _r(); const d = D(), el = $("#f-shopWa");
+    if (document.activeElement !== el) el.value = d.shopWa || "";
+    el.placeholder = usesPaystack() ? "e.g. 0803 000 0000" : "With country code, e.g. +1 512 555 0100";
+    $("#merchWaHint").textContent = "Fans get a WhatsApp button only after you accept their order. Leave it empty to keep your number private."; };
+  $("#f-shopWa").addEventListener("input", e => { D().shopWa = e.target.value; delStatus(); mxChanged(); });
+}
+// "How soon you send" (1-7 days), saved with Delivery: fans see "Sent within N days"; drivers/pickup days on Accept stay inside it
+{
+  $("#merchWaF").insertAdjacentHTML("beforebegin", `<div class="field" id="merchSendDays"><span class="lab">How soon you send</span><p class="small">Fans see "Sent within ... days" before they order. Driver, rider and pickup days must be inside it.</p><div class="ord-opts" id="merchSendDaysT"></div></div>`);
+  const _snap = delSnap; delSnap = d => { const s = _snap(d), n = +d.sendDays || 0; return n ? { ...s, sendDays: n } : s; };
+  const _r = renderDelivery; renderDelivery = function(){ _r(); const n = +D().sendDays || 0;
+    $("#merchSendDaysT").innerHTML = [1, 2, 3, 4, 5, 6, 7].map(x => `<button type="button" data-sdays="${x}" class="${x === n ? "on" : ""}">${x} day${x > 1 ? "s" : ""}</button>`).join(""); };
+  $("#merchSendDaysT").addEventListener("click", e => { const b = e.target.closest("[data-sdays]"); if (!b) return; D().sendDays = +b.dataset.sdays; renderDelivery(); delStatus(); mxChanged(); });
+}
+// The fan picks HOW it comes (no price shown); the artist keeps it on Accept, or switches it and says why (Joshua, 18 Dec)
+const ORD_CHG = ["Not possible today (traffic or weather)", "Too far for that", "Safer or cheaper this way"], ordChg = {};
+function ordChangeWhy(r, way){ return r.want && way && way !== r.want && way !== "pickup" ? ordChg[r.id] || ORD_CHG[0] : ""; }
+{ const _h = histRow; histRow = function(k, r){
+    if (k !== "order" || r.state !== "request" || !r.want) return _h(k, r);
+    if (!ordPick[r.id]) ordPick[r.id] = r.want;
+    let h = _h(k, r); const f = first(r), pick = ordPick[r.id];
+    const i = h.indexOf("<b>How will you send it?</b>"); if (i < 0) return h;
+    h = h.replace("<b>How will you send it?</b>", `<b>How will you send it?</b><p class="small">${f} asked for <b>${esc(wayName(r.want))}</b>. Keep it, or pick another way if that won't work.</p>`);
+    const j = h.indexOf("</div></div>", h.indexOf('class="ord-opts"', i));
+    if (j > 0 && pick !== r.want) h = h.slice(0, j) + `</div><div class="ord-chg"><b class="small">Why the change?</b><div class="ord-opts">${ORD_CHG.map(x => `<button type="button" data-ord-chg="${r.id}" data-v="${esc(x)}" class="${(ordChg[r.id] || ORD_CHG[0]) === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div><p class="small">We'll tell ${f}. If they don't like the change, they can cancel for free before paying.</p></div></div>` + h.slice(j + 12);
+    return h; }; }
+document.addEventListener("click", e => { const b = e.target.closest("[data-ord-chg]"); if (!b) return; ordChg[b.dataset.ordChg] = b.dataset.v; const y = SCR().scrollTop; renderEarn(); SCR().scrollTop = y; });
+{ const _a = ordAccept; ordAccept = (r, way, fee, link) => { const w = ordChangeWhy(r, way); if (w) r.changed = { from: r.want, why: w }; if (driverPays(way, r)) r.driverPays = true; return _a(r, way, fee, link); }; }
+// Delivery settings, "add it for each order": tick the ways you send, and fans pick one at checkout
+{
+  $("#merchDelEach").insertAdjacentHTML("afterend", `<div class="field" id="merchWays"><span class="lab">Ways fans can choose</span><p class="small" id="merchWaysHint"></p><div class="sf-ticks" id="merchWaysT"></div></div>`);
+  const WAYS_OF = () => usesPaystack() ? [["bolt", "Bolt / inDrive"], ["rider", "Dispatch rider"], ["courier", "Courier (GIG, DHL…)"]] : [["courier", "Courier (USPS, UPS…)"], ["rider", "Local delivery"]];
+  const _snap = delSnap; delSnap = d => { const s = _snap(d), w = (d.sendWays || []).filter(x => WAYS_OF().some(y => y[0] === x)); return w.length ? { ...s, ways: w } : s; };
+  const _r = renderDelivery; renderDelivery = function(){ _r(); const d = D(), each = delModeOf(d) === "each", w = d.sendWays || [];
+    $("#merchWays").hidden = !each;
+    $("#merchWaysHint").textContent = usesPaystack() ? "Fans pick one at checkout, with no price. With Bolt, inDrive or a rider, the fan pays the driver when it arrives. With a courier, you add the courier's price when you accept." : "Fans pick one at checkout, with no price. You add the delivery price when you accept.";
+    $("#merchWaysT").innerHTML = WAYS_OF().map(([v, l]) => `<button type="button" role="checkbox" aria-checked="${w.includes(v)}" data-mway="${v}" class="${w.includes(v) ? "on" : ""}"><i></i>${l}</button>`).join(""); };
+  $("#merchWaysT").addEventListener("click", e => { const b = e.target.closest("[data-mway]"); if (!b) return; const d = D(), v = b.dataset.mway, w = d.sendWays || [];
+    d.sendWays = w.includes(v) ? w.filter(x => x !== v) : [...w, v]; renderDelivery(); mxChanged(); });
+}
+/* ---------- Delivery day, store rules and late orders (Joshua, 18 Dec) ----------
+   On Accept the artist picks the delivery day and a time window (Bolt / inDrive, riders and pickup: within 7 days, later days greyed
+   out), or for couriers the day they hand it over and the day it should arrive (any day). Fan and artist get a reminder that morning.
+   Not sent by the promised day: the fan can cancel and get their money back; the artist refunds from their own bank or PayPal
+   within 7 days and taps "I've refunded". Store rules + the store's record sit in Merch. */
+// drivers, riders and pickup: within the artist's "How soon you send" (1-7 days, Merch > Delivery), never more than 7
+let DRV_DAYS = 7;
+const drvDaysNow = () => { DRV_DAYS = Math.min(7, (D()?.deliverySaved || {}).sendDays || 7); return DRV_DAYS; };
+const isoDay = (plus = 0) => { const t = new Date(Date.now() + plus * 864e5); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+const dayLbl = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday:"short", day:"numeric", month:"short" });
+const hm12 = t => { const [h, m] = String(t).split(":").map(Number); return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`; };
+const whenLine = (w, plan) => !w?.date ? "" : w.arrive ? `Goes to ${w.courier || "the courier"} on ${dayLbl(w.date)}. Should arrive by ${dayLbl(w.arrive)}.` : `${plan === "pickup" ? `Pickup${w.place ? ` at ${w.place}` : ""}` : "Delivery"} on ${dayLbl(w.date)}, between ${hm12(w.from)} and ${hm12(w.to)}.`;
+const ordWhen = {}, ordWhenTried = {};
+const ordWayOf = r => ordPick[r.id] || r.plan || wayGuess(r);
+function ordWhenErr(r, way){
+  drvDaysNow(); const w = ordWhen[r.id] || {}, today = isoDay();
+  if (!w.date) return way === "courier" ? "Pick the day you'll give it to the courier." : way === "pickup" ? "Pick the pickup day." : "Pick the delivery day.";
+  if (w.date < today) return "That day has passed. Pick today or a later day.";
+  if (way === "courier" && !w.courier) return "Pick the courier you'll use.";
+  if (way === "courier" && w.courier === "Other" && !String(w.courierName || "").trim()) return "Type the courier's name.";
+  if (way === "pickup" && !String(w.place || "").trim()) return "Add where they collect it.";
+  if (way === "courier"){
+    if (!w.arrive) return "Pick the day it should arrive by.";
+    if (w.arrive < w.date) return "It can't arrive before you send it. Check the arrive-by day.";
+    return "";
+  }
+  if (w.date > isoDay(DRV_DAYS)) return `${dayLbl(w.date)} is more than ${DRV_DAYS} days away. Pick an earlier day.`;
+  if (!w.from || !w.to) return "Pick the time it will come (from and to).";
+  if (w.to <= w.from) return "The end time must be after the start time.";
+  return "";
+}
+// what Accept sends to the server
+const ordWhenBody = (r, way) => { const w = ordWhen[r.id] || {}; return way === "courier" ? { date: w.date || "", arrive: w.arrive || "", courier: w.courier === "Other" ? String(w.courierName || "").trim() : w.courier || "" } : { date: w.date || "", from: w.from || "", to: w.to || "", ...(way === "pickup" && { place: String(w.place || "").trim() }) }; };
+function ordWhenBox(r, way){
+  drvDaysNow(); const w = ordWhen[r.id] || {}, f = first(r), c = way === "courier", err = ordWhenTried[r.id] || (w.date && !c && w.date > isoDay(DRV_DAYS)) ? ordWhenErr(r, way) : "";
+  const max = c ? isoDay(60) : isoDay(DRV_DAYS);
+  const cw = c ? `<div style="margin-bottom:16px"><p class="o-q">Which courier?</p><div class="ord-opts">${COURIERS().map(x => `<button type="button" data-ord-cour="${r.id}" data-v="${esc(x)}" class="${w.courier === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
+    ${w.courier === "Other" ? `<div class="ord-when-f"><label class="ow-day"><span>Courier's name</span><input type="text" data-ord-when="${r.id}" data-k="courierName" value="${esc(w.courierName || "")}" placeholder="For example Kwik"></label></div>` : ""}</div>` : "";
+  const pw = way === "pickup" ? `<div class="ord-when-f"><label class="ow-day"><span>Where</span><input type="text" data-ord-when="${r.id}" data-k="place" value="${esc(w.place || "")}" placeholder="${usesPaystack() ? "For example Shop 4, Ikeja City Mall" : "For example 210 Main St, front desk"}"></label></div>` : "";
+  return `${cw}<div class="ord-box ord-when"><b>${c ? "When will you send it?" : way === "pickup" ? "Where and when can they pick it up?" : "When will it arrive?"}</b>${pw}
+    ${c ? `<p class="small">Pick the day you'll give it to the courier and the day it should arrive. Any day is fine.</p>`
+      : `<p class="ord-range">Pick a day from <b>${dayLbl(isoDay())}</b> to <b>${dayLbl(isoDay(DRV_DAYS))}</b>.</p><p class="small">${way === "pickup" ? "Pickups" : "Bolt, inDrive and rider deliveries"} must be within ${DRV_DAYS} day${DRV_DAYS > 1 ? "s" : ""} (your "How soon you send"). Later days are greyed out.</p>`}
+    <div class="ord-when-f">
+      <label class="ow-day"><span>${c ? "Send on" : "Day"}</span><input type="date" data-ord-when="${r.id}" data-k="date" min="${isoDay()}" max="${max}" value="${esc(w.date || "")}"></label>
+      ${c ? `<label class="ow-day"><span>Arrives by</span><input type="date" data-ord-when="${r.id}" data-k="arrive" min="${esc(w.date || isoDay())}" value="${esc(w.arrive || "")}"></label>`
+        : `<label><span>From</span><input type="time" data-ord-when="${r.id}" data-k="from" step="900" value="${esc(w.from || "")}"></label><label><span>To</span><input type="time" data-ord-when="${r.id}" data-k="to" step="900" value="${esc(w.to || "")}"></label>`}
+    </div>
+    ${err ? `<p class="ord-err" role="alert">${esc(err)}</p>` : ""}
+    <p class="small ord-fine">${f} sees this on their order. We remind you both that morning. Sending later than this counts on your store's record.</p></div>`;
+}
+document.addEventListener("click", e => { const b = e.target.closest?.("[data-ord-cour]"); if (!b) return; (ordWhen[b.dataset.ordCour] = ordWhen[b.dataset.ordCour] || {}).courier = b.dataset.v;
+  const y = SCR().scrollTop, sy = $("#ordSheet .os-body")?.scrollTop; renderEarn(); SCR().scrollTop = y; if (sy != null && $("#ordSheet .os-body")) $("#ordSheet .os-body").scrollTop = sy; });
+document.addEventListener("input", e => { const i = e.target.closest?.("[data-ord-when]"); if (!i) return; (ordWhen[i.dataset.ordWhen] = ordWhen[i.dataset.ordWhen] || {})[i.dataset.k] = i.value; });
+document.addEventListener("change", e => { const i = e.target.closest?.("[data-ord-when]"); if (!i) return;
+  (ordWhen[i.dataset.ordWhen] = ordWhen[i.dataset.ordWhen] || {})[i.dataset.k] = i.value;
+  if (i.dataset.k === "date"){ const y = SCR().scrollTop, sy = $("#ordSheet .os-body")?.scrollTop; renderEarn(); SCR().scrollTop = y; if (sy != null && $("#ordSheet .os-body")) $("#ordSheet .os-body").scrollTop = sy; } });
+// the sample's Accept keeps the day (the live one sends it to the server, which sends back the words)
+{ const _a = ordAccept; ordAccept = (r, way, fee, link) => { r.whenDel = ordWhenBody(r, way); r.whenTxt = whenLine({ ...r.whenDel }, way); return _a(r, way, fee, link); }; }
+
+const waOf = (phone, ng) => { let d = String(phone || "").replace(/[^\d+]/g, ""); if (!d) return ""; if (d.startsWith("+")) return d.slice(1); if (ng && d.startsWith("0")) return "234" + d.slice(1); return d; };
+{ const _h = histRow; histRow = function(k, r){
+    let h = _h(k, r); if (k !== "order") return h;
+    const st = ordState(r), f = first(r);
+    // Accept: the delivery day goes above the Accept button
+    if (st === "Request" && !ordDecl[r.id]){ const j = h.indexOf(`<div class="row"><button class="btn sm" type="button" data-ord-accept=`); if (j > 0) h = h.slice(0, j) + ordWhenBox(r, ordWayOf(r)) + h.slice(j); }
+    const open = !["Declined", "Cancelled", "Expired", "Delivered"].includes(st) && !r.refunded;
+    // the promised day, until it's sent
+    if (r.whenTxt && open && !shipOf(r)){ const j = h.indexOf("</p>", h.indexOf("hrow-x")); if (j > 0) h = h.slice(0, j + 4) + `<p class="ord-when-l"><b>When</b><span>${esc(r.whenTxt)}</span></p>` + h.slice(j + 4); }
+    // late: the fan asked for their money back
+    if (r.lateAsked){
+      h = h.replace(new RegExp(`<button class="btn sm" type="button" data-ship="${r.id}">Mark as sent</button>`), "");
+      const j = h.lastIndexOf("<p class=\"hrow-meta\">");
+      const box = `<div class="prob"><b>${f} cancelled: it wasn't sent on the promised day</b><p class="small">Don't send it. Refund ${f} ${mxMoney(r.amt)} ${usesPaystack() ? "from your own bank" : "in PayPal or Stripe"} within 7 days, then tap "I've refunded". Your store ${usesPaystack() ? "and merch payouts are" : "is"} paused until then.</p><div class="row"><button class="btn sm" type="button" data-late-done="${r.id}">I've refunded</button></div></div>`;
+      if (j > 0) h = h.slice(0, j) + box + h.slice(j);
+    } else if (r.refunded){
+      const j = h.lastIndexOf("<p class=\"hrow-meta\">"); if (j > 0) h = h.slice(0, j) + `<p class="small ord-fine">Cancelled because it was late. You refunded ${f}.</p>` + h.slice(j);
+      h = h.replace(new RegExp(`<div class="row"><button class="btn sm" type="button" data-ship="${r.id}">Mark as sent</button></div>`), "");
+    } else if (r.late && !shipOf(r)){
+      const j = h.lastIndexOf("<p class=\"hrow-meta\">"); if (j > 0) h = h.slice(0, j) + `<p class="ord-late">Late: you promised an earlier day. Send it today and tap Mark as sent. ${f} can now cancel and ask for their money back.</p>` + h.slice(j);
+    }
+    // talk to the fan: WhatsApp and Email (no texts), once you've accepted
+    if (["Awaiting", "To send", "Sent"].includes(st) && !r.refunded){
+      const wa = waOf(String(r.phone || (r.addr || "").split(" · ")[1] || ""), usesPaystack());
+      const talk = `<div class="ord-talk">${wa ? `<a class="btn line sm" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(`Hi ${String(r.who).split(" ")[0]}, it's about your order ${r.id}.`)}" target="_blank" rel="noopener">WhatsApp ${f}</a>` : ""}${r.email ? `<a class="btn line sm" href="mailto:${esc(r.email)}?subject=${encodeURIComponent(`Your order ${r.id}`)}">Email ${f}</a>` : ""}</div>`;
+      const j = h.lastIndexOf("<p class=\"hrow-meta\">"); if (j > 0 && (wa || r.email)) h = h.slice(0, j) + talk + h.slice(j);
+    }
+    return h;
+  }; }
+// late and cancelled by the fan: "Refund needed" (To do) until the artist taps "I've refunded", then "Refunded" (Done)
+{ const _s = ordState; ordState = function(r){ return r.lateAsked ? "Refund" : r.refunded ? "Refunded" : _s(r); }; }
+Object.assign(ST_CHIP, { Refund:["new", "Refund needed"], Refunded:["off", "Refunded"] });
+let lateDoneFn = r => { r.lateAsked = false; r.refunded = true; return Promise.resolve(); };
+document.addEventListener("click", async e => { const b = e.target.closest("[data-late-done]"); if (!b) return; const r = ordFind(b.dataset.lateDone); if (!r) return;
+  b.disabled = true; try { await lateDoneFn(r); toast("Thanks. We'll check with the fan, then your store opens again."); } catch (er) { toast(er.message || "That didn't save. Please try again."); b.disabled = false; return; }
+  renderEarn(); renderBadges(); });
+
+// Store rules and the store's record, in Merch (under Delivery)
+const RULES = () => [
+  ["Accept or decline within 24 hours.", "If you don't answer, the order is cancelled and it counts on your record."],
+  ["Send it on the day you promised.", (() => { const n = Math.min(7, (D()?.deliverySaved || {}).sendDays || 7), d = `${n} day${n > 1 ? "s" : ""}`; return `${usesPaystack() ? "Drivers, riders" : "Local delivery"} and pickup within ${d}. Couriers any day.`; })()],
+  ["Only sell what you have.", "Declining because it's out of stock counts on your record."],
+  ["Late? The fan can get their money back.", `If it isn't sent by the promised day, the fan can cancel. You refund them ${usesPaystack() ? "from your own bank" : "in PayPal or Stripe"} within 7 days, and your store is paused until you do.`],
+];
+function rulesHtml(){
+  const rec = D().storeRecord || { orders: 0, bad: 0, pct: 0 }, paused = storeState() === "paused";
+  const recLine = !rec.orders ? "No orders yet." : `${rec.bad} of ${rec.orders} order${rec.orders === 1 ? "" : "s"} in the last 90 days went wrong (${rec.pct}%).`;
+  return `<div class="spread"><span class="label">Store rules</span></div>
+    <ol class="rules-l">${RULES().map(([a, b]) => `<li><b>${a}</b>${b ? `<span>${b}</span>` : ""}</li>`).join("")}</ol>
+    <div class="rec-l ${paused ? "bad" : rec.warn ? "warn" : ""}"><b>Your record</b><span>${recLine}</span>
+      <span class="small">${paused ? `Your store is paused${D().storeReason ? `: ${esc(D().storeReason)}` : ""}. Reply to our email and we'll look at reopening it.` : rec.warn ? "Careful: at 10% (once you have 10 orders) your store pauses." : "Out of stock, no answer in 24 hours or sent late all count. At 5% you get a warning; at 10% your store pauses."}</span></div>`;
+}
+{ const _p = renderProtect; renderProtect = function(){ _p(); const box = $("#merchProtect"); if (!box) return;
+    let el = $("#merchRules"); if (!el){ box.insertAdjacentHTML("beforebegin", `<div class="mx-rules" id="merchRules"></div>`); el = $("#merchRules"); }
+    el.innerHTML = rulesHtml(); }; }
+
+/* ---------- Calm order sheet (Joshua, 18 Dec: "too much at once hurts my eyes"; the look he OK'd in the delivery sample) ----------
+   One headline, one short sentence, label/value lines with thin dividers, ONE dark button, a quiet text button for the other
+   choice, WhatsApp + Email, then the order's details. Same buttons (data-…) as before, so every action works the same. */
+const okv = (k, v) => v ? `<div class="okv"><span>${k}</span><b>${v}</b></div>` : "";
+const oHead = (t, p) => `<h2 class="o-h">${t}</h2>${p ? `<p class="o-p">${p}</p>` : ""}`;
+const oDayWord = d => { if (!d) return ""; const t = isoDay(), tm = isoDay(1); return d === t ? "today" : d === tm ? "tomorrow" : "on " + dayLbl(d); };
+const oWhen = r => { const w = r.whenDel; if (!w?.date) return esc(r.whenTxt || "");
+  return w.arrive ? `To courier ${dayLbl(w.date)} · arrives by ${dayLbl(w.arrive)}` : `${w.place ? `${esc(w.place)} · ` : ""}${dayLbl(w.date)}, ${hm12(w.from)} to ${hm12(w.to)}`; };
+const oWayName = (r, v) => v === "pickup" ? "Pickup" : v === "courier" ? (shipOf(r)?.courier || r.whenDel?.courier || "Courier") : v ? wayName(v) : "";
+function oDeliveryLine(r){
+  const f = first(r);
+  if (ordIsPickup(r)) return "Pickup (free)";
+  if (r.driverPays) return `${f} pays the ${r.plan === "bolt" ? "driver" : "rider"} on arrival`;
+  return r.fee ? mxMoney(r.fee) : r.fee === 0 ? "Free" : "";
+}
+function oTalk(r){
+  const f = first(r), wa = waOf(String(r.phone || (r.addr || "").split(" · ")[1] || ""), usesPaystack());
+  return `<div class="o-talk">${wa ? `<a class="btn line" href="https://wa.me/${esc(wa)}?text=${encodeURIComponent(`Hi ${String(r.who).split(" ")[0]}, it's about your order ${r.id}.`)}" target="_blank" rel="noopener">WhatsApp ${f}</a>` : ""}${r.email ? `<a class="btn line" href="mailto:${esc(r.email)}?subject=${encodeURIComponent(`Your order ${r.id}`)}">Email ${f}</a>` : ""}</div>`;
+}
+function oDetails(r){
+  const parts = String(r.addr || "").split(" · "), addr = ordIsPickup(r) ? "" : parts[0], phone = r.phone || parts.find(p => /^[+\d][\d\s()-]{6,}$/.test(p)) || "";
+  const note = (String(r.addr || "").match(/Note: "([^"]*)"/) || [])[1];
+  return `<p class="o-lbl">Order ${esc(r.id)}</p>${okv("Fan", esc(r.who || "A fan"))}${okv("Item", `${esc(r.item)}${r.opt && r.opt !== "Pickup" ? ` · ${esc(r.opt)}` : ""}${r.qty > 1 ? ` ×${r.qty}` : ""}`)}
+    ${okv("Send to", esc(addr))}${okv("Phone", esc(phone))}${okv("Their note", note ? esc(note) : "")}${okv("Ordered", fmtWhen(r.when))}`;
+}
+function calmOrder(r){
+  const st = ordState(r), f = first(r), ps = usesPaystack(), pk = ordIsPickup(r), sh = shipOf(r);
+  const plan = r.plan || "", wd = r.whenDel || {}, total = mxMoney(r.amt);
+  let h = "";
+  if (st === "Request"){
+    const pick = ordWayOf(r);
+    h = oHead("New order", `${esc(r.item)}${r.opt && r.opt !== "Pickup" ? ` · ${esc(r.opt)}` : ""} for ${f}. Reply by ${fmtT(inH(r.when, ORD_ANS_H))}.`);
+    if (ordDecl[r.id]){
+      h += `<div class="o-sec"><p class="o-q">Why can't you take it?</p><div class="ord-opts">${["Out of stock", "Can't deliver there", "Something else"].map(x => `<button type="button" data-ord-why="${r.id}" data-v="${esc(x)}" class="${ordDecl[r.id] === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
+        <p class="o-s">${f} hasn't paid, so there's nothing to refund. We'll tell ${f}. "Out of stock" counts on your store's record.</p></div>
+        <button class="btn o-main" type="button" data-ord-decline="${r.id}">Decline order</button><button class="o-quiet" type="button" data-ord-keep="${r.id}">Go back</button>`;
+    } else {
+      h += calmAccept(r, pick, pk);
+    }
+  } else if (st === "Awaiting" && r.saidPaid && !ps){
+    h = oHead(`${f} says they paid`, `Check your PayPal or Stripe for ${total}. When it's there, tap the button. Don't send it before.`)
+      + `<div class="o-sec">${okv("How", esc(oWayName(r, plan)))}${okv("When", oWhen(r))}${okv("Delivery", oDeliveryLine(r))}${okv("Total", total)}</div>`
+      + `<button class="btn o-main" type="button" data-ord-paid="${r.id}">I've been paid</button>`;
+  } else if (st === "Awaiting"){
+    h = oHead(`Waiting for ${f} to pay`, ps ? `Don't send it yet. We'll tell you when ${f} pays.` : `Don't send it until the money is in your PayPal or Stripe.`)
+      + `<div class="o-sec">${okv("How", esc(oWayName(r, plan)))}${okv("When", oWhen(r))}${okv("Delivery", oDeliveryLine(r))}${okv("Total", total)}${okv("Pay by", fmtT(inH(r.acceptedAt || r.when, ORD_WAIT_H)))}</div>`
+      + (ps ? "" : `<button class="btn o-main" type="button" data-ord-paid="${r.id}">I've been paid</button>`);
+    h += `<p class="o-s">We've emailed ${f} a Pay button that opens their order. Never send pay links in chats, so fake links can't fool fans.</p>`;
+  } else if (st === "To send"){
+    h = oHead(r.late ? "Send it now" : `${pk ? "Have it ready" : "Send it"} ${oDayWord(wd.date)}`.trim(), r.late ? `<span class="o-bad">You're late.</span> ${f} can now cancel and ask for their money back. Send it today, or message ${f}.` : `${f} has paid ${total}.`)
+      + `<div class="o-sec">${okv("How", esc(oWayName(r, plan || (pk ? "pickup" : ""))))}${okv("When", oWhen(r))}${okv("Delivery", oDeliveryLine(r))}</div>`
+      + `<p class="o-s">${pk ? "" : r.driverPays ? `Book the ${plan === "bolt" ? "driver" : "rider"} (the receiver pays), then add their details.` : plan === "courier" ? "Drop it at the courier and pay them. Then add the tracking number." : "Send it, then add the details."}</p>
+        <button class="btn o-main" type="button" data-ship="${r.id}">${ordNextBtn(r)}</button>`;
+  } else if (st === "Sent" || st === "Ready"){
+    const isPk = sh?.method === "pickup";
+    h = oHead(isPk ? "Ready for pickup" : "On its way", isPk ? `Waiting for ${f} to collect it.` : `Counts as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh, r)))} if ${f} doesn't report a problem.`)
+      + `<div class="o-sec">${okv(isPk ? "Ready" : "Sent", fmtD(sh.at))}${okv("Details", shipText(sh))}</div>`;
+    if (isPk && !sh.collectedAt) h += `<div class="o-sec"><p class="o-q">Has ${f} collected it?</p><label class="field col-ph"><span class="o-s">Photo of the handover · optional</span><input type="file" accept="image/*" data-col-photo="${r.id}"></label><p class="o-s">It protects you if they later say they never got it.</p></div>
+      <button class="btn o-main" type="button" data-collected="${r.id}">Mark as collected</button><button class="o-quiet" type="button" data-ship="${r.id}">Change pickup details</button>`;
+    else h += sh.photo ? `<p class="o-s o-ok">Proof of delivery added.</p><button class="o-quiet" type="button" data-ship="${r.id}">Change delivery details</button>`
+      : `<p class="o-s">Delivered? Add ${plan === "courier" || sh.method === "courier" ? "a screenshot of the tracking showing delivered" : sh.method === "bolt" ? "a screenshot of the finished trip" : "a photo at the door"}. It's your proof.</p>
+        <button class="btn line o-wide" type="button" data-ship="${r.id}">Add proof of delivery</button>`;
+  } else if (st === "Refund"){
+    h = oHead(`Refund ${f}`, `It wasn't sent on the promised day, so ${f} cancelled. Don't send it. Send ${total} back ${ps ? "from your own bank" : "in PayPal or Stripe"} within 7 days. Your store ${ps ? "and merch payouts are" : "is"} paused until you do.`)
+      + `<button class="btn o-main" type="button" data-late-done="${r.id}">I've refunded ${f}</button>`;
+  } else if (st === "Refunded"){
+    h = oHead("Refunded", `You refunded ${f} because it was late. This counted on your store's record.`);
+  } else if (st === "Delivered"){
+    h = oHead(sh?.method === "pickup" ? "Collected" : "Delivered", ps ? "Paid to your bank the next working day, minus Paystack's fee." : "Paid to your PayPal or Stripe.");
+  } else if (["Declined", "Cancelled", "Expired"].includes(st)){
+    h = oHead(st === "Declined" ? "Declined" : "Cancelled", `${st === "Declined" ? `You declined it${r.why ? ` (${esc(r.why.toLowerCase())})` : ""}.` : st === "Cancelled" ? `${f} cancelled it before paying.` : "Nobody answered or paid in time."} Nobody was charged.`);
+  } else return null; // problem reports keep their full card
+  const talk = ["Awaiting", "To send", "Sent", "Ready", "Refund", "Delivered"].includes(st) ? oTalk(r) : "";
+  return `<div class="o-calm">${h}${talk}${oDetails(r)}</div>`;
+}
+{ const _show = ordShow; ordShow = function(){ const r = ordOpen && ordFind(ordOpen), html = r && calmOrder(r);
+    if (!html) return _show();
+    const s = ordSheet(), body = s.querySelector(".os-body"), y = body.scrollTop;
+    const ae = document.activeElement, keep = ae && body.contains(ae) && ae.matches("input") ? { sel: ae.dataset.ordFee ? `[data-ord-fee="${ae.dataset.ordFee}"]` : ae.dataset.ordWhen ? `[data-ord-when="${ae.dataset.ordWhen}"][data-k="${ae.dataset.k}"]` : "" } : null;
+    body.innerHTML = html; body.scrollTop = y; s.hidden = false; document.documentElement.classList.add("os-on");
+    if (keep?.sel) body.querySelector(keep.sel)?.focus(); }; }
+
+
+/* ---------- Calm Accept (Joshua, 18 Dec 20:41: "still busy, too rowdy"; like Shopify / Apple / Bumpa order screens):
+   white space instead of lines, one label per question, no paragraphs (help text only when something's wrong), one dark button ---------- */
+function calmAccept(r, pick, pk){
+  const f = first(r), ps = usesPaystack(), w = ordWhen[r.id] || {}, c = pick === "courier";
+  drvDaysNow();
+  let h = "";
+  if (!pk){
+    h += `<div class="ca-q"><p class="ca-l">How will you send it?</p><div class="ord-opts">${SEND_WAYS().filter(([v]) => v !== "pickup" && wayOk(r, v)).map(([v, l]) => `<button type="button" data-ord-way="${r.id}" data-v="${v}" class="${pick === v ? "on" : ""}">${l}</button>`).join("")}</div>
+      ${r.want ? `<p class="ca-s">${pick === r.want ? `${f} picked this.` : `${f} asked for ${esc(oWayName(r, r.want))}.`}</p>` : ""}
+      ${r.want && pick !== r.want ? `<p class="ca-l">Why the change?</p><div class="ord-opts">${ORD_CHG.map(x => `<button type="button" data-ord-chg="${r.id}" data-v="${esc(x)}" class="${(ordChg[r.id] || ORD_CHG[0]) === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>` : ""}</div>`;
+  }
+  if (c) h += `<div class="ca-q"><p class="ca-l">Which courier?</p><div class="ord-opts">${COURIERS().map(x => `<button type="button" data-ord-cour="${r.id}" data-v="${esc(x)}" class="${w.courier === x ? "on" : ""}">${esc(x)}</button>`).join("")}</div>
+    ${w.courier === "Other" ? `<input class="ca-in" type="text" data-ord-when="${r.id}" data-k="courierName" value="${esc(w.courierName || "")}" placeholder="Courier's name">` : ""}</div>`;
+  // delivery price: drivers are paid by the fan; couriers / fixed prices get one box
+  if (!pk && driverPays(pick, r)) h += `<div class="ca-q"><p class="ca-l">Delivery</p><p class="ca-v">${f} pays the ${pick === "bolt" ? "driver" : "rider"} on arrival</p></div>`;
+  else if (!pk){
+    const val = ordFee[r.id] !== undefined ? ordFee[r.id] : r.each || r.fee === undefined ? "" : String(r.fee), bad = ordFeeTried[r.id] && ordFeeOf(r, pick) === null;
+    h += `<div class="ca-q"><label class="ca-l" for="of-${r.id}">Delivery price</label><label class="amt ord-fee ca-amt"><span>${sym(D().merchCurrency).trim()}</span><input id="of-${r.id}" type="text" inputmode="decimal" data-ord-fee="${r.id}" value="${esc(val)}" placeholder="0" autocomplete="off"></label>
+      ${bad ? `<p class="ca-err">Add the delivery price.</p>` : ""}
+      ${ps ? "" : `<details class="ca-more"><summary>Use a Stripe link instead</summary><input class="ca-in" type="url" data-ord-link="${r.id}" value="${esc(ordLink[r.id] || "")}" placeholder="https://" autocomplete="off"></details>`}</div>`;
+  }
+  if (pk) h += `<div class="ca-q"><p class="ca-l">Where</p><input class="ca-in" type="text" data-ord-when="${r.id}" data-k="place" value="${esc(w.place || "")}" placeholder="${ps ? "Shop 4, Ikeja City Mall" : "210 Main St, front desk"}"></div>`;
+  const err = ordWhenTried[r.id] || (w.date && !c && w.date > isoDay(DRV_DAYS)) ? ordWhenErr(r, pick) : "";
+  h += `<div class="ca-q ord-when"><p class="ca-l">${c ? "Dates" : pk ? "Pickup day" : "Delivery day"}</p><div class="ord-when-f">
+      ${c ? `<label><span>Send on</span><input type="date" data-ord-when="${r.id}" data-k="date" min="${isoDay()}" max="${isoDay(60)}" value="${esc(w.date || "")}"></label><label><span>Arrives by</span><input type="date" data-ord-when="${r.id}" data-k="arrive" min="${esc(w.date || isoDay())}" value="${esc(w.arrive || "")}"></label>`
+        : `<label class="ow-day"><input type="date" aria-label="Day" data-ord-when="${r.id}" data-k="date" min="${isoDay()}" max="${isoDay(DRV_DAYS)}" value="${esc(w.date || "")}"></label><label><span>From</span><input type="time" data-ord-when="${r.id}" data-k="from" step="900" value="${esc(w.from || "")}"></label><label><span>To</span><input type="time" data-ord-when="${r.id}" data-k="to" step="900" value="${esc(w.to || "")}"></label>`}</div>
+    ${err ? `<p class="ca-err" role="alert">${esc(err)}</p>` : `<p class="ca-s">${c ? `${f} sees both dates.` : `Up to ${dayLbl(isoDay(DRV_DAYS))}. ${f} sees it.`}</p>`}</div>`;
+  return h + `<button class="btn o-main" type="button" data-ord-accept="${r.id}">Accept order</button><button class="o-quiet" type="button" data-ord-no="${r.id}">Decline</button>`;
+}
+// Orders tab: only the orders (balances and payout notes stay on All and Donations)
+{ const _r = renderEarn; renderEarn = function(){ _r(); document.querySelector('[data-screen="earnings"]')?.classList.toggle("ord-mode", earnTab === "order"); }; }
+
+/* ---------- Calm "Mark as sent" (Joshua, 18 Dec 21:08: the same advice was repeated): one short line per field,
+   the Bolt / inDrive trip link first so the fan can track the trip live ---------- */
+{
+  const tripF = $("#shipTrip")?.closest(".field");
+  if (tripF){ tripF.parentElement.prepend(tripF);
+    tripF.querySelector("label").innerHTML = "Trip link <i>Optional</i>";
+    $("#shipTrip").placeholder = "Paste the link from Bolt or inDrive";
+    const hn = tripF.querySelector(".hint"); if (hn) hn.textContent = "Your fan taps it to track the trip live."; }
+  const ph = $("#shipDriverPhone")?.closest(".field")?.querySelector(".hint"); if (ph) ph.textContent = "Your fan gets a Call button.";
+  const tl = $("#shipTrack")?.closest(".field"); if (tl){ const i = tl.querySelector("label i"); if (i) i.textContent = "Optional"; tl.querySelectorAll(".hint").forEach((h, n) => { if (n) h.hidden = true; else h.textContent = "Your fan gets a Track my parcel button. If tracking says delivered, that's your proof."; }); }
+  document.querySelectorAll('.ship-f[data-how="bolt"] .ship-tip, .ship-f[data-how="rider"] .ship-tip, #shipDlg .ship-info').forEach(x => x.hidden = true);
+  $("#shipPhotoF")?.querySelectorAll(".hint").forEach(h => { if (!h.id) h.hidden = true; });
+  const _sh = shipShow; shipShow = function(){ _sh();
+    const i = $("#shipPhotoI"); if (i) i.textContent = "Optional";
+    const t = $("#shipPhotoTip"); if (t) t.textContent = shipHow === "bolt" ? "Take it when the trip is done. It's your proof." : shipHow === "courier" ? "Take it when tracking says delivered. It's your proof." : "A photo at the door. It's your proof.";
+    const r = ordFind(shipId), pt = $('.ship-f[data-how="pickup"] .ship-tip'); if (pt && shipHow === "pickup") pt.textContent = `${r ? String(r.who).split(" ")[0] : "Your fan"} gets an email with this.`;
+  };
+}
+/* ---------- Delivery fee on "Mark as sent" (Joshua, 18 Dec 22:25): for Bolt / inDrive and riders the fan pays the driver,
+   so the artist types the fee the app quoted and the fan sees it, to check it against what the driver asks ---------- */
+{
+  const fareCur = () => usesPaystack() ? "₦" : "";
+  document.querySelector('.ship-f[data-how="rider"]').insertAdjacentHTML("beforeend", `<div class="field" id="shipFareF" hidden><label for="shipFare">Delivery fee</label><input id="shipFare" type="text" inputmode="numeric" autocomplete="off" placeholder="For example 3500"><span class="hint" id="shipFareHint"></span></div>`);
+  const fareNeeded = () => { const r = ordFind(shipId); return !!r?.driverPays && ["bolt", "rider"].includes(shipHow); };
+  const _sh = shipShow; shipShow = function(){ _sh();
+    const F = $("#shipFareF"), sec = document.querySelector(`.ship-f[data-how="${shipHow}"]`), need = fareNeeded();
+    F.hidden = !need; if (!need || !sec) return;
+    // sits under the phone number, in whichever section is showing
+    const after = sec.querySelector(shipHow === "bolt" ? "#shipDriverPhone" : "#shipPhone")?.closest(".field");
+    if (after && after.nextElementSibling !== F) after.after(F);
+    const r = ordFind(shipId), f = r ? String(r.who).split(" ")[0] : "Your fan", sh = shipOf(r) || {};
+    $("#shipFare").placeholder = `For example ${fareCur()}3,500`;
+    if (!$("#shipFare").value && sh.fare) $("#shipFare").value = Math.round(sh.fare / 100);
+    $("#shipFareHint").textContent = `The price ${shipHow === "bolt" ? "Bolt or inDrive showed" : "the rider asked"}. ${f} sees it and pays the ${shipHow === "bolt" ? "driver" : "rider"} on arrival.`; };
+  const _open = openShip; openShip = function(id){ $("#shipFare").value = ""; _open(id); };
+  const _t = shipText; shipText = function(sh){ const x = _t(sh); return sh?.fare && ["bolt", "rider"].includes(sh.method) ? `${x} · delivery fee ${esc(fmtMoney2("merch", sh.fare / 100))}` : x; };
+  // a trip link must be a link (Joshua typed plain words and no "Track the trip" button showed, with no message): say so at the box.
+  // "bolt.eu/..." without https:// is fixed up by itself
+  window.addEventListener("click", e => {
+    if (!e.target.closest?.("#shipSave") || shipHow !== "bolt") return;
+    const t = $("#shipTrip"), v = t.value.trim(); if (!v) return;
+    if (!/^https?:\/\//i.test(v) && /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v)) { t.value = "https://" + v; return; }
+    if (!/^https?:\/\/\S+\.\S+$/i.test(v)){ e.stopImmediatePropagation(); e.preventDefault(); $("#shipErr").textContent = "That trip link isn't a link. In Bolt or inDrive, tap Share trip, copy the link and paste it here. Or leave it empty."; $("#shipErr").hidden = false; t.focus(); }
+  }, true); // on window, so it runs before the live dashboard's save
+  // checked before any other save step
+  window.addEventListener("click", e => {
+    if (!e.target.closest?.("#shipSave") || !fareNeeded()) return;
+    const n = Number($("#shipFare").value.replace(/[^\d.]/g, ""));
+    if (!(n > 0)){ e.stopImmediatePropagation(); e.preventDefault(); $("#shipErr").textContent = `Add the delivery fee ${shipHow === "bolt" ? "Bolt or inDrive" : "the rider"} quoted.`; $("#shipErr").hidden = false; }
+  }, true);
+}
+
+/* ---------- Only the ways the artist ticked (Joshua, 18 Dec 23:14): an unticked way, pickup included, never shows to fans
+   at checkout and can't be picked on Accept. The store check ticks fill Merch > Delivery; changing them there changes them everywhere. ---------- */
+const TICK_OF = v => usesPaystack() ? v : v === "rider" ? "local" : v;          // Accept's ids -> the store check's ids
+const storeTicks = () => { const t = D()?.storeWays; return Array.isArray(t) && t.length ? t : null; };
+function wayOk(r, v){ const t = storeTicks(); return !t || t.includes(TICK_OF(v)) || (usesPaystack() ? false : v === "rider" && t.includes("rider")) || (r && (r.want === v || (v === "pickup" && (r.pickup || r.opt === "Pickup")))); }
+function wayGuess(r){
+  if (r.pickup) return "pickup";
+  const g = /lagos|abuja|ibadan|port harcourt/i.test(r.addr || "") && usesPaystack() ? "bolt" : "courier";
+  if (wayOk(r, g)) return g;
+  return (SEND_WAYS().find(([v]) => v !== "pickup" && wayOk(r, v)) || [g])[0];
+}
+// Nigeria: ticked only couriers or pickup? A short tip (GIG and DHL do deliver inside a city, just slower and pricier)
+const sfTipOn = w => usesPaystack() && w.length > 0 && !w.includes("bolt") && !w.includes("rider");
+document.addEventListener("click", e => { if (!e.target.closest("[data-sf-way]")) return; setTimeout(() => { const t = $("#sfTip"); if (t) t.hidden = !sfTipOn(SF.ways); }); });
+let saveWays = w => Promise.resolve(w);
+{ const _a = storeApply; storeApply = async b => { await _a(b); const d = D(); d.storeWays = [...b.ways];
+    d.sendWays = b.ways.filter(x => x !== "pickup").map(x => x === "local" ? "rider" : x);
+    d.pickup = b.ways.includes("pickup"); if (d.pickup && !String(d.pickWhere || "").trim()) d.pickWhere = b.city || ""; }; }
+// Mark as sent: "How did you send it?" only shows ticked ways (and the one already picked)
+{ const _sh = shipShow; shipShow = function(){ _sh(); const r = ordFind(shipId);
+    $$("#shipHow button").forEach(b => { b.hidden = !!r && b.dataset.v !== shipHow && !wayOk(r, b.dataset.v); }); }; }
+// Merch > Delivery: the same ticks, Pickup included, saved straight away
+{
+  const _r = renderDelivery; renderDelivery = function(){ _r(); const d = D(), t = storeTicks(), each = delModeOf(d) === "each";
+    if (!t || !$("#merchWaysT")) return;
+    const all = STORE_WAYS();
+    $("#merchWaysT").innerHTML = all.map(([v, l]) => `<button type="button" role="checkbox" aria-checked="${t.includes(v)}" data-tway="${v}" class="${t.includes(v) ? "on" : ""}"><i></i>${l}</button>`).join("");
+    $("#merchWaysHint").textContent = "Fans only see the ways you tick." + (usesPaystack() ? " With Bolt, inDrive or a rider, the fan pays the driver when it arrives. With a courier, you add its price when you accept." : " You add the delivery price when you accept.");
+    let tip = $("#merchWaysTip"); if (!tip){ $("#merchWaysT").insertAdjacentHTML("afterend", `<p class="small sf-tip" id="merchWaysTip">Selling in your own city? Adding Bolt or a rider is usually faster and cheaper.</p>`); tip = $("#merchWaysTip"); }
+    tip.hidden = !sfTipOn(t);
+    // in "each" mode the Pickup tick is the pickup switch
+    const sw = $("#merchPick")?.closest(".sw-list"); if (sw) sw.hidden = each;
+    if (each) { d.pickup = t.includes("pickup"); $("#merchPickWhere").hidden = !d.pickup; }
+  };
+  $("#merchWaysT").addEventListener("click", async e => { const b = e.target.closest("[data-tway]"); if (!b) return; e.stopImmediatePropagation();
+    const d = D(), v = b.dataset.tway, t = storeTicks() || [], next = t.includes(v) ? t.filter(x => x !== v) : [...t, v];
+    if (!next.length){ toast("Keep at least one way you send."); return; }
+    d.storeWays = next; d.sendWays = next.filter(x => x !== "pickup").map(x => x === "local" ? "rider" : x);
+    if (v === "pickup" && next.includes("pickup") && !String(d.pickWhere || "").trim()) d.pickWhere = "";
+    renderDelivery();
+    try { await saveWays(next); toast(v === "pickup" && next.includes("pickup") ? "Saved. Add where fans pick it up, then Save." : "Saved. Fans only see the ways you tick."); if (v === "pickup") mxChanged(); }
+    catch (x) { toast(x.message || "Couldn't save. Try again."); }
+  }, true);
+}
+/* ---------- Store check FIRST (Joshua, 19 Dec): for a store that isn't checked yet, Merch opens with the form at the top
+   (1. about you and how you send), then the products (2.), then the send part (3.) under them. A SAVED product counts:
+   no Publish needed before sending. The checklist updates as soon as a product is saved. ---------- */
+{
+  $("#merchIntro").insertAdjacentHTML("afterend", '<div id="sfTop"></div>');
+  $("#merchAdd").insertAdjacentHTML("afterend", '<div id="sfBottom"></div>');
+  const prodLabel = $("#merchList").previousElementSibling?.querySelector(".label");
+  const _p = renderProtect; renderProtect = function(){ _p();
+    const top = $("#sfTop"), bot = $("#sfBottom"), f = $("#merchProtect #storeForm");
+    if (!top || !bot) return;
+    if (!f){ if (!$("#sfTop #storeForm")){ top.innerHTML = ""; bot.innerHTML = ""; } if (prodLabel) prodLabel.textContent = "Your products"; top.hidden = bot.hidden = true; return; }
+    top.innerHTML = ""; bot.innerHTML = ""; top.hidden = bot.hidden = false;
+    const send = document.createElement("div"); send.className = "store-form sf-send";
+    send.insertAdjacentHTML("beforeend", '<b class="sf-step">3. Send your store for checking</b>');
+    const ready = [...f.children].find(el => el.tagName === "B" && /Ready to sell/.test(el.textContent));
+    [ready, f.querySelector(".sf-list"), f.querySelector(".sf-agree"), f.querySelector("#sfSend"), f.querySelector("#sfErr")].forEach(el => el && send.appendChild(el));
+    if (ready) ready.remove();
+    const first = f.querySelector(".field"); if (first) first.insertAdjacentHTML("beforebegin", '<b class="sf-step">1. About you and how you send</b>');
+    top.appendChild(f); bot.appendChild(send);
+    if (prodLabel) prodLabel.textContent = "2. Add your products";
+  };
+  // saving or deleting a product refreshes the checklist straight away
+  const _rm = renderMerch; renderMerch = function(){ _rm.apply(this, arguments); try { renderProtect(); } catch (e) {} };
+  document.addEventListener("click", e => { if (e.target.closest("[data-mx-save],[data-mx-del]")) setTimeout(() => { try { renderProtect(); } catch (er) {} }, 400); });
+}
 
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,

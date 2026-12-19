@@ -66,7 +66,7 @@ import { siteFromSpotify, releasesFromSpotify } from "./starter.js";
 import { withOtherLinks } from "./links.js";
 import { makeSongs } from "./songs.js";
 import { makePayouts, payoutSummary } from "./payouts.js";
-import { makeShop, trackView, storeOpen } from "./shop.js";
+import { recordOf, makeShop, trackView, storeOpen } from "./shop.js";
 export const ORDERS_CRON = "15 * * * *"; // every hour at :15. Must match wrangler.toml.
 import { makeDomains, DOMAIN_KIND } from "./domains.js";
 import { makeBeta, isOwner } from "./beta.js";
@@ -192,7 +192,7 @@ async function shopOpts(env, store, acc, site, fetcher = fetch) {
   let orders = [];
   if (counted) try { orders = await store.listOrders(acc.id, { statuses: ["paid", "accepted", "pending"] }); } catch (e) { console.error("orders for stock failed", e.message); }
   const fx = merchCheckout && site?.shop && String(site.shop.currency || "NGN").toUpperCase() === "NGN" ? await fxRates(env, fetcher) : null;
-  return { merchCheckout, orders, fx, storeOpen: storeOpen(acc) };
+  return { merchCheckout, orders, fx, storeOpen: storeOpen(acc), sendWays: acc.store_apply?.ways || [] };
 }
 
 async function servePage(env, store, acc, target, url, fetcher = fetch) {
@@ -556,7 +556,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const t = await makePayouts({ store, paystack, env }).tipPaid(evt.data);
         if (t.ok && !t.duplicate && (await wantsEmail(store, evt.data.metadata.account_id, "money"))) {
           const a = await store.findAccount({ id: evt.data.metadata.account_id });
-          const amount = new Intl.NumberFormat("en-NG", { style: "currency", currency: evt.data.currency, maximumFractionDigits: 0 }).format(evt.data.amount / 100);
+          const amount = new Intl.NumberFormat("en-NG", { style: "currency", currency: evt.data.currency, maximumFractionDigits: 0 }).format(Math.floor((Number(evt.data.metadata.gift) || evt.data.amount - Number(evt.data.fees || 0)) / 100)); // the amount the fan gave (they paid the fee on top)
           try { await mail.donation(a.email, { name: a.artist_name || a.full_name, amount, fan: evt.data.metadata.fan_name, dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("donation email failed", e.message); }
         }
         return json({ ok: true, ...t });
@@ -918,10 +918,13 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const r = await shop.pay(acc, await readJson(request), { pageUrl });
         return json(r, r.error ? 400 : 200);
       }
+      if (is("POST", "/api/order/said-paid")) { const r = await shop.saidPaid(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("POST", "/api/order/cancel")) { const r = await shop.cancel(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("GET", "/api/order/status")) return json(await shop.status(acc, url.searchParams.get("reference")));
       if (is("GET", "/api/order/track")) {
         const o = await shop.find(acc, url.searchParams.get("id"), url.searchParams.get("email"), url.searchParams.get("key"));
+        // order number + email: open the fan's calm order page (same screen as the email link), not a second tracker (Joshua, 18 Dec)
+        if (o && !url.searchParams.get("key") && o.fan_key) return json({ open: { id: o.id, key: o.fan_key } });
         if (o) return json({ order: trackView(o) });
         // not paid yet: the order number + email open their order page instead (the Pay button is there once accepted)
         const open = !url.searchParams.get("key") && await shop.findOpen(acc, url.searchParams.get("id"), url.searchParams.get("email"));
@@ -945,6 +948,8 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       }
       if (is("POST", "/api/order/got")) { const b = await readJson(request); const r = await shop.got(acc, b.id, b.email, b.key); return json(r, r.error ? 404 : 200); }
       if (is("POST", "/api/order/report")) { const r = await shop.report(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+      // not sent on the promised day: the fan cancels and gets their money back from the artist (18 Dec)
+      if (is("POST", "/api/order/late")) { const b = await readJson(request); const r = await shop.late(acc, b); return json(r, r.error ? 400 : 200); }
     }
     // --- merch orders: the signed-in artist ---
     if (path === "/api/orders" || path.startsWith("/api/orders/")) {
@@ -959,9 +964,10 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("POST", "/api/orders/paid")) { const r = await shop.markPaid(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("POST", "/api/orders/collected")) { const r = await shop.collected(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("GET", "/api/orders/store")) return json({ store: acc.store_status || "", frozen: !!acc.merch_frozen, weekly: !!acc.merch_subaccount, reason: acc.store_reason || "",
-        apply: acc.store_apply || null, bank: acc.payout_account_name || "" });
-      // the one-time store check form; checked against the LIVE page (what fans would see)
-      if (is("POST", "/api/orders/store")) { const r = await shop.apply(acc, (await store.getPage(acc.id))?.live, await readJson(request)); return json(r, r.error ? 400 : 200); }
+        apply: acc.store_apply || null, bank: acc.payout_account_name || "", record: recordOf(await store.listOrders(acc.id)) });
+      // the one-time store check form; a product the artist SAVED counts, even before they Publish (Joshua, 19 Dec)
+      if (is("POST", "/api/orders/ways")) { const r = await shop.setWays(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("POST", "/api/orders/store")) { const pg = await store.getPage(acc.id); const r = await shop.apply(acc, pg?.live, await readJson(request), pg?.draft); return json(r, r.error ? 400 : 200); }
     }
     if (is("GET", "/api/earnings")) {
       const { user, acc } = await signedIn(request, store);

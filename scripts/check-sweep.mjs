@@ -3,9 +3,19 @@
 import assert from "node:assert/strict";
 import { makeWorld } from "./e2e-server.mjs";
 import { slugify } from "../worker/billing.js";
+import { autoDaysFor } from "../worker/shop.js";
+// the delivery day the artist picks on Accept (18 Dec): two days from now, a time window for drivers, an arrive-by day for couriers
+const dayIn = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const WHEN = plan => (plan === "courier" ? { date: dayIn(2), arrive: dayIn(4), courier: "GIG Logistics" } : { date: dayIn(2), from: "10:00", to: "14:00", ...(plan === "pickup" && { place: "Shop 4, Ikeja City Mall" }) });
 
 let n = 0;
 const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
+// couriers have no time limit (19 Dec): an international parcel due in 60 days keeps the fan's report window open past then
+{ const sent = "2026-12-01T10:00:00Z";
+  assert.equal(autoDaysFor({ ship: { method: "courier" }, sent_at: sent, delivery: { when: { arrive: "2026-12-05" } } }), 21);
+  assert.ok(autoDaysFor({ ship: { method: "courier" }, sent_at: sent, delivery: { when: { arrive: "2027-01-30" } } }) >= 67);
+  assert.equal(autoDaysFor({ ship: { method: "bolt" }, sent_at: sent, delivery: { when: { date: "2026-12-01" } } }), 1);
+  ok("courier orders: no 7-day or 21-day cap; the wait follows the arrives-by day (international)"); }
 const quiet = console.error; console.error = () => {}; // the pretend Spotify refuses some requests on purpose
 
 /** A paid, signed-in artist built from a Spotify link. Returns helpers to call the server as them. */
@@ -137,7 +147,7 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.match(html, /From abroad\? Pay \$\{how\}/, "the PayPal / card links show under the Paystack button");
   const tip = await a.j(`/api/tip?slug=${a.acc.slug}`, { method: "POST", body: { amount: 5000, email: "fan@example.com" } });
   const tx = w.T.tx.get(tip.reference);
-  assert.equal(tx.subaccount, "ACCT_x"); assert.equal(tx.bearer, "subaccount"); assert.equal(tx.amount, 500000);
+  assert.equal(tx.subaccount, "ACCT_x"); assert.equal(tx.bearer, "subaccount"); assert.equal(tx.amount, 517800, "₦5,000 + ₦178 Paystack fee on top");
   await w.pay(tip.reference); await w.pay(tip.reference);
   assert.equal(w.T.earnings.length, 1, "counted once even if Paystack tells us twice");
   assert.match(w.T.mail.at(-1).subject, /You received ₦5,000/);
@@ -157,7 +167,7 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   const order = (b = {}) => a.j(`/api/order?slug=${a.acc.slug}`, { method: "POST", body: { items: [{ id: "t1", option: "M", qty: 2 }], delivery: "d1", name: "Fan", email: "fan@example.com", phone: "08031234567", address: "12 Admiralty Way, Lagos", ...b } });
   const fan = (path, o, body) => a.j(`/api/order/${path}?slug=${a.acc.slug}`, body ? { method: "POST", body: { id: o.id, key: o.key, ...body } } : undefined);
   const view = o => a.j(`/api/order/view?slug=${a.acc.slug}&id=${o.id}&key=${o.key}`);
-  const accept = (o, plan = "courier") => a.me("/api/orders/accept", { method: "POST", body: { id: o.id, plan } });
+  const accept = (o, plan = "courier") => a.me("/api/orders/accept", { method: "POST", body: { id: o.id, plan, ...WHEN(plan) } });
   await publish(shopOf());
   assert.doesNotMatch(await html(), /"shop":/, "no bank connected yet: no checkout on the page");
   assert.equal((await order()).status, 400, "no bank connected: orders are refused");
@@ -192,20 +202,54 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.ok(w.T.mail.some(m => m.subject === "Your store is open" && /one-time check/.test(m.text)), "approval says it was a one-time check");
   // no fixed prices: the artist adds the delivery price to each order when they accept it (18 Dec)
   await publish(shopOf({ delivery: [{ id: "pickup", name: "Pick up", price: 0, pickup: true }] }));
-  assert.match(await html(), /"id":"deliver","name":"Delivery to you"/, "fans choose delivery without a price");
-  const e1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "deliver" });
+  // the fan picks HOW it comes from the ways the artist ticked in the store check, with no price (18 Dec)
+  assert.match(await html(), /"id":"way-bolt","name":"Bolt or inDrive"/, "fans pick Bolt without a price");
+  assert.match(await html(), /"id":"way-courier","name":"Courier \(like GIG or DHL\)"/, "and courier");
+  assert.doesNotMatch(await html(), /"id":"deliver"/, "no plain 'Delivery to you' once the ways are known");
+  // Bolt / inDrive / rider: the fan pays the driver when it arrives, so the order is the merch price only
+  const d1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "way-bolt" });
+  const dRow = () => w.T.orders.find(o => o.id === d1.id);
+  assert.equal(dRow().delivery.way, "bolt");
+  assert.equal((await a.me("/api/orders/accept", { method: "POST", body: { id: d1.id, plan: "bolt", fee: "3,500", ...WHEN("bolt") } })).ok, true, "no delivery price needed");
+  assert.equal(dRow().delivery_fee, 0); assert.equal(dRow().total, 8000 * 100, "the fan pays the driver, not us");
+  assert.equal(dRow().delivery.driverPays, true); assert.equal((await view(d1)).order.driverPays, true);
+  assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /You pay the driver for delivery when it arrives/.test(m.text)), "the fan is told to pay the driver");
+  assert.equal((await view(d1)).order.whatsapp, undefined, "no WhatsApp button unless the artist added a number");
+  await fan("cancel", d1, {});
+  // Mark as sent with Bolt: the artist types the fare the app quoted, the fan sees "Get ₦X ready for the driver" (Joshua, 18 Dec 22:25)
+  const f1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "way-bolt" });
+  await a.me("/api/orders/accept", { method: "POST", body: { id: f1.id, plan: "bolt", ...WHEN("bolt") } });
+  await w.pay((await fan("pay", f1, {})).reference);
+  assert.match((await a.me("/api/orders/ship", { method: "POST", body: { id: f1.id, method: "bolt", driver: "Emeka", plate: "Corolla KJA 1", driverPhone: "0805 555 0199" } })).error, /delivery fee/, "the driver's fare is needed");
+  await a.me("/api/orders/ship", { method: "POST", body: { id: f1.id, method: "bolt", driver: "Emeka", plate: "Corolla KJA 1", driverPhone: "0805 555 0199", fare: "₦4,500" } });
+  assert.equal((await view(f1)).order.track.fare, "₦4,500", "the fan sees the fare");
+  assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /Delivery fee \(Bolt or inDrive\): ₦4,500\. Please have it ready to pay the driver when your order arrives/.test(m.text)), "and it's in the on-its-way email");
+  // the fan asked for Bolt, but the artist sends it by courier: they say why, add the courier's price, and the fan is told
+  const e1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "way-bolt" });
   const eRow = () => w.T.orders.find(o => o.id === e1.id);
   assert.equal(eRow().total, 8000 * 100, "no delivery price yet"); assert.equal((await view(e1)).order.feeLater, true);
-  assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: e1.id, plan: "bolt" } })).error, /delivery price/, "the artist must add it");
-  assert.equal((await a.me("/api/orders/accept", { method: "POST", body: { id: e1.id, plan: "bolt", fee: "3,500" } })).ok, true);
+  assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: e1.id, plan: "courier", ...WHEN("courier") } })).error, /delivery price/, "the artist must add the courier's price");
+  assert.equal((await a.me("/api/orders/accept", { method: "POST", body: { id: e1.id, plan: "courier", fee: "3,500", changeWhy: "Too far for that", ...WHEN("courier") } })).ok, true);
+  assert.deepEqual(eRow().delivery.changed, { from: "bolt", why: "Too far for that" });
+  assert.deepEqual((await view(e1)).order.changed, { from: "bolt", why: "Too far for that" });
+  assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /You asked for Bolt or inDrive, but .* will send it by courier instead \(Too far for that\)/.test(m.text) && /cancel for free/.test(m.text)), "the fan is told about the change");
   assert.equal(eRow().delivery_fee, 350000); assert.equal(eRow().total, (8000 + 3500) * 100, "the total now includes delivery");
   assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /Delivery \(added by[^)]*\): ₦3,500/.test(m.text) && /Total: ₦11,500/.test(m.text) && /you can cancel/.test(m.text)), "the fan sees the delivery price before paying, and can cancel");
   assert.equal(w.T.tx.get((await fan("pay", e1, {})).reference).amount, 1150000, "Paystack charges items + delivery");
   await fan("cancel", e1, {});
+  const u1 = await order({ items: [{ id: "p1", qty: 1 }], delivery: "way-bolt" });
+  assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: u1.id, plan: "rider", ...WHEN("rider") } })).error, /isn't one of the ways you send/, "Accept can't use an unticked way");
+  await fan("cancel", u1, {});
   await publish(shopOf());
   assert.match((await order({ items: [{ id: "t1", qty: 1 }] })).error, /choose a size/);
   assert.match((await order({ items: [{ id: "t1", option: "M", qty: 4 }] })).error, /only 3 Tee left/);
   assert.match((await order({ address: "" })).error, /delivery address/);
+  // only the ways the artist ticked: pickup wasn't ticked, so fans can't pick it, and Accept can't use an unticked way (Joshua, 18 Dec 23:14)
+  assert.doesNotMatch(await html(), /"pickup":true/, "an unticked pickup never shows to fans");
+  assert.match((await order({ delivery: "pickup", address: "" })).error, /choose how/, "and the server refuses it");
+  assert.match((await a.me("/api/orders/ways", { method: "POST", body: { ways: [] } })).error, /at least one/);
+  assert.deepEqual((await a.me("/api/orders/ways", { method: "POST", body: { ways: ["bolt", "courier", "pickup"] } })).ways, ["bolt", "courier", "pickup"], "ticking pickup in Merch > Delivery");
+  assert.match(await html(), /"pickup":true/, "now fans see pickup");
   assert.equal((await order({ delivery: "pickup", address: "" })).ok, true, "pickup needs no address");
   // 1. the fan orders: no payment yet
   const r = await order({ total: 1, items: [{ id: "t1", option: "M", qty: 2, price: 1 }, { id: "p1", qty: 1, price: 1 }] });
@@ -225,7 +269,7 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.match((await accept(r)).error, /already accepted/);
   // backups for the pay email (18 Dec): the artist has the link to send by WhatsApp/text; Track an order opens the unpaid order
   const listed = (await a.me("/api/orders")).orders.find(x => x.id === r.id);
-  assert.match(listed.payUrl, new RegExp(`/p/${a.acc.slug}\\?order=${r.id}&key=${r.key}$`), "the artist gets the fan's pay link");
+  assert.equal(listed.payUrl, undefined, "the artist never gets the fan's private pay link (no pay links in chats)");
   const tr = await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&email=FAN@example.com`);
   assert.deepEqual(tr.open, { id: r.id, key: r.key }, "order number + email open the unpaid order page");
   assert.equal((await a.call(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&email=someone@else.com`)).status, 404, "but not with the wrong email");
@@ -255,10 +299,14 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.equal((w.T.refunds || []).length, 0, "no refunds anywhere: nobody paid before the artist accepted");
   // tracking needs the email it was paid with (or the key)
   assert.equal((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&email=someone@example.com`)).status, 404);
-  const t = await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id.toLowerCase()}&email=FAN@example.com`);
+  assert.deepEqual((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id.toLowerCase()}&email=FAN@example.com`)).open, { id: r.id, key: r.key }, "number + email open the fan's own order page");
+  const t = await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&key=${r.key}`);
+  assert.match((await fan("got", r, {})).error, /hasn't been sent/, "no 'I got it' before it's sent");
+  assert.equal(w.T.orders.find(o => o.id === r.id).got_at, undefined);
   assert.match(t.order.item, /Tee \(M\) ×2, Poster/); assert.equal(t.order.address, undefined, "tracking never shows the address");
   // 4. mark as sent: Bolt needs the driver and plate; a courier gets a Track my parcel link
   assert.match((await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "bolt", driver: "Emeka" } })).error, /plate/);
+  assert.match((await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "bolt", driver: "Emeka", plate: "Corolla KJA 1" } })).error, /phone/, "Bolt needs the driver's phone (the fan gets a Call button)");
   assert.match((await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "rider" } })).error, /rider's name/);
   await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "courier", courier: "DHL", tracking: "JD0123" } });
   assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /on its way/.test(m.subject) && /dhl\.com[^\s]*JD0123/.test(m.text)), "the fan's email has the DHL tracking link with the number filled in");
@@ -269,6 +317,8 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.equal(gig.trackLink, "https://giglogistics.com/track-shipment/", "GIG opens GIG's own tracking page"); assert.equal(gig.trackPaste, true, "and the fan is told to paste the number");
   await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "courier", courier: "Kwik", tracking: "K1", link: "javascript:alert(1)" } });
   assert.equal((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&key=${r.key}`)).order.trackLink, "", "an unsafe link from 'Other' is dropped");
+  await a.me("/api/orders/ship", { method: "POST", body: { id: r.id, method: "bolt", driver: "Emeka", plate: "Corolla KJA 1", driverPhone: "0805 555 0199" } });
+  assert.equal((await a.j(`/api/order/track?slug=${a.acc.slug}&id=${r.id}&key=${r.key}`)).order.driverPhone, "0805 555 0199", "the fan sees the driver's phone");
   // a rider with a photo at the door (uploaded from the dashboard); someone else's photo link is ignored
   const tok = w.T.users.find(u => u.email === "ada@example.com").token;
   const door = await (await w.handle(new Request(`${w.origin}/api/photos`, { method: "POST", headers: { "Content-Type": "image/jpeg", Authorization: "Bearer " + tok }, body: new Uint8Array(400).fill(3) }))).json();
@@ -323,6 +373,56 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.ok(w.T.mail.some(m => /Reminder/.test(m.subject) && /3 hours/.test(m.text)));
   const ex2 = await makeShop({ store: s.store, paystack: s.paystack, mail: s.mail, env: w.env }).expireDue();
   assert.deepEqual(ex2.reminded, [], "only one reminder per order");
+  // the delivery day (18 Dec): Bolt / inDrive, riders and pickup within 7 days with a time window; couriers any day + arrive-by
+  { const { localDay, recordOf } = await import("../worker/shop.js");
+    const today = localDay("NGN"), r7 = await order({ items: [{ id: "p1", qty: 1 }] });
+    assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: r7.id, plan: "bolt" } })).error, /Pick the delivery day/);
+    assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: r7.id, plan: "bolt", date: dayIn(9), from: "10:00", to: "12:00" } })).error, /within 7 days/);
+    assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: r7.id, plan: "bolt", date: today, from: "14:00", to: "12:00" } })).error, /after the start/);
+    assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: r7.id, plan: "courier", date: dayIn(30), arrive: dayIn(29) } })).error, /can't arrive before/);
+    assert.equal((await a.me("/api/orders/accept", { method: "POST", body: { id: r7.id, plan: "bolt", date: today, from: "14:00", to: "17:00" } })).ok, true);
+    assert.match((await view(r7)).order.whenText, /^Delivery on .*, between 2 PM and 5 PM\.$/, "the fan sees the day and time");
+    assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && m.text.includes(r7.id) && /between 2 PM and 5 PM/.test(m.text)), "and it's in the pay email");
+    await w.pay((await fan("pay", r7, {})).reference);
+    const morning = makeShop({ store: s.store, paystack: s.paystack, mail: s.mail, env: w.env, now: () => new Date(`${today}T08:00:00Z`) });
+    const m1 = await morning.expireDue();
+    assert.deepEqual(m1.today, [r7.id], "the morning of the delivery day: a reminder");
+    assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /^Today: your order/.test(m.subject) && m.text.includes(`order=${r7.id}`)), "the fan's reminder opens their order");
+    assert.ok(w.T.mail.some(m => m.to !== "fan@example.com" && /^Today: send Fan's order/.test(m.subject) && m.text.includes(`/dashboard?order=${r7.id}`)), "the artist's reminder opens the order");
+    assert.deepEqual((await morning.expireDue()).today, [], "only once");
+    // not sent by the promised day: the next morning the fan is told they can cancel and get their money back
+    const row7 = () => w.T.orders.find(o => o.id === r7.id);
+    assert.match((await fan("late", r7, {})).error, /hasn't passed/, "not before the day has passed");
+    row7().delivery.when.date = dayIn(-2);
+    const m2 = await morning.expireDue();
+    assert.deepEqual(m2.late, [r7.id]); assert.ok(w.T.mail.some(m => m.to === "fan@example.com" && /hasn't sent your order yet/.test(m.subject)));
+    assert.equal((await view(r7)).order.late, true);
+    assert.equal((await fan("late", r7, {})).ok, true);
+    assert.equal(row7().report.late, true); assert.equal(a.acc.merch_frozen, true, "the store and merch payouts pause until the artist refunds");
+    assert.ok(w.T.mail.some(m => /^Refund Fan: order/.test(m.subject) && /within 7 days/.test(m.text) && /I've refunded/.test(m.text)), "the artist is told to refund from their own bank");
+    assert.equal((await view(r7)).order.lateAsked, true);
+    assert.equal(((await a.me("/api/owner/shop")).reports || []).filter(x => x.id === r7.id).length, 1, "the owner sees it");
+    await a.me("/api/orders/answer", { method: "POST", body: { id: r7.id, sorted: true, refunded: true } });
+    assert.equal(a.acc.merch_frozen, true, "the artist saying refunded doesn't unfreeze by itself (pen test, 18 Dec)");
+    await a.me("/api/owner/shop", { method: "POST", body: { report: r7.id, side: "artist" } });
+    assert.equal(a.acc.merch_frozen, false, "refunded and checked by the owner: the store opens again");
+    assert.equal((await view(r7)).order.refunded, true, "the fan's page says refunded"); assert.equal((await view(r7)).order.lateAsked, false);
+    // courier picked on Accept; pickup needs where; "How soon you send" caps driver/pickup days
+    const r8 = await order({ items: [{ id: "p1", qty: 1 }] });
+    assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: r8.id, plan: "courier", date: dayIn(1), arrive: dayIn(3) } })).error, /courier you'll use/);
+    assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: r8.id, plan: "pickup", date: dayIn(1), from: "10:00", to: "12:00" } })).error, /where they collect/);
+    const pg8 = a.page(), sd = { ...pg8.draft, shop: { ...pg8.draft.shop, sendDays: 3 } };
+    await a.me("/api/page", { method: "PUT", body: { draft: sd } }); await a.me("/api/page/publish", { method: "POST" });
+    assert.match(await (await a.call(`/p/${a.acc.slug}`)).text(), /"sendDays":3/, "fans see how soon it's sent");
+    assert.match((await a.me("/api/orders/accept", { method: "POST", body: { id: r8.id, plan: "bolt", date: dayIn(5), from: "10:00", to: "12:00" } })).error, /within 3 days/);
+    assert.equal((await a.me("/api/orders/accept", { method: "POST", body: { id: r8.id, plan: "courier", date: dayIn(1), arrive: dayIn(3), courier: "GIG Logistics" } })).ok, true);
+    assert.match((await view(r8)).order.whenText, /^Goes to GIG Logistics on /);
+    const rec = (await a.me("/api/orders/store")).record;
+    assert.ok(rec.late >= 1 && rec.outOfStock >= 1 && rec.unanswered >= 1, "the record counts late, out-of-stock and unanswered orders");
+    // 10% or worse once there are 10 orders: the store pauses
+    const mk = (n, bad) => Array.from({ length: n }, (_, i) => ({ status: i < bad ? "declined" : "paid", closed: i < bad ? { by: "artist", why: "Out of stock" } : null, created_at: new Date().toISOString() }));
+    assert.equal(recordOf(mk(10, 1)).pause, true); assert.equal(recordOf(mk(20, 1)).pause, false); assert.equal(recordOf(mk(20, 1)).warn, true); assert.equal(recordOf(mk(5, 1)).pause, false, "not with only a few orders");
+  }
   assert.ok(w.T.mail.some(m => /Fan paid\. Send it out/.test(m.subject)), "the artist is told when the fan has paid");
   // artists outside Nigeria: the fan orders first too, then pays with the artist's own link; the artist taps "I've been paid"
   const c = await artist(w, { email: "uk@example.com" });
@@ -331,7 +431,7 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   ld.shop.products[0].photos = ["/media/a/x/0123456789abcdef.jpg"]; ld.shop.products[0].link = "https://paypal.me/samrivers";
   await c.me("/api/page", { method: "PUT", body: { draft: ld } }); await c.me("/api/page/publish", { method: "POST" });
   assert.match((await c.me("/api/orders/store", { method: "POST", body: { ...form, name: "Sam" } })).error, /^Add your full name\.$/, "no bank needed abroad");
-  assert.equal((await c.me("/api/orders/store", { method: "POST", body: { ...form, name: "Sam Rivers", ways: ["local", "pickup"] } })).ok, true);
+  assert.equal((await c.me("/api/orders/store", { method: "POST", body: { ...form, name: "Sam Rivers", ways: ["courier", "local", "pickup"] } })).ok, true);
   assert.equal(c.acc.store_status, "waiting");
   await a.me("/api/owner/shop", { method: "POST", body: { store: c.acc.id, yes: true } });
   const uk = await (await c.call(`/p/${c.acc.slug}`)).text();
@@ -339,9 +439,12 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.doesNotMatch(uk, /No link|javascript:alert/, "a product without a safe link isn't shown");
   const ur = await c.j(`/api/order?slug=${c.acc.slug}`, { method: "POST", body: { items: [{ id: "u1", option: "M", qty: 1 }], delivery: "d1", name: "Sam", email: "sam@example.com", phone: "+44 7700 900123", address: "8 Park Lane, London" } });
   assert.equal(ur.ok, true);
-  await c.me("/api/orders/accept", { method: "POST", body: { id: ur.id, plan: "courier", fee: "6.50" } });
+  await c.me("/api/orders/accept", { method: "POST", body: { id: ur.id, plan: "courier", fee: "6.50", ...WHEN("courier") } });
   const up = await c.j(`/api/order/pay?slug=${c.acc.slug}`, { method: "POST", body: { id: ur.id, key: ur.key } });
   assert.equal(up.url, "https://paypal.me/samrivers/46.50GBP", "PayPal.me opens with the total (items + delivery) filled in"); assert.equal(up.link, true, "the fan pays with the artist's own link");
+  assert.equal((await c.j(`/api/order/said-paid?slug=${c.acc.slug}`, { method: "POST", body: { id: ur.id, key: ur.key } })).ok, true, "the fan taps I've paid");
+  assert.ok(w.T.mail.some(m => /says they paid/.test(m.subject) && m.text.includes(`/dashboard?order=${ur.id}`)), "the artist is told to check PayPal");
+  assert.equal((await c.me("/api/orders")).orders?.find?.(o => o.id === ur.id)?.saidPaid ?? true, true);
   assert.equal((await c.me("/api/orders/paid", { method: "POST", body: { id: ur.id } })).ok, true);
   assert.equal(w.T.orders.find(o => o.id === ur.id).status, "paid");
   assert.equal(w.T.earnings.filter(e => e.account_id === c.acc.id).length, 0, "link payments aren't counted as Paystack earnings");

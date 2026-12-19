@@ -161,6 +161,10 @@ export function makeStore(env, fetcher = fetch) {
     async dueOrders(status, field, beforeIso) {
       return call(`/rest/v1/orders?status=eq.${encodeURIComponent(status)}&${field}=lt.${encodeURIComponent(beforeIso)}&order=created_at.asc&limit=500`);
     },
+    /** Paid orders not sent yet (the morning-of-delivery reminder and the late check, 18 Dec). */
+    async paidUnsent() {
+      return call("/rest/v1/orders?status=eq.paid&sent_at=is.null&order=created_at.asc&limit=1000");
+    },
     /** Paid orders with a problem report that isn't sorted yet (to know when an artist's merch money can flow again). */
     async openReports(accountId) {
       return call(`/rest/v1/orders?account_id=eq.${encodeURIComponent(accountId)}&report=not.is.null&status=eq.paid&order=created_at.desc&limit=200`)
@@ -176,7 +180,7 @@ export function makeStore(env, fetcher = fetch) {
       return call("/rest/v1/accounts?payout_subaccount=not.is.null&select=id,payout_subaccount,payout_schedule&limit=5000");
     },
     async storesWaiting() {
-      return call("/rest/v1/accounts?store_status=eq.waiting&order=created_at.desc&limit=500");
+      return call("/rest/v1/accounts?store_status=in.(waiting,paused)&order=created_at.desc&limit=500");
     },
     // --- domains bought from the dashboard (domains.js) ---
     async addDomain(row) {

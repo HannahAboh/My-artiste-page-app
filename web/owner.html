@@ -180,7 +180,7 @@ details.group .inner{padding:4px 20px 22px;display:grid;gap:16px;border-top:1px 
 .field>label,.field>.lab{font:600 10px/1 var(--f);letter-spacing:.18em;text-transform:uppercase;color:var(--soft)}
 .hint{font-size:12.5px;color:var(--soft)}
 .err{font-size:12.5px;color:var(--bad);font-weight:600}
-input[type=text],input[type=email],input[type=url],input[type=date],input[type=time],textarea,select{width:100%;min-width:0;height:50px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--field);font:400 16px/1.4 var(--f);color:var(--ink);-webkit-appearance:none;appearance:none}
+input[type=text],input[type=tel],input[type=email],input[type=url],input[type=date],input[type=time],textarea,select{width:100%;min-width:0;height:50px;padding:0 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--field);font:400 16px/1.4 var(--f);color:var(--ink);-webkit-appearance:none;appearance:none}
 textarea{height:auto;min-height:110px;padding:14px 16px;resize:vertical;line-height:1.5}
 select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a6c5f' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;padding-right:40px}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink)}
@@ -795,6 +795,69 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .hrow .hst.new,.hst.new{background:var(--acc);color:#fff}
 .hrow .hst.off,.hst.off{background:var(--line);color:var(--soft)}
 .ord-due{margin:2px 0 0;font-size:14px;line-height:1.45}
+#ordSheet .ord-box{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0 2px;gap:10px}
+#ordSheet .ord-box>b:first-child{font-size:15px;font-weight:600}
+#ordSheet .small{font-size:13px;line-height:1.5}
+#ordSheet .ord-due,#ordSheet .ord-next{font-size:15px;line-height:1.5}
+#ordSheet .o-calm{display:grid;gap:0;padding:2px 2px 8px;font-size:15px;line-height:1.55;color:var(--ink)}
+#ordSheet .o-h{font:600 20px/1.3 var(--f);letter-spacing:0;text-transform:none;margin:0 0 6px}
+#ordSheet .o-p{margin:0 0 14px;font-size:15px;line-height:1.55;color:var(--ink)}
+#ordSheet .o-p b{font-weight:600}
+#ordSheet .o-sec{border-top:1px solid var(--line);padding:14px 0 6px}
+#ordSheet .o-sec .ord-box{padding:0;border:0;background:none}
+#ordSheet .o-q{margin:0 0 10px;font-size:15px;font-weight:600}
+#ordSheet .o-q2{margin-top:14px}
+#ordSheet .o-s{margin:8px 0 0;font-size:13px;line-height:1.55;color:var(--soft)}
+#ordSheet .o-ok{color:#1d7a45}
+#ordSheet .o-bad{color:#c0392b;font-weight:600}
+#ordSheet .okv{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+#ordSheet .okv:last-child{border-bottom:0}
+#ordSheet .okv span{color:var(--soft);font-size:13px;flex:none}
+#ordSheet .okv b{font-weight:400;text-align:right;min-width:0;overflow-wrap:anywhere}
+#ordSheet .o-main{display:block;width:100%;margin:18px 0 0;padding:15px;font-size:15px;font-weight:600;border-radius:99px;text-transform:none;letter-spacing:0}
+#ordSheet .o-wide{display:block;width:100%;margin:14px 0 0;padding:13px;font-size:15px;font-weight:600;text-align:center;text-transform:none;letter-spacing:0;border-radius:99px}
+#ordSheet .o-quiet{display:block;width:100%;margin:6px 0 0;padding:12px;border:0;background:none;color:var(--soft);font:600 14px/1.3 var(--f);cursor:pointer}
+#ordSheet .o-talk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 4px}
+#ordSheet .o-talk .btn{width:100%;padding:12px;font-size:14px;font-weight:600;text-align:center;text-transform:none;letter-spacing:0;border-radius:99px}
+#ordSheet .o-talk .btn:only-child{grid-column:1/-1}
+#ordSheet .o-lbl{margin:22px 0 2px;font-size:13px;color:var(--soft)}
+#ordSheet .ord-opts button{font-size:14px}
+/* calm Accept + Orders-only view (18 Dec 20:41) */
+#ordSheet .ca-q{margin:0 0 26px}
+#ordSheet .ca-l{display:block;margin:0 0 10px;font-size:14px;font-weight:600;color:var(--ink)}
+#ordSheet .ca-v{margin:0;font-size:15px;color:var(--ink)}
+#ordSheet .ca-s{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--soft)}
+#ordSheet .ca-err{margin:8px 0 0;font-size:13px;line-height:1.5;color:#c0392b;font-weight:600}
+#ordSheet .ca-in{width:100%;box-sizing:border-box;margin-top:10px;font:inherit;font-size:16px;color:var(--ink);padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card,#fff)}
+#ordSheet .ca-q > .ca-in:first-of-type{margin-top:0}
+#ordSheet .ca-more{margin-top:10px;font-size:13px;color:var(--soft)}
+#ordSheet .ca-more summary{cursor:pointer}
+#ordSheet .o-h + .o-p{margin-bottom:26px}
+#ordSheet .o-sec{border-top:0;padding:4px 0 10px}
+#ordSheet .ord-when-f label span{font-size:13px}
+/* status as quiet coloured text, not filled pills (Shopify / Apple order lists) */
+.oc-p{background:none !important;padding:0 !important;font:600 12px/1.3 var(--f) !important;color:var(--soft)}
+.oc-p.act{color:#C0244F}
+.oc-p.ok{color:#1d7a45}
+.screen.ord-mode .hist-tools,.screen.ord-mode #earnSum,.screen.ord-mode .ohint{display:none !important}
+.screen.ord-mode #earnStats,.screen.ord-mode #earnHow,.screen.ord-mode #earnSched,.screen.ord-mode #earnNoSched,.screen.ord-mode .head .sub,.screen.ord-mode #earnCsv{display:none !important}
+.ord-when .ord-range{margin:0;font-size:15px;line-height:1.45}
+.ord-when-f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ord-when-f label{display:grid;gap:4px;font-size:13px;color:var(--soft);min-width:0}
+.ord-when-f .ow-day{grid-column:1/-1}
+.ord-when-f input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card,#fff);-webkit-appearance:none;appearance:none;min-height:44px}
+.ord-err{margin:0;color:#c0392b;font-size:14px;font-weight:600}
+.ord-when-l{display:grid;gap:2px;margin:0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.ord-when-l b,.rules-l span,.rec-l .small{font-size:13px;font-weight:400;color:var(--soft)}
+.ord-when-l b{font-weight:600}
+.ord-late{margin:0;font-size:14px;line-height:1.45;color:#a6461a}
+.ord-talk{display:flex;flex-wrap:wrap;gap:8px}
+.mx-rules{display:grid;gap:10px;padding-top:6px}
+.rules-l{margin:0;padding:0;list-style:none;display:grid;gap:0}
+.rules-l li{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45}
+.rules-l b{font-weight:600}
+.rec-l{display:grid;gap:3px;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.rec-l.warn b{color:#a6461a}.rec-l.bad b{color:#c0392b}
 .ord-box{display:grid;gap:8px;padding:12px 14px;border-radius:12px;background:var(--field);border:1px solid var(--line);font-size:14px}
 .ord-box p{margin:0}
 .ord-opts{display:flex;flex-wrap:wrap;gap:8px}
@@ -822,6 +885,7 @@ body.rail.hb .side-rail .sr-sub .sr-it.here::before{content:"";position:absolute
 .otabs i{font-style:normal;display:inline-block;min-width:19px;padding:1px 6px;margin-left:6px;border-radius:99px;background:#E02D66;color:#fff;font-size:11px;text-align:center}
 .otabs button.on i{background:#fff;color:var(--ink)}
 .otabs i.z{background:var(--line);color:var(--soft)}
+.opause{margin:0 0 12px;padding:10px 0;border-top:1px solid #f1c4c1;border-bottom:1px solid #f1c4c1;color:#a3271f;font-size:14px;line-height:1.45}.opause b{font-weight:600}
 .ohint{margin:0 0 10px}
 .olist{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card,#fff)}
 .orow{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;padding:12px 14px;font-family:var(--f);cursor:pointer}
@@ -856,12 +920,15 @@ html.os-on,html.os-on body{overflow:hidden}
 .del-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0}
 .store-form{display:grid;gap:10px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .store-form input.bad{border-color:var(--bad,#d6382f)}
+#sfTop .store-form{margin:6px 0 4px}#sfBottom .sf-send{margin:16px 0 0;padding:14px 0 0;border-top:1px solid var(--line);border-bottom:0}.sf-step{font-size:16px}
 .sf-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .sf-list li{display:flex;gap:10px;align-items:flex-start;font-size:14px}.sf-list li small{display:block;opacity:.75}
 .sf-list i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;border:2px solid var(--line)}
 .sf-list li.ok i{background:#e7f5ec;color:#17603a;border-color:#bfe3cc}
 .sf-multi{margin:0 0 4px;font-weight:700;color:var(--acc-ink,var(--acc))}
 .sf-ticks{display:grid;gap:8px}
+.ord-chg{display:grid;gap:6px;margin-top:6px}
+.ord-chg .ord-opts button{font-size:13px}
 .sf-ticks button{appearance:none;display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card,#fff);border-radius:12px;padding:10px 12px;font:inherit;font-weight:700;color:inherit;cursor:pointer;min-height:46px}
 .sf-ticks i{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid currentColor;opacity:.6;display:grid;place-items:center;font-style:normal;font-size:14px}
 .sf-ticks button.on{border-color:currentColor}.sf-ticks button.on i{opacity:1;background:var(--acc);border-color:var(--acc);color:#fff}.sf-ticks button.on i::after{content:"✓"}
@@ -1376,13 +1443,15 @@ let storeWhy = {};
 function storeCard(s) {
   const a = s.apply, tel = a ? String(a.phone).replace(/[^\d+]/g, "") : "";
   const kv = (k, v) => `<div class="mkv"><span>${k}</span><b>${v}</b></div>`;
+  if (s.paused) return `<div class="mside"><p class="small"><span class="mbadge no">Paused by its record</span> ${esc(s.paused)}</p>${s.page ? kv("Page", `<a href="${esc(s.page)}" target="_blank" rel="noopener">Open it</a>`) : ""}</div>
+  <div class="acts"><button class="btn good sm" type="button" data-store-yes="${esc(s.id)}"${busyId ? " disabled" : ""}>Reopen the store</button></div>`;
   return `<div class="mside">
     ${a ? kv("Name they gave", esc(a.name)) : `<p class="small">They haven't filled in the form (store from before 18 Dec).</p>`}
     ${s.links ? kv("Pay link", s.productList?.[0]?.link ? `<a href="${U(s.productList[0].link)}" target="_blank" rel="noopener">Open it</a> <span class="mbadge">Check it opens</span>` : "None")
       : kv("Name on bank account", s.bankOk ? `${esc(s.bank || "Not shown")}${s.nameMatch === true ? ' <span class="mbadge ok">Matches</span>' : s.nameMatch === false ? ' <span class="mbadge no">Doesn\'t match</span>' : ""}` : '<span class="mbadge no">No bank connected</span>')}
     ${a ? kv("Phone", `${esc(a.phone)} · <a href="tel:${esc(tel)}">Call</a>${s.links ? "" : ` · <a href="https://wa.me/${esc(tel.replace(/^0/, "234").replace(/^\+/, ""))}" target="_blank" rel="noopener">WhatsApp</a>`}`) : ""}
     ${a ? kv("Sends from", esc(a.city)) : ""}
-    ${a ? kv("Usually sends by", esc((a.ways || []).map(w => WAY_NAMES[w] || w).join(", "))) : ""}
+    ${a ? kv("Sends by (fans only see these)", esc((a.ways || []).map(w => WAY_NAMES[w] || w).join(", "))) : ""}
     ${(s.productList || []).length ? `<small>Products (${s.products})</small><div class="mphotos">${s.productList.map(p => p.photo ? `<a href="${U(p.photo)}" target="_blank" rel="noopener" title="${esc(p.name)} · ${esc(p.price)}"><img src="${U(p.photo)}" alt="${esc(p.name)}" loading="lazy"></a>` : "").join("")}</div><p class="small">${s.productList.map(p => `${esc(p.name)} · ${esc(p.price)}`).join("<br>")}</p>` : ""}
   </div>
   <div class="acts"><button class="btn good sm" type="button" data-store-yes="${esc(s.id)}"${busyId ? " disabled" : ""}>Approve</button></div>

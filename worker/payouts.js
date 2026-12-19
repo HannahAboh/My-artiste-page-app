@@ -1,16 +1,18 @@
 // Donations and payouts for artists in Nigeria.
 // Joshua never holds artist money: each artist has a Paystack "subaccount" tied to their own bank account.
 // A fan's donation is charged through our Paystack account but split 100% to the artist's subaccount,
-// and Paystack pays it into their bank once a week. (Weekly for everyone since 18 Dec 2026: Paystack can only take a
+// and Paystack pays it into their bank. Paystack support (18 Dec 2026): NGN split payouts always go the next working day, whatever settlement_schedule says; we still set weekly (harmless). (Weekly for everyone since 18 Dec 2026: Paystack can only take a
 // chargeback from an artist's share before it's paid out, so the week gives time to catch one. "daily" from older
-// dashboards is treated as weekly.) Paystack's fee comes out of
-// the donation (bearer: subaccount), so nothing is taken from or owed by us.
+// dashboards is treated as weekly.) Paystack's fee is paid by the subaccount (bearer: subaccount), so nothing is
+// taken from or owed by us. The fan pays the fee ON TOP (Joshua, 19 Dec 2026): a ₦2,000 donation is charged as
+// ₦2,000 + Paystack's fee, so the artist still receives the full ₦2,000 (see fees.js, same sum as the plan price).
 //
 // Fans pick any amount: the preset buttons or "Custom amount". No payment links per amount.
 
 const MIN = { NGN: 10000 };         // ₦100 smallest donation (in kobo)
 const MAX = { NGN: 500000000 };     // ₦5,000,000 largest
 import { paidToArtist } from "./paystack.js";
+import { feeRules, withFee } from "./fees.js";
 export const TIP_CURRENCIES = ["NGN"]; // USD joins once Paystack approves dollars
 
 export const SCHEDULES = { daily: "weekly", weekly: "weekly" };
@@ -94,13 +96,15 @@ export function makePayouts({ store, paystack, env }) {
       if (minor > MAX[currency]) return { error: "That's more than we can take in one go." };
       const mail = String(email || "").trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) return { error: "Please add your email for the receipt." };
+      // the fan pays Paystack's fee on top, so the artist receives the whole amount they picked
+      const { total, fee } = withFee(minor, feeRules(env, currency), 100);
       const init = await paystack.initialize({
-        email: mail, amount: minor, currency,
+        email: mail, amount: total, currency,
         subaccount: acc.payout_subaccount, bearer: "subaccount",
         callback_url: returnUrl,
-        metadata: { kind: "tip", account_id: acc.id, slug: acc.slug, fan_name: String(name || "").slice(0, 80) },
+        metadata: { kind: "tip", account_id: acc.id, slug: acc.slug, fan_name: String(name || "").slice(0, 80), gift: minor, fee_added: fee },
       });
-      return { url: init.authorization_url, reference: init.reference };
+      return { url: init.authorization_url, reference: init.reference, amount: minor / 100, fee: fee / 100, total: total / 100 };
     },
 
     /** Paystack confirmed a donation: add it to the artist's Earnings. Safe to run twice. */
