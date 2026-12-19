@@ -53,7 +53,7 @@ export function makeErase({ store, paystack, mail, env, isOwner }) {
   }
 
   /** Deletes everything. { by: "artist" | "owner" }. Returns { ok } or { error, orders, reports }. */
-  async function erase(acc, { by = "artist" } = {}) {
+  async function erase(acc, { by = "artist", why = "" } = {}) {
     if (!acc) return { error: "That account wasn't found. Refresh the page and try again." };
     if (isOwner(acc, env)) return { error: "This is the site owner's account, so it can't be deleted." };
     if (by === "artist") {
@@ -76,7 +76,8 @@ export function makeErase({ store, paystack, mail, env, isOwner }) {
       const paused = (await store.getSetting("owner_paused")) || {};
       if (paused[acc.id]) { delete paused[acc.id]; await store.setSetting("owner_paused", paused); }
     } catch {}
-    try { await mail.pageDeleted?.(acc.email, { name: acc.artist_name || acc.full_name, byOwner: by === "owner" }); }
+    const reason = by === "owner" && ["fraud", "terms"].includes(why) ? why : "";
+    try { await mail.pageDeleted?.(acc.email, { name: acc.artist_name || acc.full_name, byOwner: by === "owner", why: reason, ...(reason && { replyTo: env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com" }) }); }
     catch (e) { console.error("deleted email not sent:", e.message); }
     return { ok: true };
   }

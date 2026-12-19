@@ -18,6 +18,7 @@ const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
 const quiet = console.error; console.error = () => {};
 const SHOTS = process.env.SHOTS; if (SHOTS) await mkdir(SHOTS, { recursive: true });
 const w = await start(8797);
+w.env.INSTANT_CLAIM = "on"; // these screens sign up the "straight after paying" way (a switch since pen test 3, 19 Dec; off by default)
 const browser = await chromium.launch();
 
 /** The dashboard's side menu sits behind the Menu button (Joshua, 16 Dec): open it first. */

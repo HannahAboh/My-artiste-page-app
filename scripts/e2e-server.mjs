@@ -68,13 +68,13 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
       if (!user) return res({ msg: "User not found" }, 404);
       if (m === "DELETE") { T.users.splice(T.users.indexOf(user), 1); return res({}); }
       if (m === "PUT") { if (body.password) user.password = body.password; if (body.user_metadata) user.meta = { ...user.meta, ...body.user_metadata }; }
-      return res({ id: user.id, email: user.email, last_sign_in_at: user.signedInAt || null, user_metadata: user.meta || {} });
+      return res({ id: user.id, email: user.email, last_sign_in_at: user.signedInAt || null, email_confirmed_at: user.unconfirmed ? null : user.confirmedAt || "2026-01-01T00:00:00Z", user_metadata: user.meta || {} });
     }
     if (p === "/auth/v1/verify") {
       const l = T.links.get(body.token_hash);
       if (!l || l.used) return res({ msg: "Token has expired or is invalid" }, 403);
       l.used = true;
-      const user = T.users.find(x => x.id === l.user); user.signedInAt = new Date().toISOString();
+      const user = T.users.find(x => x.id === l.user); user.signedInAt = new Date().toISOString(); user.unconfirmed = false; // the email link proves the email
       return res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 });
     }
     if (p === "/auth/v1/token") {
@@ -93,11 +93,14 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
       if (user) user.signedInAt = new Date().toISOString();
       return user ? res({ access_token: user.token, refresh_token: "r-" + user.token, expires_in: 3600 }) : res({ error_description: "Invalid login credentials" }, 400);
     }
+    // "Sign out" ends the session at Supabase too (pen test 3)
+    if (p === "/auth/v1/logout") { T.logouts = (T.logouts || 0) + 1; return new Response(null, { status: 204 }); }
     if (p === "/auth/v1/user") {
       const user = tokenUser(hdr("Authorization"));
       if (!user) return res({ msg: "invalid JWT" }, 401);
       if (m === "PUT") { if (String(body.password || "").length < 6) return res({ msg: "Password should be at least 6 characters." }, 422); user.password = body.password; if (body.data) user.meta = { ...user.meta, ...body.data }; }
-      return res({ id: user.id, email: user.email, user_metadata: user.meta || {}, app_metadata: { provider: user.provider || "email" } });
+      // like Supabase: a login is confirmed unless a test made it unconfirmed (someone signed up with an email they don't own)
+      return res({ id: user.id, email: user.email, email_confirmed_at: user.unconfirmed ? null : user.confirmedAt || "2026-01-01T00:00:00Z", user_metadata: user.meta || {}, app_metadata: { provider: user.provider || "email" } });
     }
     // --- tables ---
     const table = p.split("/").pop();

@@ -134,6 +134,10 @@ export function makeStore(env, fetcher = fetch) {
       });
       return Array.isArray(rows) && rows.length > 0;
     },
+    /** One donation or order payment by its Paystack reference (to find whose it was when a fan's bank disputes it). */
+    async findEarning(reference) {
+      return one(await call(`/rest/v1/earnings?reference=eq.${encodeURIComponent(reference)}&limit=1`));
+    },
     async listEarnings(accountId) {
       return call(`/rest/v1/earnings?account_id=eq.${encodeURIComponent(accountId)}&order=paid_at.desc&limit=5000`);
     },
@@ -207,6 +211,10 @@ export function makeStore(env, fetcher = fetch) {
     async listBookings(accountId) {
       return call(`/rest/v1/bookings?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=2000`);
     },
+    /** Event registrations made with this email since then, on every artist's page (pen test 3: one inbox can't be flooded). */
+    async countRegistrationsTo(email, sinceIso) {
+      return (await call(`/rest/v1/bookings?email=eq.${encodeURIComponent(email)}&kind=eq.Registration&created_at=gte.${encodeURIComponent(sinceIso)}&select=id&limit=20`)).length;
+    },
     async countRecentBookings(accountId, sinceIso, kind = "") {
       // kind "Registration" counts event registrations; without it, everything else (booking requests)
       const k = kind ? `&kind=eq.${encodeURIComponent(kind)}` : `&kind=neq.Registration`;
@@ -251,7 +259,10 @@ export function makeStore(env, fetcher = fetch) {
       // replaced with a random one nobody knows, so only the person with the email gets in (they set their own next).
       if (type === "recovery" && userId) {
         const u = await this.getUser(userId).catch(() => null), who = u?.user || u;
-        if (who && !who.email_confirmed_at && !who.last_sign_in_at) {
+        // Pen test 3, 19 Dec: also a login no account of ours belongs to yet. We never make logins with a password, so
+        // a password on such a login was chosen by whoever signed up to Supabase directly, maybe not the email's owner.
+        const ours = who ? await this.findAccount({ user_id: userId }).catch(() => null) : null;
+        if (who && ((!who.email_confirmed_at && !who.last_sign_in_at) || !ours)) {
           const pw = [...crypto.getRandomValues(new Uint8Array(24))].map(b => b.toString(16).padStart(2, "0")).join("");
           await this.updateUser(userId, { password: pw });
         }

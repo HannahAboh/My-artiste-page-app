@@ -228,6 +228,7 @@ function home() {
     <div class="money2"><div><span class="small">Naira</span><span class="big">${cash(m.NGN, "NGN")}</span>${change(m.NGN, l.NGN, "NGN")}</div><div><span class="small">Dollars</span><span class="big">${cash(m.USD, "USD")}</span>${change(m.USD, l.USD, "USD")}</div></div></div>
   <div class="counts fade"><button type="button" data-go-f="all"><b>${artistCount()}</b> artists</button>${["paying","free","beta","late","paused"].map(k => `<button type="button" data-go-f="${k}"><i style="background:${ST[k].dot}"></i><b>${n(k)}</b> ${ST[k].t.toLowerCase()}</button>`).join("")}</div>
   <div class="card tight fade"><div class="spread"><span class="label">Needs a look</span><span class="chip plain">${look.length}</span></div><div>${look.map(x => `<div class="need"><span class="av" style="background:${colorFor(x.a.id)}">${esc(ini(x.a.name))}</span><button class="who-t" type="button" data-art="${esc(x.a.id)}"><b>${esc(x.a.name)}</b><span class="why">${x.why}</span></button>${x.act}</div>`).join("") || '<p class="none">Nothing right now. Every page is fine.</p>'}</div></div>
+  ${M?.holds?.length ? `<div class="card tight fade"><div class="spread"><span class="label">Donations stopped</span><span class="chip plain">${M.holds.length}</span></div><p class="small">These artists' payouts are stopped (a fan's bank disputed a donation, or you stopped them). The 3rd dispute for one artist also pauses their page. For a dispute: answer the dispute in <a href="https://dashboard.paystack.com/#/disputes" target="_blank" rel="noopener">Paystack Disputes</a> within 16 hours, then tap Resume.</p>${M.holds.map(h => `<div class="mitem"><p class="small"><b>${esc(h.artist)}</b>${h.page ? ` · ${esc(h.page)}` : ""} · ${h.byYou ? "stopped by you" : `${esc(cash(h.amount, h.currency || "NGN"))} disputed`}${M.disputes?.[h.id] > 1 ? ` · <b>${M.disputes[h.id]} disputes</b>` : ""} · ${esc(new Date(h.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }))}</p><div class="acts"><button class="btn good sm" type="button" data-resume="${esc(h.id)}"${busyId ? " disabled" : ""}>Resume payouts</button></div></div>`).join("")}</div>` : ""}
   ${M && (M.stores?.length || M.reports?.length) ? `<div class="card tight fade"><div class="spread"><span class="label">Merch</span><button class="link small" type="button" data-go="merch">Open</button></div><p class="small">${[M.stores.length ? `<b>${M.stores.length}</b> store${M.stores.length > 1 ? "s" : ""} to check` : "", M.reports.length ? `<b>${M.reports.length}</b> problem report${M.reports.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")}</p></div>` : ""}
   <div class="card tight fade"><div class="spread"><span class="label">Newest artists</span><button class="link small" type="button" data-go-f="all">See all</button></div><div class="rows">${A().slice(0, 3).map(row).join("") || '<p class="none">No artists yet.</p>'}</div></div>`;
 }
@@ -265,13 +266,19 @@ function artist() {
   h += `</div><div class="card fade">`;
   if (err) h += `<p class="msg" role="alert">${esc(err)}</p>`;
   if (asking === "pause") h += `<div class="ask"><b>Pause ${f}'s page?</b><p>Fans will see “coming back soon” instead of the page. ${f} can still log in, but fans won't see changes. Nothing is deleted, and you can restore it any time.</p><div class="acts"><button class="btn danger fill" id="yesPause" type="button">Yes, pause the page</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
-  else if (asking === "delete") h += `<div class="ask"><b>Delete ${f}'s page and account for good?</b><p>Their page, photos, songs, mailing list, orders and login are removed, and their plan stops so they're never charged again. ${f} gets an email saying so. Their payments stay in your income. <b>This can't be undone.</b></p>${H?.id === a.id && H.openOrders ? `<p class="msg">${f} has ${H.openOrders} paid merch ${H.openOrders === 1 ? "order" : "orders"} not sent yet. Deleting doesn't refund the fan${H.openOrders === 1 ? "" : "s"}.</p>` : ""}<div class="acts"><button class="btn danger fill" id="yesDelete" type="button">Yes, delete everything</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
+  else if (asking === "delete") h += `<div class="ask"><b>Delete ${f}'s page and account for good?</b><p>Their page, photos, songs, mailing list, orders and login are removed, and their plan stops so they're never charged again. ${f} gets an email saying so. Their payments stay in your income. <b>This can't be undone.</b></p><label class="small mwhy"><span>Reason in ${f}'s email</span><select id="delWhy"><option value="">No reason (they asked us, or other)</option><option value="fraud">Payments with stolen cards</option><option value="terms">Broke our Terms</option></select></label>${H?.id === a.id && H.openOrders ? `<p class="msg">${f} has ${H.openOrders} paid merch ${H.openOrders === 1 ? "order" : "orders"} not sent yet. Deleting doesn't refund the fan${H.openOrders === 1 ? "" : "s"}.</p>` : ""}<div class="acts"><button class="btn danger fill" id="yesDelete" type="button">Yes, delete everything</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
+  else if (asking === "hold") h += `<div class="ask"><b>Stop ${f}'s donation payouts?</b><p>Fans can still donate, but the money waits at Paystack instead of going to ${f}'s bank. ${f} gets a calm email saying it's a standard safety check. You can resume any time.</p><div class="acts"><button class="btn danger fill" type="button" data-hold="${esc(a.id)}">Yes, stop payouts</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
   else if (asking === "restore") h += `<div class="ask"><b>Restore ${f}'s page?</b><p>The page goes back up for fans straight away.${a.byYou ? "" : ` ${f} still hasn't paid, so this gives them ${D.restoreDays} more free days. After that it pauses again by itself.`}</p><div class="acts"><button class="btn good" id="yesRestore" type="button">Yes, restore it</button><button class="btn line" id="no" type="button">Cancel</button></div></div>`;
   else {
     if (a.onboarded && !a.you) h += `<span class="label">What you can do</span><a class="btn brass big-open" href="/dashboard?as=${encodeURIComponent(a.id)}">Open ${f}'s dashboard</a><p class="small" style="margin-top:-6px">Edit, save and publish for ${f}. Everything you change is recorded below. Bank details stay view-only.</p>`;
     else if (!a.you && !a.onboarded) h += `<p class="small">${f} hasn't finished setting up their page yet, so there's no dashboard to open. You can still pause or delete it.</p>`;
     h += `${a.onboarded && !a.you ? "" : '<span class="label">What you can do</span>'}<div class="acts">${a.page ? `<a class="btn" href="${U(a.page)}" target="_blank" rel="noopener">Open their page</a>` : ""}<a class="btn line" href="mailto:${esc(a.email)}">Email ${f}</a>`;
     h += a.you ? `</div><p class="small">This is your own account, so it can't be paused.</p>` : a.status === "paused" ? `<button class="btn good" id="restore" type="button">Restore page</button></div>` : `<button class="btn danger" id="pause" type="button">Pause page</button></div>`;
+    if (!a.you && a.bank) { // donations payouts: stop / resume any time (Joshua, 19 Dec)
+      const held = (M?.holds || []).find(x => x.id === a.id), n = M?.disputes?.[a.id] || 0;
+      h += `<span class="label" style="margin-top:14px">Donation payouts</span><p class="small">${held ? `<b>Stopped</b> ${held.byYou ? "by you" : "after a fan's bank disputed a donation"}, ${short(held.at)}.` : "<b>On.</b> Donations reach their bank as usual."}${n ? ` Disputed donations so far: <b>${n}</b>${n >= 3 ? " (their page was paused automatically at 3)" : " (the 3rd pauses their page)"}.` : ""}</p>
+      <div class="acts">${held ? `<button class="btn good" type="button" data-resume="${esc(a.id)}"${busyId ? " disabled" : ""}>Resume payouts</button>` : `<button class="btn danger" type="button" id="hold">Stop payouts</button>`}</div>`;
+    }
     if (!a.you) h += `<div class="acts" style="margin-top:4px"><button class="btn danger" id="del" type="button">Delete page and account</button></div>`;
   }
   h += `</div>`;
@@ -388,7 +395,7 @@ function storeCard(s) {
 document.addEventListener("change", e => { if (e.target.dataset?.storeWhy) storeWhy[e.target.dataset.storeWhy] = e.target.value; });
 const loadMerch = () => api("/api/owner/shop", { signedIn: true }).then(r => { M = r; if (screen === "merch" || screen === "home") draw(false); }, e => { M = { error: e.message, stores: [], reports: [] }; if (screen === "merch") draw(false); });
 async function merchAct(body, btn, done) {
-  busyId = btn.dataset.storeYes || btn.dataset.storeNo || btn.dataset.repArtist || btn.dataset.repFan; draw(false);
+  busyId = btn.dataset.storeYes || btn.dataset.storeNo || btn.dataset.repArtist || btn.dataset.repFan || btn.dataset.resume || btn.dataset.hold; draw(false);
   try { M = await api("/api/owner/shop", { signedIn: true, method: "POST", body }); toast(done); }
   catch (e) { toast(e.message || "That didn't work. Please try again."); }
   busyId = ""; draw(false);
@@ -410,7 +417,7 @@ function go(s) {
 async function act(action, btn) {
   btn.classList.add("busy"); err = "";
   try {
-    D = await api("/api/owner/act", { signedIn: true, method: "POST", body: { id: cur.id, action } });
+    D = await api("/api/owner/act", { signedIn: true, method: "POST", body: { id: cur.id, action, ...(action === "delete" && { why: $("#delWhy")?.value || "" }) } });
     if (action === "delete") { const name = cur.name; cur = null; asking = ""; go("artists"); toast(`${name}'s page and account are deleted.`); return; }
     cur = A().find(a => a.id === cur.id) || cur; asking = ""; draw(false);
     toast(action === "pause" ? `${cur.name}'s page is paused.` : `${cur.name}'s page is back up.`);
@@ -424,6 +431,7 @@ document.addEventListener("click", e => {
   if (t.dataset.storeYes) return merchAct({ store: t.dataset.storeYes, yes: true }, t, "Store approved. The artist has been emailed.");
   if (t.dataset.storeNo) { const st = (M?.stores || []).find(x => x.id === t.dataset.storeNo) || {};
     return merchAct({ store: t.dataset.storeNo, yes: false, reason: REASONS(st)[+(storeWhy[t.dataset.storeNo] || 0)][1] }, t, "Store turned down. The artist has been emailed the reason."); }
+  if (t.dataset.resume) return merchAct({ resume: t.dataset.resume }, t, "Payouts are back on. The artist has been emailed.");
   if (t.dataset.repArtist) return merchAct({ report: t.dataset.repArtist, side: "artist" }, t, "Report closed for the artist. Both sides have been emailed.");
   if (t.dataset.repFan) return merchAct({ report: t.dataset.repFan, side: "fan" }, t, "Ruled for the fan. The artist must refund within 7 days.");
   if (t.dataset.goF) { filter = t.dataset.goF; q = ""; return go("artists"); }
@@ -433,6 +441,8 @@ document.addEventListener("click", e => {
   if (t.dataset.back) { asking = "back:" + t.dataset.back; err = ""; draw(false); $("#history")?.scrollIntoView({ block: "start", behavior: "smooth" }); return; }
   if (t.id === "yesBack") return putBack(t);
   if (t.id === "pause") { asking = "pause"; err = ""; return draw(false); }
+  if (t.id === "hold") { asking = "hold"; err = ""; return draw(false); }
+  if (t.dataset.hold) { asking = ""; return merchAct({ hold: t.dataset.hold }, t, "Payouts stopped. The artist has been emailed."); }
   if (t.id === "restore") { asking = "restore"; err = ""; return draw(false); }
   if (t.id === "no") { asking = ""; return draw(false); }
   if (t.id === "yesPause") return act("pause", t);
