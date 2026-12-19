@@ -396,7 +396,9 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
     assert.equal((await view(r7)).order.lateAsked, true);
     assert.equal(((await a.me("/api/owner/shop")).reports || []).filter(x => x.id === r7.id).length, 1, "the owner sees it");
     await a.me("/api/orders/answer", { method: "POST", body: { id: r7.id, sorted: true, refunded: true } });
-    assert.equal(a.acc.merch_frozen, false, "refunded: the store opens again");
+    assert.equal(a.acc.merch_frozen, true, "the artist saying refunded doesn't unfreeze by itself (pen test, 18 Dec)");
+    await a.me("/api/owner/shop", { method: "POST", body: { report: r7.id, side: "artist" } });
+    assert.equal(a.acc.merch_frozen, false, "refunded and checked by the owner: the store opens again");
     assert.equal((await view(r7)).order.refunded, true, "the fan's page says refunded"); assert.equal((await view(r7)).order.lateAsked, false);
     // courier picked on Accept; pickup needs where; "How soon you send" caps driver/pickup days
     const r8 = await order({ items: [{ id: "p1", qty: 1 }] });

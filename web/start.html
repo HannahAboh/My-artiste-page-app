@@ -146,7 +146,13 @@ async function showLink(r) {
     catch (err) { busy(btn, false); showMsg(m, err.message); }
   };
 }
-$("#skip")?.addEventListener("click", e => { e.preventDefault(); done({ skip: true, artistName: f.artistName.value.trim() }); });
+// Not on Spotify: their page address is made from the name they type, so ask for it first (Joshua, 18 Dec:
+// a Google sign-up got an address made from her Gmail name)
+$("#skip")?.addEventListener("click", e => {
+  e.preventDefault();
+  if (!f.artistName.value.trim() && !me.artistName) { showMsg(msg, "Type your artist or podcast name first. We make your page address from it."); f.artistName.focus(); return; }
+  done({ skip: true, artistName: f.artistName.value.trim() });
+});
 </script>
 </body>
 </html>

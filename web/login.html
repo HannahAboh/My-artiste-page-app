@@ -36,14 +36,14 @@
 </main>
 <script src="/assets/pw-eye.js" defer></script>
 <script type="module">
-import { $, api, busy, showMsg, signIn, session, homeFor, reveals, oauthFinish, googleReturn, myAccount, signedInAs } from "/assets/app.js";
+import { $, api, busy, showMsg, signIn, session, homeFor, reveals, oauthFinish, googleReturn, myAccount, signedInAs, safePath, botToken } from "/assets/app.js";
 import { drawArt } from "/assets/art.js";
 import { socialButtons } from "/assets/social.js";
 reveals(); drawArt();
 const back = oauthFinish() || await googleReturn();
 if (back?.away) await new Promise(() => {}); // on the way back to the page they started on
 const f = $("#f"), msg = $("#msg"), q = new URLSearchParams(location.search);
-const safeNext = () => { const n = q.get("next"); return n && n.startsWith("/") && !n.startsWith("//") ? n : ""; };
+const safeNext = () => { const n = q.get("next"); return n && safePath(n) === n ? n : ""; }; // only this site (pen test 2)
 socialButtons($("#soc"));
 let forgot = false;
 function mode(on) {
@@ -74,7 +74,7 @@ f.addEventListener("submit", async e => {
   busy(btn, true);
   try {
     if (forgot) {
-      await api("/api/forgot", { method: "POST", body: { email } });
+      await api("/api/forgot", { method: "POST", body: { email, botCheck: await botToken() } });
       busy(btn, false);
       return showMsg(msg, "If that email has a plan, a link is on its way. Check your inbox (and spam).", true);
     }

@@ -5,7 +5,7 @@
 //   Beta            beta = true (free until the owner ends the beta)
 //   Paused          status = locked (fans see "coming back soon"); "paused by you" when the owner pressed Pause
 //   Payment failed  status = past_due (the page stays up until grace_until, then pauses by itself)
-//   Free month      active, in the free month and no card yet
+//   Free month      active, in the free month (with a card saved for when it ends, or no card yet)
 //   Paying          active otherwise
 //
 // Pause: status = locked. What it was before is kept in the settings table under "owner_paused", so Restore puts
@@ -77,6 +77,8 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
     if (a.beta) return "beta";
     if (a.status === "past_due") return "late";
     if (a.free_until && !a.subscription_code && new Date(a.free_until).getTime() >= new Date(a.paid_until || 0).getTime()) return "free";
+    // card at sign-up (18 Dec): still in the free month, card saved for when it ends
+    if (a.free_until && a.subscription_code && !a.cancel_at_period_end && new Date(a.free_until).getTime() > t) return "free";
     return "paying";
   }
 
@@ -97,7 +99,7 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
       return {
         id: a.id, name: a.artist_name || a.spotify_name || a.full_name || a.slug || a.email, email: a.email, slug: a.slug || "",
         page: pageUrl(a.slug), country: a.country || "", currency: a.currency || "", plan: a.plan, status: k,
-        joined: a.created_at || null, paidUntil: a.paid_until || null, freeUntil: a.free_until || null, graceUntil: a.grace_until || null,
+        joined: a.created_at || null, card: !!a.subscription_code, paidUntil: a.paid_until || null, freeUntil: a.free_until || null, graceUntil: a.grace_until || null,
         byYou: k === "paused" && !!paused[a.id], pausedAt: paused[a.id]?.at || null, you: isOwner(a, env), onboarded: !!a.onboarded,
       };
     }).sort((x, y) => String(y.joined || "").localeCompare(String(x.joined || "")));
@@ -106,7 +108,8 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
     const mine = accounts.filter(a => isOwner(a, env)), mineIds = new Set(mine.map(a => a.id)), mineEmails = new Set(mine.map(a => String(a.email || "").toLowerCase()));
     const notMine = r => !mineIds.has(r.account_id) && !mineEmails.has(String(r.email || "").toLowerCase());
     const money = [
-      ...payments.filter(notMine).map(p => ({ who: byId.get(p.account_id)?.artist_name || byId.get(p.account_id)?.spotify_name || p.email, what: p.plan === "yearly" ? "Yearly plan" : p.plan === "monthly" ? "Monthly plan" : "Page plan", amount: kept(p), currency: String(p.currency || "").toUpperCase(), at: p.paid_at })),
+      // the sign-up card check (plan "card-check") is refunded straight away, so it is not income
+      ...payments.filter(notMine).filter(p => p.plan !== "card-check").map(p => ({ who: byId.get(p.account_id)?.artist_name || byId.get(p.account_id)?.spotify_name || p.email, what: p.plan === "yearly" ? "Yearly plan" : p.plan === "monthly" ? "Monthly plan" : "Page plan", amount: kept(p), currency: String(p.currency || "").toUpperCase(), at: p.paid_at })),
       ...domains.filter(notMine).map(d => ({ who: byId.get(d.account_id)?.artist_name || byId.get(d.account_id)?.spotify_name || d.email || "", what: `Domain ${d.domain}`, amount: Number(d.price) || 0, currency: String(d.currency || "").toUpperCase(), at: d.paid_at })),
     ].filter(m => m.at && m.amount > 0).sort((x, y) => String(y.at).localeCompare(String(x.at)));
     const month = iso(now()).slice(0, 7);
@@ -168,7 +171,10 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
     try { [versions, log] = await Promise.all([store.versions(id), store.ownerLog(id)]); }
     catch { return { needsDb: true, versions: [], log: [] }; }
     const page = await store.getPage(id);
+    // paid merch orders not sent yet: the Delete question warns about them (18 Dec 2026)
+    const openOrders = await store.listOrders(id, { paidOnly: true }).then(l => (l || []).filter(o => !o.sent_at && !o.closed).length, () => 0);
     return {
+      openOrders,
       publishedAt: page?.published_at || null,
       unpublished: !!page?.live && !samePage(page.draft, page.live),
       versions: versions.map((v, i) => ({ id: v.id, at: v.created_at, byOwner: !!v.by_owner, note: v.note || "", current: i === 0 && !!page?.live })),

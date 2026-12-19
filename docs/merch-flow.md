@@ -50,7 +50,7 @@ This is everything Joshua agreed for merch orders. PR 77 builds it.
 - Accept or decline within 24 hours.
 - Send on the promised day.
 - Only sell what you have.
-- **Late:** the fan can cancel and get their money back. The artist refunds within 7 days, and the store is paused until they tap "I've refunded". (After CAC this refund comes from the held money, if the artist hasn't been paid yet.)
+- **Late:** the fan can cancel and get their money back. The artist refunds within 7 days, and the store is paused until they tap "I've refunded" and the owner checks it with the fan (pen test rule, 18 Dec). (After CAC this refund comes from the held money, if the artist hasn't been paid yet.)
 - **Record:** out-of-stock declines, orders not answered and late sends all count, over 90 days. A warning at 5%. The store pauses at 10% (once it has 10 or more orders). The owner reopens paused stores in /owner > Merch.
 
 ## Delivered and problems

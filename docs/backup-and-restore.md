@@ -3,7 +3,7 @@
 ## What happens every night (nothing to set up)
 
 - At **3:30 AM Lagos time**, the app copies the whole database (every table, plus the list of logins, no passwords) into one small compressed file.
-- The file goes into Cloudflare R2, in the bucket **artist-photos**, folder **backups/**, named by date, for example `backups/2026-12-14.json.gz`.
+- The file goes into Cloudflare R2, in its own private bucket **myartist-backups**, folder **backups/**, named by date, for example `backups/2026-12-14.json.gz`.
 - The last **14 days** are kept. Older ones delete themselves. (Change `BACKUP_DAYS` in `wrangler.toml` for more or fewer.)
 - If a night goes wrong, older backups are never deleted that night.
 - The files are private. The website only serves photos, so nobody can download a backup from the site.
@@ -12,14 +12,14 @@
 ## Check it's working (once a week is plenty)
 
 1. Open https://dash.cloudflare.com and sign in.
-2. Left menu: **R2 Object Storage** → **artist-photos**.
+2. Left menu: **R2 Object Storage** → **myartist-backups**.
 3. Open the **backups/** folder. You should see a file for last night's date.
 
 No file for 2 days in a row? Open **Workers & Pages** → **my-artiste-page-app** → **Logs** and look for lines starting with `backup`, or ask Claude to look.
 
 ## Download a backup to keep on your laptop
 
-In R2 → **artist-photos** → **backups/**, tap the file, then **Download**. Keep one somewhere safe now and then (Google Drive is fine).
+In R2 → **myartist-backups** → **backups/**, tap the file, then **Download**. Keep one somewhere safe now and then (Google Drive is fine).
 
 ## Put a backup back (if data was lost)
 

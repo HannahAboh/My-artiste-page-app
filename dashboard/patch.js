@@ -171,6 +171,22 @@ $("#photoReset").addEventListener("click", () => { D().photo = D().origPhoto || 
 const shortUrl = () => String(LV.pageUrl || "").replace(/^https?:\/\//, "");
 { const _s = renderSummaries; renderSummaries = function(){ _s(); $("#addr").textContent = shortUrl(); }; }
 { const _s = renderSettings; renderSettings = function(){ _s(); $("#stSub").textContent = shortUrl(); }; }
+// Change your page address (18 Dec): the real name check and change. The old address forwards for 90 days (worker/moved.js).
+pnAddr = shortUrl;
+pnParts = () => { const u = shortUrl(), m = u.match(/^(.*\/p\/)([^/]+)$/); if (m) return { pre: m[1], slug: m[2], suf: "" }; const i = u.indexOf("."); return { pre: "", slug: u.slice(0, i), suf: u.slice(i) }; };
+pnCheck = async s => {
+  if (LV.moved && LV.moved.slug === s) return { ok: true };   // going back to their own old address
+  const r = await (await fetch(`/api/name?name=${encodeURIComponent(s)}`)).json();
+  if (r.available) return { ok: true };
+  return r.reserved ? { ok: false, text: "That word is kept for the site. Try another." } : { ok: false, suggest: r.suggest || "" };
+};
+pnSave = async s => {
+  const r = await LV.api("/api/page-name", { method: "POST", body: { name: s } });
+  Object.assign(LV, { slug: r.slug, pageUrl: r.pageUrl, liveUrl: r.liveUrl || r.pageUrl, moved: r.moved || null });
+  return r;
+};
+pnMoved = () => LV.moved;
+{ const _s = renderSettings; renderSettings = function(){ _s(); pnShowMoved(); }; }
 { const _s = renderSetup; renderSetup = function(){ _s(); $("#setupReset")?.remove(); }; }
 // View my page (16 Dec): opens their real page in a new tab (their own domain once it's connected)
 myPageUrl = () => LV.liveUrl || LV.pageUrl || "/";
@@ -311,10 +327,55 @@ const openManage = async () => {
 };
 onLive('#st-plan [data-toast*="change your card"]', () => openManage());
 onLive('#st-plan [data-toast*="receipts"]', () => toast("Paystack emails you a receipt after every payment. Search your inbox for \"Paystack\"."));
-onLive('[data-toast*="deletes your page"]', () => {
-  goTo("help:"); $("#f-hpMsg").value = "Please delete my page and account.";
-  toast("Send this message and we'll delete everything within 2 working days.");
+// Delete my page and account (18 Dec 2026, worker/erase.js): really deletes, straight away, once they type DELETE.
+// It used to fill in a help message for the owner to do by hand.
+document.body.insertAdjacentHTML("beforeend", `<style>#delCard .btn.bad{background:var(--bad);border-color:var(--bad);color:#fff}#delCard .btn:disabled{opacity:.45;cursor:not-allowed}#delCard .row{flex-wrap:wrap;gap:10px}#delCard input{text-transform:uppercase}</style><div class="shipdlg" id="delDlg" role="dialog" aria-modal="true" aria-labelledby="delH" hidden><div class="shipcard" id="delCard"></div></div>`);
+const delCard = $("#delCard"), delDlg = $("#delDlg");
+const delX = `<button class="ship-x" type="button" data-del-x aria-label="Close">&times;</button>`;
+const delN = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+async function delOpen() {
+  if (LV.me.viewAs) { toast("Only the artist can delete their own page. Use Delete page on the owner page instead."); return; }
+  delDlg.hidden = false;
+  delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Delete your page?</h2><p class="small">Checking…</p>`;
+  let w;
+  try { w = await LV.api("/api/account/delete"); }
+  catch (x) { delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Delete your page?</h2><p class="small ship-err">${esc(x.message || "Something went wrong. Please try again.")}</p><div class="row"><button class="btn line" type="button" data-del-x>Close</button></div>`; return; }
+  if (w.orders || w.reports) {
+    delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Finish your orders first</h2>
+      <p class="small">${w.orders ? `Fans have paid for ${delN(w.orders, "order", "orders")} you haven't sent yet. ` : ""}${w.reports ? `${delN(w.reports, "problem report isn't", "problem reports aren't")} sorted yet.` : ""}</p>
+      <p class="small">The money is already with you, so send or refund these first. Then you can delete your page.</p>
+      <div class="row"><button class="btn" type="button" data-del-orders>Open my orders</button><button class="btn line" type="button" data-del-x>Close</button></div>`;
+    return;
+  }
+  delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">Delete your page?</h2>
+    <p class="small">This deletes your page, photos, songs, mailing list, orders and login for good. Fans who open your link will see nothing. <b>This can't be undone.</b></p>
+    ${w.plan ? `<p class="small">Your plan stops too, so you won't be charged again.</p>` : ""}
+    <div class="field"><label for="delType">Type DELETE to confirm</label><input id="delType" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DELETE"></div>
+    <p class="small ship-err" id="delErr" hidden></p>
+    <div class="row"><button class="btn bad" type="button" id="delYes" disabled>Delete my page</button><button class="btn line" type="button" data-del-x>Keep my page</button></div>`;
+}
+delDlg.addEventListener("input", e => { if (e.target.id === "delType") $("#delYes").disabled = e.target.value.trim().toUpperCase() !== "DELETE"; });
+delDlg.addEventListener("click", async e => {
+  if (e.target === delDlg || e.target.closest("[data-del-x]")) { delDlg.hidden = true; return; }
+  if (e.target.closest("[data-del-orders]")) { delDlg.hidden = true; goTo("page:g-merch"); return; }
+  const yes = e.target.closest("#delYes"); if (!yes || yes.disabled) return;
+  yes.disabled = true; yes.textContent = "Deleting…"; $("#delErr").hidden = true;
+  // from here other calls may find the login gone: they mustn't send the artist to the log-in page
+  LV.leavingNow(true);
+  try {
+    await LV.api("/api/account/delete", { method: "POST", body: { confirm: "DELETE" } });
+    // straight to a plain "deleted" page (it also forgets the login on this browser): the dashboard can't stay open
+    location.replace("/deleted");
+  } catch (x) {
+    LV.leavingNow(false);
+    yes.disabled = false; yes.textContent = "Delete my page";
+    $("#delErr").textContent = x.message === "waiting" ? "Fans are waiting on orders. Close this and open it again to see which." : (x.message || "Something went wrong. Please try again.");
+    $("#delErr").hidden = false;
+  }
 });
+// the owner's own account can't be deleted, so the button doesn't show for it
+if (LV.me.owner && !LV.me.viewAs) $$('[data-toast*="deletes your page"]').forEach(b => { b.hidden = true; });
+onLive('[data-toast*="deletes your page"]', () => delOpen());
 // Help: the message really goes to our support inbox (it used to open the email app, or nothing on a laptop)
 onLive("#hpSend", async () => {
   const msg = $("#f-hpMsg").value.trim(); $("#hpErr").hidden = !!msg; if (!msg) return;
@@ -480,7 +541,7 @@ let fillOrders = () => {};
     if (o.note) r.addr += ` · Note: "${o.note}"`;
     // the delivery day (18 Dec) and late orders: the fan can cancel and get their money back
     r.whenTxt = o.whenText || ""; r.whenDel = o.delivery?.when || null; r.late = !!o.late; r.lateAsked = !!(o.report?.late && !o.report.sorted); r.refunded = !!(o.report?.late && o.report.sorted); r.saidPaid = !!o.saidPaid;
-    const rep = o.report && !o.report.sorted && !o.report.late ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
+    const rep = o.report && !o.report.sorted && !o.report.late && !o.report.artistSorted ? { why: o.report.why, msg: o.report.msg, at: day(o.report.at) } : null;
     SHIP_SAMPLE[o.id] = { ship: o.ship ? { ...o.ship, at: o.ship.at || day(o.sentAt) } : undefined, got: day(o.gotAt) || undefined, problem: rep || undefined };
     if (o.report?.proof) { D().proof = D().proof || {}; D().proof[o.id] = { at: day(o.report.proof.at), what: [o.report.proof.tracking ? `Tracking number ${o.report.proof.tracking}` : "", o.report.proof.photo ? "a photo" : "", o.report.proof.note ? "a note" : ""].filter(Boolean).join(", ").replace(/^./, c => c.toUpperCase()) }; }
     const days = 2; // Paystack pays split payments the next working day
@@ -542,7 +603,7 @@ let fillOrders = () => {};
   lateDoneFn = async r => { await LV.api("/api/orders/answer", { method: "POST", body: { id: r.id, sorted: true, refunded: true } }); r.lateAsked = false; r.refunded = true;
     const o = LV.orders.find(x => x.id === r.id); if (o?.report) o.report.sorted = true; };
   onLive("[data-sorted]", async b => {
-    try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Marked as sorted. Thanks for looking after your fan."); }
+    try { await LV.api("/api/orders/answer", { method: "POST", body: { id: b.dataset.sorted, sorted: true } }); delete SHIP_SAMPLE[b.dataset.sorted].problem; renderEarn(); renderBadges(); toast("Thanks. We'll check with your fan, then your merch payouts start again."); }
     catch (x) { toast(x.message); }
   });
   onLive("[data-pf-send]", async b => {

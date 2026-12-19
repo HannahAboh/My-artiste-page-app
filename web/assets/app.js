@@ -89,6 +89,11 @@ export async function session() {
   return s;
 }
 
+/** Set while the page is leaving on purpose (the artist just deleted their account): a call that answers
+ *  "not signed in" then doesn't send them to the log-in page instead of where they were going. */
+let leaving = false;
+export function leavingNow(on = true) { leaving = on; }
+
 /** Calls our own server. Signed-in calls carry the login token. */
 export async function api(path, { method = "GET", body, signedIn = false, token = "" } = {}) {
   const headers = { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) };
@@ -99,7 +104,7 @@ export async function api(path, { method = "GET", body, signedIn = false, token 
   }
   const r = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && signedIn) { signOut(); location.href = "/login"; }
+  if (r.status === 401 && signedIn && !leaving) { signOut(); location.href = "/login"; }
   if (!r.ok) { const e = new Error(j.error || "Something went wrong. Please try again."); e.data = j; throw e; }
   return j;
 }
@@ -150,7 +155,8 @@ export function cleanName(v) {
 export async function oauthStart(provider, next = location.pathname + location.search) {
   const c = await config();
   if (provider === "google" && c.googleClientId) return googleStart(c.googleClientId, next);
-  const back = new URL(next.startsWith("/") && !next.startsWith("//") ? next : "/", location.origin).href;
+  const back = new URL(safePath(next) === "/login" && next !== "/login" ? "/" : safePath(next), location.origin).href;
+  try { localStorage.setItem("map.oauth", String(Date.now())); } catch {} // oauthFinish only takes a sign-in it asked for
   location.href = `${c.supabaseUrl}/auth/v1/authorize?provider=${encodeURIComponent(provider)}&redirect_to=${encodeURIComponent(back)}`;
 }
 
@@ -161,6 +167,10 @@ export function oauthFinish() {
   const err = h.get("error_description") || q.get("error_description");
   if (!h.get("access_token") && !err) return null;
   history.replaceState(null, "", location.pathname + (err ? "" : location.search));
+  // pen test 2: a sign-in in the address that this browser didn't start (someone else's link, to sign you into THEIR
+  // account and see what you type) is ignored
+  let asked = 0; try { asked = Number(localStorage.getItem("map.oauth")) || 0; localStorage.removeItem("map.oauth"); } catch {}
+  if (!err && !(Date.now() - asked < 15 * 60e3)) return null;
   if (err) return { error: "That didn't sign you in. Please try again, or use your email." };
   save({ access_token: h.get("access_token"), refresh_token: h.get("refresh_token"), expires_in: Number(h.get("expires_in")) || 3600 });
   return { ok: true };
@@ -198,7 +208,11 @@ async function sha256Hex(text) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, "0")).join("");
 }
-function safePath(p) { return typeof p === "string" && p.startsWith("/") && !p.startsWith("//") ? p : "/login"; }
+/** Only an address on this site (pen test 2: "/\evil.example" and "/\t/evil" used to slip through and lead away). */
+export function safePath(p) {
+  if (typeof p !== "string" || !p.startsWith("/") || /[\\\u0000-\u001f]/.test(p)) return "/login";
+  try { const u = new URL(p, location.origin); return u.origin === location.origin ? u.pathname + u.search + u.hash : "/login"; } catch { return "/login"; }
+}
 
 async function googleStart(clientId, next) {
   const state = randomText(), nonce = randomText();
@@ -225,4 +239,24 @@ export async function googleReturn() {
   try { save(await auth("token?grant_type=id_token", { provider: "google", id_token: h.get("id_token"), nonce: saved.nonce })); }
   catch { return { error: "That didn't sign you in. Please try again, or use your email." }; }
   return here ? { ok: true } : go();
+}
+
+/** Cloudflare's robot check (Turnstile) for sign-up and "Forgot password". Only once it's set up (config().botKey);
+ *  most people never see it, a doubtful visitor gets one tap-to-confirm box. Resolves to "" when it's off. */
+let botLoad = null;
+export async function botToken() {
+  const key = (await config().catch(() => ({}))).botKey;
+  if (!key) return "";
+  return new Promise(res => {
+    let done = false; const end = t => { if (!done) { done = true; res(t || ""); } };
+    botLoad = botLoad || new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; sc.async = true; sc.onload = ok; sc.onerror = no; document.head.append(sc); });
+    botLoad.then(() => {
+      let box = document.getElementById("botBox");
+      if (!box) { box = document.createElement("div"); box.id = "botBox"; box.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483000"; document.body.append(box); }
+      const id = window.turnstile.render(box, { sitekey: key, appearance: "interaction-only",
+        callback: t => { end(t); setTimeout(() => { try { window.turnstile.remove(id); } catch {} }, 0); },
+        "error-callback": () => end(""), "timeout-callback": () => end("") });
+    }).catch(() => end(""));
+    setTimeout(() => end(""), 30000);
+  });
 }

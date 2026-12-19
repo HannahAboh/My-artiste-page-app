@@ -45,6 +45,7 @@ $("#rows").innerHTML = [
   row("Plan", me.beta ? "Private beta" : plan),
   ...(me.freeUntil && !me.endsAtPeriodEnd ? [row("First month", "Free")] : []),
   me.beta ? row("Free until", "The beta ends") : row(me.endsAtPeriodEnd ? "Ends on" : me.freeUntil ? "Free until" : me.status === "active" ? "Renews on" : "Paid until", niceDate(me.paidUntil) || "-"),
+  ...(me.freeUntil && me.cardSaved && !me.endsAtPeriodEnd ? [row("After that", "Your plan starts on your card")] : []),
   row("Email", esc(me.email)),
 ].join("");
 const A = $("#actions");
@@ -61,7 +62,8 @@ if (me.locked) {
   A.innerHTML = (me.status === "past_due" ? `<a class="btn wide" href="${me.payUrl}">Pay now</a>` : "")
     + (c.dashboardUrl && me.onboarded ? `<a class="btn wide" href="${c.dashboardUrl}">Open your dashboard</a>` : "")
     + (!me.onboarded ? `<a class="btn wide" href="/start">Paste your Spotify link</a>` : "")
-    + (me.beta ? "" : me.freeUntil ? `<a class="btn line wide" href="${me.payUrl}">Pay now to keep your page</a>` : `<button class="btn line wide" id="card-btn">Change card or cancel</button>`);
+    // card at sign-up (18 Dec): card saved during the free month, so they can change it or cancel
+    + (me.beta ? "" : me.freeUntil && !me.cardSaved ? `<a class="btn line wide" href="${me.payUrl}">Pay now to keep your page</a>` : `<button class="btn line wide" id="card-btn">Change card or cancel</button>`);
 }
 A.insertAdjacentHTML("beforeend", `<button class="btn line wide" id="out" style="border-color:transparent">Sign out</button>`);
 $("#out").onclick = () => { signOut(); location.href = "/"; };

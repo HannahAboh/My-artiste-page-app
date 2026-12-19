@@ -1,6 +1,6 @@
 // Runs first on the live dashboard: checks the artist is signed in, loads their real page, fans,
 // earnings and bookings from the server, then starts the dashboard (the prototype's script) with them.
-import { api, session, signOut, config, money, changePassword } from "/assets/app.js";
+import { api, session, signOut, config, money, changePassword, leavingNow } from "/assets/app.js";
 
 // The owner editing as an artist (17 Dec 2026): /dashboard?as=<artist id> sends X-View-As with every call to our
 // server, which checks it's really the owner signed in (worker/index.js viewAs).
@@ -39,6 +39,10 @@ else {
 
   // The dashboard keeps its own easy-to-edit copy of the settings (site.dash). The first time, it's made from
   // the page Spotify built at sign-up.
+  // where a new artist is: Nigeria (bank payouts) unless their plan is in dollars; then their country, else the US
+  const ABROAD = { US: "USD", GB: "GBP", CA: "CAD" };
+  const abroad = !!me.currency && me.currency !== "NGN", there = ABROAD[me.country] ? me.country : "US";
+  const home = abroad ? { country: there, currency: ABROAD[there] } : { country: "NG", currency: "NGN" };
   function fromSite(s) {
     const so = s.socials || {}, custom = s.theme && typeof s.theme === "object";
     return defined({
@@ -57,7 +61,8 @@ else {
       bookEmail: s.contact?.email || "",
       sections: { ...(s.sections || {}) }, theme: custom ? "custom" : s.theme || "classic", custom: custom ? { ...s.theme } : undefined,
       corners: s.corners ?? 16, flyingNote: s.flyingNote !== false, doodles: !!s.doodles, nameStyle: s.nameStyle || "script",
-      payCountry: "NG", supCurrency: s.support?.currency || "NGN", supAmounts: s.support?.amounts?.length ? s.support.amounts : undefined, supIntro: s.support?.intro || "",
+      // artists outside Nigeria start on their own country in Donations (payment links, not a bank), 18 Dec
+      payCountry: home.country, supCurrency: s.support?.currency || home.currency, supAmounts: s.support?.amounts?.length ? s.support.amounts : abroad ? [5, 10, 25, 50] : undefined, supIntro: s.support?.intro || "",
       order: Array.isArray(s.order) ? s.order : undefined,
     });
   }
@@ -73,7 +78,7 @@ else {
   const renews = me.paidUntil ? new Date(me.paidUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";
 
   window.LIVE = {
-    me, slug: page.slug, pageUrl: page.pageUrl, liveUrl: page.liveUrl || page.pageUrl, payout: p, merge,
+    me, slug: page.slug, pageUrl: page.pageUrl, liveUrl: page.liveUrl || page.pageUrl, moved: page.moved || null, payout: p, merge,
     base: page.draft,
     fans: fans?.fans || [], earnings: earn?.earnings || [], bookings: book?.bookings || [], orders: ords?.orders || [],
     banks: banks?.banks || [],
@@ -94,7 +99,7 @@ else {
       yearly: ["Yearly", `${me.freeUntil ? "Free month, then " : ""}${money(pc.yearly)} a year`, renews ? `· ${me.freeUntil ? "free until" : "renews"} ${renews}` : ""],
     } : null,
     api: (path, o = {}) => api(path, { signedIn: true, ...o }),
-    signOut, changePassword,
+    signOut, changePassword, leavingNow,
     /** The dashboard's starting state: draft = what they're editing, published = what fans see. */
     state(START, clone) {
       const draft = extra({ ...clone(START), ...dashOf(page.draft) });

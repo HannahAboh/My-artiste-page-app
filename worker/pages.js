@@ -15,6 +15,12 @@ const RESERVED = new Set(["www", "app", "api", "admin", "dashboard", "mail", "em
   "payment", "payments", "secure", "security", "verify", "myartist", "myartistpage", "staff", "team", "official"]);
 
 export const reservedSlug = s => RESERVED.has(String(s || "").toLowerCase());
+/** The page names that make an account the site owner (beta.js isOwner). Default: Hannah's page, the account Joshua logs in with. */
+export const ownerPageNames = env => String(env?.OWNER_PAGES ?? "hannah-aboh").toLowerCase().split(/[\s,]+/).filter(Boolean);
+/** A page name nobody new may take: our own words, and the owner's page names (owner rights come with those, so if the
+ *  owner's page ever changed its name, a stranger could otherwise sign up as "hannah-aboh" and get the owner pages). Pen test, 18 Dec. */
+export const blockedSlug = (s, env) => reservedSlug(s) || (env?.OWNER_PAGES_CLAIMABLE !== "yes" && ownerPageNames(env).includes(String(s || "").toLowerCase()));
+// (OWNER_PAGES_CLAIMABLE is only set by the pretend test worlds, which start with no owner account and build Hannah's page from scratch.)
 
 /** Links fans can tap must be web, email or phone links. Anything else (like javascript:) is emptied. */
 function safeString(v, key) {
@@ -23,17 +29,21 @@ function safeString(v, key) {
   if (t.startsWith("data:") && !/^data:image\/(png|jpe?g|webp|gif|avif);base64,/.test(t)) return "";
   return v.length > 20000 && key !== "lyrics" ? v.slice(0, 20000) : v;
 }
-function clean(v, key = "", depth = 0) {
+// The dashboard's own notes (site.dash: bank name shown, amounts, colours, merch drafts...) are drawn straight into the
+// dashboard, including when the owner opens an artist's dashboard. Pen test 2, 18 Dec: an artist could hide a script in
+// them that ran in the OWNER's browser. These characters are never needed there, so they're taken out.
+const dashSafe = v => v.replace(/[<>"`]/g, "");
+function clean(v, key = "", depth = 0, dash = false) {
   if (depth > 12) return null;
-  if (typeof v === "string") return safeString(v, key);
+  if (typeof v === "string") { const t = safeString(v, key); return dash ? dashSafe(t) : t; }
   if (typeof v === "number") return Number.isFinite(v) ? v : 0;
   if (typeof v === "boolean" || v === null) return v;
-  if (Array.isArray(v)) return v.slice(0, 200).map(x => clean(x, key, depth + 1));
+  if (Array.isArray(v)) return v.slice(0, 200).map(x => clean(x, key, depth + 1, dash));
   if (typeof v === "object") {
     const out = {};
     for (const [k, x] of Object.entries(v).slice(0, 200)) {
       if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
-      out[k] = clean(x, k, depth + 1);
+      out[dash ? dashSafe(k) : k] = clean(x, k, depth + 1, dash || (depth === 0 && k === "dash"));
     }
     return out;
   }
@@ -87,6 +97,9 @@ export function publicSite(live, { slug, pageUrl, donations = false, merchChecko
   // to deliver them. Otherwise it only shows for artists using their own pay links on every product.
   // Artists outside Nigeria sell with their own Stripe or PayPal link on each product (mode "links"): fans see the
   // same product view, and Buy opens the artist's link. They pay the artist directly, in the artist's own currency.
+  // Pen test, 18 Dec: an artist paid through Paystack (bank connected) always sells through our checkout, so a stolen
+  // login can't quietly switch the store to "pay at this link" and send fans' money somewhere else.
+  if (donations && site.shop && typeof site.shop === "object" && site.shop.mode === "links") site.shop.mode = "checkout";
   const links = site.shop?.mode === "links";
   // A store only opens once the owner has checked it, and pauses while a problem report is open (storeOpen).
   // Both kinds take orders through /api/order: the fan orders first and pays once the artist accepts (17 Dec).

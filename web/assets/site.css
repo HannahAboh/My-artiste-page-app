@@ -123,6 +123,17 @@ button{font-family:inherit}
 .sum div,.fee span{display:flex;justify-content:space-between;gap:12px}
 .sum .t{font-weight:800;font-size:16px;padding-top:6px;border-top:1px solid var(--line)}
 .sum .ok{color:var(--ok);font-weight:800}
+/* card at sign-up (18 Dec): bold "first month free" box and the "why we ask for your card" note on /join */
+.freeband{background:var(--acc);color:var(--accink);border-radius:var(--r);padding:14px 16px;margin:12px 0 16px}
+.freeband b{display:block;font:800 clamp(20px,4.6vw,24px)/1.2 var(--f)}
+.freeband span{display:block;font-size:14px;line-height:1.45;margin-top:2px}
+.freeband i{font-style:normal;font-weight:700}
+.why{background:var(--tint);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;color:var(--ink);margin:0}
+.why .h{display:block;font-size:15px;margin-bottom:2px}
+.why .chk{display:block;font-weight:700;margin-top:6px}
+.why small{display:block;color:var(--soft);font-size:13px;margin-top:4px}
+.sum #sT{text-align:right}
+.sum .refund{display:block;font-weight:600;color:var(--ok);font-size:12.5px;text-align:right}
 .free-note{font-size:13.5px;line-height:1.45;color:var(--soft);margin:0;text-align:center}
 .fee b{font-weight:800}
 .fee-note{font-size:13px;margin:-2px 0 6px}

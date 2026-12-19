@@ -30,9 +30,13 @@ const visitor = request => request.headers.get("CF-Connecting-IP") || request.he
  * True when this visitor may send one more of this kind of request now. Uses Cloudflare's free rate limiter
  * (FORM_LIMIT in wrangler.toml: a few per minute each). Without it (tests, local runs) everything is allowed.
  */
-export async function allowed(env, request, kind) {
+export async function allowed(env, request, kind, about = "") {
   if (!env.FORM_LIMIT?.limit) return true;
-  try { return (await env.FORM_LIMIT.limit({ key: `${kind}:${visitor(request)}` })).success !== false; }
+  try {
+    if ((await env.FORM_LIMIT.limit({ key: `${kind}:${visitor(request)}` })).success === false) return false;
+    // pen test 2: also per person emailed, so many computers together can't flood one inbox
+    return !about || (await env.FORM_LIMIT.limit({ key: `${kind}-to:${String(about).toLowerCase().slice(0, 200)}` })).success !== false;
+  }
   catch (e) { console.error("rate limit check failed", e.message); return true; }
 }
 
