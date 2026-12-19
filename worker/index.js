@@ -75,6 +75,9 @@ import { makeOwner, VIEW_AS_WRITES, keepVersion, logOwner, samePage } from "./ow
 import { checkDraft, renderPage, pageUrlFor, slugFromRequest, reservedSlug, blockedSlug } from "./pages.js";
 import { newNonce, pageCsp, withNonce, allowed, notRobot, sealBankChange, openBankChange, BANK_LINK_HOURS } from "./security.js";
 import { escHtml } from "./render.js";
+import { makeTerms, TERMS } from "./terms.js";
+// TERMS_AT_SIGNUP = "off" (test worlds only) switches off the sign-up box, the dashboard box and the lock after the start date
+const termsAtSignup = env => String(env.TERMS_AT_SIGNUP ?? "on").toLowerCase() !== "off";
 import { slugTaken, accountBySlug, rememberMove, movedFrom } from "./moved.js";
 
 const json = (data, status = 200, extra = {}) =>
@@ -393,6 +396,8 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         free: { days: billing.free.days, check: billing.free.check },
         // public sign-ups paused (owner switch on /beta, default paused): /join shows "Coming soon" without an invite
         signupsOpen: await beta.signupsOpen(),
+        // Terms of Service (19 Dec 2026): /join shows the "I agree" box and sends this version back. TERMS_AT_SIGNUP "off" hides it (test worlds).
+        terms: termsAtSignup(env) ? TERMS.version : "",
       }, 200, { "Cache-Control": "private, max-age=60" });
     }
 
@@ -403,6 +408,12 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const pageName = b.pageName ? slugify(b.pageName) : "";
       if (pageName && await slugTaken(store, env, pageName)) return json({ error: "That page address is taken. Please try another, or leave it empty." }, 400);
       const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName, claimHash: b.claimHash };
+      // Terms of Service (19 Dec 2026): a new artist must tick "I agree" first, and we keep a record of it.
+      // Artists who already have an account (renewing, paying after the free month) agree in the dashboard instead.
+      if (termsAtSignup(env) && !b.renew && !(await store.findAccount({ email: cleanEmail(b.email) }))) {
+        if (String(b.terms || "") !== TERMS.version) return json({ error: "Please tick the box to agree to the Terms of Service first.", terms: true }, 400);
+        await makeTerms({ store }).accept({ email: cleanEmail(b.email), place: b.invite ? "beta" : "signup", request });
+      }
       // private beta invite link (beta.js): free until the owner ends the beta, no card, no limit for now
       if (b.invite && !b.renew) {
         const inv = await beta.check(b.invite);
@@ -468,7 +479,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/owner/shop")) return json(await both());
       if (is("POST", "/api/owner/shop")) {
         const b = await readJson(request);
-        const r = b.resume ? await pays.resume(String(b.resume)) : b.hold ? await pays.hold(String(b.hold)) : b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side) : { error: "Unknown button." };
+        const r = b.resume ? await pays.resume(String(b.resume)) : b.hold ? await pays.hold(String(b.hold)) : b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side, { block: b.block === true, clear: b.clear === true }) : { error: "Unknown button." };
         return r.error ? json(r, 400) : json({ ok: true, ...r, ...(await both()) });
       }
     }
@@ -476,14 +487,14 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please log in." }, 401);
       if (!isOwner(acc, env)) return json({ error: "This page is only for the site owner." }, 403);
-      const owner = makeOwner({ store, env, plans: billing.plans, isOwner });
+      const owner = makeOwner({ store, env, plans: billing.plans, isOwner, mail, billing });
       if (is("GET", "/api/owner")) return json(await owner.overview());
       if (is("POST", "/api/owner/act")) {
         const b = await readJson(request);
         const r = b.action === "delete"
           ? await makeErase({ store, paystack, mail, env, isOwner }).erase(await store.findAccount({ id: String(b.id || "") }), { by: "owner", why: String(b.why || "") })
-          : await owner.act(String(b.id || ""), b.action);
-        return r.error ? json(r, 400) : json({ ok: true, ...(await owner.overview()) });
+          : await owner.act(String(b.id || ""), b.action, { why: String(b.why || ""), note: String(b.note || ""), mistake: b.mistake === true });
+        return r.error ? json(r, 400) : json({ ok: true, ...(r.days && { days: r.days }), ...(await owner.overview()) });
       }
       // History on an artist's screen, and "Put this back" (17 Dec 2026)
       if (is("GET", "/api/owner/history")) { const r = await owner.history(String(url.searchParams.get("id") || "")); return json(r, r.error ? 404 : 200); }
@@ -642,8 +653,22 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const { user, acc } = await signedIn(request, store);
       if (!user) return json({ error: "Please sign in." }, 401);
       if (!acc) return json({ error: "No plan found for this email." }, 404);
-      return json({ ...accountSummary(acc, env), needsPassword: user.user_metadata?.needs_password === true, ...(isOwner(acc, env) && { owner: true }),
+      // Terms of Service: has this artist agreed to the current version? (the dashboard asks if not; never when the owner views as them)
+      const terms = as ? null : (termsAtSignup(env) ? await makeTerms({ store }).status(acc) : null);
+      return json({ ...accountSummary(acc, env), terms, needsPassword: user.user_metadata?.needs_password === true, ...(isOwner(acc, env) && { owner: true }),
         ...(as && { viewAs: { id: acc.id, name: acc.artist_name || acc.spotify_name || acc.slug || "" }, needsPassword: false }) });
+    }
+
+    // "I agree to the new terms" in the dashboard (dashboard/loader.js). Not while the owner is viewing as the artist.
+    if (is("POST", "/api/terms/accept")) {
+      const { user, acc } = await signedIn(request, store);
+      if (!user) return json({ error: "Please sign in." }, 401);
+      if (!acc) return json({ error: "No plan found for this email." }, 404);
+      if (as) return json({ error: "Only the artist can agree to the terms." }, 403);
+      const b = await readJson(request);
+      if (String(b.version || "") !== TERMS.version) return json({ error: "These terms have changed. Please refresh the page.", stale: true }, 409);
+      const r = await makeTerms({ store }).accept({ email: acc.email, accountId: acc.id, place: "dashboard", request });
+      return json(r, r.error ? 500 : 200);
     }
 
     if (is("POST", "/api/onboarding")) {
@@ -793,6 +818,12 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!acc || !acc.slug) return json({ error: "Finish setting up first." }, 404);
       const page = await store.getPage(acc.id);
       const pageUrl = pageUrlFor(acc.slug, env, url.origin);
+      // Terms v2: once the new terms start, artists who haven't agreed (old artists, beta testers) must tap
+      // "I agree" before saving or publishing again. Fans still see the page; the owner viewing as them isn't blocked.
+      if ((is("PUT", "/api/page") || is("POST", "/api/page/publish")) && !as) {
+        const t = (termsAtSignup(env) ? await makeTerms({ store }).status(acc) : null);
+        if (t && t.mustNow && !t.agreed) return json({ error: "Please agree to the updated Terms of Service first. Refresh the page to see them.", terms: true }, 403);
+      }
       if (is("GET", "/api/page")) {
         return json({ slug: acc.slug, pageUrl, liveUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrl, moved: await movedFrom(store, acc.id), locked: acc.status === "locked", draft: page?.draft || null, live: page?.live || null, publishedAt: page?.published_at || null, updatedAt: page?.updated_at || null,
           unpublished: !!page && JSON.stringify(page.draft) !== JSON.stringify(page.live) });

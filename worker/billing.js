@@ -69,7 +69,7 @@ export function cardCheck(env) {
  * email saying the date and the amount, with a link to change the card or cancel. Monthly plans: 3 days before.
  * Yearly plans: 7 days before and again 3 days before. Each email goes out once per renewal.
  */
-export const RENEW_NOTICE = { monthly: [3], yearly: [7, 3] };
+export const RENEW_NOTICE = { monthly: [3], yearly: [30, 7, 3] }; // yearly 30 days too (Terms v2, California and FCCPC draft rules on yearly renewals)
 
 /** A Paystack transaction that went through. The sign-up card check counts even once we've refunded it
  *  (Paystack then calls it "reversed"). */
@@ -561,6 +561,37 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return { account: updated };
   }
 
+  /**
+   * Free days back after a pause that was our mistake (Terms section 14, Joshua 19 Dec 2026). The paid-up date moves
+   * on by `days`; if Paystack charges their card on a plan, that plan is booked again on the same card so the next
+   * charge moves by the same days (Paystack can't move a charge date, so: stop the old one, start a new one).
+   * Returns { account, moved } or { error }. If Paystack won't rebook, the days still count here and support is told.
+   */
+  async function addFreeDays(acc, days) {
+    days = Math.max(0, Math.min(366, Math.round(Number(days) || 0)));
+    if (!acc || !days) return { account: acc, moved: false };
+    const later = d => iso(Math.max(new Date(d || 0).getTime(), now().getTime()) + days * DAY);
+    const patch = { paid_until: later(acc.paid_until) };
+    if (acc.free_until && new Date(acc.free_until) > now()) patch.free_until = later(acc.free_until);
+    let moved = false;
+    if (acc.subscription_code && !acc.cancel_at_period_end) {
+      try {
+        const sub = await paystack.fetchSubscription(acc.subscription_code);
+        const auth = sub?.authorization?.authorization_code, plan = sub?.plan?.plan_code, customer = sub?.customer?.customer_code || acc.email;
+        if (!auth || !plan) throw new Error("no saved card or plan on the subscription");
+        const fresh = await paystack.createSubscription({ customer, plan, authorization: auth, start_date: patch.paid_until });
+        if (!fresh?.subscription_code) throw new Error("Paystack didn't return a new subscription");
+        try { await paystack.disableSubscription(acc.subscription_code, acc.subscription_token); } catch (e) { if (!/not active|already|cancel/i.test(e.message)) throw e; }
+        Object.assign(patch, { subscription_code: fresh.subscription_code, subscription_token: fresh.email_token || null, renew_notice: null });
+        moved = true;
+      } catch (e) {
+        console.error("free days: next charge not moved", acc.email, e.message);
+        try { await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { artist: acc.artist_name || acc.spotify_name || "", email: acc.email, page: acc.slug || "", topic: "Move a charge date by hand", message: `We added ${days} free days to ${acc.email}'s plan (now paid until ${patch.paid_until.slice(0, 10)}), but Paystack wouldn't move their next card charge: ${e.message}. Please check their subscription in Paystack.` }); } catch {}
+      }
+    }
+    return { account: await store.updateAccount(acc.id, patch), moved };
+  }
+
   /** Changed their mind before the plan ran out: Paystack starts charging again on the same date. */
   async function restartPlan(acc) {
     if (!acc.cancel_at_period_end) return { account: acc };
@@ -674,7 +705,7 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return log;
   }
 
-  return { plans, free, startFree, startTrial, startCheckout, handleEvent, confirmReference, checkPayment, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan };
+  return { plans, free, startFree, startTrial, startCheckout, handleEvent, confirmReference, checkPayment, dailyCheck, paymentConfirmed, renewUrl, cancelPlan, restartPlan, addFreeDays };
 }
 
 /** What the artist's own pages and dashboard need to know about their account. */

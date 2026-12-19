@@ -130,4 +130,37 @@ else {
   run.textContent = main.textContent;
   document.body.appendChild(run);
   document.documentElement.classList.add("live-ready");
+
+  // Terms of Service (19 Dec 2026): artists who haven't agreed to the current version see this box once per visit.
+  // Before the start date they can tap "Remind me later"; from then on the box stays until they agree.
+  // Agreeing is saved on the server with the version, time and device (worker/terms.js). Never shown to the owner viewing as them.
+  const T = me.terms;
+  if (T && !T.agreed && !me.viewAs) {
+    let later = false;
+    try { later = !T.mustNow && sessionStorage.getItem("map.termsLater") === T.version; } catch {}
+    if (!later) {
+      const starts = new Date(T.starts + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      const d = document.createElement("div");
+      d.className = "shipdlg"; d.id = "termsDlg"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-labelledby", "termsH");
+      d.innerHTML = `<div class="shipcard" style="gap:12px">
+        <div style="font-size:13px;color:var(--soft);font-weight:600">Please read</div>
+        <h2 id="termsH" style="margin:0;font-size:24px;line-height:1.2">We've updated our terms</h2>
+        <p style="margin:0">We've written full Terms of Service, in plain words. The main changes:</p>
+        <ul style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Store rules for selling merch</li><li>How fan money and chargebacks work</li><li>How to appeal if we ever pause something</li></ul>
+        <p style="margin:0;font-size:14px;color:var(--soft)">${T.mustNow ? "Please agree to keep using your dashboard and keep your page live." : `They start on ${starts}. Until then, the old terms apply.`}</p>
+        <a class="btn line" href="/terms" target="_blank" rel="noopener" style="text-align:center">Read the terms</a>
+        <button class="btn" type="button" id="termsOk">I agree to the new terms</button>
+        <p id="termsErr" role="alert" style="margin:0;font-size:14px;color:#b3261e" hidden></p>
+        ${T.mustNow ? "" : `<button type="button" id="termsLater" style="background:none;border:0;color:var(--soft);font:inherit;font-size:14px;cursor:pointer;padding:6px">Remind me later</button>`}
+      </div>`;
+      document.body.appendChild(d);
+      d.querySelector("#termsOk").addEventListener("click", async e => {
+        const b = e.currentTarget, err = d.querySelector("#termsErr");
+        b.disabled = true; err.hidden = true;
+        try { await api("/api/terms/accept", { signedIn: true, method: "POST", body: { version: T.version } }); d.remove(); }
+        catch (x) { err.textContent = x.message || "That didn't save. Please try again."; err.hidden = false; b.disabled = false; }
+      });
+      d.querySelector("#termsLater")?.addEventListener("click", () => { try { sessionStorage.setItem("map.termsLater", T.version); } catch {} d.remove(); });
+    }
+  }
 }

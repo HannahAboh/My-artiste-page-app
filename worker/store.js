@@ -102,6 +102,13 @@ export function makeStore(env, fetcher = fetch) {
       if (!ids.length) return;
       await call(`/rest/v1/page_versions?id=in.(${ids.map(encodeURIComponent).join(",")})`, { method: "DELETE" });
     },
+    // --- Terms of Service acceptances (terms.js): kept even if the account is deleted, as proof ---
+    async addTermsAcceptance(row) {
+      await call("/rest/v1/terms_acceptances", { method: "POST", body: row });
+    },
+    async termsAccepted(email, version) {
+      return !!one(await call(`/rest/v1/terms_acceptances?select=id&email=eq.${encodeURIComponent(email)}&version=eq.${encodeURIComponent(version)}&limit=1`));
+    },
     async addOwnerLog(row) {
       await call("/rest/v1/owner_log", { method: "POST", body: row });
     },

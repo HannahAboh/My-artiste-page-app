@@ -1912,6 +1912,39 @@ else {
   run.textContent = main.textContent;
   document.body.appendChild(run);
   document.documentElement.classList.add("live-ready");
+
+  // Terms of Service (19 Dec 2026): artists who haven't agreed to the current version see this box once per visit.
+  // Before the start date they can tap "Remind me later"; from then on the box stays until they agree.
+  // Agreeing is saved on the server with the version, time and device (worker/terms.js). Never shown to the owner viewing as them.
+  const T = me.terms;
+  if (T && !T.agreed && !me.viewAs) {
+    let later = false;
+    try { later = !T.mustNow && sessionStorage.getItem("map.termsLater") === T.version; } catch {}
+    if (!later) {
+      const starts = new Date(T.starts + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+      const d = document.createElement("div");
+      d.className = "shipdlg"; d.id = "termsDlg"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-labelledby", "termsH");
+      d.innerHTML = `<div class="shipcard" style="gap:12px">
+        <div style="font-size:13px;color:var(--soft);font-weight:600">Please read</div>
+        <h2 id="termsH" style="margin:0;font-size:24px;line-height:1.2">We've updated our terms</h2>
+        <p style="margin:0">We've written full Terms of Service, in plain words. The main changes:</p>
+        <ul style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Store rules for selling merch</li><li>How fan money and chargebacks work</li><li>How to appeal if we ever pause something</li></ul>
+        <p style="margin:0;font-size:14px;color:var(--soft)">${T.mustNow ? "Please agree to keep using your dashboard and keep your page live." : `They start on ${starts}. Until then, the old terms apply.`}</p>
+        <a class="btn line" href="/terms" target="_blank" rel="noopener" style="text-align:center">Read the terms</a>
+        <button class="btn" type="button" id="termsOk">I agree to the new terms</button>
+        <p id="termsErr" role="alert" style="margin:0;font-size:14px;color:#b3261e" hidden></p>
+        ${T.mustNow ? "" : `<button type="button" id="termsLater" style="background:none;border:0;color:var(--soft);font:inherit;font-size:14px;cursor:pointer;padding:6px">Remind me later</button>`}
+      </div>`;
+      document.body.appendChild(d);
+      d.querySelector("#termsOk").addEventListener("click", async e => {
+        const b = e.currentTarget, err = d.querySelector("#termsErr");
+        b.disabled = true; err.hidden = true;
+        try { await api("/api/terms/accept", { signedIn: true, method: "POST", body: { version: T.version } }); d.remove(); }
+        catch (x) { err.textContent = x.message || "That didn't save. Please try again."; err.hidden = false; b.disabled = false; }
+      });
+      d.querySelector("#termsLater")?.addEventListener("click", () => { try { sessionStorage.setItem("map.termsLater", T.version); } catch {} d.remove(); });
+    }
+  }
 }
 
 </script>
@@ -3715,7 +3748,7 @@ function renderProtect(){ if (!D() || !$("#merchProtect")) return;
       <li><b>Silence isn't a complaint.</b> If a fan never taps "I got it", it still counts as delivered after ${AUTO_DAYS} days.</li>
       <li><b>Reports need proof.</b> A fan has to give a reason, and photos if the item is damaged or wrong, within 3 days of delivery. Reports without proof are closed in your favour.</li>
       <li><b>You get to reply.</b> Send your tracking number or your rider's photo before anything is decided.</li>
-      <li><b>False reports get blocked.</b> Fans with repeated false reports can't order from any artist on our site.</li>
+      <li><b>False reports can get fans blocked.</b> We can stop fans who make false reports from ordering again.</li>
     </ol></div>`; }
 { const _p = renderPay; renderPay = function(){ _p(); renderProtect(); }; }
 // alerts: a problem report, and a fan who got their order
@@ -3921,7 +3954,7 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li>The fan taps "I got it". If not, it counts as delivered after 1 day (Bolt), 3 days (${ps ? "rider" : "local"} or pickup) or 21 days (courier).</li>
     </ol>
     <b>Buyer protection</b><ul class="small"><li>Fans pay only after you accept.</li><li>If it never arrives, or comes damaged or wrong, they can report it within 3 days.</li><li>You then show proof, send it again, or refund them within 7 days. Until then your store is paused.</li></ul>
-    <b>Seller protection</b><ul class="small"><li>Nobody can make you send anything before they've paid.</li><li>Your proof (tracking, trip screenshot or door photo) closes a false report in your favour.</li><li>Fans who make false reports are blocked from ordering from any artist.</li></ul>
+    <b>Seller protection</b><ul class="small"><li>Nobody can make you send anything before they've paid.</li><li>Your proof (tracking, trip screenshot or door photo) closes a false report in your favour.</li><li>We can stop fans who make false reports from ordering again.</li></ul>
     ${ps ? `<p class="small"><b>Merch money is paid to your bank the next working day.</b></p>` : ""}
   </details>`; };
 { const _e = renderEarn; renderEarn = function(){ _e(...arguments); const L = $("#earnList"); if (!L) return; $("#ordRules")?.remove();

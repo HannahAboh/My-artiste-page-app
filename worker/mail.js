@@ -74,6 +74,24 @@ export function makeMail(env, fetcher = fetch) {
         "Your page, photos, mailing list and login are gone, and your plan has stopped, so you won't be charged again.",
         ...(why ? [] : ["Want to come back? You can sign up again any time with this email. Your free month was already used, so the plan starts straight away."])],
     }, replyTo),
+    // The owner paused a page (owner.js act "pause"), with the reason (Terms section 14, 19 Dec 2026): what, why,
+    // how to appeal within 14 days. why: "reports" | "fraud" | "content" | "copyright" | "other"; note = the owner's own words.
+    pagePaused: (to, { name, why = "other", note = "", dashboardUrl, replyTo }) => send(to, `Your ${brand} page is paused`, {
+      heading: "Your page is paused", button: "Open your dashboard", url: dashboardUrl,
+      footer: "This is how to appeal: reply to this email within 14 days. A real person reads every reply, and we aim to decide within 5 working days.",
+      lines: [hi(name), "We've paused your page while we look into something. Fans see \u201ccoming back soon\u201d for now. Your dashboard still works, nothing is deleted, and money from fans that's waiting in Paystack stays yours.",
+        { reports: "Why: we're checking problem reports or a payment dispute on your page.", fraud: "Why: some payments to your page may have been made with cards used without their owners' permission.",
+          content: "Why: something on your page may break our Terms (myartist.page/terms, section 7).", copyright: "Why: we received a copyright complaint about something on your page.",
+          other: "Why: we need to check something on your page." }[why] || "Why: we need to check something on your page.",
+        ...(note ? [`Our note: ${String(note).slice(0, 600)}`] : []),
+        "If you think this is a mistake, reply with your proof, such as a tracking page, a delivery photo, a receipt, or proof you own the music or photo. If you prove it was a mistake, we put everything back straight away."],
+    }, replyTo),
+    // The owner restored a page they had paused (owner.js act "restore"). days = free days added when it was our mistake.
+    pageRestored: (to, { name, days = 0, dashboardUrl, replyTo }) => send(to, `Your ${brand} page is back up`, {
+      heading: "Your page is back up", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: [hi(name), "We've finished checking, and your page is back up for fans.",
+        ...(days > 0 ? [`The pause was our mistake, so we've added ${days} free ${days === 1 ? "day" : "days"} to your plan. Sorry about that.`] : [])],
+    }, replyTo),
     reset: (to, { name, link }) => send(to, `${brand}: set a new password`, {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",
       lines: [hi(name), "Tap the button to choose a new password."],
@@ -323,6 +341,12 @@ export function makeMail(env, fetcher = fetch) {
     domainFailed: (to, { name, domain, refunded, dashboardUrl }) => send(to, `We couldn't get ${domain}`, {
       heading: "Domain not bought", button: "Try another name", url: dashboardUrl, footer: help,
       lines: [hi(name), `Sorry, we couldn't buy ${domain} for you.`, refunded ? "We've refunded your payment in full. Paystack usually returns it to your card within a few working days." : "We'll refund your payment in full within 2 working days."],
+    }),
+    // 30 days before we charge for another year of their domain (domains.js dailyCheck, Terms v2)
+    domainRenewing: (to, { name, domain, date, amount, dashboardUrl }) => send(to, `${domain} renews on ${date}`, {
+      heading: "Your domain renews soon", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: [hi(name), `${domain} renews for another year on ${date}. We'll charge ${amount} to the card you used for it.`,
+        "Want to stop it? Switch off renewal in your dashboard under Settings before that date. Nothing else changes."],
     }),
     domainRenewFailed: (to, { name, domain, expires, dashboardUrl }) => send(to, `Your payment for ${domain} didn't go through`, {
       heading: "Domain renewal failed", button: "Pay now", url: dashboardUrl, footer: help,

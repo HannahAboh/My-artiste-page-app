@@ -33,7 +33,7 @@ const SHOW = { name: "Talk Lagos", publisher: "Ada Media", description: "Weekly 
 
 export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   const origin = `http://localhost:${port}`;
-  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], versions: [], ownerLog: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [], settings: [{ key: "signups", value: { open: true } }] }; // tests start with public sign-ups open (live default: paused)
+  const T = { domains: [], cf: [], cfTaken: new Set(), orders: [], accounts: [], payments: [], pages: new Map(), fans: [], photos: [], earnings: [], bookings: [], versions: [], ownerLog: [], users: [], oauth: ["google", "apple"], oauthEmail: "temi@gmail.com", links: new Map(), mail: [], r2: new Map(), plans: [], tx: new Map(), errors: [], settings: [{ key: "signups", value: { open: true } }], terms: [] }; // tests start with public sign-ups open (live default: paused)
   const res = (d, s = 200) => new Response(d === undefined ? "" : JSON.stringify(d), { status: s, headers: { "Content-Type": "application/json" } });
   const filt = url => Object.fromEntries([...url.searchParams].filter(([k]) => !["limit", "order", "on_conflict", "select"].includes(k)).map(([k, v]) => [k, v]));
   const match = (row, f) => Object.entries(f).every(([k, v]) => { if (v === "not.is.null") return row[k] != null; if (v === "is.null") return row[k] == null;
@@ -104,7 +104,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
     }
     // --- tables ---
     const table = p.split("/").pop();
-    const rows = { domains: T.domains, orders: T.orders, accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings, page_versions: T.versions, owner_log: T.ownerLog }[table];
+    const rows = { domains: T.domains, orders: T.orders, accounts: T.accounts, payments: T.payments, fans: T.fans, photos: T.photos, earnings: T.earnings, bookings: T.bookings, page_versions: T.versions, terms_acceptances: T.terms, owner_log: T.ownerLog }[table];
     const conflict = url.searchParams.get("on_conflict"), prefer = hdr("Prefer") || "";
     // small site-wide settings (the private beta): an upsert by key replaces the value
     if (table === "settings") {
@@ -233,7 +233,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   };
 
   const env = { SITE_URL: origin, SUPABASE_URL: origin, SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", PAYSTACK_SECRET_KEY: secret,
-    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", FREE_DAYS: "0" /* paid sign-up; free-month checks switch it on */, CARD_AT_SIGNUP: "off" /* older checks: free month with no card; check-card-signup.mjs switches it on */, PAGE_TEMPLATE: TEMPLATE,
+    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", FREE_DAYS: "0" /* paid sign-up; free-month checks switch it on */, TERMS_AT_SIGNUP: "off" /* older checks: no terms box at sign-up or in the dashboard; check-terms.mjs switches it on */, CARD_AT_SIGNUP: "off" /* older checks: free month with no card; check-card-signup.mjs switches it on */, PAGE_TEMPLATE: TEMPLATE,
     CF_API_TOKEN: "cf-token", CF_ACCOUNT_ID: "cf-account", WORKER_NAME: "my-artiste-page-app",
     OWNER_PAGES_CLAIMABLE: "yes" /* no owner account here yet, so the first Hannah may take hannah-aboh (worker/pages.js blockedSlug) */ };
   env.PHOTOS = {

@@ -214,8 +214,8 @@ const subCreate = (code = "SUB_1", email = "ada@example.com") => ({
   await w2.billing.handleEvent(charge({ amount: 5086300, currency: "NGN", plan: { plan_code: "PLN_NGN_yearly" }, metadata: { kind: "artist-plan", plan: "yearly", currency: "NGN" } }));
   await w2.billing.handleEvent({ event: "subscription.create", data: { subscription_code: "SUB_NG", email_token: "t", next_payment_date: "2027-12-01T09:00:00Z", plan: { plan_code: "PLN_NGN_yearly" }, customer: { email: "ada@example.com" } } });
   for (let d = 0; d < 365; d++) { w2.tick(1); await w2.billing.dailyCheck(); }
-  assert.deepEqual(w2.sent.filter(s => s.kind === "renewing").map(s => s.days), [7, 3]);
-  ok("yearly (Nigeria, naira): heads-up 7 days and 3 days before, each once");
+  assert.deepEqual(w2.sent.filter(s => s.kind === "renewing").map(s => s.days), [30, 7, 3]);
+  ok("yearly (Nigeria, naira): heads-up 30, 7 and 3 days before, each once");
 }
 {
   // accounts from before this change have no saved date: the daily check asks Paystack, a few a day

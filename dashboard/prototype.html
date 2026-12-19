@@ -3573,7 +3573,7 @@ function renderProtect(){ if (!D() || !$("#merchProtect")) return;
       <li><b>Silence isn't a complaint.</b> If a fan never taps "I got it", it still counts as delivered after ${AUTO_DAYS} days.</li>
       <li><b>Reports need proof.</b> A fan has to give a reason, and photos if the item is damaged or wrong, within 3 days of delivery. Reports without proof are closed in your favour.</li>
       <li><b>You get to reply.</b> Send your tracking number or your rider's photo before anything is decided.</li>
-      <li><b>False reports get blocked.</b> Fans with repeated false reports can't order from any artist on our site.</li>
+      <li><b>False reports can get fans blocked.</b> We can stop fans who make false reports from ordering again.</li>
     </ol></div>`; }
 { const _p = renderPay; renderPay = function(){ _p(); renderProtect(); }; }
 // alerts: a problem report, and a fan who got their order
@@ -3779,7 +3779,7 @@ const ordRules = () => { const ps = usesPaystack(), n = D().name || "you";
       <li>The fan taps "I got it". If not, it counts as delivered after 1 day (Bolt), 3 days (${ps ? "rider" : "local"} or pickup) or 21 days (courier).</li>
     </ol>
     <b>Buyer protection</b><ul class="small"><li>Fans pay only after you accept.</li><li>If it never arrives, or comes damaged or wrong, they can report it within 3 days.</li><li>You then show proof, send it again, or refund them within 7 days. Until then your store is paused.</li></ul>
-    <b>Seller protection</b><ul class="small"><li>Nobody can make you send anything before they've paid.</li><li>Your proof (tracking, trip screenshot or door photo) closes a false report in your favour.</li><li>Fans who make false reports are blocked from ordering from any artist.</li></ul>
+    <b>Seller protection</b><ul class="small"><li>Nobody can make you send anything before they've paid.</li><li>Your proof (tracking, trip screenshot or door photo) closes a false report in your favour.</li><li>We can stop fans who make false reports from ordering again.</li></ul>
     ${ps ? `<p class="small"><b>Merch money is paid to your bank the next working day.</b></p>` : ""}
   </details>`; };
 { const _e = renderEarn; renderEarn = function(){ _e(...arguments); const L = $("#earnList"); if (!L) return; $("#ordRules")?.remove();

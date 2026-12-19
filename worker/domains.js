@@ -19,6 +19,7 @@
 
 import { paidToUs } from "./paystack.js";
 import { feeRules, withFee } from "./fees.js";
+import { planMoney } from "./billing.js";
 
 const DAY = 86400000;
 const CF = "https://api.cloudflare.com/client/v4";
@@ -229,6 +230,19 @@ export function makeDomains({ store, paystack, mail, env, fetcher = fetch, now =
     for (const row of await store.domainsByStatus(["live"])) {
       if (row.renew === false || !row.expires_at) continue;
       const left = new Date(row.expires_at).getTime() - t;
+      // Heads-up 30 days before we charge (Terms v2, 19 Dec 2026): we charge 30 days before it expires, so this goes
+      // out about 60 days before. Marked first, once per expiry date; if the mark can't be saved, no email.
+      if (left <= 60 * DAY && left > 30 * DAY && row.renew_notice !== String(row.expires_at).slice(0, 10)) {
+        try {
+          await store.updateDomain(row.id, { renew_notice: String(row.expires_at).slice(0, 10) });
+          const acc = await store.findAccount({ id: row.account_id }), p = priceFor(row.currency);
+          if (acc) await mail.domainRenewing(acc.email, { name: acc.artist_name || acc.full_name, domain: row.domain,
+            date: new Date(new Date(row.expires_at).getTime() - 30 * DAY).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
+            amount: planMoney(p.total, row.currency), dashboardUrl: `${String(env.SITE_URL || "").replace(/\/$/, "")}${env.DASHBOARD_URL || "/dashboard"}` });
+          log.push(`renewal heads-up ${row.domain}`);
+        } catch (e) { console.warn("domain renewal heads-up not sent (run supabase/schema.sql?)", row.domain, e.message); }
+        continue;
+      }
       if (left > 30 * DAY || left < -30 * DAY) continue;
       if (row.renewed_until && new Date(row.renewed_until) > new Date(row.expires_at)) continue; // already paid for next year
       if (row.renew_failed_at && t - new Date(row.renew_failed_at).getTime() < 3 * DAY) continue; // try again every 3 days

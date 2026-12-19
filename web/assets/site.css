@@ -174,3 +174,11 @@ button{font-family:inherit}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .who{background:rgba(31,138,76,.1);color:var(--ok);border-radius:12px;padding:12px 14px;font-size:14px}
 .who button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+
+/* Terms of Service "I agree" box on sign-up (19 Dec 2026) */
+.agree{display:grid;grid-template-columns:24px 1fr;gap:12px;align-items:start;margin:4px 0 2px;font-size:15px;line-height:1.45;color:var(--ink);cursor:pointer}
+.agree[hidden]{display:none}
+.agree input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--ink);cursor:pointer}
+.agree a{font-weight:700;color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+.agree.bad span{color:#b3261e}
+.agree-err{margin:-2px 0 0 36px;font-size:14px;color:#b3261e}

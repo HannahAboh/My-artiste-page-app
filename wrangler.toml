@@ -62,6 +62,7 @@ SUPPORT_EMAIL = "hannah.aboh5@gmail.com"   # Help messages and domain requests f
 GRACE_DAYS = "7"         # days a page stays live after a failed renewal
 FREE_DAYS = "30"         # new artists: first month free. The plan starts on their card after this ("0" switches the free month off)
 CARD_AT_SIGNUP = "on"    # new artists add a card with a ₦50 / $2 check, refunded at once (Joshua, 18 Dec 2026). "off" = free month with just an email
+TERMS_AT_SIGNUP = "on"   # new artists tick "I agree to the Terms" at sign-up and it is saved (worker/terms.js). "off" hides the box
 BACKUP_DAYS = "14"       # nightly database backups kept in R2 (bucket artist-photos, folder backups/)
 # "Continue with Google / Apple" buttons show by themselves once switched on in Supabase (docs/setup-google-apple.md).
 # To show only one, add: OAUTH_PROVIDERS = "google"   (or "none" to hide both)
