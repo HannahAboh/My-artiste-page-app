@@ -3,12 +3,19 @@
 import assert from "node:assert/strict";
 import { makeWorld } from "./e2e-server.mjs";
 import { slugify } from "../worker/billing.js";
+import { autoDaysFor } from "../worker/shop.js";
 // the delivery day the artist picks on Accept (18 Dec): two days from now, a time window for drivers, an arrive-by day for couriers
 const dayIn = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const WHEN = plan => (plan === "courier" ? { date: dayIn(2), arrive: dayIn(4), courier: "GIG Logistics" } : { date: dayIn(2), from: "10:00", to: "14:00", ...(plan === "pickup" && { place: "Shop 4, Ikeja City Mall" }) });
 
 let n = 0;
 const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
+// couriers have no time limit (19 Dec): an international parcel due in 60 days keeps the fan's report window open past then
+{ const sent = "2026-12-01T10:00:00Z";
+  assert.equal(autoDaysFor({ ship: { method: "courier" }, sent_at: sent, delivery: { when: { arrive: "2026-12-05" } } }), 21);
+  assert.ok(autoDaysFor({ ship: { method: "courier" }, sent_at: sent, delivery: { when: { arrive: "2027-01-30" } } }) >= 67);
+  assert.equal(autoDaysFor({ ship: { method: "bolt" }, sent_at: sent, delivery: { when: { date: "2026-12-01" } } }), 1);
+  ok("courier orders: no 7-day or 21-day cap; the wait follows the arrives-by day (international)"); }
 const quiet = console.error; console.error = () => {}; // the pretend Spotify refuses some requests on purpose
 
 /** A paid, signed-in artist built from a Spotify link. Returns helpers to call the server as them. */

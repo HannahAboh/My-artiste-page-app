@@ -52,6 +52,14 @@ const HOUR = 3600000;
 export const AUTO_DAYS = { bolt: 1, rider: 3, pickup: 3, courier: 21 };
 export const REPORT_GRACE_DAYS = 3;
 const autoDaysOf = method => AUTO_DAYS[method] || AUTO_DAYS.courier;
+/** Courier deliveries have no time limit (Joshua, 19 Dec: international ones can take long). The wait before an order
+    counts as delivered is 21 days, or until 7 days after the "arrives by" day the artist picked, whichever is later. */
+export const autoDaysFor = o => {
+  const m = o?.ship?.method || "", base = autoDaysOf(m), arrive = o?.delivery?.when?.arrive, sent = o?.sent_at;
+  if (m !== "courier" || !arrive || !sent) return base;
+  const days = Math.ceil((new Date(arrive + "T23:59:59Z") - new Date(sent)) / 864e5) + 7;
+  return Math.max(base, days);
+};
 const REMIND_HOURS = 6; // remind the artist when this many hours are left to answer
 export const SEND_WAYS = ["courier", "bolt", "rider", "pickup"]; // bolt = Bolt Send / inDrive (Nigeria)
 /** Orders that hold stock: paid ones, and accepted ones waiting to be paid. */
@@ -178,7 +186,7 @@ export function trackView(o) {
     riderName: sh.riderName || "", riderPhone: sh.riderPhone || "", pickupNote: sh.note || "", courierDelivered: sh.courierDelivered || "",
     got: !!o.got_at, reported: !!o.report, collected: day(sh.collectedAt), ready: sh.method === "pickup" && !sh.collectedAt,
     trip: sh.trip || "", driver: sh.driver || "", plate: sh.plate || "", driverPhone: sh.driverPhone || "", driverPays: !!o.delivery?.driverPays, fare: sh.fare ? money(sh.fare, o.currency) : "",
-    autoDays: autoDaysOf(sh.method), trackLink: sh.method === "courier" ? trackLink(sh) : "", trackPaste: sh.method === "courier" && trackPaste(sh), photo: sh.method !== "courier" && sh.photo ? sh.photo : "",
+    autoDays: autoDaysFor(o), trackLink: sh.method === "courier" ? trackLink(sh) : "", trackPaste: sh.method === "courier" && trackPaste(sh), photo: sh.method !== "courier" && sh.photo ? sh.photo : "",
   };
 }
 
@@ -374,7 +382,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
         fee = f;
       } else if (o.delivery?.each) return { error: "Add the delivery price for this order." };
       if (o.delivery?.pickup && !typed) fee = 0;
-      // the delivery day (18 Dec): Bolt / inDrive, riders and pickup within 7 days with a time window; couriers any day, plus "arrives by"
+      // the delivery day (18 Dec): Bolt / inDrive, riders and pickup within 7 days with a time window; couriers: drop-off day, and ANY "arrives by" day (no limit, for international)
       const today = localDay(o.currency, now()), date = str(b.date, 10), from = str(b.from, 5), to = str(b.to, 5), arrive = str(b.arrive, 10);
       let when;
       {
@@ -659,7 +667,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       if (msg.length < 10) return { error: "Tell us a little more about what happened." };
       if (o.report && !o.report.sorted) return { ok: true, already: true };
       // too late? 3 days after it counted as delivered (by the courier's tracking, or the wait for its delivery type)
-      const done = o.ship?.courierDelivered ? new Date(o.ship.courierDelivered + "T23:59:59Z") : o.ship?.collectedAt ? new Date(o.ship.collectedAt) : o.ship?.method === "pickup" ? null : o.sent_at ? new Date(new Date(o.sent_at).getTime() + autoDaysOf(o.ship?.method) * 864e5) : null;
+      const done = o.ship?.courierDelivered ? new Date(o.ship.courierDelivered + "T23:59:59Z") : o.ship?.collectedAt ? new Date(o.ship.collectedAt) : o.ship?.method === "pickup" ? null : o.sent_at ? new Date(new Date(o.sent_at).getTime() + autoDaysFor(o) * 864e5) : null;
       if (done && now() > new Date(done.getTime() + REPORT_GRACE_DAYS * 864e5)) return { error: "It's too late to report a problem with this order. Please contact the artist directly." };
       const fresh = await store.findOrder({ id: o.id }).catch(() => null), photoUrls = (fresh?.fan_photos || o.fan_photos || []).slice(0, 6);
       const report = { why, msg, at: new Date().toISOString(), photos: photoUrls.length || Math.max(0, Math.min(10, +b.photos || 0)), photoUrls };

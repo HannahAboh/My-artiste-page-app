@@ -3587,7 +3587,10 @@ $("#paySched2").addEventListener("click", e => { const b = e.target.closest("but
 // Real version: saved on the order in Supabase; the fan's tracking page reads the same record.
 const AUTO_DAYS = 21, REPORT_DAYS = 14, SORT_DAYS = 7;
 // counts as delivered: Bolt / inDrive 1 day, rider, local delivery and pickup 3 days, courier 21 days (same as worker/shop.js AUTO_DAYS)
-const autoDaysOf = sh => ({ bolt: 1, rider: 3, pickup: 3 })[sh?.method] || AUTO_DAYS;
+const autoDaysOf = (sh, r) => { const base = ({ bolt: 1, rider: 3, pickup: 3 })[sh?.method] || AUTO_DAYS;
+  // couriers have no time limit (19 Dec): 21 days, or 7 days after the "arrives by" day if that's later (same as worker/shop.js autoDaysFor)
+  const arrive = r?.whenDel?.arrive; if ((sh?.method || "courier") !== "courier" || !arrive || !sh?.at) return base;
+  return Math.max(base, Math.ceil((new Date(arrive + "T23:59:59Z") - new Date(sh.at)) / 864e5) + 7); };
 const SHIP_SAMPLE = {
   o3:{ ship:{ method:"courier", courier:"GIG Logistics", tracking:"GIG-582913", at:"2026-11-26" }, got:"2026-11-27" },
   o4:{ ship:{ method:"rider", riderName:"Tunde", riderPhone:"0803 555 0142", at:"2026-11-12" }, problem:{ why:"It never arrived", msg:"The rider said he'd come on Friday but nobody came.", at:"2026-11-26" } },
@@ -3609,7 +3612,7 @@ function ordState(r){
   if (probOf(r)) return "Problem";
   if (SHIP_SAMPLE[r.id]?.got) return "Delivered";
   if (sh.courierDelivered) return "Delivered";
-  return addD(sh.at, autoDaysOf(sh)) <= TODAY ? "Delivered" : "Sent";
+  return addD(sh.at, autoDaysOf(sh, r)) <= TODAY ? "Delivered" : "Sent";
 }
 function shipText(sh){
   if (sh.method === "rider") return `${usesPaystack() ? "Dispatch rider" : "Local delivery"}${sh.riderName ? ` <b>${esc(sh.riderName)}</b>` : ""}${sh.riderPhone ? ` · ${esc(sh.riderPhone)}` : ""}`;
@@ -3627,8 +3630,8 @@ histRow = function(k, r){
     const got = SHIP_SAMPLE[r.id]?.got;
     const when = got ? `${first(r)} confirmed it arrived on ${fmtD(got)}.`
       : sh.courierDelivered ? `<span class="proof-ok">✓ ${esc(sh.courier || "The courier")} tracking shows it was delivered on ${fmtD(sh.courierDelivered)}. That's your proof.</span>`
-      : st === "Delivered" ? `Counted as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh)))}. No problem was reported.`
-      : st === "Sent" ? `Waiting for ${first(r)} to tap "I got it". If there's no problem, it counts as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh)))}.` : "";
+      : st === "Delivered" ? `Counted as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh, r)))}. No problem was reported.`
+      : st === "Sent" ? `Waiting for ${first(r)} to tap "I got it". If there's no problem, it counts as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh, r)))}.` : "";
     track = `<div class="trk-line"><span class="trk-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg></span><span>Sent ${fmtD(sh.at)} · ${shipText(sh)}${when ? `<br><span class="small">${when}</span>` : ""}</span></div>`;
   }
   if (pr){
@@ -4410,7 +4413,7 @@ function calmOrder(r){
         <button class="btn o-main" type="button" data-ship="${r.id}">${ordNextBtn(r)}</button>`;
   } else if (st === "Sent" || st === "Ready"){
     const isPk = sh?.method === "pickup";
-    h = oHead(isPk ? "Ready for pickup" : "On its way", isPk ? `Waiting for ${f} to collect it.` : `Counts as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh)))} if ${f} doesn't report a problem.`)
+    h = oHead(isPk ? "Ready for pickup" : "On its way", isPk ? `Waiting for ${f} to collect it.` : `Counts as delivered on ${fmtD(addD(sh.at, autoDaysOf(sh, r)))} if ${f} doesn't report a problem.`)
       + `<div class="o-sec">${okv(isPk ? "Ready" : "Sent", fmtD(sh.at))}${okv("Details", shipText(sh))}</div>`;
     if (isPk && !sh.collectedAt) h += `<div class="o-sec"><p class="o-q">Has ${f} collected it?</p><label class="field col-ph"><span class="o-s">Photo of the handover · optional</span><input type="file" accept="image/*" data-col-photo="${r.id}"></label><p class="o-s">It protects you if they later say they never got it.</p></div>
       <button class="btn o-main" type="button" data-collected="${r.id}">Mark as collected</button><button class="o-quiet" type="button" data-ship="${r.id}">Change pickup details</button>`;
