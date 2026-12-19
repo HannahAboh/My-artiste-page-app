@@ -103,8 +103,13 @@ async function whoIsSignedIn(request, store) {
   const auth = request.headers.get("Authorization") || "";
   const user = await store.userFromToken(auth.replace(/^Bearer\s+/i, ""));
   if (!user?.id) return {};
-  const acc = (await store.findAccount({ user_id: user.id })) || (await store.findAccount({ email: cleanEmail(user.email) }));
-  if (acc && !acc.user_id) await store.updateAccount(acc.id, { user_id: user.id });
+  let acc = await store.findAccount({ user_id: user.id });
+  // Pen test 3, 19 Dec: the email match is only for an account no login has yet, and only for a proven email
+  // (confirmed, or Google/Apple). It never hands over an account that already belongs to a different login.
+  if (!acc && user.email && (user.email_confirmed_at || user.confirmed_at)) {
+    const byEmail = await store.findAccount({ email: cleanEmail(user.email) });
+    if (byEmail && !byEmail.user_id) { await store.updateAccount(byEmail.id, { user_id: user.id }); acc = { ...byEmail, user_id: user.id }; }
+  }
   return { user, acc };
 }
 
@@ -157,7 +162,7 @@ async function servePhoto(env, key) {
   if (!env.PHOTOS || !/^a\/[0-9a-f-]{36}\/[0-9a-f]{16}\.(webp|jpg|png|avif)$/.test(key)) return new Response("Not found", { status: 404 });
   const obj = await env.PHOTOS.get(key);
   if (!obj) return new Response("Not found", { status: 404 });
-  return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType || "image/webp", "Cache-Control": "public, max-age=31536000, immutable", ETag: obj.httpEtag || "" } });
+  return new Response(obj.body, { headers: { "Content-Type": obj.httpMetadata?.contentType || "image/webp", "Cache-Control": "public, max-age=31536000, immutable", ETag: obj.httpEtag || "", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" } });
 }
 
 const isOwnHost = (host, env) => {
@@ -283,8 +288,13 @@ async function sameLogin(request, store, acc) {
   return user?.id && cleanEmail(user.email) === cleanEmail(acc.email) ? user : null;
 }
 
-export async function canStartHere(store, acc, tx, now = Date.now(), viaLogin = null) {
+export async function canStartHere(store, acc, tx, now = Date.now(), viaLogin = null, env = {}) {
   if (!acc || !tx || !paidTx(tx)) return false;
+  // Pen test 3, 19 Dec: paying (or the refunded card check) never proves the email is yours: Paystack doesn't check.
+  // So a sign-in is only handed out here to someone already signed in with Google/Apple as that email. Everyone
+  // else gets in from the link we email them, which proves the email. INSTANT_CLAIM = "on" brings back the old
+  // "build your page straight after paying" for email sign-ups (the browser secret check below still applies).
+  if (!viaLogin && String(env.INSTANT_CLAIM || "").toLowerCase() !== "on") return false;
   if (tx.metadata?.kind !== PLAN_KIND) return false;
   if (cleanEmail(tx.customer?.email) !== cleanEmail(acc.email)) return false;
   const paid = new Date(tx.paid_at || tx.paidAt || tx.transaction_date || 0).getTime();
@@ -501,7 +511,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const m = r.tx?.metadata && typeof r.tx.metadata === "object" ? r.tx.metadata : {};
       // card at sign-up: the welcome screen says "Card saved" and that the check was refunded, not "Payment successful"
       const trial = m.trial === true || m.trial === "true" ? { trial: true, check: planMoney(r.tx.amount, String(r.tx.currency || "NGN").toUpperCase()), freeUntil: r.account.free_until || null, cardSaved: !!r.account.subscription_code } : {};
-      return json({ status: "paid", email: r.account.email, ...trial, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via) });
+      return json({ status: "paid", email: r.account.email, ...trial, startHere: await canStartHere(store, r.account, r.tx, Date.now(), via, env) });
     }
 
     if (is("POST", "/api/claim")) {
@@ -511,7 +521,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (r.status !== "paid") return json({ error: "We couldn't find this payment. If you were charged, check your email for your sign-in link." }, 400);
       let acc = r.account;
       const via = await sameLogin(request, store, acc);
-      if (!(await canStartHere(store, acc, r.tx, Date.now(), via))) return json({ error: "You've already signed in with this account. Please sign in.", signIn: true, email: acc.email }, 409);
+      if (!(await canStartHere(store, acc, r.tx, Date.now(), via, env))) return json({ error: "You've already signed in with this account. Please sign in.", signIn: true, email: acc.email }, 409);
       // Pen test 2, 18 Dec: paying for an email doesn't prove you own it (Paystack doesn't check). So the sign-in made
       // here only goes to the browser that started this checkout (it keeps a secret whose fingerprint went to Paystack).
       // Anyone else, or another device, uses the link in the email instead.
@@ -545,10 +555,14 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const d = evt.data || {}, tx = d.transaction || {}, ref = String(tx.reference || d.transaction_reference || "").slice(0, 100);
         const kind = (tx.metadata && typeof tx.metadata === "object" && tx.metadata.kind) || "unknown";
         const done = ref ? await makeShop({ store, paystack, mail, env }).chargeback(ref, evt.event).catch(e => { console.error("chargeback", e.message); return null; }) : null;
+        // pen test 3: a disputed donation stops that artist's payouts too (stolen-card cash-outs)
+        const tip = !done ? await makePayouts({ store, paystack, env }).disputed(d).catch(e => { console.error("donation dispute", e.message); return null; }) : null;
         try {
-          await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { topic: "Chargeback", email: String(d.customer?.email || tx.customer?.email || ""), artist: done?.artist || "",
+          await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { topic: "Chargeback", email: String(d.customer?.email || tx.customer?.email || ""),
             message: [`Paystack says a payment is being disputed (${evt.event}).`, `Reference: ${ref || "unknown"}`, `Amount: ${(Number(tx.amount || d.refund_amount || 0) / 100).toFixed(2)} ${tx.currency || d.currency || ""}`,
-              `What it was: ${kind}`, done ? `Merch order ${done.order}: the artist's merch payouts are frozen until you decide it on the owner page.` : "Nothing was frozen automatically. Please answer the dispute in Paystack (Disputes) with proof before its deadline."].join("\n") });
+              `What it was: ${kind}`, done ? `Merch order ${done.order}: the artist's merch payouts are frozen until you decide it on the owner page.`
+                : tip ? `Donation to ${tip.artist} (${tip.page}): their payouts are STOPPED at Paystack (subaccount ${tip.subaccount}). If it's a real artist and an honest mistake, switch it back on in Paystack: Subaccounts > find ${tip.subaccount} > Activate.`
+                : "Nothing was frozen automatically. Please answer the dispute in Paystack (Disputes) with proof before its deadline."].join("\n"), artist: done?.artist || tip?.artist || "" });
         } catch (e) { console.error("chargeback email failed", e.message); }
         return json({ ok: true, chargeback: true });
       }
@@ -651,6 +665,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     // A Spotify photo passed through our own address, so the dashboard can read its pixels (for the cut-out
     // and the photo colours). Only Spotify's image hosts, only images, at most 5 MB.
     if (is("GET", "/api/img")) {
+      if (!(await allowed(env, request, "img"))) return tooFast(); // pen test 3
       let u; try { u = new URL(url.searchParams.get("u") || ""); } catch { return json({ error: "Bad address" }, 400); }
       if (u.protocol !== "https:" || !/^(i\.scdn\.co|mosaic\.scdn\.co|image-cdn-[a-z0-9-]+\.spotifycdn\.com)$/.test(u.hostname)) return json({ error: "Not allowed" }, 400);
       const r = await fetcher(u.toString());
@@ -658,7 +673,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!r.ok || !type.startsWith("image/")) return json({ error: "Not found" }, 404);
       const body = await r.arrayBuffer();
       if (body.byteLength > 5 * 1024 * 1024) return json({ error: "Too big" }, 413);
-      return new Response(body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400" } });
+      return new Response(body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" } });
     }
 
     // the same look-up as "Add a song", without signing in, to check it on the live system: /api/song-check?link=...&artist=...
@@ -669,6 +684,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       return json({ ...r, log: songs.log }, 200, { "Cache-Control": "public, max-age=600" });
     }
     if (is("GET", "/api/spotify")) {
+      if (url.searchParams.get("links") === "1" && !(await allowed(env, request, "song"))) return tooFast(); // pen test 3: the many-look-ups version
       const ref = parseSpotifyLink(url.searchParams.get("link"));
       if (!ref) return json({ error: "That doesn't look like a Spotify link." }, 400);
       let found = await makeSpotify(env, fetcher).lookup(ref);
@@ -716,13 +732,20 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const name = String(b.name ?? "").trim().slice(0, 100), email = cleanEmail(b.email).slice(0, 200);
       if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return json({ error: "Please add your name and a valid email address." }, 400);
       if (await store.findRegistration(acc.id, id, email)) return json({ ok: true, already: true });
-      if ((await store.countRecentBookings(acc.id, new Date(Date.now() - 86400000).toISOString(), "Registration")) >= 1000) return json({ error: "Too many registrations today. Please try again tomorrow." }, 429);
+      const dayAgo = new Date(Date.now() - 86400000).toISOString();
+      if ((await store.countRecentBookings(acc.id, dayAgo, "Registration")) >= 1000) return json({ error: "Too many registrations today. Please try again tomorrow." }, 429);
+      // pen test 3: at most 5 "You're registered" emails a day to one address, across every artist (no spamming someone's inbox)
+      try { if ((await store.countRegistrationsTo(email, dayAgo)) >= 5) return json({ error: "Too many registrations today. Please try again tomorrow." }, 429); } catch (e) { console.error("registration count", e.message); }
       // pen test 2: the event name goes into an email to whatever address was typed, so no web links in it and kept short
-      const title = (String(ev.name || row[3] || "").replace(/(https?:\/\/|www\.)\S*/gi, "").replace(/\s+/g, " ").trim().slice(0, 80)) || "the event";
+      const title = (String(ev.name || row[3] || "").replace(/(https?:\/\/|www\.)\S*|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b\S*|[<>]/gi, "").replace(/\s+/g, " ").trim().slice(0, 80)) || "the event";
       await store.addBooking({ account_id: acc.id, kind: "Registration", name, email, event_date: String(row[7] || "").slice(0, 40), venue: id, message: title.slice(0, 200), status: "New" });
-      const artist = acc.artist_name || acc.full_name || "the artist";
-      const when = [row[7] ? new Date(row[7] + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "", ev.time ? `starts ${ev.time}` : ""].filter(Boolean).join(", ");
-      const where = [row[4], row[3]].filter(Boolean).join(", ");
+      // pen test 3: every bit of the artist's text that goes into this email loses web links too (not just the event name),
+      // so a page can't be used to send "your account is locked, log in at ..." emails to strangers
+      const plain = (v, n) => String(v || "").replace(/(https?:\/\/|www\.)\S*|\b[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}\b\S*|[<>]/gi, "").replace(/\s+/g, " ").trim().slice(0, n);
+      const artist = plain(acc.artist_name || acc.full_name, 60) || "the artist";
+      const date = row[7] ? new Date(row[7] + "T12:00:00Z") : null;
+      const when = [date && !isNaN(date) ? date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "", plain(ev.time, 20) ? `starts ${plain(ev.time, 20)}` : ""].filter(Boolean).join(", ");
+      const where = [plain(row[4], 80), plain(row[3], 60)].filter(Boolean).join(", ");
       try { await mail.registered(email, { artist, event: title, when, where, pageUrl: pageUrlFor(acc.slug, env, site) }); } catch (e) { console.error("registration email failed", e.message); }
       if (await wantsEmail(store, acc.id, "booking")) try {
         const count = (await store.listBookings(acc.id)).filter(r => r.kind === "Registration" && r.venue === id).length;
@@ -905,6 +928,8 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       // a paused page takes no new orders or payments, but fans who already paid can still track and report (pen test, 18 Dec)
       if (!acc || (acc.status === "locked" && (is("POST", "/api/order") || is("POST", "/api/order/pay")))) return json({ error: "This store isn't taking orders right now." }, 404);
       const shop = makeShop({ store, paystack, mail, env }), pageUrl = pageUrlFor(acc.slug, env, url.origin);
+      // pen test 3: order numbers + emails can't be guessed at speed (track, cancel, report, got, late, said-paid)
+      if (/^\/api\/order\/(track|said-paid|cancel|got|report|late)$/.test(path) && !(await allowed(env, request, "order-fan"))) return tooFast();
       if (is("POST", "/api/order")) {
         if (!(await allowed(env, request, "order"))) return tooFast();
         if (String(env.MERCH_CHECKOUT || "").toLowerCase() === "off") return json({ error: "This store isn't taking orders right now." }, 404);

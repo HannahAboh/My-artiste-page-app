@@ -13,6 +13,7 @@ const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
 const DAY = 86400000;
 
 const w = makeWorld({ port: 8898 });
+w.env.INSTANT_CLAIM = "on"; // the instant sign-in after the card check (a switch since pen test 3, off by default)
 Object.assign(w.env, { PLAN_CURRENCIES: "NGN,USD", FREE_DAYS: "30", CARD_AT_SIGNUP: "on" });
 // like join.html (pen test 2): each checkout keeps a secret in this "browser", and the payment screen sends it back
 const claims = new Map();
@@ -58,7 +59,8 @@ let ngRef;
   await w.pay(ngRef);
   const a = acc(ng);
   assert.ok(a, "account made once the card check went through");
-  assert.equal(a.status, "active"); assert.equal(a.slug, "ada-sings"); assert.equal(a.currency, "NGN");
+  // pen test 3: the page name waits (want_slug) until the email is proven by a sign-in
+  assert.equal(a.status, "active"); assert.equal(a.slug || a.want_slug, "ada-sings"); assert.equal(a.currency, "NGN");
   assert.ok(Math.abs(new Date(a.free_until) - (Date.now() + 30 * DAY)) < 60000, "free for 30 days");
   assert.equal(a.paid_until, a.free_until);
   // plan booked on the card, first charge the day the free month ends

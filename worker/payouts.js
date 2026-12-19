@@ -96,15 +96,44 @@ export function makePayouts({ store, paystack, env }) {
       if (minor > MAX[currency]) return { error: "That's more than we can take in one go." };
       const mail = String(email || "").trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) return { error: "Please add your email for the receipt." };
+      // Pen test 3, 19 Dec: stolen cards. A fraudster can open a page, add their own bank and "donate" to themselves;
+      // Paystack pays them the next working day and a chargeback later comes out of the platform's balance. So each
+      // artist can take at most TIP_DAILY_MAX naira in donations in 24 hours (default ₦1,000,000), and a donation
+      // dispute stops their payouts (index.js). Real fans almost never come near this.
+      const dayMax = Math.round((Number(env.TIP_DAILY_MAX) > 0 ? Number(env.TIP_DAILY_MAX) : 1000000) * 100);
+      try {
+        const since = Date.now() - 864e5;
+        const today = (await store.listEarnings(acc.id)).filter(e => e.kind === "donation" && new Date(e.paid_at).getTime() > since).reduce((t, e) => t + (Number(e.amount) || 0), 0);
+        if (today + minor > dayMax) return { error: "This artist can't take more donations today. Please try again tomorrow." };
+      } catch (e) { console.error("donation day total not checked", e.message); }
       // the fan pays Paystack's fee on top, so the artist receives the whole amount they picked
       const { total, fee } = withFee(minor, feeRules(env, currency), 100);
-      const init = await paystack.initialize({
+      let init;
+      try { init = await paystack.initialize({
         email: mail, amount: total, currency,
         subaccount: acc.payout_subaccount, bearer: "subaccount",
         callback_url: returnUrl,
         metadata: { kind: "tip", account_id: acc.id, slug: acc.slug, fan_name: String(name || "").slice(0, 80), gift: minor, fee_added: fee },
-      });
+      }); } catch (e) { console.error("donation checkout failed", acc.slug, e.message); return { error: "This artist isn't taking donations right now." }; }
       return { url: init.authorization_url, reference: init.reference, amount: minor / 100, fee: fee / 100, total: total / 100 };
+    },
+
+    /** A fan's bank disputed a donation (pen test 3, 19 Dec): stop this artist's payouts at Paystack until the owner
+     *  has looked at it, so a stolen-card cash-out stops at the first chargeback. Returns the artist, or null. */
+    async disputed(data) {
+      const tx = data?.transaction || {};
+      let meta = tx.metadata; if (typeof meta === "string") try { meta = JSON.parse(meta); } catch { meta = {}; }
+      meta = meta && typeof meta === "object" ? meta : {};
+      const ref = String(tx.reference || data?.transaction_reference || "").slice(0, 100);
+      // whose donation: our own record of the payment first (Paystack's dispute news may leave the notes out)
+      const earned = ref ? await store.findEarning(ref).catch(() => null) : null;
+      if (earned && earned.kind !== "donation") return null;
+      const id = earned?.account_id || (meta.kind === "tip" ? meta.account_id : null);
+      if (!id) return null;
+      const acc = await store.findAccount({ id: String(id) });
+      if (!acc?.payout_subaccount) return null;
+      await paystack.updateSubaccount(acc.payout_subaccount, { active: false });
+      return { artist: acc.artist_name || acc.full_name || acc.email, page: acc.slug || "", subaccount: acc.payout_subaccount };
     },
 
     /** Paystack confirmed a donation: add it to the artist's Earnings. Safe to run twice. */

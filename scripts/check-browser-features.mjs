@@ -32,6 +32,7 @@ const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
 const quiet = console.error; console.error = () => {};
 const SHOTS = process.env.SHOTS; if (SHOTS) await mkdir(SHOTS, { recursive: true });
 const w = await start(8798);
+w.env.INSTANT_CLAIM = "on"; // these screens cover the "build your page straight after paying" way (a switch since pen test 3, 19 Dec; off by default)
 const browser = await chromium.launch();
 // things that happen after the artist last opened Alerts (a few seconds apart, newest last)
 let t0 = 0; const ago = mins => (mins > 60 * 24 ? new Date(Date.now() - mins * 60000) : new Date(t0 + (200 - mins) * 10)).toISOString();

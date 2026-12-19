@@ -17,7 +17,7 @@ export const newNonce = () => btoa(String.fromCharCode(...crypto.getRandomValues
  * and fonts are not limited, so nothing on the page looks or works differently.
  */
 export const pageCsp = nonce =>
-  [`script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https:`, "object-src 'none'", "base-uri 'none'"].join("; ");
+  [`script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https:`, "object-src 'none'", "base-uri 'none'", "frame-ancestors 'self'"].join("; ");
 
 /** Marks the page design's own <script> tags with the nonce. Text the artist typed can never contain "<script"
  * here: it is turned into safe text before it reaches the page (see render.js). */
