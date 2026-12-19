@@ -80,6 +80,12 @@ for (const [size, opt] of Object.entries(sizes)) {
   if (size === "phone") await shot(p, `artist-${cur}-phone-orders-first`);
   await p.click("[data-del-x] >> nth=0"); await p.waitForTimeout(200);
   order.sent_at = new Date().toISOString();
+  // Terms v2 round 2: sent, but paid less than 30 days ago (a fan's bank can still take it back)
+  await delBtn.click(); await p.waitForSelector("#delH");
+  await p.waitForTimeout(600); ok(/can.t delete just yet/.test(await p.textContent("#delH")) && /30 days/.test(await p.textContent("#delCard")), `${size}: 30-day wait not explained (${await p.textContent("#delH")})`);
+  await fitsDlg(p, `${size} wait`);
+  await p.click("[data-del-x] >> nth=0"); await p.waitForTimeout(200);
+  order.paid_at = new Date(Date.now() - 31 * 864e5).toISOString();
   // now the real question
   await delBtn.click(); await p.waitForSelector("#delType");
   ok(await p.isDisabled("#delYes"), `${size}: Delete works before typing DELETE`);
@@ -107,7 +113,7 @@ const ownerState = await signUp("owner-ng@example.com", "NGN");
 w.env.OWNER_EMAILS = "owner-ng@example.com";
 const add = (name, cc, cur, extra = {}) => { const id = randomUUID(); w.T.accounts.push({ id, email: `${name.split(" ")[0].toLowerCase()}@example.com`, artist_name: name, slug: name.split(" ")[0].toLowerCase() + "-page", country: cc, currency: cur, plan: "monthly", status: "active", onboarded: true, reminders_sent: 0, cancel_at_period_end: false, created_at: new Date().toISOString(), ...extra }); return id; };
 const targets = { phone: add("Unfinished Ada", "NG", "NGN", { onboarded: false, slug: null }), laptop: add("Maya Brooks", "US", "USD", { paid_until: new Date(Date.now() + 9e8).toISOString(), subscription_code: "SUB_maya" }) };
-w.T.orders.push({ id: "MAP-MAYA01", reference: "r-maya", account_id: targets.laptop, status: "paid", items: [], subtotal: 1, total: 1, currency: "USD", paid_at: new Date().toISOString(), created_at: new Date().toISOString() });
+w.T.orders.push({ id: "MAP-MAYA01", reference: "r-maya", account_id: targets.laptop, status: "paid", items: [], subtotal: 1, total: 1, currency: "USD", paid_at: new Date().toISOString(), created_at: new Date().toISOString() }); // not sent: the owner may delete only for fraud
 for (const size of ["phone", "laptop"]) {
   const id = targets[size];
   const ctx = await b.newContext({ ...sizes[size], storageState: ownerState, ...(SHOTS && { deviceScaleFactor: 2 }) }); await ctx.route(block, r => r.abort());
@@ -121,6 +127,12 @@ for (const size of ["phone", "laptop"]) {
   await p.click("#del"); await p.waitForSelector("#yesDelete");
   if (size === "laptop") ok(/not sent yet/.test(await p.textContent("#main")), "owner laptop: unsent order warning missing");
   await p.locator(".ask").scrollIntoViewIfNeeded(); await shot(p, `owner-${size}-ask`);
+  if (size === "laptop") { // Terms v2 round 2: an unsent paid order blocks the owner too, unless it's fraud
+    await p.click("#yesDelete"); await p.waitForTimeout(1200);
+    ok(w.T.accounts.some(a => a.id === id) && /not sent yet/.test(await p.textContent("#main")), "owner laptop: deleted with an unsent order and no fraud reason");
+    if (!(await p.$("#yesDelete"))) { await p.click("#del"); await p.waitForSelector("#yesDelete"); }
+    await p.selectOption("#delWhy", "fraud");
+  }
   await p.click("#yesDelete"); await p.waitForTimeout(1200);
   ok(!w.T.accounts.some(a => a.id === id), `owner ${size}: artist not deleted`);
   ok(!(await p.$(`#list [data-art="${id}"]`)) && !!(await p.$("#list")), `owner ${size}: not back on the list, or the artist is still in it`);

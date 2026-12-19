@@ -206,6 +206,10 @@ let D;
   assert.equal(r.status, 409); assert.equal(r.orders, 1);
   assert.ok(acc("kemi@example.com"), "a fan paid for merch that isn't sent: the artist can't delete yet");
   order.sent_at = new Date().toISOString();
+  // Terms v2 round 2: a fan's bank can still take the money back, so not within 30 days of a paid order
+  r = await call("/api/account/delete", { method: "POST", body: { confirm: "DELETE" }, token: kemi.token });
+  assert.equal(r.status, 409); assert.equal(r.recent, 1, "sent, but paid only today");
+  order.paid_at = at(-31);
   // the owner, editing as the artist, can't press the artist's own delete
   assert.equal((await call("/api/account/delete", { method: "POST", body: { confirm: "DELETE" }, token: owner.token, as: k.id })).status, 403);
   // the owner's own account can't be deleted
@@ -217,7 +221,8 @@ let D;
   assert.equal(r.status, 200); assert.equal(r.ok, true);
   assert.equal(acc("kemi@example.com"), undefined, "account gone");
   assert.ok(!w.T.users.some(u => u.email === "kemi@example.com"), "login gone, so the same email can sign up again");
-  assert.ok(!w.T.pages.has(k.id) && !w.T.fans.some(f => f.account_id === k.id) && !w.T.orders.some(o => o.account_id === k.id), "page, fans and orders gone");
+  assert.ok(!w.T.pages.has(k.id) && !w.T.fans.some(f => f.account_id === k.id) && !w.T.orders.some(o => o.account_id === k.id), "page and fans gone");
+  assert.ok(w.T.orders.some(o => o.id === "MAP-KEMI01" && o.account_id === null), "the order record stays, without the account, for disputes and tax");
   assert.ok(![...w.T.r2.keys()].some(x => x.includes(k.id)), "photos gone from storage");
   assert.ok([...w.T.r2.keys()].some(x => x.includes(acc("ada@example.com").id)), "other artists' photos untouched");
   assert.ok((w.T.subs || []).some(x => x.off === "SUB_kemi"), "plan stopped in Paystack");
@@ -237,7 +242,7 @@ let D;
   const back2 = await call("/api/checkout", { method: "POST", body: { email: "k.emi@example.com".replace(".", ""), plan: "monthly", currency: "NGN", country: "NG" } });
   assert.ok(back2.url && back2.trial !== true, "card at sign-up: still no second free month");
   w.env.CARD_AT_SIGNUP = "off";
-  ok("an artist deletes their own page straight away after typing DELETE (not while a paid order is unsent): account, page, photos, fans, orders, login gone, plan stopped, email sent");
+  ok("an artist deletes their own page straight away after typing DELETE (not while a paid order is unsent): account, page, photos, fans, login gone, order records kept, plan stopped, email sent; not within 30 days of a paid order");
 }
 {
   // an international artist with no plan and a page that was never finished: the owner deletes it from the owner page
@@ -248,13 +253,15 @@ let D;
   assert.ok(D2.artists.some(a => a.email === "sam@example.com"));
   assert.equal((await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete" }, token: (w.T.users.find(u => u.email === "ada@example.com")).token })).status, 403, "only the owner");
   D2 = await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete" }, token: owner.token });
+  assert.equal(D2.status, 400, "a paid order isn't sent yet: not without a reason"); assert.match(D2.error, /not sent yet/);
+  D2 = await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete", why: "fraud" }, token: owner.token });
   assert.equal(D2.ok, true);
   assert.equal(acc("sam@example.com"), undefined);
   assert.ok(!w.T.users.some(u => u.id === sam.id));
   assert.ok(!D2.artists.some(a => a.email === "sam@example.com"), "gone from the owner's list");
   assert.equal((await call("/api/owner/act", { method: "POST", body: { id: owner.id, action: "delete" }, token: owner.token })).status, 400);
   assert.ok(acc("hannah@example.com"), "the owner's own account can't be deleted");
-  ok("the owner deletes any artist from the owner page (even unfinished ones, even with orders); never their own account");
+  ok("the owner deletes any artist from the owner page (even unfinished ones; with unsent paid orders only for fraud); never their own account");
 }
 assert.deepEqual(w.T.errors, []);
 console.log(`\n${n} owner dashboard checks passed`);

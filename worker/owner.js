@@ -129,7 +129,7 @@ export function makeOwner({ store, env, plans, isOwner, mail = null, billing = n
     };
   }
 
-  const PAUSE_WHY = new Set(["reports", "fraud", "content", "copyright", "other"]);
+  const PAUSE_WHY = new Set(["reports", "fraud", "fake", "content", "copyright", "other"]);
   const dash = () => `${String(env.SITE_URL || "").replace(/\/$/, "")}${env.DASHBOARD_URL || "/dashboard"}`;
   const support = () => env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com";
 

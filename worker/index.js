@@ -479,7 +479,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/owner/shop")) return json(await both());
       if (is("POST", "/api/owner/shop")) {
         const b = await readJson(request);
-        const r = b.resume ? await pays.resume(String(b.resume)) : b.hold ? await pays.hold(String(b.hold)) : b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side, { block: b.block === true, clear: b.clear === true }) : { error: "Unknown button." };
+        const r = b.refundFans ? await pays.refundFans(String(b.refundFans)) : b.resume ? await pays.resume(String(b.resume)) : b.hold ? await pays.hold(String(b.hold)) : b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side, { block: b.block === true, clear: b.clear === true }) : { error: "Unknown button." };
         return r.error ? json(r, 400) : json({ ok: true, ...r, ...(await both()) });
       }
     }
@@ -597,7 +597,9 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         if (t.ok && !t.duplicate && (await wantsEmail(store, evt.data.metadata.account_id, "money"))) {
           const a = await store.findAccount({ id: evt.data.metadata.account_id });
           const amount = new Intl.NumberFormat("en-NG", { style: "currency", currency: evt.data.currency, maximumFractionDigits: 0 }).format(Math.floor((Number(evt.data.metadata.gift) || evt.data.amount - Number(evt.data.fees || 0)) / 100)); // the amount the fan gave (they paid the fee on top)
-          try { await mail.donation(a.email, { name: a.artist_name || a.full_name, amount, fan: evt.data.metadata.fan_name, dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("donation email failed", e.message); }
+          let firstCheck = false;
+          try { firstCheck = !!((await store.getSetting("donation_holds")) || {})[a.id]?.newArtist; } catch {}
+          try { await mail.donation(a.email, { name: a.artist_name || a.full_name, amount, fan: evt.data.metadata.fan_name, firstCheck, dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("donation email failed", e.message); }
         }
         return json({ ok: true, ...t });
       }
@@ -655,7 +657,13 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!acc) return json({ error: "No plan found for this email." }, 404);
       // Terms of Service: has this artist agreed to the current version? (the dashboard asks if not; never when the owner views as them)
       const terms = as ? null : (termsAtSignup(env) ? await makeTerms({ store }).status(acc) : null);
-      return json({ ...accountSummary(acc, env), terms, needsPassword: user.user_metadata?.needs_password === true, ...(isOwner(acc, env) && { owner: true }),
+      // the owner paused this page (not a missed payment): show why and how to appeal, never a pay button
+      let held = null;
+      if (acc.status === "locked") { try { const op = (await store.getSetting("owner_paused")) || {}; if (op[acc.id]) held = { why: op[acc.id].why || "other", at: op[acc.id].at || null }; } catch {} }
+      // "check payments first": a new artist's first payout waits for the owner's one-time check
+      let payoutCheck = false;
+      try { const dh = (await store.getSetting("donation_holds")) || {}; payoutCheck = !!dh[acc.id]?.newArtist && !dh[acc.id]?.refundedAt; } catch {}
+      return json({ ...accountSummary(acc, env), terms, ...(held && { heldByUs: held }), ...(payoutCheck && { payoutCheck: true }), needsPassword: user.user_metadata?.needs_password === true, ...(isOwner(acc, env) && { owner: true }),
         ...(as && { viewAs: { id: acc.id, name: acc.artist_name || acc.spotify_name || acc.slug || "" }, needsPassword: false }) });
     }
 
@@ -899,6 +907,17 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     }
 
     // --- the "Confirm your new bank" link from the email (no sign-in needed: having the email is the proof) ---
+    // A fan leaves an artist's mailing list from the link in the artist's emails. Opening only asks; the button removes
+    // (email apps that open links by themselves can't take anyone off a list).
+    if (path === "/leave" && (request.method === "GET" || request.method === "POST")) {
+      const form = request.method === "POST" ? await request.formData().catch(() => null) : null;
+      const id = String((form ? form.get("f") : url.searchParams.get("f")) || ""), key = String((form ? form.get("k") : url.searchParams.get("k")) || "");
+      if (!form) return bankPage("Leave this mailing list?", ["You won't get any more emails from this artist through myartist.page."], null, null, 200,
+        `<form method="post" action="/leave"><input type="hidden" name="f" value="${escHtml(id)}"><input type="hidden" name="k" value="${escHtml(key)}"><button type="submit">Yes, take me off</button></form>`);
+      if (!(await allowed(env, request, "join"))) return tooFast();
+      const gone = await store.leaveList(id, key).catch(() => false);
+      return bankPage(gone ? "You're off the list" : "You're not on this list", [gone ? "We've removed your email from this artist's mailing list. The artist can't add you back without you joining again." : "This link was already used, or the list no longer exists. Either way, you won't get emails from this list."]);
+    }
     if (path === "/bank-change" && (request.method === "GET" || request.method === "POST")) {
       const form = request.method === "POST" ? await request.formData().catch(() => null) : null;
       const code = form ? String(form.get("t") || "") : url.searchParams.get("t") || "";
@@ -922,7 +941,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
     if (path.startsWith("/api/payout")) {
       const { user, acc } = await signedIn(request, store);
       if (!user || !acc) return json({ error: "Please sign in." }, 401);
-      const payouts = makePayouts({ store, paystack, env });
+      const payouts = makePayouts({ store, paystack, env, isOwner });
       if (is("GET", "/api/payout/banks")) return json({ banks: await payouts.banks() }, 200, { "Cache-Control": "private, max-age=86400" });
       if (is("POST", "/api/payout/check")) { if (!(await allowed(env, request, "bank"))) return tooFast(); const r = await payouts.check(await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("GET", "/api/payout")) return json(payoutSummary(acc));
@@ -947,7 +966,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const first = !acc.payout_subaccount;
         const r = await payouts.save(acc, b);
         if (!r.error && first && b.accountNumber) {
-          try { await mail.bankChanged(acc.email, { name: acc.full_name || acc.artist_name, bank: r.bank, accountName: r.accountName, last4: r.last4, first: true, dashboardUrl: `${site}/dashboard` }); }
+          try { await mail.bankChanged(acc.email, { name: acc.full_name || acc.artist_name, bank: r.bank, accountName: r.accountName, last4: r.last4, first: true, checking: String(env.PAYOUT_CHECK ?? "on").toLowerCase() !== "off" && !isOwner(acc, env), dashboardUrl: `${site}/dashboard` }); }
           catch (e) { console.error("bank email failed", e.message); }
         }
         return json(r, r.error ? 400 : 200);
@@ -1063,16 +1082,23 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) return json({ error: "Please check your email address." }, 400);
       const { acc } = await accountBySlug(store, url.searchParams.get("slug") || "");
       if (!acc || acc.status === "locked") return json({ error: "This page isn't taking sign-ups right now." }, 404);
-      const added = await store.addFan({ account_id: acc.id, email, source: String(b.page || "page").slice(0, 40) });
+      // Terms v2 round 2: only with the tick, and we keep what they agreed to (UK PECR / US CAN-SPAM / NDPA)
+      if (b.consent !== true) return json({ error: "Tick the box to agree, then press Join." }, 400);
+      const name = acc.artist_name || acc.spotify_name || acc.full_name || "this artist";
+      const added = await store.addFan({ account_id: acc.id, email, source: String(b.page || "page").slice(0, 40),
+        consent: { text: `I agree to receive emails from ${name}. Unsubscribe anytime.`, page: acc.slug || "", at: new Date().toISOString() },
+        leave_key: [...crypto.getRandomValues(new Uint8Array(24))].map(x => "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 56]).join("") });
       return json({ ok: true, already: !added });
     }
     if (is("GET", "/api/fans")) {
       const { user, acc } = await signedIn(request, store);
       if (!user || !acc) return json({ error: "Please sign in." }, 401);
-      const fans = (await store.listFans(acc.id)).map(f => ({ id: f.id, email: f.email, joined: f.created_at, source: f.source }));
+      const leave = f => f.leave_key ? `${site}/leave?f=${f.id}&k=${f.leave_key}` : "";
+      const fans = (await store.listFans(acc.id)).map(f => ({ id: f.id, email: f.email, joined: f.created_at, source: f.source, leaveLink: leave(f) }));
       if (url.searchParams.get("format") === "csv") {
         const q = v => `"${(typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? "'" : "")}${String(v ?? "").replace(/"/g, '""')}"`; // a leading = + - @ would run as a formula in Excel (pen test, 18 Dec)
-        const csv = ["Email,Joined,Where", ...fans.map(f => [f.email, f.joined, f.source].map(q).join(","))].join("\r\n");
+        // each fan's own "Leave this list" link: put it in every email you send them (Terms section 11)
+        const csv = ["Email,Joined,Where,Unsubscribe link", ...fans.map(f => [f.email, f.joined, f.source, f.leaveLink].map(q).join(","))].join("\r\n");
         return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${acc.slug || "mailing"}-list.csv"`, "Cache-Control": "no-store" } });
       }
       return json({ count: fans.length, fans });

@@ -80,7 +80,7 @@ export function makeMail(env, fetcher = fetch) {
       heading: "Your page is paused", button: "Open your dashboard", url: dashboardUrl,
       footer: "This is how to appeal: reply to this email within 14 days. A real person reads every reply, and we aim to decide within 5 working days.",
       lines: [hi(name), "We've paused your page while we look into something. Fans see \u201ccoming back soon\u201d for now. Your dashboard still works, nothing is deleted, and money from fans that's waiting in Paystack stays yours.",
-        { reports: "Why: we're checking problem reports or a payment dispute on your page.", fraud: "Why: some payments to your page may have been made with cards used without their owners' permission.",
+        { reports: "Why: we're checking problem reports or a payment dispute on your page.", fraud: "Why: some payments to your page may have been made with cards used without their owners' permission.", fake: "Why: we couldn't confirm that this page belongs to the artist it shows (myartist.page/terms, section 3). If it's yours, reply with proof, such as a post on your official Instagram, X or YouTube linking to your page.",
           content: "Why: something on your page may break our Terms (myartist.page/terms, section 7).", copyright: "Why: we received a copyright complaint about something on your page.",
           other: "Why: we need to check something on your page." }[why] || "Why: we need to check something on your page.",
         ...(note ? [`Our note: ${String(note).slice(0, 600)}`] : []),
@@ -97,11 +97,12 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), "Tap the button to choose a new password."],
     }),
     // Always sent (it can't be switched off), to the email they paid with, whenever the payout bank is connected or changed
-    bankChanged: (to, { name, bank, accountName, last4, first, oldLast4, dashboardUrl }) => send(to, first ? "Your bank is connected for payouts" : "Your payout bank was changed", {
+    bankChanged: (to, { name, bank, accountName, last4, first, oldLast4, dashboardUrl, checking = false }) => send(to, first ? "Your bank is connected for payouts" : "Your payout bank was changed", {
       heading: first ? "Bank connected" : "Bank changed", button: "Open your dashboard", url: dashboardUrl,
       footer: "Wasn't you? Reply to this email straight away and we'll freeze your payouts.",
       lines: [hi(name), first ? "Donations and merch sales will now be paid into this account:" : `Your payouts were moved${oldLast4 ? ` from the account ending ${oldLast4}` : ""} to this account:`,
-        `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, `Changed on ${new Date().toUTCString()}.`],
+        `${bank || "Bank"} · ${accountName || ""} · ending ${last4 || "****"}`, `Changed on ${new Date().toUTCString()}.`,
+        ...(checking ? ["Your first payout waits for a one-time safety check that this page is really yours (we do this once for every new artist). Fans can donate straight away and your money is safe with Paystack. Once approved, usually within 2 working days, it's paid to your bank, and all future donations go to you automatically."] : [])],
     }, env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com"),
     payLinksChanged: (to, { name, links, dashboardUrl }) => send(to, "Your store's pay links were changed", {
       heading: "Pay links changed", button: "Open your dashboard", url: dashboardUrl,
@@ -166,9 +167,10 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), `${from} (${email}) registered for ${event}.`, `That's ${count === 1 ? "1 person" : `${count} people`} so far.`],
     }),
     // to the artist: a fan sent a donation
-    donation: (to, { name, amount, fan, dashboardUrl }) => send(to, `You received ${amount}`, {
-      heading: "New donation", button: "See your earnings", url: dashboardUrl, footer: "Paystack pays it into your bank on your payout schedule. " + help,
-      lines: [hi(name), `${fan || "A fan"} just sent you ${amount}. Nice!`],
+    donation: (to, { name, amount, fan, dashboardUrl, firstCheck = false }) => send(to, `You received ${amount}`, {
+      heading: "New donation", button: "See your earnings", url: dashboardUrl, footer: "Paystack pays it into your bank, usually the next working day. " + help,
+      lines: [hi(name), `${fan || "A fan"} just sent you ${amount}. Nice!`,
+        ...(firstCheck ? ["Your first payout is waiting for a one-time safety check that this page is really yours. Your money is safe with Paystack. Once approved (usually within 2 working days), it's paid to your bank, and all future donations go to you automatically."] : [])],
     }),
     // --- merch orders (shop.js) ---
     // to the fan: their receipt, with the order number they need to track it
@@ -298,9 +300,9 @@ export function makeMail(env, fetcher = fetch) {
       lines: [hi(name), `Fans' banks have now asked about ${count} donations to your page. To protect you and your fans, we've paused your page while we look into it. Fans see "coming back soon". Nothing is deleted.`,
         "This is a safety step, not a decision. Reply to this email and tell us what you know about these donations, and we'll update you within 2 working days."],
     }, replyTo),
-    payoutsResumed: (to, { name, dashboardUrl }) => send(to, "Your payouts are back on", {
-      heading: "Payouts back on", button: "Open your dashboard", url: dashboardUrl, footer: help,
-      lines: [hi(name), "We've finished checking the donation. Your payouts are back on and go to your bank as usual."],
+    payoutsResumed: (to, { name, dashboardUrl, first = false }) => send(to, first ? "Your donation payouts are switched on" : "Your payouts are back on", {
+      heading: first ? "Payouts switched on" : "Payouts back on", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: [hi(name), first ? "We've checked your new page. Donations that came in while we checked are on their way to your bank, and all future donations go to you automatically." : "We've finished checking the donation. Your payouts are back on and go to your bank as usual."],
     }),
     storePaused: (to, { name, why, dashboardUrl, replyTo }) => send(to, "Your store is paused", {
       heading: "Store paused", button: "Open your dashboard", url: dashboardUrl, footer: help,

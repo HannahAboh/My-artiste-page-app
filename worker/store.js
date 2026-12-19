@@ -130,6 +130,12 @@ export function makeStore(env, fetcher = fetch) {
     async listFans(accountId) {
       return call(`/rest/v1/fans?account_id=eq.${encodeURIComponent(accountId)}&order=created_at.desc&limit=10000`);
     },
+    /** A fan's "Leave this list" link: removes them if the secret matches. Returns true if a row went. */
+    async leaveList(id, key) {
+      if (!/^\d{1,15}$/.test(String(id)) || !/^[A-Za-z0-9]{16,64}$/.test(String(key))) return false;
+      const rows = await call(`/rest/v1/fans?id=eq.${encodeURIComponent(id)}&leave_key=eq.${encodeURIComponent(key)}`, { method: "DELETE", headers: { Prefer: "return=representation" } });
+      return Array.isArray(rows) && rows.length > 0;
+    },
     async removeFan(accountId, id) {
       await call(`/rest/v1/fans?account_id=eq.${encodeURIComponent(accountId)}&id=eq.${encodeURIComponent(id)}`, { method: "DELETE" });
     },

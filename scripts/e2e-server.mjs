@@ -133,8 +133,9 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
         // like the real database: removing an account removes its rows (on delete cascade); payments keep, without the account
         if (table === "accounts") for (const a of hit) {
           T.pages.delete(a.id);
-          for (const list of [T.domains, T.orders, T.fans, T.photos, T.earnings, T.bookings, T.versions, T.ownerLog]) for (let i = list.length - 1; i >= 0; i--) if (list[i].account_id === a.id) list.splice(i, 1);
-          T.payments.forEach(x => { if (x.account_id === a.id) x.account_id = null; });
+          for (const list of [T.domains, T.fans, T.photos, T.bookings, T.versions, T.ownerLog]) for (let i = list.length - 1; i >= 0; i--) if (list[i].account_id === a.id) list.splice(i, 1);
+          // payments, orders and donations stay, without the account (on delete set null; Terms v2 round 2)
+          [T.payments, T.orders, T.earnings].forEach(l => l.forEach(x => { if (x.account_id === a.id) x.account_id = null; }));
         }
         return res(prefer.includes("return=representation") ? hit : undefined); }
     }
@@ -233,7 +234,7 @@ export function makeWorld({ port = 8790, secret = "sk_test_harness" } = {}) {
   };
 
   const env = { SITE_URL: origin, SUPABASE_URL: origin, SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon", PAYSTACK_SECRET_KEY: secret,
-    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", FREE_DAYS: "0" /* paid sign-up; free-month checks switch it on */, TERMS_AT_SIGNUP: "off" /* older checks: no terms box at sign-up or in the dashboard; check-terms.mjs switches it on */, CARD_AT_SIGNUP: "off" /* older checks: free month with no card; check-card-signup.mjs switches it on */, PAGE_TEMPLATE: TEMPLATE,
+    SPOTIFY_CLIENT_ID: "id", SPOTIFY_CLIENT_SECRET: "secret", RESEND_API_KEY: "re", EMAIL_FROM: "test@example.com", DASHBOARD_URL: "/dashboard", PLAN_CURRENCIES: "NGN", GRACE_DAYS: "7", FREE_DAYS: "0" /* paid sign-up; free-month checks switch it on */, PAYOUT_CHECK: "off" /* older checks: new banks pay out at once; check-terms.mjs switches the owner check on */, TERMS_AT_SIGNUP: "off" /* older checks: no terms box at sign-up or in the dashboard; check-terms.mjs switches it on */, CARD_AT_SIGNUP: "off" /* older checks: free month with no card; check-card-signup.mjs switches it on */, PAGE_TEMPLATE: TEMPLATE,
     CF_API_TOKEN: "cf-token", CF_ACCOUNT_ID: "cf-account", WORKER_NAME: "my-artiste-page-app",
     OWNER_PAGES_CLAIMABLE: "yes" /* no owner account here yet, so the first Hannah may take hannah-aboh (worker/pages.js blockedSlug) */ };
   env.PHOTOS = {

@@ -357,9 +357,10 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
       return { account: acc, created: true };
     }
 
-    const wasDown = acc.status !== "active";
+    const held = await ownerHeld(acc);
+    const wasDown = acc.status !== "active" && !held;
     acc = await store.updateAccount(acc.id, {
-      plan, currency, status: "active", paid_until: later(acc.paid_until && new Date(acc.paid_until) > now() ? acc.paid_until : null, until),
+      plan, currency, status: held ? "locked" : "active", paid_until: later(acc.paid_until && new Date(acc.paid_until) > now() ? acc.paid_until : null, until),
       grace_until: null, reminders_sent: 0, last_reminder_at: null,
       paystack_customer: data.customer?.customer_code || acc.paystack_customer,
       ...(acc.beta && { beta: false }), // a beta tester who pays is a paying artist from now on
@@ -456,9 +457,10 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     // pen test 2: the renewal money must have come to us (a subscription can be split to someone's own account)
     const ref = data.transaction?.reference;
     if (ref) { const tx = await paystack.verify(ref).catch(() => null); if (tx && !paidToUs(tx)) return { ignored: "renewal went to a subaccount" }; }
-    const wasDown = acc.status !== "active";
+    const held = await ownerHeld(acc);
+    const wasDown = acc.status !== "active" && !held;
     const updated = await store.updateAccount(acc.id, {
-      status: "active", grace_until: null, reminders_sent: 0, last_reminder_at: null,
+      status: held ? "locked" : "active", grace_until: null, reminders_sent: 0, last_reminder_at: null,
       paid_until: later(acc.paid_until, data.subscription?.next_payment_date || null),
     });
     if (wasDown) await mail.restored(acc.email, { name: acc.full_name, site });
@@ -567,6 +569,17 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
    * charge moves by the same days (Paystack can't move a charge date, so: stop the old one, start a new one).
    * Returns { account, moved } or { error }. If Paystack won't rebook, the days still count here and support is told.
    */
+  /** The owner paused this page (worker/owner.js "owner_paused"): paying keeps the plan going but must NOT bring the
+   *  page back (round 2 review, 19 Dec). The pause remembers "active" so Restore puts it back as a paid page. */
+  async function ownerHeld(acc) {
+    let paused;
+    try { paused = (await store.getSetting("owner_paused")) || {}; } catch { return false; }
+    const mine = acc && paused[acc.id];
+    if (!mine || acc.status !== "locked") return false;
+    try { paused[acc.id] = { ...mine, prev: { status: "active", grace_until: null } }; await store.setSetting("owner_paused", paused); } catch {}
+    return true;
+  }
+
   async function addFreeDays(acc, days) {
     days = Math.max(0, Math.min(366, Math.round(Number(days) || 0)));
     if (!acc || !days) return { account: acc, moved: false };

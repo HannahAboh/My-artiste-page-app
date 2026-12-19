@@ -7,14 +7,16 @@
 // What happens, in this order:
 //   1. their plan stops in Paystack, so they're never charged again
 //   2. every photo they stored (R2 folder a/<account id>/) is removed
-//   3. the account row goes; the database removes their page, versions, fans, orders, bookings, earnings,
-//      domains list and owner notes with it (on delete cascade). Payments stay (without the account) so income totals don't change.
+//   3. the account row goes; the database removes their page, versions, fans, bookings, domains list and owner
+//      notes with it (on delete cascade). Payments, merch orders and donations stay, without the account (on delete
+//      set null), for disputes, chargebacks and tax (Terms v2 "What carries on after closing"). Payout accounts are switched off.
 //   4. their login goes, so the same email can sign up again from scratch, and the page name is free again
 //      (but without a second free month: the email is remembered in settings "free_used", see hadFreeMonth)
 //   5. an email to the artist saying it's done
 //
-// The artist can't delete while a fan has paid for merch that hasn't been sent, or a problem report is open:
-// the fan's money is already with the artist, so the order must be sent or refunded first. The owner can still delete.
+// The artist can't delete while a fan has paid for merch that hasn't been sent, a problem report or dispute is open,
+// or within 30 days of a paid order (a fan's bank can still take it back). The owner can still delete, except with
+// paid orders not sent yet (unless the reason is fraud).
 
 import { emailKey } from "./billing.js";
 
@@ -32,13 +34,18 @@ export async function hadFreeMonth(store, email) {
 export function makeErase({ store, paystack, mail, env, isOwner }) {
   /** Paid merch orders not sent yet, and open problem reports: these stop an artist deleting by themselves. */
   async function waiting(acc) {
-    let orders = 0, reports = 0;
+    let orders = 0, reports = 0, recent = 0, disputes = 0;
     try {
       const paid = await store.listOrders(acc.id, { paidOnly: true });
       orders = (paid || []).filter(o => !o.sent_at && !o.closed).length;
+      // Terms v2 round 2: a fan can dispute a card payment for weeks, so no deleting within 30 days of a paid order
+      const since = Date.now() - 30 * 864e5;
+      recent = (paid || []).filter(o => o.paid_at && new Date(o.paid_at).getTime() > since).length;
       reports = (await store.openReports(acc.id)).length;
     } catch {} // no merch tables yet: nothing waiting
-    return { orders, reports };
+    try { const h = (await store.getSetting("donation_holds")) || {}; if (h[acc.id] && !h[acc.id].newArtist) disputes = 1; } catch {}
+    if (acc.merch_frozen) disputes = 1;
+    return { orders, reports, recent, disputes };
   }
 
   async function removePhotos(accountId) {
@@ -58,7 +65,15 @@ export function makeErase({ store, paystack, mail, env, isOwner }) {
     if (isOwner(acc, env)) return { error: "This is the site owner's account, so it can't be deleted." };
     if (by === "artist") {
       const w = await waiting(acc);
-      if (w.orders || w.reports) return { error: "waiting", ...w };
+      if (w.orders || w.reports || w.recent || w.disputes) return { error: "waiting", ...w };
+    } else if (why !== "fraud") {
+      // the owner too: paid orders not sent yet must be sent or refunded first, unless it's fraud
+      const w = await waiting(acc);
+      if (w.orders) return { error: `${acc.artist_name || "This artist"} has ${w.orders} paid order${w.orders > 1 ? "s" : ""} not sent yet. Ask them to send or refund ${w.orders > 1 ? "them" : "it"} first, or pick "Payments with stolen cards" if it's fraud.` };
+    }
+    // their Paystack payout accounts stop taking money (the records of what was paid stay)
+    for (const code of [acc.payout_subaccount, acc.merch_subaccount].filter(Boolean)) {
+      try { await paystack.updateSubaccount(code, { active: false }); } catch (e) { console.error("subaccount not switched off on delete:", e.message); }
     }
     if (acc.subscription_code) {
       try { await paystack.disableSubscription(acc.subscription_code, acc.subscription_token); }

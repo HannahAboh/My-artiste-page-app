@@ -26,7 +26,11 @@ export function payoutSummary(acc) {
   };
 }
 
-export function makePayouts({ store, paystack, env, mail = null }) {
+/** PAYOUT_CHECK = "off" (test worlds) pays new artists without the owner's Approve. Live default: on. */
+const payoutCheck = env => String(env.PAYOUT_CHECK ?? "on").toLowerCase() !== "off";
+
+export function makePayouts({ store, paystack, env, mail = null, isOwner = null }) {
+  const isOwnerAcc = acc => !!(isOwner && isOwner(acc, env));
   return {
     async banks() {
       const list = await paystack.banks("nigeria");
@@ -67,6 +71,17 @@ export function makePayouts({ store, paystack, env, mail = null }) {
       if (acc.merch_subaccount) try {
         await paystack.updateSubaccount(acc.merch_subaccount, { business_name: `${body.business_name.slice(0, 80)} merch`, settlement_bank: bankCode, account_number: accountNumber, settlement_schedule: "weekly" });
       } catch (e) { console.error("merch subaccount bank change failed", e.message); }
+      // Joshua, 19 Dec ("check payments first"): a NEW artist's first bank waits for the owner's Approve. Fans can
+      // donate at once; the money waits at Paystack (subaccount inactive) until the owner taps Approve payouts.
+      // Stops someone pasting a famous artist's Spotify link, adding their own bank and cashing out.
+      if (!acc.payout_subaccount && sub.subaccount_code && payoutCheck(env) && !isOwnerAcc(acc)) {
+        try {
+          await paystack.updateSubaccount(sub.subaccount_code, { active: false });
+          const holds = (await store.getSetting("donation_holds").catch(() => null)) || {};
+          holds[acc.id] = { artist: acc.artist_name || acc.spotify_name || acc.full_name || acc.email, page: acc.slug || "", newArtist: true, accountName: c.accountName || "", spotify: acc.spotify_url || acc.spotify_id || "", amount: 0, currency: "NGN", at: new Date().toISOString() };
+          await store.setSetting("donation_holds", holds);
+        } catch (e) { console.error("new artist payout check not set", acc.email, e.message); }
+      }
       const updated = await store.updateAccount(acc.id, {
         payout_subaccount: sub.subaccount_code || acc.payout_subaccount,
         payout_bank: bankName || sub.settlement_bank || null, payout_bank_code: bankCode,
@@ -181,15 +196,34 @@ export function makePayouts({ store, paystack, env, mail = null }) {
       return Object.entries(h).map(([id, x]) => ({ id, ...x })).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     },
 
+    /** The owner decides a new page is fake ("Refund fans"): every donation it received goes back to the fan's card
+     *  through Paystack. The money never reaches the fake page, and never us. Payouts stay off. */
+    async refundFans(accountId) {
+      const h = (await store.getSetting("donation_holds").catch(() => null)) || {};
+      const acc = await store.findAccount({ id: String(accountId || "") });
+      if (!acc || !h[acc.id]) return { error: "Stop this artist's payouts first, so nothing leaves Paystack." };
+      const done = new Set(h[acc.id].refunded || []);
+      const tips = ((await store.listEarnings(acc.id).catch(() => [])) || []).filter(e => e.kind === "donation" && !done.has(e.reference));
+      let ok = 0, failed = 0;
+      for (const t of tips) {
+        try { await paystack.refund(t.reference); done.add(t.reference); ok++; }
+        catch (e) { if (/already|fully refunded/i.test(e.message)) done.add(t.reference); else { failed++; console.error("refund fan", t.reference, e.message); } }
+      }
+      h[acc.id] = { ...h[acc.id], refunded: [...done], refundedAt: new Date().toISOString() };
+      await store.setSetting("donation_holds", h);
+      return { ok: true, refunded: ok, failed };
+    },
+
     /** The owner taps Resume: the artist's payouts start again at Paystack. */
     async resume(accountId) {
       const h = (await store.getSetting("donation_holds").catch(() => null)) || {};
       const acc = await store.findAccount({ id: String(accountId || "") });
       if (!acc || !h[acc.id]) return { error: "That artist's payouts aren't stopped." };
       if (acc.payout_subaccount) await paystack.updateSubaccount(acc.payout_subaccount, { active: true });
+      const h0 = h[acc.id];
       delete h[acc.id];
       await store.setSetting("donation_holds", h);
-      if (mail) try { await mail.payoutsResumed(acc.email, { name: acc.full_name || acc.artist_name, dashboardUrl: `${String(env.SITE_URL || "").replace(/\/$/, "")}/dashboard` }); } catch (e) { console.error("payouts resumed email", e.message); }
+      if (mail) try { await mail.payoutsResumed(acc.email, { name: acc.full_name || acc.artist_name, first: !!h0?.newArtist, dashboardUrl: `${String(env.SITE_URL || "").replace(/\/$/, "")}/dashboard` }); } catch (e) { console.error("payouts resumed email", e.message); }
       return { ok: true };
     },
 

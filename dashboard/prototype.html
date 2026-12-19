@@ -1472,7 +1472,7 @@ body.rail .rail-logo{height:26px;width:auto}
               <div class="field"><label for="f-bank">Bank</label><select id="f-bank" data-k="payBank"><option value="">Choose your bank</option><option>Access Bank</option><option>Ecobank</option><option>Fidelity Bank</option><option>First Bank</option><option>FCMB</option><option>GTBank</option><option>Kuda</option><option>Moniepoint</option><option>Opay</option><option>Palmpay</option><option>Polaris Bank</option><option>Stanbic IBTC</option><option>Sterling Bank</option><option>UBA</option><option>Union Bank</option><option>Wema Bank</option><option>Zenith Bank</option></select></div>
               <div class="field"><label for="f-acct">Account number</label><input id="f-acct" type="text" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="10 digits" data-k="payNumber"></div>
               <div class="acct-name" id="acctName" aria-live="polite"></div>
-              <div class="field"><span class="lab">When we pay you</span><div class="seg" id="paySched2" hidden style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
+              <div class="field"><span class="lab">When you're paid</span><div class="seg" id="paySched2" hidden style="grid-template-columns:repeat(2,1fr)"><button type="button" data-v="daily">Daily</button><button type="button" data-v="weekly">Weekly</button></div>
               <span class="hint" id="paySchedHint2"></span></div>
             </div>
             <div class="sw-list pay-step">
@@ -2299,7 +2299,7 @@ function copy(text, msg){
   try { navigator.clipboard.writeText(text).then(() => { box.hidden = true; toast(msg); }, fallback); } catch(e){ fallback(); }
 }
 $("#copyEmails").addEventListener("click", () => copy(FANS.map(f => f[1]).join(", "), `${FANS.length} emails copied.`));
-const fansCsv = () => [["Name", "Email", "City", "Joined"], ...FANS.map(f => [f[0], f[1], f[2], fanWhen(f)])].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+let fansCsv = () => [["Name", "Email", "City", "Joined"], ...FANS.map(f => [f[0], f[1], f[2], fanWhen(f)])].map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
 $("#copyCsv").addEventListener("click", () => copy(fansCsv(), "Copied. Paste it into Google Sheets or Excel."));
 $("#dlCsv").addEventListener("click", () => saveCsv("mailing-list.csv", fansCsv()));
 
@@ -3425,7 +3425,7 @@ renderEarn = function(){
   $("#earnStats").innerHTML = `<div class="stat bal"><b>${M(net - paid)}</b><small>Your balance · paid to your bank the next working day</small></div><div class="stat"><b>${M(paid)}</b><small>Already paid to your bank</small></div><div class="stat"><b>${M(net)}</b><small>Total you've received</small></div>`;
   $("#earnHow").innerHTML = `<b>Your money is kept safe by Paystack</b> and sent to your bank ${sched() === "daily" ? "every working day" : "once a week"}. ${D().payName ? `It goes to ${esc(D().payBank)} ····${esc((D().payNumber || "").slice(-4))}.` : `Add your bank in <button class="link" type="button" data-nav-x="page:g-payouts">Donations</button> so it can be paid.`} Amounts below are after Paystack's fee.`;
   $$("#paySched button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint").textContent = sched() === "daily" ? "Paystack sends each payment to your bank the next working day, automatically." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
+  $("#paySchedHint").textContent = sched() === "daily" ? "Paystack sends each payment to your bank the next working day, automatically." : "Paystack pays it into your bank, usually the next working day. We never hold your money.";
   $$("#earnList .hrow-net .wait").forEach(el => { el.textContent = "In your balance"; });
 };
 $("#paySched").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
@@ -3434,7 +3434,7 @@ $("#paySched").addEventListener("click", e => { const b = e.target.closest("butt
 /* payout switch in Donations, kept in step with the one in Earnings */
 function renderSched2(){ if (!D() || !$("#paySched2")) return;
   $$("#paySched2 button").forEach(b => b.classList.toggle("on", b.dataset.v === sched()));
-  $("#paySchedHint2").textContent = sched() === "daily" ? "Paystack sends each payment to your bank the next working day, automatically." : "Once a week, we send the week's money to your bank in one payment. The week gives time to sort out any problem with a payment before it leaves.";
+  $("#paySchedHint2").textContent = sched() === "daily" ? "Paystack sends each payment to your bank the next working day, automatically." : "Paystack pays it into your bank, usually the next working day. We never hold your money.";
   if ($("#earnNoSched")) $("#earnNoSched").hidden = usesPaystack(); }
 $("#paySched2").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.dataset.v === sched()) return;
   D().payoutSchedule = b.dataset.v; try { save(); } catch (er) {} renderSched2(); renderEarn(); toast(b.dataset.v === "daily" ? "You'll be paid every working day." : "You'll be paid once a week."); });

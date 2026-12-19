@@ -334,3 +334,16 @@ alter table public.terms_acceptances enable row level security;   -- no policies
 
 -- 30-day heads-up before a domain renewal charge (domains.js, 19 Dec 2026): the expiry date it was sent for
 alter table public.domains add column if not exists renew_notice text;
+
+-- Terms v2 review round 2 (19 Dec 2026): deleting an account KEEPS its merch orders and donations (without the
+-- account), so the records the Terms promise to keep for disputes, chargebacks and tax are still there.
+alter table public.orders alter column account_id drop not null;
+alter table public.orders drop constraint if exists orders_account_id_fkey;
+alter table public.orders add constraint orders_account_id_fkey foreign key (account_id) references public.accounts (id) on delete set null;
+alter table public.earnings alter column account_id drop not null;
+alter table public.earnings drop constraint if exists earnings_account_id_fkey;
+alter table public.earnings add constraint earnings_account_id_fkey foreign key (account_id) references public.accounts (id) on delete set null;
+
+-- Mailing lists (Terms v2 review round 2): what the fan agreed to and when, and a secret for their "Leave this list" link
+alter table public.fans add column if not exists consent   jsonb;  -- { text, page, at }
+alter table public.fans add column if not exists leave_key text;

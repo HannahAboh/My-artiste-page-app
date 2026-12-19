@@ -99,7 +99,7 @@ async function artist({ bank = false } = {}) {
   const got = await (await w.call("/api/page")).json();
   await w.call("/api/page", { method: "PUT", body: { draft: got.draft } });
   await w.call("/api/page/publish", { method: "POST" });
-  const join = body => w.call("/api/fans/join?slug=hannah-aboh", { method: "POST", token: "", body: { email: "fan@example.com", ...body } });
+  const join = body => w.call("/api/fans/join?slug=hannah-aboh", { method: "POST", token: "", body: { email: "fan@example.com", consent: true, ...body } });
   const book = body => w.call("/api/booking?slug=hannah-aboh", { method: "POST", token: "", body: { name: "Tobi", email: "tobi@example.com", message: "Can you sing at our wedding?", ...body } });
   assert.equal((await join({})).status, 200, "without a robot check set up, forms work as before");
   // the robot check, once its keys are added
