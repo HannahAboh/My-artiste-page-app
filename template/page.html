@@ -2560,7 +2560,7 @@ if (typeof SITE.corners === 'number') document.documentElement.style.setProperty
 
 // Visits: free, cookie-free counting with GoatCounter (only when set up)
 (() => {
-  const g = SITE.stats?.goatcounter; if (!g || !/^https?:$/.test(location.protocol)) return;
+  const g = SITE.stats?.goatcounter; if (!g || !/^[a-z0-9-]{1,60}$/i.test(String(g)) || !/^https?:$/.test(location.protocol)) return; // pen test 3: a plain GoatCounter name only
   const sc = document.createElement("script"); sc.async = true; sc.src = "https://gc.zgo.at/count.js"; sc.dataset.goatcounter = `https://${g}.goatcounter.com/count`; document.head.append(sc);
   // count clicks on streaming, video, ticket, pre-save and support buttons
   document.addEventListener('click', e => { const a = e.target.closest('a.btn, .lib-links a, .play'); if (!a || !window.goatcounter?.count) return;

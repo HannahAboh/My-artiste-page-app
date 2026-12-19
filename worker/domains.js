@@ -284,7 +284,7 @@ export function makeDomains({ store, paystack, mail, env, fetcher = fetch, now =
     try {
       if (!(await store.addPayment({ reference: data.reference, account_id: row.account_id, email: String(data.customer?.email || "renewal").toLowerCase(), plan: null,
         amount: +data.amount, currency: String(data.currency || row.currency).toUpperCase(), paid_at: data.paid_at || data.paidAt || iso(now()) }))) return { duplicate: true };
-    } catch (e) { console.error("renewal payment not saved", e.message); }
+    } catch (e) { console.error("renewal payment not saved", e.message); return { retry: true }; } // pen test 3: not sure it's new = no year (Paystack sends it again)
     const next = iso(new Date(row.expires_at || now()).getTime() + 365 * DAY);
     await store.updateDomain(row.id, { renewed_until: next, expires_at: next, renew_failed_at: null, renew_tries: 0, renew: true,
       last_renewal_ref: data.reference, authorization_code: data.authorization?.reusable ? data.authorization.authorization_code : row.authorization_code, updated_at: iso(now()) });

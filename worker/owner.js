@@ -101,6 +101,7 @@ export function makeOwner({ store, env, plans, isOwner, now = () => new Date() }
         page: pageUrl(a.slug), country: a.country || "", currency: a.currency || "", plan: a.plan, status: k,
         joined: a.created_at || null, card: !!a.subscription_code, paidUntil: a.paid_until || null, freeUntil: a.free_until || null, graceUntil: a.grace_until || null,
         byYou: k === "paused" && !!paused[a.id], pausedAt: paused[a.id]?.at || null, you: isOwner(a, env), onboarded: !!a.onboarded,
+        bank: !!a.payout_subaccount, // Nigerian artists with payouts (owner can stop / resume them, 19 Dec)
       };
     }).sort((x, y) => String(y.joined || "").localeCompare(String(x.joined || "")));
     // money: plan payments and domains, in what we keep. The owner's own account (and its test payments) isn't

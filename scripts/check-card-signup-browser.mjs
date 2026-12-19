@@ -10,6 +10,7 @@ import { start } from "./e2e-server.mjs";
 const { chromium, devices } = createRequire(import.meta.url)("playwright");
 
 const w = await start(8864);
+w.env.INSTANT_CLAIM = "on"; // these screens cover the "build your page straight after paying" way (a switch since pen test 3, 19 Dec; off by default)
 Object.assign(w.env, { PLAN_CURRENCIES: "NGN,USD", FREE_DAYS: "30", ROOT_DOMAIN: "myartist.page", CARD_AT_SIGNUP: "on" });
 const SHOTS = process.env.SHOTS || "";
 if (SHOTS) await mkdir(SHOTS, { recursive: true });

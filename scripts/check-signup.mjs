@@ -10,6 +10,7 @@ const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
 const quiet = console.error; console.error = () => {};
 
 const w = makeWorld({ port: 8802 });
+w.env.INSTANT_CLAIM = "on"; // these checks cover the old "build your page straight after paying" (pen test 3 made it a switch, off by default)
 const claims = new Map(); // reference -> the browser's secret (what join.html keeps in localStorage)
 const j = async (path, { method = "GET", body, token } = {}) => {
   if (path === "/api/claim" && body && !("claim" in body) && claims.has(body.reference)) body = { ...body, claim: claims.get(body.reference) };

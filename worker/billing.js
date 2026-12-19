@@ -14,6 +14,7 @@ import { paidToUs } from "./paystack.js";
 import { isOwner } from "./beta.js";
 import { blockedSlug } from "./pages.js";
 import { slugTaken } from "./moved.js";
+import { hadFreeMonth } from "./erase.js";
 
 const DAY = 86400000;
 
@@ -253,6 +254,16 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     return keepPageName(acc, pageName ? slugify(pageName) : "");
   }
 
+  /** Why a new free month can't start for this email (null = it can). Same rules as /api/checkout. */
+  async function trialBlocked(email) {
+    let open = false;
+    try { open = (await store.getSetting("signups"))?.open === true; } catch {}
+    if (!open) return "public sign-ups are paused";
+    try { const fkey = emailKey(email); if (fkey && (await store.findAccount({ free_key: fkey }))) return "this person already had a free month"; } catch {}
+    try { if (await hadFreeMonth(store, email)) return "this email already had a free month"; } catch {}
+    return null;
+  }
+
   /**
    * Card at sign-up, step 2: the card check went through. Makes the account (free month starts today), books the
    * plan on that card for the day the free month ends, and refunds the check. Safe to run twice.
@@ -263,13 +274,22 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const currency = String(meta.currency || data.currency || "").toUpperCase();
     const plan = plans[currency]?.[meta.plan] ? meta.plan : "monthly";
     if (!plans[currency]) return { ignored: "unknown currency" };
+    if (!free.check) return { ignored: "no card check at sign-up" }; // CARD_AT_SIGNUP off (pen test 3: was a crash)
     // pen test 2: the card check must have come to us (we refund it from our own balance), in full
     if (!paidToUs(data) || String(data.currency || "").toUpperCase() !== currency || !(+data.amount >= (free.check[currency] || free.check.NGN))) return { ignored: "card check doesn't match" };
     let acc = await store.findAccount({ email });
     const fresh = await store.addPayment({ reference: data.reference, account_id: acc?.id || null, email, plan: CHECK_PLAN, amount: data.amount, currency: data.currency || currency, paid_at: data.paid_at || data.paidAt || iso(now()) });
     if (!fresh && acc) return { account: acc, duplicate: true, trial: true };
     if (!acc) {
-      acc = await newFreeAccount({ email, plan, currency, country: meta.country, fullName: meta.full_name, artistName: meta.artist_name, pageName: meta.page_name, customer: data.customer?.customer_code || null });
+      // Pen test 3, 19 Dec: someone can pay the card check straight on Paystack with our public key, skipping /api/checkout.
+      // So the sign-up rules are checked again here: public sign-ups open, and one free month per person.
+      const why = await trialBlocked(email);
+      if (why) {
+        try { await paystack.refund(data.reference); } catch (e) { if (!/already|fully refunded/i.test(e.message)) console.error("blocked card check refund failed", data.reference, e.message); }
+        console.error("card check outside the rules", data.reference, why);
+        return { ignored: why };
+      }
+      acc = await newFreeAccount({ email, plan, currency, country: meta.country, fullName: meta.full_name, artistName: meta.artist_name, pageName: meta.page_name, customer: data.customer?.customer_code || null, holdName: true });
       await store.linkPayment(data.reference, acc.id);
     }
     // book the plan on this card for the day the free month ends

@@ -31,7 +31,10 @@ function load() {
   try { return JSON.parse(localStorage.getItem(SESSION) || "null"); } catch { return null; }
 }
 export function signOut() {
+  // pen test 3, 19 Dec: also end the session at Supabase, so a copied sign-in stops working after "Sign out"
+  const s = load();
   try { localStorage.removeItem(SESSION); } catch {}
+  if (s?.access_token) config().then(c => fetch(`${c.supabaseUrl}/auth/v1/logout`, { method: "POST", keepalive: true, headers: { apikey: c.supabaseAnonKey, Authorization: `Bearer ${s.access_token}` } })).catch(() => {});
 }
 
 async function auth(path, body, token) {
