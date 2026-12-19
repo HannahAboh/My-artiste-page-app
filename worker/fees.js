@@ -34,8 +34,9 @@ export function paystackFee(total, rules) {
  * Rounded up to a whole naira / dollar cent amount people can read easily.
  */
 export function withFee(price, rules, roundTo = 100) {
-  let total = Math.ceil((price + rules.flat) / (1 - rules.percent / 100));
-  if (total < rules.flatWaivedUnder) total = Math.ceil(price / (1 - rules.percent / 100));
+  // below the "no flat fee" line (₦2,500) only the percent applies; check that first, or ₦2,363-₦2,462 got charged ₦100 extra
+  let total = Math.ceil(price / (1 - rules.percent / 100));
+  if (total >= rules.flatWaivedUnder) total = Math.ceil((price + rules.flat) / (1 - rules.percent / 100));
   if (total - price > rules.cap) total = price + rules.cap;
   total = Math.ceil(total / roundTo) * roundTo;
   while (total - paystackFee(total, rules) < price) total += roundTo;

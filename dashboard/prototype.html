@@ -2865,7 +2865,9 @@ function renderPay(){
 function donFeeText(){
   const d = D(), a = (d.supAmounts || []).find(n => +n > 0); if (!a) return "";
   if (!usesPaystack()) return `Stripe and PayPal keep a small fee from each payment, usually about 3% plus a few cents. <i>Estimate</i>`;
-  if (d.supCurrency === "NGN") return `On a ${naira(a)} donation you'll receive about <b>${naira(a - paystackFee(a, "local"))}</b> after Paystack's fee. <i>Estimate</i>`;
+  // fans pay Paystack's fee on top (Joshua, 19 Dec 2026), so the artist receives the whole amount
+  if (d.supCurrency === "NGN") { let t = Math.ceil(a / 0.985); if (t >= 2500) t = Math.ceil((+a + 100) / 0.985); t = Math.min(t, +a + 2000); while (t - paystackFee(t, "local") < a) t++;
+    return `Fans pay Paystack's fee on top, so you receive the full amount. On a ${naira(a)} donation the fan pays <b>${naira(t)}</b> and you get <b>${naira(a)}</b>.`; }
   if (d.supCurrency === "USD") return `On a $${a} donation you'll receive about <b>$${(a * (1 - PAYSTACK_FEES.intl.pct)).toFixed(2)}</b> after Paystack's fee. <i>Estimate</i>`;
   return `Paystack keeps a small fee from each payment, usually under 4%. <i>Estimate</i>`;
 }

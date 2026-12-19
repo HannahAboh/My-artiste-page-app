@@ -208,12 +208,16 @@ import { world, ACC } from "./test-world.mjs";
   const sub = w.paystackCalls.find(c => c.path === "/subaccount");
   assert.equal(sub.body.percentage_charge, 0, "we keep nothing from donations");
   assert.equal(sub.body.settlement_schedule, "weekly");
-  // a custom amount, exactly as the fan typed it
+  // a custom amount as the fan typed it, plus Paystack's fee on top so the artist gets the whole ₦7,350 (Joshua, 19 Dec)
   const r = await (await tip({ amount: 7350, email: "Fan@Example.com", currency: "NGN" })).json();
+  assert.deepEqual([r.amount, r.fee, r.total], [7350, 214, 7564]);
   assert.equal(r.url, "https://checkout.paystack.com/tip123");
   const init = w.paystackCalls.find(c => c.path === "/transaction/initialize").body;
-  assert.deepEqual([init.amount, init.currency, init.subaccount, init.bearer], [735000, "NGN", "ACCT_hannah", "subaccount"]);
+  assert.deepEqual([init.amount, init.currency, init.subaccount, init.bearer], [756400, "NGN", "ACCT_hannah", "subaccount"]);
   assert.match(init.callback_url, /\/p\/hannah-aboh\?thanks=1#support$/);
+  assert.equal(init.metadata.gift, 735000);
+  { const { feeRules, paystackFee, withFee } = await import("../worker/fees.js"), R = feeRules({});
+    for (let a = 100; a <= 400000; a += a < 6000 ? 1 : 97) { const f = withFee(a * 100, R, 100); assert.ok(f.total - paystackFee(f.total, R) >= a * 100 && f.fee <= Math.max(20000, paystackFee(f.total, R) + 100), `artist gets the whole ₦${a}`); } }
   assert.equal((await tip({ amount: 50, email: "fan@example.com" })).status, 400, "₦100 minimum");
   assert.equal((await tip({ amount: 5000, email: "nope" })).status, 400);
   // Paystack confirms it: it shows in Earnings once, even if Paystack tells us twice
@@ -243,7 +247,7 @@ import { world, ACC } from "./test-world.mjs";
   const fromNetlify = await fromSite("https://hannahaboh.netlify.app");
   assert.equal(fromNetlify.headers.get("Access-Control-Allow-Origin"), "https://hannahaboh.netlify.app");
   const init2 = w.paystackCalls.filter(c => c.path === "/transaction/initialize").pop().body;
-  assert.equal(init2.amount, 1500000, "₦15,000 button charges exactly ₦15,000");
+  assert.equal(init2.amount, 1533000, "₦15,000 button charges ₦15,000 + ₦330 Paystack fee, so Hannah gets ₦15,000");
   assert.equal(init2.callback_url, "https://hannahaboh.netlify.app/?thanks=1#support");
   assert.equal((await fromSite("https://evil.example", "OPTIONS")).status, 403, "other sites can't start donations");
   assert.equal((await fromSite("https://evil.example")).headers.get("Access-Control-Allow-Origin"), null);

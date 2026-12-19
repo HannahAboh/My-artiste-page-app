@@ -654,6 +654,7 @@ html.no-doodles body::before,html.linkmode body::before{display:none}
 .sup-pay input{height:48px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 20px;font:500 16px/1 var(--f-sans);width:100%;box-sizing:border-box}
 .sup-pay input:focus{outline:none;border-color:var(--ink)}
 .sup-pay .btn{width:100%;justify-content:center}
+.sup-pay .sup-fee{font-size:13px;line-height:1.4;text-align:center;margin:-2px 0 0;color:var(--soft)}
 .sup-pay .sup-msg{min-height:1em;font-size:14px;text-align:center;margin:0;color:var(--soft)}
 .sup-thanks{text-align:center;padding:14px 18px;border-radius:16px;border:1px solid var(--line);margin:0 auto 6px;max-width:420px}
 .amts button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
@@ -1964,9 +1965,19 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       <input id="supOther" type="number" inputmode="numeric" min="100" step="1" placeholder="Type your amount in naira" aria-label="Your amount in naira" hidden>
       <input id="supEmail" type="email" inputmode="email" autocomplete="email" placeholder="Your email, for the receipt" aria-label="Your email" required>
       <button class="btn dark" type="submit" id="supGo"></button>
+      <p class="sup-fee" id="supFee"></p>
       <p class="sup-msg" id="supMsg" role="status"></p></form>`;
     const go = $('#supGo'), oth = $('#supOther'), msgEl = $('#supMsg');
-    const label = () => { const a = other ? Math.round(+oth.value || 0) : amt; go.textContent = a ? `Support with ${money(a)}` : "Support"; };
+    // Fans pay Paystack's fee on top, so the artist gets the whole amount (same sum as worker/fees.js; the server decides
+    // the real charge). Paystack naira fee: 1.5% + ₦100 (no ₦100 under ₦2,500), at most ₦2,000.
+    const F = { percent: 1.5, flat: 100, waivedUnder: 2500, cap: 2000, ...(S.feeRules || {}) };
+    const feeOf = k => Math.min(Math.ceil(k * F.percent / 100 + (k < F.waivedUnder * 100 ? 0 : F.flat * 100)), F.cap * 100); // in kobo
+    const withFee = a => { const k = a * 100, p = 1 - F.percent / 100; let t = Math.ceil(k / p);
+      if (t >= F.waivedUnder * 100) t = Math.ceil((k + F.flat * 100) / p);
+      if (t - k > F.cap * 100) t = k + F.cap * 100; t = Math.ceil(t / 100) * 100; while (t - feeOf(t) < k) t += 100; return t / 100; };
+    const label = () => { const a = other ? Math.round(+oth.value || 0) : amt; go.textContent = a ? `Support with ${money(a)}` : "Support";
+      const t = a >= 100 ? withFee(a) : 0;
+      $('#supFee').textContent = t ? `You pay ${money(t)} (${money(a)} + ${money(t - a)} Paystack fee), so ${SITE.name || "the artist"} gets the full ${money(a)}.` : ""; };
     const drawAmts = () => {
       $('#supAmts').innerHTML = (S.amounts || []).map(a => `<button type="button" data-a="${esc(a)}" aria-pressed="${!other && a === amt}">${money(a)}</button>`).join("")
         + `<button type="button" data-a="other" aria-pressed="${other}">Custom amount</button>`;
@@ -1981,7 +1992,7 @@ $('#cleanBtn').addEventListener('click', () => { const c = document.body.classLi
       const a = other ? Math.round(+oth.value || 0) : amt, em = $('#supEmail').value.trim();
       if (!a || a < 100) { msgEl.textContent = "Please choose an amount (₦100 or more)."; return; }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { msgEl.textContent = "Please add your email for the receipt."; return; }
-      if (preview) { msgEl.textContent = `Preview: fans would now pay exactly ${money(a)} on Paystack.`; return; }
+      if (preview) { msgEl.textContent = `Preview: fans would now pay ${money(withFee(a))} on Paystack, and you'd get ${money(a)}.`; return; }
       go.disabled = true; msgEl.textContent = "Opening Paystack…";
       try {
         const r = await fetch(S.checkout, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ amount: a, currency: cur, email: em }) });

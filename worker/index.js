@@ -556,7 +556,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const t = await makePayouts({ store, paystack, env }).tipPaid(evt.data);
         if (t.ok && !t.duplicate && (await wantsEmail(store, evt.data.metadata.account_id, "money"))) {
           const a = await store.findAccount({ id: evt.data.metadata.account_id });
-          const amount = new Intl.NumberFormat("en-NG", { style: "currency", currency: evt.data.currency, maximumFractionDigits: 0 }).format(evt.data.amount / 100);
+          const amount = new Intl.NumberFormat("en-NG", { style: "currency", currency: evt.data.currency, maximumFractionDigits: 0 }).format(Math.floor((Number(evt.data.metadata.gift) || evt.data.amount - Number(evt.data.fees || 0)) / 100)); // the amount the fan gave (they paid the fee on top)
           try { await mail.donation(a.email, { name: a.artist_name || a.full_name, amount, fan: evt.data.metadata.fan_name, dashboardUrl: `${site}/dashboard` }); } catch (e) { console.error("donation email failed", e.message); }
         }
         return json({ ok: true, ...t });

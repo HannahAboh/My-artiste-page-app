@@ -140,7 +140,7 @@ async function artist(w, { email = "ada@example.com", link = "https://open.spoti
   assert.match(html, /From abroad\? Pay \$\{how\}/, "the PayPal / card links show under the Paystack button");
   const tip = await a.j(`/api/tip?slug=${a.acc.slug}`, { method: "POST", body: { amount: 5000, email: "fan@example.com" } });
   const tx = w.T.tx.get(tip.reference);
-  assert.equal(tx.subaccount, "ACCT_x"); assert.equal(tx.bearer, "subaccount"); assert.equal(tx.amount, 500000);
+  assert.equal(tx.subaccount, "ACCT_x"); assert.equal(tx.bearer, "subaccount"); assert.equal(tx.amount, 517800, "₦5,000 + ₦178 Paystack fee on top");
   await w.pay(tip.reference); await w.pay(tip.reference);
   assert.equal(w.T.earnings.length, 1, "counted once even if Paystack tells us twice");
   assert.match(w.T.mail.at(-1).subject, /You received ₦5,000/);
