@@ -64,12 +64,16 @@ export function makeMail(env, fetcher = fetch) {
         `Your page stays live and free for ${days} more days, until ${longDate(until)}. No card needed. After that it's the normal plan: pay any time before then to keep it up.`],
     }),
     // the artist's page and account were deleted (erase.js): by them from Settings, or by the owner
-    pageDeleted: (to, { name, byOwner }) => send(to, `Your ${brand} page has been deleted`, {
+    // why (owner only, pen test 3, 19 Dec): "fraud" (payments with cards used without their owners' permission), "terms", or none
+    pageDeleted: (to, { name, byOwner, why = "", replyTo }) => send(to, `Your ${brand} page has been deleted`, {
       heading: "Page deleted", footer: help,
       lines: [hi(name), byOwner ? `Your ${brand} page and account have been deleted by our team.` : `Your ${brand} page and account have been deleted, as you asked.`,
+        ...(why === "fraud" ? ["We did this because payments to your page were made with cards used without their owners' permission. This breaks our Terms (myartist.page/terms), and banks take that money back."]
+          : why === "terms" ? ["We did this because your page broke our Terms (myartist.page/terms)."] : []),
+        ...(why ? ["If you think this is a mistake, reply to this email and tell us what happened. We read every reply."] : []),
         "Your page, photos, mailing list and login are gone, and your plan has stopped, so you won't be charged again.",
-        "Want to come back? You can sign up again any time with this email. Your free month was already used, so the plan starts straight away."],
-    }),
+        ...(why ? [] : ["Want to come back? You can sign up again any time with this email. Your free month was already used, so the plan starts straight away."])],
+    }, replyTo),
     reset: (to, { name, link }) => send(to, `${brand}: set a new password`, {
       heading: "New password", button: "Set a new password", url: link, footer: "Didn't ask for this? You can ignore this email.",
       lines: [hi(name), "Tap the button to choose a new password."],
@@ -265,6 +269,21 @@ export function makeMail(env, fetcher = fetch) {
         : [hi(name), `${fan} cancelled order ${id} (${items}) because it wasn't sent on the promised day. Don't send it.`, `Please refund ${fan} ${amount} within 7 days${link ? " in PayPal or Stripe" : " from your own bank (reply to this email if you need their bank details)"}.`, `Then tap "I've refunded" on the order. Your store ${link ? "is" : "and merch payouts are"} paused until then.`],
     }, replyTo),
     // to the artist: the store was paused by its record
+    // to the artist: a fan's bank disputed one of their donations, so payouts wait while we check (pen test 3, 19 Dec)
+    payoutsStopped: (to, { name, amount, dashboardUrl, replyTo }) => send(to, "Your payouts are on hold while we check a donation", {
+      heading: "Payouts on hold", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: [hi(name), amount ? `A fan's bank has asked about a donation of ${amount} to your page. This is a standard safety check: it often happens when someone's card was used without them knowing, and it is not a sign you did anything wrong.`
+          : "We're doing a standard safety check on recent donations to your page. It is not a sign you did anything wrong.", "While we check it with Paystack, your payouts are on hold. Your money is safe and your page stays live for your fans.", "We'll update you within 2 working days. If you know this fan, reply to this email and tell us."],
+    }, replyTo),
+    pausedForDisputes: (to, { name, count, replyTo }) => send(to, "Your page is paused while we check some donations", {
+      heading: "Page paused", footer: help,
+      lines: [hi(name), `Fans' banks have now asked about ${count} donations to your page. To protect you and your fans, we've paused your page while we look into it. Fans see "coming back soon". Nothing is deleted.`,
+        "This is a safety step, not a decision. Reply to this email and tell us what you know about these donations, and we'll update you within 2 working days."],
+    }, replyTo),
+    payoutsResumed: (to, { name, dashboardUrl }) => send(to, "Your payouts are back on", {
+      heading: "Payouts back on", button: "Open your dashboard", url: dashboardUrl, footer: help,
+      lines: [hi(name), "We've finished checking the donation. Your payouts are back on and go to your bank as usual."],
+    }),
     storePaused: (to, { name, why, dashboardUrl, replyTo }) => send(to, "Your store is paused", {
       heading: "Store paused", button: "Open your dashboard", url: dashboardUrl, footer: help,
       lines: [hi(name), why, "Fans can't order until we reopen it. Reply to this email to tell us what happened and how you'll avoid it."],

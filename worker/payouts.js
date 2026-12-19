@@ -26,7 +26,7 @@ export function payoutSummary(acc) {
   };
 }
 
-export function makePayouts({ store, paystack, env }) {
+export function makePayouts({ store, paystack, env, mail = null }) {
   return {
     async banks() {
       const list = await paystack.banks("nigeria");
@@ -133,7 +133,64 @@ export function makePayouts({ store, paystack, env }) {
       const acc = await store.findAccount({ id: String(id) });
       if (!acc?.payout_subaccount) return null;
       await paystack.updateSubaccount(acc.payout_subaccount, { active: false });
-      return { artist: acc.artist_name || acc.full_name || acc.email, page: acc.slug || "", subaccount: acc.payout_subaccount };
+      const artist = acc.artist_name || acc.full_name || acc.email;
+      // remembered for the owner page's "Donations stopped" card and its Resume button (settings "donation_holds")
+      try {
+        const holds = (await store.getSetting("donation_holds")) || {};
+        var already = !!holds[acc.id];
+        holds[acc.id] = { artist, page: acc.slug || "", ref, amount: Number(tx.amount) || 0, currency: tx.currency || "NGN", at: new Date().toISOString() };
+        await store.setSetting("donation_holds", holds);
+      } catch (e) { console.error("donation hold not saved", e.message); }
+      // the artist is told straight away, kindly: it may not be their fault at all
+      const site = String(env.SITE_URL || "").replace(/\/$/, ""), amt = `${tx.currency === "USD" ? "$" : "₦"}${Math.round((Number(tx.amount) || 0) / 100).toLocaleString("en-NG")}`;
+      if (mail && !already) try { await mail.payoutsStopped(acc.email, { name: acc.full_name || artist, amount: amt, dashboardUrl: `${site}/dashboard`, replyTo: env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com" }); } catch (e) { console.error("payouts stopped email", e.message); }
+      // how many different donations to this artist have been disputed, ever (3 pauses the page, index.js)
+      let count = 1;
+      try {
+        const all = (await store.getSetting("donation_disputes")) || {};
+        const refs = new Set(all[acc.id] || []); if (ref) refs.add(ref);
+        all[acc.id] = [...refs].slice(-50); count = refs.size || 1;
+        await store.setSetting("donation_disputes", all);
+      } catch (e) { console.error("dispute count not saved", e.message); }
+      return { artist, page: acc.slug || "", subaccount: acc.payout_subaccount, id: acc.id, email: acc.email, name: acc.full_name || artist, count };
+    },
+
+    /** The owner taps "Stop payouts" on an artist's screen (something looks shady, no dispute needed; Joshua 19 Dec). */
+    async hold(accountId) {
+      const acc = await store.findAccount({ id: String(accountId || "") });
+      if (!acc?.payout_subaccount) return { error: "This artist has no bank connected, so there are no payouts to stop." };
+      const holds = (await store.getSetting("donation_holds").catch(() => null)) || {};
+      if (holds[acc.id]) return { ok: true };
+      await paystack.updateSubaccount(acc.payout_subaccount, { active: false });
+      const artist = acc.artist_name || acc.full_name || acc.email;
+      holds[acc.id] = { artist, page: acc.slug || "", byYou: true, amount: 0, currency: "NGN", at: new Date().toISOString() };
+      await store.setSetting("donation_holds", holds);
+      if (mail) try { await mail.payoutsStopped(acc.email, { name: acc.full_name || artist, amount: "", dashboardUrl: `${String(env.SITE_URL || "").replace(/\/$/, "")}/dashboard`, replyTo: env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com" }); } catch (e) { console.error("payouts stopped email", e.message); }
+      return { ok: true };
+    },
+
+    /** How many donations to each artist have been disputed, ever (owner page). */
+    async disputeCounts() {
+      const all = (await store.getSetting("donation_disputes").catch(() => null)) || {};
+      return Object.fromEntries(Object.entries(all).map(([id, refs]) => [id, (refs || []).length]));
+    },
+
+    /** Artists whose payouts a donation dispute stopped (owner page). */
+    async holds() {
+      const h = (await store.getSetting("donation_holds").catch(() => null)) || {};
+      return Object.entries(h).map(([id, x]) => ({ id, ...x })).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    },
+
+    /** The owner taps Resume: the artist's payouts start again at Paystack. */
+    async resume(accountId) {
+      const h = (await store.getSetting("donation_holds").catch(() => null)) || {};
+      const acc = await store.findAccount({ id: String(accountId || "") });
+      if (!acc || !h[acc.id]) return { error: "That artist's payouts aren't stopped." };
+      if (acc.payout_subaccount) await paystack.updateSubaccount(acc.payout_subaccount, { active: true });
+      delete h[acc.id];
+      await store.setSetting("donation_holds", h);
+      if (mail) try { await mail.payoutsResumed(acc.email, { name: acc.full_name || acc.artist_name, dashboardUrl: `${String(env.SITE_URL || "").replace(/\/$/, "")}/dashboard` }); } catch (e) { console.error("payouts resumed email", e.message); }
+      return { ok: true };
     },
 
     /** Paystack confirmed a donation: add it to the artist's Earnings. Safe to run twice. */

@@ -95,6 +95,9 @@ export function services(env, fetcher = fetch) {
   return { store, paystack, mail, billing: makeBilling({ store, paystack, mail, env }), domains: makeDomains({ store, paystack, mail, env, fetcher }), beta: makeBeta({ store, mail, env }) };
 }
 
+/** Joshua, 19 Dec: this many disputed donations for one artist pauses their page automatically. */
+const DISPUTES_TO_PAUSE = 3;
+
 async function readJson(request) {
   try { return await request.json(); } catch { return {}; }
 }
@@ -460,11 +463,12 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (!user) return json({ error: "Please log in." }, 401);
       if (!isOwner(acc, env)) return json({ error: "This page is only for the site owner." }, 403);
       const shop = makeShop({ store, paystack, mail, env });
-      const both = async () => ({ stores: await shop.storesToCheck(), reports: await shop.openReports() });
+      const pays = makePayouts({ store, paystack, env, mail });
+      const both = async () => ({ stores: await shop.storesToCheck(), reports: await shop.openReports(), holds: await pays.holds(), disputes: await pays.disputeCounts() });
       if (is("GET", "/api/owner/shop")) return json(await both());
       if (is("POST", "/api/owner/shop")) {
         const b = await readJson(request);
-        const r = b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side) : { error: "Unknown button." };
+        const r = b.resume ? await pays.resume(String(b.resume)) : b.hold ? await pays.hold(String(b.hold)) : b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side) : { error: "Unknown button." };
         return r.error ? json(r, 400) : json({ ok: true, ...r, ...(await both()) });
       }
     }
@@ -477,7 +481,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("POST", "/api/owner/act")) {
         const b = await readJson(request);
         const r = b.action === "delete"
-          ? await makeErase({ store, paystack, mail, env, isOwner }).erase(await store.findAccount({ id: String(b.id || "") }), { by: "owner" })
+          ? await makeErase({ store, paystack, mail, env, isOwner }).erase(await store.findAccount({ id: String(b.id || "") }), { by: "owner", why: String(b.why || "") })
           : await owner.act(String(b.id || ""), b.action);
         return r.error ? json(r, 400) : json({ ok: true, ...(await owner.overview()) });
       }
@@ -556,12 +560,23 @@ export async function handle(request, env, fetcher = fetch, as = null) {
         const kind = (tx.metadata && typeof tx.metadata === "object" && tx.metadata.kind) || "unknown";
         const done = ref ? await makeShop({ store, paystack, mail, env }).chargeback(ref, evt.event).catch(e => { console.error("chargeback", e.message); return null; }) : null;
         // pen test 3: a disputed donation stops that artist's payouts too (stolen-card cash-outs)
-        const tip = !done ? await makePayouts({ store, paystack, env }).disputed(d).catch(e => { console.error("donation dispute", e.message); return null; }) : null;
+        const tip = !done ? await makePayouts({ store, paystack, env, mail }).disputed(d).catch(e => { console.error("donation dispute", e.message); return null; }) : null;
+        // Joshua, 19 Dec: the 3rd disputed donation for one artist also pauses their page (fans see "coming back soon").
+        // The owner page's Restore undoes it, like any pause.
+        let pausedNow = false;
+        if (tip && tip.count >= DISPUTES_TO_PAUSE) try {
+          const before = await store.findAccount({ id: tip.id });
+          if (before && before.status !== "locked") {
+            const r = await makeOwner({ store, env, plans: billing.plans, isOwner }).act(tip.id, "pause");
+            pausedNow = !!r.ok;
+            if (pausedNow) try { await mail.pausedForDisputes(tip.email, { name: tip.name, count: tip.count, replyTo: env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com" }); } catch (e) { console.error("paused email", e.message); }
+          }
+        } catch (e) { console.error("dispute pause", e.message); }
         try {
           await mail.support(env.SUPPORT_EMAIL || "hannah.aboh5@gmail.com", { topic: "Chargeback", email: String(d.customer?.email || tx.customer?.email || ""),
             message: [`Paystack says a payment is being disputed (${evt.event}).`, `Reference: ${ref || "unknown"}`, `Amount: ${(Number(tx.amount || d.refund_amount || 0) / 100).toFixed(2)} ${tx.currency || d.currency || ""}`,
               `What it was: ${kind}`, done ? `Merch order ${done.order}: the artist's merch payouts are frozen until you decide it on the owner page.`
-                : tip ? `Donation to ${tip.artist} (${tip.page}): their payouts are STOPPED at Paystack (subaccount ${tip.subaccount}). If it's a real artist and an honest mistake, switch it back on in Paystack: Subaccounts > find ${tip.subaccount} > Activate.`
+                : tip ? `Donation to ${tip.artist} (${tip.page}): their payouts are STOPPED and they have been emailed. This is dispute number ${tip.count} for them.${pausedNow ? ` Because it's the ${DISPUTES_TO_PAUSE}rd, their PAGE IS PAUSED too (fans see "coming back soon"); Restore on the owner page undoes it.` : ""} ANSWER WITHIN 16 HOURS in Paystack (https://dashboard.paystack.com/#/disputes > Resolve dispute), or Paystack accepts it for you. Then open ${site}/owner and tap Resume payouts on the "Donations stopped" card.`
                 : "Nothing was frozen automatically. Please answer the dispute in Paystack (Disputes) with proof before its deadline."].join("\n"), artist: done?.artist || tip?.artist || "" });
         } catch (e) { console.error("chargeback email failed", e.message); }
         return json({ ok: true, chargeback: true });
