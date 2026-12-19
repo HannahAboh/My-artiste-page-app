@@ -591,7 +591,9 @@ let fillOrders = () => {};
     SHIP_SAMPLE[r.id] = { ...(SHIP_SAMPLE[r.id] || {}), ship: res.order.ship };
   };
   // the one-time store check form
-  storeApply = async b => { const res = await LV.api("/api/orders/store", { method: "POST", body: b }); D().storeStatus = res.store || "waiting"; D().storeReason = ""; };
+  storeApply = async b => { const res = await LV.api("/api/orders/store", { method: "POST", body: b }); D().storeStatus = res.store || "waiting"; D().storeReason = "";
+    // (Joshua, 19 Dec) a saved product counts, so sending also publishes the page: we check the real page, and fans see the products once approved
+    try { state.published = clone(state.draft); save(); await flush(); await LV.api("/api/page/publish", { method: "POST" }); state.live = true; renderStatus(); } catch (e) {} };
   ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
   ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
   // is the store checked yet, and are merch payouts frozen by an open problem?

@@ -16,6 +16,7 @@ This is everything Joshua agreed for merch orders. PR 77 builds it.
 ## Checkout (fan)
 - The fan picks how it comes, from the ways the artist ticked. No prices are shown.
 - **Only the ticked ways, ever (Joshua, 18 Dec 23:14):** the store check ticks (Bolt / inDrive, Courier, Dispatch rider or Local delivery, Pickup) are the only choices fans see. An unticked way, pickup included, never shows at checkout, the server refuses it, and Accept only offers ticked ways (plus whatever that fan asked for). The artist can change the ticks later in Merch > Delivery; the change applies at once.
+- **Store check comes first (Joshua, 19 Dec):** a new store's Merch page opens with 1. About you and how you send (name, phone, city, ticks), then 2. Your products, then 3. Send (checklist, promise, Send my store for checking). A SAVED product counts; no Publish needed first. Sending also publishes the page, so we check the real page and fans see the products once approved.
 - **Store check tip (Nigeria):** if Bolt and rider are both unticked, the form says "Selling in your own city? Adding Bolt or a rider is usually faster and cheaper." (GIG and DHL do deliver inside a city, just slower and pricier.)
 - **A Nigerian store with no courier ticked:** a fan abroad sees "<artist> only delivers inside Nigeria. You can still order for someone there."
 - **Bolt / inDrive and dispatch riders (Nigeria):** the fan pays the driver for delivery when it arrives. The order is the merch price only.

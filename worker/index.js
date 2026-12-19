@@ -965,9 +965,9 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("POST", "/api/orders/collected")) { const r = await shop.collected(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
       if (is("GET", "/api/orders/store")) return json({ store: acc.store_status || "", frozen: !!acc.merch_frozen, weekly: !!acc.merch_subaccount, reason: acc.store_reason || "",
         apply: acc.store_apply || null, bank: acc.payout_account_name || "", record: recordOf(await store.listOrders(acc.id)) });
-      // the one-time store check form; checked against the LIVE page (what fans would see)
+      // the one-time store check form; a product the artist SAVED counts, even before they Publish (Joshua, 19 Dec)
       if (is("POST", "/api/orders/ways")) { const r = await shop.setWays(acc, await readJson(request)); return json(r, r.error ? 400 : 200); }
-      if (is("POST", "/api/orders/store")) { const r = await shop.apply(acc, (await store.getPage(acc.id))?.live, await readJson(request)); return json(r, r.error ? 400 : 200); }
+      if (is("POST", "/api/orders/store")) { const pg = await store.getPage(acc.id); const r = await shop.apply(acc, pg?.live, await readJson(request), pg?.draft); return json(r, r.error ? 400 : 200); }
     }
     if (is("GET", "/api/earnings")) {
       const { user, acc } = await signedIn(request, store);

@@ -921,6 +921,7 @@ html.os-on,html.os-on body{overflow:hidden}
 .del-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0}
 .store-form{display:grid;gap:10px;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .store-form input.bad{border-color:var(--bad,#d6382f)}
+#sfTop .store-form{margin:6px 0 4px}#sfBottom .sf-send{margin:16px 0 0;padding:14px 0 0;border-top:1px solid var(--line);border-bottom:0}.sf-step{font-size:16px}
 .sf-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .sf-list li{display:flex;gap:10px;align-items:flex-start;font-size:14px}.sf-list li small{display:block;opacity:.75}
 .sf-list i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;border:2px solid var(--line)}
@@ -4057,7 +4058,7 @@ function storeForm(){
     ${rej ? `<div class="ord-check bad"><b>Your store wasn't approved yet</b><span class="small">${esc(d.storeReason || "Reply to our email to find out why.")} Fix it, then send it again. Your answers are kept.</span></div>` : ""}
     <div class="ord-check"><b>You only do this once.</b><span class="small">Fans can't order until we've checked your store. After we approve it, you can add more products and take orders without being checked again.</span></div>
     <b>Ready to sell?</b>
-    <ul class="sf-list">${tick(shown.length && hasPhoto, "At least one product with a photo and price, saved and published")}${tick(true, "How you deliver", delModeOf(d) === "each" ? "Fans pick from the ways you tick below. No delivery prices needed now." : "Your fixed delivery prices")}${tick(money, ps ? "Bank account added (under Donations)" : "Your PayPal or Stripe link on your products")}</ul>
+    <ul class="sf-list">${tick(shown.length && hasPhoto, "At least one product with a photo and a price, saved")}${tick(true, "How you deliver", delModeOf(d) === "each" ? "Fans pick from the ways you tick below. No delivery prices needed now." : "Your fixed delivery prices")}${tick(money, ps ? "Bank account added (under Donations)" : "Your PayPal or Stripe link on your products")}</ul>
     <div class="field"><label for="sfName">${ps ? "Your full name, as it is on your bank account" : "Your full legal name"}</label><input id="sfName" type="text" autocomplete="name" value="${esc(SF.name)}" placeholder="${ps ? "e.g. Kemi Rose Adebayo" : "e.g. Jade Rivers"}"></div>
     <div class="field"><label for="sfPhone">Phone number</label><input id="sfPhone" type="tel" autocomplete="tel" value="${esc(SF.phone)}" placeholder="${ps ? "e.g. 0803 000 0000" : "e.g. (512) 555 0100"}"><span class="hint">Only for us, in case we need to reach you. Fans don't see it.</span></div>
     <div class="field"><label for="sfCity">Where you send orders from (city and state)</label><input id="sfCity" type="text" value="${esc(SF.city)}" placeholder="${ps ? "e.g. Yaba, Lagos" : "e.g. Austin, TX"}"></div>
@@ -4094,7 +4095,7 @@ document.addEventListener("click", async e => {
   if (m.length){ SF.err = "Please add " + sfList(m) + "."; $("#sfErr").textContent = SF.err; $("#sfErr").hidden = false;
     [["sfName", /name/], ["sfPhone", /phone/], ["sfCity", /send from/]].forEach(([id, re]) => { if (m.some(x => re.test(x))) $("#" + id)?.classList.add("bad"); }); return; }
   b.disabled = true;
-  try { await storeApply({ name:SF.name.trim(), phone:SF.phone.trim(), city:SF.city.trim(), ways:SF.ways, agree:true }); SF.err = ""; renderPay(); toast("Sent. We'll check your store, usually within 1 working day."); }
+  try { await storeApply({ name:SF.name.trim(), phone:SF.phone.trim(), city:SF.city.trim(), ways:SF.ways, agree:true }); SF.err = ""; renderPay(); toast("Sent, and your page is published. We'll check your store, usually within 1 working day."); }
   catch (er) { SF.err = er.message || "That didn't send. Please try again."; $("#sfErr").textContent = SF.err; $("#sfErr").hidden = false; b.disabled = false; }
 });
 
@@ -4563,6 +4564,32 @@ let saveWays = w => Promise.resolve(w);
     catch (x) { toast(x.message || "Couldn't save. Try again."); }
   }, true);
 }
+/* ---------- Store check FIRST (Joshua, 19 Dec): for a store that isn't checked yet, Merch opens with the form at the top
+   (1. about you and how you send), then the products (2.), then the send part (3.) under them. A SAVED product counts:
+   no Publish needed before sending. The checklist updates as soon as a product is saved. ---------- */
+{
+  $("#merchIntro").insertAdjacentHTML("afterend", '<div id="sfTop"></div>');
+  $("#merchAdd").insertAdjacentHTML("afterend", '<div id="sfBottom"></div>');
+  const prodLabel = $("#merchList").previousElementSibling?.querySelector(".label");
+  const _p = renderProtect; renderProtect = function(){ _p();
+    const top = $("#sfTop"), bot = $("#sfBottom"), f = $("#merchProtect #storeForm");
+    if (!top || !bot) return;
+    if (!f){ if (!$("#sfTop #storeForm")){ top.innerHTML = ""; bot.innerHTML = ""; } if (prodLabel) prodLabel.textContent = "Your products"; top.hidden = bot.hidden = true; return; }
+    top.innerHTML = ""; bot.innerHTML = ""; top.hidden = bot.hidden = false;
+    const send = document.createElement("div"); send.className = "store-form sf-send";
+    send.insertAdjacentHTML("beforeend", '<b class="sf-step">3. Send your store for checking</b>');
+    const ready = [...f.children].find(el => el.tagName === "B" && /Ready to sell/.test(el.textContent));
+    [ready, f.querySelector(".sf-list"), f.querySelector(".sf-agree"), f.querySelector("#sfSend"), f.querySelector("#sfErr")].forEach(el => el && send.appendChild(el));
+    if (ready) ready.remove();
+    const first = f.querySelector(".field"); if (first) first.insertAdjacentHTML("beforebegin", '<b class="sf-step">1. About you and how you send</b>');
+    top.appendChild(f); bot.appendChild(send);
+    if (prodLabel) prodLabel.textContent = "2. Add your products";
+  };
+  // saving or deleting a product refreshes the checklist straight away
+  const _rm = renderMerch; renderMerch = function(){ _rm.apply(this, arguments); try { renderProtect(); } catch (e) {} };
+  document.addEventListener("click", e => { if (e.target.closest("[data-mx-save],[data-mx-del]")) setTimeout(() => { try { renderProtect(); } catch (er) {} }, 400); });
+}
+
 /* ---------- USA test ended (28 Nov): anyone who saw it goes back to Nigeria ---------- */
 [state.draft, state.published].forEach(d => { if (d && d.usTest && !d.ngBack){ Object.assign(d, { ngBack:true, payCountry:"NG", supCurrency:"NGN", supAmounts:[2000, 5000, 10000, 20000], supEdited:false, showBank:false,
     linkStripe:"", linkPaypal:"", linkCashapp:"", linkKofi:"", merchCurrency:"NGN" });
@@ -5459,7 +5486,9 @@ let fillOrders = () => {};
     SHIP_SAMPLE[r.id] = { ...(SHIP_SAMPLE[r.id] || {}), ship: res.order.ship };
   };
   // the one-time store check form
-  storeApply = async b => { const res = await LV.api("/api/orders/store", { method: "POST", body: b }); D().storeStatus = res.store || "waiting"; D().storeReason = ""; };
+  storeApply = async b => { const res = await LV.api("/api/orders/store", { method: "POST", body: b }); D().storeStatus = res.store || "waiting"; D().storeReason = "";
+    // (Joshua, 19 Dec) a saved product counts, so sending also publishes the page: we check the real page, and fans see the products once approved
+    try { state.published = clone(state.draft); save(); await flush(); await LV.api("/api/page/publish", { method: "POST" }); state.live = true; renderStatus(); } catch (e) {} };
   ordDeclineFn = async (r, why) => fresh(await LV.api("/api/orders/decline", { method: "POST", body: { id: r.id, why } }));
   ordPaidFn = async r => fresh(await LV.api("/api/orders/paid", { method: "POST", body: { id: r.id } }));
   // is the store checked yet, and are merch payouts frozen by an open problem?

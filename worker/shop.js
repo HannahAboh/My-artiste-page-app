@@ -63,6 +63,11 @@ const payHost = u => { try { return PAY_HOSTS.test(new URL(u).hostname); } catch
 export const storeOpen = acc => !!acc && acc.store_status === "approved" && !acc.merch_frozen && acc.status !== "locked";
 
 /** The store as the artist set it up in their live page settings. */
+/** The products the artist has SAVED: the published page's, or the saved draft's when that has more (before their first Publish). */
+export function savedShop(live, draft) {
+  const a = shopOf(live), b = shopOf(draft);
+  return (b?.products.length || 0) > (a?.products.length || 0) ? b : a || b;
+}
 export function shopOf(site, { sendWays = [] } = {}) {
   const s = site?.shop;
   if (!s || typeof s !== "object") return null;
@@ -746,7 +751,7 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
     async storesToCheck() {
       const rows = await store.storesWaiting();
       return Promise.all(rows.map(async a => {
-        const live = (await store.getPage(a.id).catch(() => null))?.live, shop = shopOf(live);
+        const pg = await store.getPage(a.id).catch(() => null), live = pg?.live, shop = savedShop(live, pg?.draft);
         const ap = a.store_apply || {};
         return { id: a.id, name: artistName(a), email: a.email, slug: a.slug || "", paused: a.store_status === "paused" ? a.store_reason || "Paused" : "", page: a.slug ? pageOf(a) : "", country: a.country || "",
           links: shop?.mode === "links", products: shop?.products.length || 0, bank: a.payout_account_name || "", bankOk: !!a.payout_subaccount,
@@ -810,13 +815,13 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
       return { error: "Unknown choice." };
     },
     /** The artist fills in the one-time store check form ("Send my store for checking"). */
-    async apply(acc, live, b) {
+    async apply(acc, live, b, draft) {
       if (!acc) return { error: "Please sign in again." };
       if (acc.store_status === "approved") return { ok: true, store: "approved" };
       if (acc.store_status === "waiting" && acc.store_apply) return { ok: true, store: "waiting" };
-      const shop = shopOf(live);
-      if (!shop?.products.length) return { error: "Add a product with a price and save it, then Publish your page." };
-      if (!shop.products.some(p => p.photos.length)) return { error: "Add a photo to your product, save it, then Publish your page." };
+      const shop = savedShop(live, draft);
+      if (!shop?.products.length) return { error: "Add a product with a photo and a price, then tap Save product." };
+      if (!shop.products.some(p => p.photos.length)) return { error: "Add a photo to your product, then tap Save product." };
       if (shop.mode !== "links" && !acc.payout_subaccount) return { error: "Add your bank account under Donations first." };
       const name = str(b.name, 100), phone = str(b.phone, 30), city = str(b.city, 100);
       const ways = (Array.isArray(b.ways) ? b.ways : []).map(w => str(w, 20)).filter(w => STORE_WAYS.includes(w)).slice(0, 6);
