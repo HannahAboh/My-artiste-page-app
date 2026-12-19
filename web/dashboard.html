@@ -4408,6 +4408,9 @@ let saveWays = w => Promise.resolve(w);
 { const _a = storeApply; storeApply = async b => { await _a(b); const d = D(); d.storeWays = [...b.ways];
     d.sendWays = b.ways.filter(x => x !== "pickup").map(x => x === "local" ? "rider" : x);
     d.pickup = b.ways.includes("pickup"); if (d.pickup && !String(d.pickWhere || "").trim()) d.pickWhere = b.city || ""; }; }
+// Mark as sent: "How did you send it?" only shows ticked ways (and the one already picked)
+{ const _sh = shipShow; shipShow = function(){ _sh(); const r = ordFind(shipId);
+    $$("#shipHow button").forEach(b => { b.hidden = !!r && b.dataset.v !== shipHow && !wayOk(r, b.dataset.v); }); }; }
 // Merch > Delivery: the same ticks, Pickup included, saved straight away
 {
   const _r = renderDelivery; renderDelivery = function(){ _r(); const d = D(), t = storeTicks(), each = delModeOf(d) === "each";
