@@ -350,9 +350,9 @@ async function delOpen() {
       <div class="row"><button class="btn" type="button" data-del-orders>Open my orders</button><button class="btn line" type="button" data-del-x>Close</button></div>`;
     return;
   }
-  if (w.disputes || w.recent) {
+  if (w.disputes || w.recent || w.held) {
     delCard.innerHTML = `${delX}<h2 class="ship-h" id="delH">You can't delete just yet</h2>
-      <p class="small">${w.disputes ? "A fan's bank is checking one of your payments, so we have to keep your account until that's settled." : `A fan paid you for merch in the last 30 days. Their bank can still ask for that money back, so you can delete 30 days after your last paid order.`}</p>
+      <p class="small">${w.disputes ? "A fan's bank is checking one of your payments, so we have to keep your account until that's settled." : w.held ? "Some donations are waiting for your first-payout check. Once that's done, you can delete." : `A fan paid you in the last 120 days. Their bank can still ask for that money back, so you can delete 120 days after your last paid order or donation.`}</p>
       <p class="small">You can still pause your plan in Settings so you aren't charged again. Questions? Use Help.</p>
       <div class="row"><button class="btn line" type="button" data-del-x>Close</button></div>`;
     return;

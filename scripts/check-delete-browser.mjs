@@ -80,12 +80,12 @@ for (const [size, opt] of Object.entries(sizes)) {
   if (size === "phone") await shot(p, `artist-${cur}-phone-orders-first`);
   await p.click("[data-del-x] >> nth=0"); await p.waitForTimeout(200);
   order.sent_at = new Date().toISOString();
-  // Terms v2 round 2: sent, but paid less than 30 days ago (a fan's bank can still take it back)
+  // Terms v2 round 2: sent, but paid less than 120 days ago (a fan's bank can still take it back)
   await delBtn.click(); await p.waitForSelector("#delH");
-  await p.waitForTimeout(600); ok(/can.t delete just yet/.test(await p.textContent("#delH")) && /30 days/.test(await p.textContent("#delCard")), `${size}: 30-day wait not explained (${await p.textContent("#delH")})`);
+  await p.waitForTimeout(600); ok(/can.t delete just yet/.test(await p.textContent("#delH")) && /120 days/.test(await p.textContent("#delCard")), `${size}: 30-day wait not explained (${await p.textContent("#delH")})`);
   await fitsDlg(p, `${size} wait`);
   await p.click("[data-del-x] >> nth=0"); await p.waitForTimeout(200);
-  order.paid_at = new Date(Date.now() - 31 * 864e5).toISOString();
+  order.paid_at = new Date(Date.now() - 121 * 864e5).toISOString();
   // now the real question
   await delBtn.click(); await p.waitForSelector("#delType");
   ok(await p.isDisabled("#delYes"), `${size}: Delete works before typing DELETE`);

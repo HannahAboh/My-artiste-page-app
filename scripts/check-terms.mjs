@@ -6,6 +6,9 @@ import { makeWorld } from "./e2e-server.mjs";
 import { services } from "../worker/index.js";
 import { TERMS } from "../worker/terms.js";
 import { recordOf } from "../worker/shop.js";
+import { makePayouts } from "../worker/payouts.js";
+import { sealFor } from "../worker/billing.js";
+import { publicSite } from "../worker/pages.js";
 
 let n = 0;
 const ok = msg => { n++; console.log(`ok ${n} - ${msg}`); };
@@ -73,14 +76,32 @@ const claimHash = () => createHash("sha256").update(randomUUID()).digest("hex");
   assert.notEqual((await call("/api/page", { method: "PUT", body: { draft: { name: "Grace" } }, token: grace.token })).status, 403, "before the start date they can still edit");
   const real = TERMS.starts; TERMS.starts = "2020-01-01";
   me = await call("/api/me", { token: grace.token });
-  assert.equal(me.terms.mustNow, true, "after the start date the box can't be put off");
+  assert.equal(me.terms.mustNow, false, "no lock before we've emailed them about the change (round 3 review)");
+  // the daily job emails everyone who hasn't agreed, once
+  const { makeTerms } = await import("../worker/terms.js");
+  const sv = services(w.env, w.fetcher), daily = () => makeTerms({ store: sv.store }).daily({ mail: sv.mail, billing: sv.billing, site: w.origin });
+  await daily(); await daily();
+  assert.equal(w.T.mail.filter(m => m.to === "grace@example.com" && /updated our terms/.test(m.subject)).length, 1, "the 30-day notice goes once");
+  assert.ok(!w.T.mail.some(m => m.to === "ada@example.com" && /updated our terms/.test(m.subject)), "not to artists who already agreed");
+  me = await call("/api/me", { token: grace.token });
+  assert.equal(me.terms.mustNow, false, "30 days after the email, not before");
+  const nt = w.T.settings.find(x => x.key === "terms_notice").value; nt.sent[grace.acc.id] = at(-31);
+  me = await call("/api/me", { token: grace.token });
+  assert.equal(me.terms.mustNow, true, "after the start date and 30 days' notice, the box can't be put off");
   const put = await call("/api/page", { method: "PUT", body: { draft: { name: "Grace" } }, token: grace.token });
   assert.equal(put.status, 403); assert.equal(put.terms, true);
   assert.equal((await call("/api/page/publish", { method: "POST", token: grace.token })).status, 403);
   assert.equal((await call("/api/terms/accept", { method: "POST", body: { version: TERMS.version }, token: grace.token })).ok, true);
   assert.notEqual((await call("/api/page", { method: "PUT", body: { draft: { name: "Grace" } }, token: grace.token })).status, 403, "after agreeing, editing works again");
+  // someone who paid for a year keeps the old terms until that time ends; then the plan doesn't renew without agreeing
+  const yoyo = person("yoyo@example.com", { slug: "yoyo", artist_name: "Yoyo", country: "NG", currency: "NGN", plan: "yearly", paid_until: at(2), subscription_code: "SUB_yoyo", subscription_token: "tk" });
+  await daily();
+  assert.equal((await call("/api/me", { token: yoyo.token })).terms.mustNow, false);
+  w.T.settings.find(x => x.key === "terms_notice").value.sent[yoyo.acc.id] = at(-31);
+  await daily();
+  assert.ok((w.T.subs || []).some(x => x.off === "SUB_yoyo"), "past the date without agreeing: the plan won't renew");
   TERMS.starts = real;
-  ok("beta testers and older artists: asked on login; from the start date they must agree before saving or publishing");
+  ok("beta testers and older artists: asked on login, emailed once 30 days ahead; after the start date, the notice and their paid time they must agree to edit, and plans don't renew without it");
 }
 
 // 3. owner pause with a reason emails the artist how to appeal; restore after our mistake gives the days back
@@ -165,19 +186,32 @@ const claimHash = () => createHash("sha256").update(randomUUID()).digest("hex");
   assert.ok(h?.newArtist, "the owner sees them under New artists to check"); assert.equal(h.accountName, "HANNAH ABOH", "with the bank's own name");
   const t = await call("/api/tip?slug=femi", { method: "POST", body: { amount: 5000, email: "fan@example.com" } });
   assert.ok(!t.error, "fans can still donate while it's checked: " + JSON.stringify(t));
-  // a fake page: "Refund fans" sends each donation back to the fan's card, never to the page or to us
+  // a fake page (round 3 review): ask for proof first (7 days), then "Refund fans" returns only the donations that came
+  // in while the payout was waiting, never ones already paid out or already disputed, never to the page or to us
   const fake = person("fake@example.com", { slug: "notburna", artist_name: "Burna Boy", country: "NG", currency: "NGN", paid_until: at(20) });
+  w.T.earnings.push({ reference: "tipOld", account_id: fake.acc.id, kind: "donation", amount: 100000, net: 100000, currency: "NGN", paid_at: at(-10) }); // before the check: already paid out
   await call("/api/payout", { method: "POST", body: { bankCode: "058", accountNumber: "0123456789" }, token: fake.token });
   w.T.earnings.push({ reference: "tipF1", account_id: fake.acc.id, kind: "donation", amount: 500000, net: 500000, currency: "NGN", paid_at: new Date().toISOString() },
-    { reference: "tipF2", account_id: fake.acc.id, kind: "donation", amount: 200000, net: 200000, currency: "NGN", paid_at: new Date().toISOString() });
+    { reference: "tipF2", account_id: fake.acc.id, kind: "donation", amount: 200000, net: 200000, currency: "NGN", paid_at: new Date().toISOString() },
+    { reference: "tipF3", account_id: fake.acc.id, kind: "donation", amount: 300000, net: 300000, currency: "NGN", paid_at: new Date().toISOString() });
+  w.T.settings.push({ key: "donation_disputes", value: { [fake.acc.id]: ["tipF3"] } }); // the fan's bank already took this one back
   w.T.refunds = [];
-  const before = (w.T.refundCalls || []).length;
   let rf = await call("/api/owner/shop", { method: "POST", body: { refundFans: fake.acc.id }, token: owner.token });
-  assert.equal(rf.refunded, 2, JSON.stringify(rf));
+  assert.match(rf.error, /proof first/, "no refund before asking for proof");
+  assert.equal((await call("/api/account/delete", { method: "POST", body: { confirm: "DELETE" }, token: fake.token })).held, 3, "the fake page can't delete itself while donations wait");
+  await call("/api/owner/shop", { method: "POST", body: { askProof: fake.acc.id }, token: owner.token });
+  assert.ok(w.T.mail.some(m => m.to === "fake@example.com" && /show us this page is yours/.test(m.subject) && /7 days/.test(m.text) && /never taken back/.test(m.text)), "the artist is told what proof counts and has 7 days");
+  rf = await call("/api/owner/shop", { method: "POST", body: { refundFans: fake.acc.id }, token: owner.token });
+  assert.match(rf.error, /until/, "not before the 7 days are up");
+  const hs = w.T.settings.find(x => x.key === "donation_holds").value; hs[fake.acc.id].proofAskedAt = at(-8);
+  rf = await call("/api/owner/shop", { method: "POST", body: { refundFans: fake.acc.id }, token: owner.token });
+  assert.equal(rf.refunded, 2, JSON.stringify(rf)); assert.deepEqual(w.T.refunds.sort(), ["tipF1", "tipF2"], "only donations since the check, not the disputed one, not the old paid-out one");
   rf = await call("/api/owner/shop", { method: "POST", body: { refundFans: fake.acc.id }, token: owner.token });
   assert.equal(rf.refunded, 0, "each donation is refunded once");
-  assert.ok(rf.holds.find(x => x.id === fake.acc.id)?.refundedAt, "the owner page shows it's done; payouts stay off");
-  assert.equal((await call("/api/owner/shop", { method: "POST", body: { refundFans: femi.acc.id + "x" }, token: owner.token })).status, 400);
+  assert.ok(rf.holds.find(x => x.id === fake.acc.id)?.refundedAt, "the owner page shows it's done");
+  assert.ok(w.T.mail.some(m => m.to === "fake@example.com" && /refunded the donations/.test(m.subject)));
+  assert.match((await call("/api/owner/shop", { method: "POST", body: { resume: fake.acc.id }, token: owner.token })).error, /stay off/, "no Approve after a refund");
+  assert.match((await call("/api/owner/shop", { method: "POST", body: { refundFans: femi.acc.id }, token: owner.token })).error, /proof first/);
   const pz = await call("/api/owner/act", { method: "POST", body: { id: fake.acc.id, action: "pause", why: "fake" }, token: owner.token });
   assert.equal(pz.ok, true); assert.ok(w.T.mail.some(m => m.to === "fake@example.com" && /couldn't confirm that this page belongs/.test(m.text)));
   await call("/api/owner/shop", { method: "POST", body: { resume: femi.acc.id }, token: owner.token });
@@ -229,6 +263,65 @@ const claimHash = () => createHash("sha256").update(randomUUID()).digest("hex");
   const sent = w.T.mail.filter(m => m.to === "tola@example.com" && /tolamusic\.com/.test(m.subject + m.text) && /renew/i.test(m.subject));
   assert.equal(sent.length, 1, "exactly one heads-up: " + sent.length); assert.match(sent[0].text, /Settings/);
   ok("domains: one heads-up 30 days before the yearly charge, with how to switch renewal off");
+}
+
+// 7. round 3 review: the checks that hold the promises together
+{
+  const sv = services(w.env, w.fetcher), setting = k => w.T.settings.find(x => x.key === k)?.value;
+  const pays = () => makePayouts({ store: sv.store, paystack: sv.paystack, env: w.env, mail: sv.mail });
+  w.env.PAYOUT_CHECK = "on";
+  // first-payout check deadline: reminders to the owner, released after 10 working days, never once proof was asked
+  const slow = person("slow@example.com", { slug: "slow", artist_name: "Slow Check", country: "NG", currency: "NGN", paid_until: at(60) });
+  const proofed = person("proofed@example.com", { slug: "proofed", artist_name: "Proof Asked", country: "NG", currency: "NGN", paid_until: at(60) });
+  for (const p of [slow, proofed]) await call("/api/payout", { method: "POST", body: { bankCode: "058", accountNumber: "0123456789" }, token: p.token });
+  const hs = setting("donation_holds"); hs[slow.acc.id].at = at(-4); hs[proofed.acc.id].at = at(-20); hs[proofed.acc.id].proofAskedAt = at(-2);
+  const m0 = w.T.mail.length;
+  await pays().checkDue();
+  assert.ok(w.T.mail.slice(m0).some(m => /waiting for your payout check/.test(m.subject) && /Slow Check/.test(m.subject + m.text)), "the owner is reminded after 3 days");
+  assert.equal(w.T.mail.slice(m0).filter(m => /waiting for your payout check/.test(m.subject)).length, 1, "only the one that needs it");
+  await pays().checkDue();
+  assert.equal(w.T.mail.slice(m0).filter(m => /waiting for your payout check/.test(m.subject)).length, 1, "each reminder once");
+  setting("donation_holds")[slow.acc.id].at = at(-15);
+  w.T.subUpdates = [];
+  await pays().checkDue();
+  assert.ok(!setting("donation_holds")[slow.acc.id], "released after 14 days (10 working days), as the Terms promise");
+  assert.ok(w.T.subUpdates.some(u => u.active === true), "payouts switched on at Paystack");
+  assert.ok(w.T.mail.some(m => m.to === "slow@example.com" && /switched on/.test(m.subject)), "the artist is told");
+  assert.ok(setting("donation_holds")[proofed.acc.id], "a check where proof was asked waits for the owner");
+  // a dispute during the check keeps it a new-artist check (Refund fans still works)
+  const dis = await pays().disputed({ transaction: { reference: "tipP1", amount: 100000, currency: "NGN", metadata: { kind: "tip", account_id: proofed.acc.id } } }).catch(e => ({ error: e.message }));
+  assert.ok(!dis?.error, JSON.stringify(dis));
+  assert.ok(setting("donation_holds")[proofed.acc.id].newArtist, "a dispute doesn't turn the first-payout check into a plain stop");
+  // while payouts are held, the page hides the bank box and own pay links (no cash-out around the check)
+  const live = { profile: { name: "X" }, support: { on: true, links: [{ label: "PayPal", url: "https://paypal.me/x" }], bank: { name: "X", number: "0123456789" } } };
+  const held = publicSite(live, { slug: "x", pageUrl: "https://x", donations: true, payoutHeld: true });
+  assert.ok(!(held.support?.links || []).length && !held.support?.bank, "held: no own links, no bank box");
+  // a bank in a different account name is checked again
+  const named = person("named@example.com", { slug: "named", artist_name: "Named", country: "NG", currency: "NGN", paid_until: at(60), payout_subaccount: "ACCT_old", payout_account_name: "SOMEONE ELSE" });
+  // (a bank change goes through the emailed confirm link first; this is the step that link runs)
+  await pays().save(named.acc, { bankCode: "058", bankName: "GTBank", accountNumber: "0123456789" });
+  assert.equal(setting("donation_holds")[named.acc.id]?.oldName, "SOMEONE ELSE", "new name on the bank: checked again");
+  // the owner pausing a page that's already paused for not paying: the pause is still ours
+  const unpaid = person("unpaid@example.com", { slug: "unpaid", artist_name: "Unpaid", status: "locked", paid_until: at(-3) });
+  assert.equal((await call("/api/owner/act", { method: "POST", body: { id: unpaid.acc.id, action: "pause", why: "content" }, token: owner.token })).ok, true);
+  assert.ok(setting("owner_paused")[unpaid.acc.id], "recorded, so paying later doesn't bring it back");
+  w.env.PAYOUT_CHECK = "off";
+  // ₦50 card checks: only ones we started count; one card can't start endless free months
+  Object.assign(w.env, { CARD_AT_SIGNUP: "on", FREE_DAYS: "30" });
+  const sig0 = w.T.settings.find(x => x.key === "signups"); if (sig0) sig0.value = { open: true }; else w.T.settings.push({ key: "signups", value: { open: true } });
+  const bill = services(w.env, w.fetcher).billing; // free-month settings are read when billing starts
+  const check = async (email, { seal = true, card = "SIG_same" } = {}) => bill.paymentConfirmed({ status: "success", reference: "chk-" + email, amount: 5000, currency: "NGN", paid_at: new Date().toISOString(),
+    customer: { email, customer_code: "CUS_" + email }, authorization: { signature: card, reusable: false },
+    metadata: { kind: "artist-plan", trial: true, plan: "monthly", currency: "NGN", ...(seal && { seal: await sealFor(w.env, "trial", email, 5000, "NGN") }) } });
+  w.T.refunds = [];
+  let r = await check("direct@example.com", { seal: false });
+  assert.ok(r.ignored && !w.T.accounts.some(a => a.email === "direct@example.com"), "a check paid straight with our public key makes no account");
+  assert.ok(w.T.refunds.includes("chk-direct@example.com"), "and it is refunded");
+  for (const e of ["c1@example.com", "c2@example.com"]) { r = await check(e); assert.ok(r.account, e + ": " + JSON.stringify(r)); }
+  r = await check("c3@example.com");
+  assert.ok(r.ignored && !w.T.accounts.some(a => a.email === "c3@example.com"), "a third free month on the same card is refused");
+  Object.assign(w.env, { CARD_AT_SIGNUP: "off", FREE_DAYS: "0" });
+  ok("payout checks: owner reminded, released after 10 working days unless proof was asked; disputes keep the check; held pages hide pay links; a new bank name is checked again; owner pauses on unpaid pages stick; ₦50 checks only count if we started them, 2 per card");
 }
 
 console.error = quiet;

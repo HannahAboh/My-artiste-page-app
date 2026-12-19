@@ -77,9 +77,13 @@ export function makeBeta({ store, mail, env, now = () => new Date() }) {
     if (!s.ready || !s.endedAt) return { moved: 0, left: 0 };
     const list = await store.betaAccounts(BATCH + 1);
     const until = iso(now().getTime() + freeDays() * DAY);
-    let moved = 0;
+    let moved = 0, held = null;
+    try { held = (await store.getSetting("owner_paused")) || {}; } catch { return { moved: 0, left: list.length }; } // can't tell who's paused: wait (fails closed)
     for (const acc of list.slice(0, BATCH)) {
-      await store.updateAccount(acc.id, { beta: false, free_until: until, paid_until: until, status: "active", reminders_sent: 0, last_reminder_at: null, grace_until: null });
+      // a tester the owner paused stays paused (round 3 review): they move to the free month, but the page stays down
+      const pausedByOwner = acc.status === "locked" && !!held[acc.id];
+      if (pausedByOwner) { held[acc.id] = { ...held[acc.id], prev: { status: "active", grace_until: null } }; try { await store.setSetting("owner_paused", held); } catch {} }
+      await store.updateAccount(acc.id, { beta: false, free_until: until, paid_until: until, status: pausedByOwner ? "locked" : "active", reminders_sent: 0, last_reminder_at: null, grace_until: null });
       try { await mail.betaEnded(acc.email, { name: acc.full_name || acc.artist_name, until, days: freeDays(), site }); }
       catch (e) { console.error("beta ended email", acc.email, e.message); }
       moved++;

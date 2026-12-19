@@ -206,10 +206,10 @@ let D;
   assert.equal(r.status, 409); assert.equal(r.orders, 1);
   assert.ok(acc("kemi@example.com"), "a fan paid for merch that isn't sent: the artist can't delete yet");
   order.sent_at = new Date().toISOString();
-  // Terms v2 round 2: a fan's bank can still take the money back, so not within 30 days of a paid order
+  // Terms v2 round 2: a fan's bank can still take the money back, so not within 120 days of a paid order
   r = await call("/api/account/delete", { method: "POST", body: { confirm: "DELETE" }, token: kemi.token });
   assert.equal(r.status, 409); assert.equal(r.recent, 1, "sent, but paid only today");
-  order.paid_at = at(-31);
+  order.paid_at = at(-121);
   // the owner, editing as the artist, can't press the artist's own delete
   assert.equal((await call("/api/account/delete", { method: "POST", body: { confirm: "DELETE" }, token: owner.token, as: k.id })).status, 403);
   // the owner's own account can't be deleted
@@ -253,7 +253,22 @@ let D;
   assert.ok(D2.artists.some(a => a.email === "sam@example.com"));
   assert.equal((await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete" }, token: (w.T.users.find(u => u.email === "ada@example.com")).token })).status, 403, "only the owner");
   D2 = await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete" }, token: owner.token });
-  assert.equal(D2.status, 400, "a paid order isn't sent yet: not without a reason"); assert.match(D2.error, /not sent yet/);
+  assert.equal(D2.status, 400); assert.match(D2.error, /Pick why/, "closures we start need a reason (Terms section 15)");
+  D2 = await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete", why: "asked" }, token: owner.token });
+  assert.equal(D2.status, 400, "a paid order isn't sent yet: not without fraud"); assert.match(D2.error, /not sent yet/);
+  // "Broke our Terms" needs the 14-day warning first (Terms section 15)
+  D2 = await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete", why: "terms" }, token: owner.token });
+  assert.equal(D2.status, 400); assert.match(D2.error, /closing warning first/);
+  const m0 = w.T.mail.length;
+  D2 = await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "warn", note: "Your page sells copied songs" }, token: owner.token });
+  assert.equal(D2.ok, true); assert.ok(D2.artists.find(a => a.id === s.id).warnedAt, "the owner page shows the warning");
+  const wm = w.T.mail.slice(m0).find(m => m.to === "sam@example.com");
+  assert.ok(wm && /may be closed/.test(wm.subject) && /copied songs/.test(JSON.stringify(wm)) && /14 days|Download as spreadsheet/.test(JSON.stringify(wm)), "the artist is emailed what's wrong and the 14 days");
+  D2 = await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete", why: "terms" }, token: owner.token });
+  assert.equal(D2.status, 400); assert.match(D2.error, /in 14 days/, "not before the 14 days are up");
+  w.T.settings.find(x => x.key === "close_warnings").value[s.id].at = new Date(Date.now() - 15 * 864e5).toISOString();
+  D2 = await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete", why: "terms" }, token: owner.token });
+  assert.equal(D2.status, 400); assert.match(D2.error, /not sent yet/, "after 14 days, unsent orders still come first");
   D2 = await call("/api/owner/act", { method: "POST", body: { id: s.id, action: "delete", why: "fraud" }, token: owner.token });
   assert.equal(D2.ok, true);
   assert.equal(acc("sam@example.com"), undefined);
@@ -261,7 +276,7 @@ let D;
   assert.ok(!D2.artists.some(a => a.email === "sam@example.com"), "gone from the owner's list");
   assert.equal((await call("/api/owner/act", { method: "POST", body: { id: owner.id, action: "delete" }, token: owner.token })).status, 400);
   assert.ok(acc("hannah@example.com"), "the owner's own account can't be deleted");
-  ok("the owner deletes any artist from the owner page (even unfinished ones; with unsent paid orders only for fraud); never their own account");
+  ok("the owner deletes any artist from the owner page (even unfinished ones) with a reason; \"Broke our Terms\" only 14 days after the closing warning; with unsent paid orders only for fraud; never their own account");
 }
 assert.deepEqual(w.T.errors, []);
 console.log(`\n${n} owner dashboard checks passed`);

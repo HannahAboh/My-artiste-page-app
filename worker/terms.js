@@ -11,6 +11,7 @@
 export const TERMS = { version: "2", starts: "2027-01-18" };
 
 const PLACES = new Set(["signup", "beta", "dashboard"]);
+const DAY = 864e5, NOTICE_DAYS = 30, NOTICE_KEY = "terms_notice";
 
 export function makeTerms({ store, now = () => new Date() }) {
   /** Save one "I agree". Returns { ok } or { error }. */
@@ -28,15 +29,53 @@ export function makeTerms({ store, now = () => new Date() }) {
     catch (err) { console.error("terms acceptance not saved", e, err.message); return { error: "We couldn't save that just now. Please try again.", needsDb: /terms_acceptances|relation|does not exist|schema cache/i.test(err.message) }; }
   }
 
+  /** When this artist must have agreed (round 3 review, §18): never before TERMS.starts, never less than 30 days after
+   *  we emailed them about the change, and not before the end of the time they've already paid for. */
+  function lockDate(acc, notice) {
+    const starts = new Date(TERMS.starts + "T00:00:00+01:00").getTime();
+    const sent = notice?.sent?.[acc.id] ? new Date(notice.sent[acc.id]).getTime() + NOTICE_DAYS * DAY : Infinity; // no email yet: no lock
+    const paid = acc.paid_until ? new Date(acc.paid_until).getTime() : 0;
+    return Math.max(starts, sent, paid);
+  }
+
   /** For the dashboard: has this artist agreed to the current version? null if the table isn't there yet (no box). */
   async function status(acc) {
     if (!acc?.email) return null;
-    let agreed;
-    try { agreed = await store.termsAccepted(String(acc.email).toLowerCase(), TERMS.version); }
+    let agreed, notice;
+    try { agreed = await store.termsAccepted(String(acc.email).toLowerCase(), TERMS.version); notice = await store.getSetting(NOTICE_KEY).catch(() => null); }
     catch (err) { console.error("terms status", err.message); return null; }
-    const mustNow = now() >= new Date(TERMS.starts + "T00:00:00+01:00");
-    return { version: TERMS.version, starts: TERMS.starts, agreed: !!agreed, mustNow };
+    // artists who signed up on v2 itself agreed already; for everyone else the lock waits for the notice + paid time
+    const lock = lockDate(acc, notice);
+    return { version: TERMS.version, starts: new Date(Math.max(new Date(TERMS.starts + "T00:00:00+01:00").getTime(), Number.isFinite(lock) ? lock : 0)).toISOString().slice(0, 10), agreed: !!agreed, mustNow: Number.isFinite(lock) && now().getTime() >= lock };
   }
 
-  return { accept, status };
+  /** Once a day: email "We've updated our terms" to every artist who hasn't agreed (once each, a batch a day, so the
+   *  free email limit holds); and when an artist's lock date has passed without agreeing, their plan doesn't renew. */
+  async function daily({ mail, billing, site, batch = 60 }) {
+    const log = [];
+    let notice = (await store.getSetting(NOTICE_KEY).catch(() => null)) || {};
+    if (notice.version !== TERMS.version) notice = { version: TERMS.version, sent: {} };
+    const all = (await store.allAccounts().catch(() => [])) || [];
+    let sent = 0;
+    for (const acc of all) {
+      if (!acc.email || acc.status === "deleted") continue;
+      const agreed = await store.termsAccepted(String(acc.email).toLowerCase(), TERMS.version).catch(() => true);
+      if (agreed) continue;
+      if (!notice.sent[acc.id] && sent < batch) {
+        notice.sent[acc.id] = now().toISOString(); await store.setSetting(NOTICE_KEY, notice); // marked first: never twice
+        const when = new Date(lockDate(acc, notice)).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+        try { await mail.termsUpdated(acc.email, { name: acc.full_name || acc.artist_name, date: when, termsUrl: `${site}/terms`, dashboardUrl: `${site}/dashboard` }); sent++; }
+        catch (e) { console.error("terms notice", acc.email, e.message); }
+        continue;
+      }
+      // past their date, still not agreed: the plan ends at the end of the paid time instead of renewing
+      if (notice.sent[acc.id] && now().getTime() >= lockDate(acc, notice) - 3 * DAY && acc.subscription_code && !acc.cancel_at_period_end && acc.status === "active" && billing?.cancelPlan) {
+        try { const full = (await store.findAccount({ id: acc.id })) || acc; const r = await billing.cancelPlan(full); if (!r.error) log.push(`terms: no renewal for ${acc.email}`); } catch (e) { console.error("terms no-renew", acc.email, e.message); }
+      }
+    }
+    if (sent) log.push(`terms notice to ${sent}`);
+    return log;
+  }
+
+  return { accept, status, daily, lockDate };
 }

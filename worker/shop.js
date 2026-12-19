@@ -264,11 +264,18 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
     if (e && !list.includes(e)) await store.setSetting("blocked_fans", { emails: [...list, e].slice(-5000) });
   }
 
+  /** True if the owner's donation hold (first-payout check, dispute, Stop payouts) covers this artist. Fails closed. */
+  async function donationHeld(acc) {
+    try { return !!((await store.getSetting("donation_holds")) || {})[acc.id]; } catch { return true; }
+  }
+
   /** Freeze or unfreeze an artist's merch money: their merch subaccount stops (Paystack keeps what's waiting) and the store pauses. */
   async function freeze(acc, on) {
     if (!acc || !!acc.merch_frozen === on) return;
     // pen test, 18 Dec: stores with no separate merch subaccount are paid into the donations one, so that's the one to stop
     const sub = acc.merch_subaccount || acc.payout_subaccount;
+    // round 3 review: unfreezing must never switch on a donations account that a payout check or dispute is holding
+    if (!on && sub === acc.payout_subaccount && await donationHeld(acc)) { await store.updateAccount(acc.id, { merch_frozen: on }); return; }
     if (sub) await safely("merch subaccount " + (on ? "freeze" : "unfreeze"), () =>
       paystack.updateSubaccount(sub, { business_name: String(artistName(acc)).slice(0, 100), active: !on }));
     await store.updateAccount(acc.id, { merch_frozen: on });
@@ -800,6 +807,11 @@ export function makeShop({ store, paystack, mail, env, now = () => new Date() })
           description: "Merch sales, paid out weekly",
         });
         if (made?.subaccount_code) patch.merch_subaccount = made.subaccount_code;
+        // round 3 review: a store approved while the first-payout check (or a dispute) holds donations starts switched off too
+        if (made?.subaccount_code && await donationHeld(acc)) {
+          await paystack.updateSubaccount(made.subaccount_code, { business_name: `${String(artistName(acc)).slice(0, 80)} merch`, active: false });
+          patch.merch_frozen = true;
+        }
       } catch (e) { log("merch subaccount", e); } // orders then use the donations subaccount, as before
       await store.updateAccount(acc.id, patch);
       await safely("store approved email", () => mail.storeChecked(acc.email, { name: acc.full_name || artistName(acc), ok: true, dashboardUrl: `${site}/dashboard`, replyTo: support }));

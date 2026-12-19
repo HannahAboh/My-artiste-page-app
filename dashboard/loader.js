@@ -146,8 +146,8 @@ else {
         <div style="font-size:13px;color:var(--soft);font-weight:600">Please read</div>
         <h2 id="termsH" style="margin:0;font-size:24px;line-height:1.2">We've updated our terms</h2>
         <p style="margin:0">We've written full Terms of Service, in plain words. The main changes:</p>
-        <ul style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Store rules for selling merch</li><li>How fan money and chargebacks work</li><li>How to appeal if we ever pause something</li></ul>
-        <p style="margin:0;font-size:14px;color:var(--soft)">${T.mustNow ? "Please agree to keep using your dashboard and keep your page live." : `They start on ${starts}. Until then, the old terms apply.`}</p>
+        <ul style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Store rules for selling merch</li><li>How fan money and chargebacks work</li><li>A one-time safety check before a new artist's first payout</li><li>How to appeal if we ever pause something</li><li>No deleting within 120 days of a fan's payment, and a limit on what we owe</li></ul>
+        <p style="margin:0;font-size:14px;color:var(--soft)">${T.mustNow ? "Please agree to keep editing your page. Your plan won't renew until you do." : `They apply to you from ${starts}. Until then, the old terms apply. If you don't agree, you can cancel before then.`}</p>
         <a class="btn line" href="/terms" target="_blank" rel="noopener" style="text-align:center">Read the terms</a>
         <button class="btn" type="button" id="termsOk">I agree to the new terms</button>
         <p id="termsErr" role="alert" style="margin:0;font-size:14px;color:#b3261e" hidden></p>

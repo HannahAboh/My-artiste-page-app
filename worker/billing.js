@@ -124,6 +124,18 @@ export function parseSpotify(input) {
   return { type, id: m[2], url: `https://open.spotify.com/${type}/${m[2]}` };
 }
 
+/** Round 3 review: a seal on payments WE started (HMAC of the email and amount with our Paystack secret). Someone
+ *  using our public Paystack key straight can't make one, so their ₦50 card checks are refunded and ignored. */
+export async function sealFor(env, ...parts) {
+  const key = String(env?.PAYSTACK_SECRET_KEY || env?.SEAL_KEY || "");
+  if (!key) return "";
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(parts.map(x => String(x ?? "").toLowerCase()).join("|")));
+  return [...new Uint8Array(sig)].slice(0, 16).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+// one card (Paystack's authorization.signature) can start at most this many free months
+export const CHECKS_PER_CARD = 2, CARD_CHECKS = "card_checks";
+
 export function makeBilling({ store, paystack, mail, env, now = () => new Date() }) {
   const plans = planSettings(env);
   const free = freeSettings(env);
@@ -222,11 +234,12 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     // pen test 2: one free month per person, however they spell their email
     try { const fkey = emailKey(email); if (fkey && (await store.findAccount({ free_key: fkey }))) return { error: "This email already had a free month. Log in instead.", signIn: true }; } catch (e) { console.warn("free_key not checked (run supabase/schema.sql)", e.message); }
     const amount = free.check[currency] || free.check.NGN;
+    const seal = await sealFor(env, "trial", email, amount, currency);
     const init = await paystack.initialize({
       email, amount, currency,
       callback_url: `${site}/welcome`,
       channels: ["card"],
-      metadata: { kind: PLAN_KIND, trial: true, plan, currency, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "",
+      metadata: { kind: PLAN_KIND, trial: true, ...(seal && { seal }), plan, currency, country: String(country || "").toUpperCase().slice(0, 2), full_name: String(fullName || "").slice(0, 80), artist_name: String(artistName || "").slice(0, 80), page_name: pageName ? slugify(pageName) : "",
         ...(/^[0-9a-f]{64}$/.test(String(claimHash || "")) && { claim_hash: String(claimHash) }) }, // pen test 2: see /api/claim
     });
     return { url: init.authorization_url, reference: init.reference, trial: true, check: amount, currency };
@@ -281,6 +294,24 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
     const fresh = await store.addPayment({ reference: data.reference, account_id: acc?.id || null, email, plan: CHECK_PLAN, amount: data.amount, currency: data.currency || currency, paid_at: data.paid_at || data.paidAt || iso(now()) });
     if (!fresh && acc) return { account: acc, duplicate: true, trial: true };
     if (!acc) {
+      // Round 3 review: only card checks WE started (sealed in startTrial) make accounts. A check paid straight on
+      // Paystack with our public key (card testing with stolen cards) is refunded and ignored. And one card can
+      // start at most CHECKS_PER_CARD free months.
+      const refundOut = async why => {
+        try { await paystack.refund(data.reference); } catch (e) { if (!/already|fully refunded/i.test(e.message)) console.error("blocked card check refund failed", data.reference, e.message); }
+        console.error("card check outside the rules", data.reference, why);
+        return { ignored: why };
+      };
+      const want = await sealFor(env, "trial", email, data.amount, String(data.currency || currency).toUpperCase());
+      if (want && meta.seal !== want) return refundOut("card check we didn't start");
+      const sigKey = String(data.authorization?.signature || "");
+      if (sigKey) {
+        let cards = {}; try { cards = (await store.getSetting(CARD_CHECKS)) || {}; } catch {}
+        const seen = (cards[sigKey] || []).filter(e => e !== email);
+        if (seen.length >= CHECKS_PER_CARD) return refundOut("this card already started free months");
+        cards[sigKey] = [...seen, email].slice(-5);
+        try { await store.setSetting(CARD_CHECKS, cards); } catch {}
+      }
       // Pen test 3, 19 Dec: someone can pay the card check straight on Paystack with our public key, skipping /api/checkout.
       // So the sign-up rules are checked again here: public sign-ups open, and one free month per person.
       const why = await trialBlocked(email);
@@ -572,10 +603,11 @@ export function makeBilling({ store, paystack, mail, env, now = () => new Date()
   /** The owner paused this page (worker/owner.js "owner_paused"): paying keeps the plan going but must NOT bring the
    *  page back (round 2 review, 19 Dec). The pause remembers "active" so Restore puts it back as a paid page. */
   async function ownerHeld(acc) {
+    if (!acc || acc.status !== "locked") return false;
     let paused;
-    try { paused = (await store.getSetting("owner_paused")) || {}; } catch { return false; }
-    const mine = acc && paused[acc.id];
-    if (!mine || acc.status !== "locked") return false;
+    try { paused = (await store.getSetting("owner_paused")) || {}; } catch { return true; } // can't tell: keep it paused (fails closed)
+    const mine = paused[acc.id];
+    if (!mine) return false;
     try { paused[acc.id] = { ...mine, prev: { status: "active", grace_until: null } }; await store.setSetting("owner_paused", paused); } catch {}
     return true;
   }

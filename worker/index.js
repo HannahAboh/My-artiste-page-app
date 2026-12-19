@@ -98,6 +98,13 @@ export function services(env, fetcher = fetch) {
   return { store, paystack, mail, billing: makeBilling({ store, paystack, mail, env }), domains: makeDomains({ store, paystack, mail, env, fetcher }), beta: makeBeta({ store, mail, env }) };
 }
 
+/** True while the owner holds this artist's payouts (settings "donation_holds") or their store is frozen. Fails closed. */
+async function payoutHeldFor(store, acc) {
+  if (!acc) return false;
+  if (acc.merch_frozen) return true;
+  try { return !!((await store.getSetting("donation_holds")) || {})[acc.id]; } catch { return true; }
+}
+
 /** Joshua, 19 Dec: this many disputed donations for one artist pauses their page automatically. */
 const DISPUTES_TO_PAUSE = 3;
 
@@ -218,7 +225,7 @@ async function servePage(env, store, acc, target, url, fetcher = fetch) {
     const home = url.pathname.slice(0, url.pathname.length - target.rest.length) || "/";
     return Response.redirect(new URL(home, url.origin).toString(), 302);
   }
-  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount, botKey: env.TURNSTILE_SITE_KEY || "", ...(await shopOpts(env, store, acc, page.live, fetcher)) });
+  const html = renderPage(env.PAGE_TEMPLATE, page.live, { slug: acc.slug, pageUrl: acc.custom_domain ? `https://${acc.custom_domain}` : pageUrlFor(acc.slug, env, url.origin), donations: !!acc.payout_subaccount, payoutHeld: await payoutHeldFor(store, acc), botKey: env.TURNSTILE_SITE_KEY || "", ...(await shopOpts(env, store, acc, page.live, fetcher)) });
   return pageResponse(html, { "Cache-Control": "public, max-age=30" });
 }
 
@@ -377,7 +384,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const currency = currencyFor(plans, country);
       const view = p => ({ amount: p.price, fee: p.fee, total: p.amount, currency: p.currency });
       return json({
-        brand: env.BRAND_NAME || "My Artiste Page",
+        brand: env.BRAND_NAME || "myartist.page",
         supabaseUrl: supabaseBase(env),
         supabaseAnonKey: env.SUPABASE_ANON_KEY || "",
         botKey: env.TURNSTILE_SITE_KEY || "", // Cloudflare's robot check on sign-up and "Forgot password", once it's set up
@@ -410,9 +417,11 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       const args = { email: b.email, fullName: b.fullName, artistName: b.artistName, plan: b.plan, currency: b.currency, country: b.country || request.cf?.country, pageName, claimHash: b.claimHash };
       // Terms of Service (19 Dec 2026): a new artist must tick "I agree" first, and we keep a record of it.
       // Artists who already have an account (renewing, paying after the free month) agree in the dashboard instead.
-      if (termsAtSignup(env) && !b.renew && !(await store.findAccount({ email: cleanEmail(b.email) }))) {
+      // round 3 review: "renew" only skips the box for an email that really has an account, and a failed save stops here
+      if (termsAtSignup(env) && !(await store.findAccount({ email: cleanEmail(b.email) }))) {
         if (String(b.terms || "") !== TERMS.version) return json({ error: "Please tick the box to agree to the Terms of Service first.", terms: true }, 400);
-        await makeTerms({ store }).accept({ email: cleanEmail(b.email), place: b.invite ? "beta" : "signup", request });
+        const t = await makeTerms({ store }).accept({ email: cleanEmail(b.email), place: b.invite ? "beta" : "signup", request });
+        if (t.error) return json({ error: t.error }, 503);
       }
       // private beta invite link (beta.js): free until the owner ends the beta, no card, no limit for now
       if (b.invite && !b.renew) {
@@ -479,7 +488,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       if (is("GET", "/api/owner/shop")) return json(await both());
       if (is("POST", "/api/owner/shop")) {
         const b = await readJson(request);
-        const r = b.refundFans ? await pays.refundFans(String(b.refundFans)) : b.resume ? await pays.resume(String(b.resume)) : b.hold ? await pays.hold(String(b.hold)) : b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side, { block: b.block === true, clear: b.clear === true }) : { error: "Unknown button." };
+        const r = b.askProof ? await pays.askProof(String(b.askProof)) : b.refundFans ? await pays.refundFans(String(b.refundFans)) : b.resume ? await pays.resume(String(b.resume)) : b.hold ? await pays.hold(String(b.hold)) : b.store ? await shop.decideStore(String(b.store), !!b.yes, b.reason) : b.report ? await shop.decideReport(String(b.report), b.side, { block: b.block === true, clear: b.clear === true }) : { error: "Unknown button." };
         return r.error ? json(r, 400) : json({ ok: true, ...r, ...(await both()) });
       }
     }
@@ -877,7 +886,7 @@ export async function handle(request, env, fetcher = fetch, as = null) {
       }
       if (is("GET", "/api/page/preview")) {
         if (!page?.draft || !env.PAGE_TEMPLATE) return new Response("Nothing to preview yet.", { status: 404 });
-        return pageResponse(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount, ...(await shopOpts(env, store, acc, page.draft, fetcher)), storeOpen: true }), { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
+        return pageResponse(renderPage(env.PAGE_TEMPLATE, page.draft, { slug: acc.slug, pageUrl, donations: !!acc.payout_subaccount, payoutHeld: await payoutHeldFor(store, acc), ...(await shopOpts(env, store, acc, page.draft, fetcher)), storeOpen: true }), { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
       }
     }
 
@@ -1221,8 +1230,12 @@ export default {
     }
     // also keeps Supabase's free plan awake (it pauses after a week with no use)
     const s = services(env);
+    // Terms v2: the 30-day "We've updated our terms" email, and no renewal for artists past their date without agreeing
+    if (termsAtSignup(env)) ctx.waitUntil(makeTerms({ store: s.store }).daily({ mail: s.mail, billing: s.billing, site: String(env.SITE_URL || "").replace(/\/$/, "") }).then(l => l.length && console.log("terms", l.join("; "))).catch(e => console.error("terms daily", e.message)));
     ctx.waitUntil(s.billing.dailyCheck().then(log => console.log("daily check", log)));
     // payouts are weekly for everyone (18 Dec): artists who had chosen daily are moved over at Paystack too
+    // first-payout checks nobody acted on: remind the owner (day 3, 10), release after 10 working days (Terms section 8)
+    ctx.waitUntil(makePayouts({ store: s.store, paystack: s.paystack, env, mail: s.mail }).checkDue().then(l => l.length && console.log("payout checks", l.join("; "))).catch(e => console.error("payout checks", e.message)));
     ctx.waitUntil(makePayouts({ store: s.store, paystack: s.paystack, env }).makeAllWeekly().then(r => (r.moved || r.failed) && console.log("weekly payouts", r)).catch(e => console.error("weekly payouts", e.message)));
     // private beta ended with lots of testers: move the ones not moved yet onto their free month
     ctx.waitUntil(s.beta.moveTesters().then(r => r.moved && console.log("beta", r)).catch(e => console.error("beta daily", e.message)));

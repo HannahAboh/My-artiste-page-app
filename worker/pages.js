@@ -79,11 +79,20 @@ export function checkDraft(input, { slug }) {
 }
 
 /** The live settings as fans get them: the page's own address, and the mailing list saving to our database. */
-export function publicSite(live, { slug, pageUrl, donations = false, merchCheckout = false, orders = [], fx = null, botKey = "", storeOpen = true, sendWays = [] }) {
+export function publicSite(live, { slug, pageUrl, donations = false, payoutHeld = false, merchCheckout = false, orders = [], fx = null, botKey = "", storeOpen = true, sendWays = [] }) {
   const site = structuredClone(live);
   // Artists with a connected bank take donations of any amount through our checkout (see payouts.js)
   if (site.support && typeof site.support === "object") {
     site.support.checkout = donations && String(site.support.currency || "NGN").toUpperCase() === "NGN" ? `/api/tip?slug=${encodeURIComponent(slug)}` : "";
+    // round 3 review: while the owner holds this artist's payouts (first-payout check, dispute, Stop payouts, frozen
+    // store), only our own checkout shows: no own pay links and no "send a bank transfer" box that would skip the hold
+    if (payoutHeld) { delete site.support.links; delete site.support.bank; }
+    // each own pay link must really be that service (round 3 review): no look-alike payment pages
+    const OWN = { stripe: /(^|\.)stripe\.com$/, paypal: /(^|\.)paypal\.(me|com)$/, cashapp: /(^|\.)cash\.app$/, kofi: /(^|\.)ko-fi\.com$/ };
+    if (site.support.links && typeof site.support.links === "object") for (const [k, u] of Object.entries(site.support.links)) {
+      let ok = false; try { const x = new URL(String(u)); ok = x.protocol === "https:" && !!OWN[k] && OWN[k].test(x.hostname.toLowerCase()); } catch {}
+      if (!ok) delete site.support.links[k];
+    }
   }
   site.slug = slug;
   site.hostCode = "";

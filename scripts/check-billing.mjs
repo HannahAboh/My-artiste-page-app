@@ -14,7 +14,10 @@ function world(start = "2026-12-01T09:00:00Z", { freeDays = "0" } = {}) {
   let clock = new Date(start).getTime();
   const accounts = [], payments = new Map(), sent = [], disabled = [], users = new Set();
   let id = 0;
+  const settings = {}; // the real store has a settings table (owner pauses, card checks...)
   const store = {
+    async getSetting(k) { return settings[k] ?? null; },
+    async setSetting(k, v) { settings[k] = JSON.parse(JSON.stringify(v)); },
     async findAccount(f) { const [[k, v]] = Object.entries(f); return v == null || v === "" ? null : accounts.find(a => a[k] === v) || null; },
     async accountsByStatus(s) { return accounts.filter(a => a.status === s).map(a => ({ ...a })); },
     async createAccount(row) { const a = { id: `acc${++id}`, user_id: null, reminders_sent: 0, cancel_at_period_end: false, onboarded: false, ...row }; accounts.push(a); return { ...a }; },
